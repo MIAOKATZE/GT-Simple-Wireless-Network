@@ -14,7 +14,7 @@
 | 前置 / Requirement | 版本 / Version |
 | --- | --- |
 | GTNH | 2.9.0 |
-| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 0.2.32+；[下载 0.2.32 普通包 / Download the 0.2.32 runtime JAR](https://github.com/MIAOKATZE/MIAOKATZE-Core/releases/tag/v0.2.32) |
+| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 0.2.33+；客户端与服务端均需手动安装普通包 / Install the runtime JAR manually on both client and server |
 
 当前源码要求客户端和服务端安装 Core 0.2.32 或兼容的更新版本普通 JAR。
 
