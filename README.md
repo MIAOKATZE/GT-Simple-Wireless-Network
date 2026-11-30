@@ -14,11 +14,11 @@
 | 前置 / Requirement | 版本 / Version |
 | --- | --- |
 | GTNH | 2.9.0 |
-| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 0.2.31+；[下载随附普通包 / Download the bundled ordinary JAR](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases) |
+| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 0.2.32+；[下载 0.2.32 普通包 / Download the 0.2.32 runtime JAR](https://github.com/MIAOKATZE/MIAOKATZE-Core/releases/tag/v0.2.32) |
 
-请在客户端和服务端手动安装或更新随本体发布的 Core 0.2.31 或更新版本普通 JAR。
+当前源码要求客户端和服务端安装 Core 0.2.32 或兼容的更新版本普通 JAR。
 
-Install or update the bundled ordinary Core 0.2.31+ JAR on both client and server.
+The current source requires the ordinary Core 0.2.32 JAR or a newer compatible version on both client and server.
 
 为 GTNH 提供 **无线 EU 传输、能源与设备监控、ME 量子接入**，通过工厂模式与自定义仪表盘集中查看；无线与监控设备可在 LV 阶段制作，矩阵编组仓室为 LuV 等级。
 
