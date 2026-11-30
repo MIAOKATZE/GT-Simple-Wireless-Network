@@ -78,9 +78,11 @@ import gregtech.api.enums.ItemList;
 import gregtech.api.enums.VoidingMode;
 import gregtech.api.interfaces.IDataCopyable;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
+import gregtech.api.metatileentity.implementations.MTEHatchDataAccess;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
 import gregtech.api.metatileentity.implementations.MTEHatchOutputBus;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
+import gregtech.api.recipe.check.CheckRecipeResultRegistry;
 import gregtech.api.util.AssemblyLineUtils;
 import gregtech.api.util.GTRecipe.RecipeAssemblyLine;
 import gregtech.common.tileentities.machines.multi.MTEAssemblyLine;
@@ -93,6 +95,7 @@ final class OrderedAssemblyScenario implements TestScenario {
     private static final int INPUTS = 8, FLUIDS = 2, COPIES = 16;
     private BaseMetaTileEntity controllerTile, energyTile, outputTile;
     private MTEAssemblyLine controller;
+    private MTEHatchDataAccess researchHatch;
     private MTEHatchOutputBus output;
     private NativeAssemblySession session;
     private OrderedAssemblyGroup group;
@@ -263,6 +266,8 @@ final class OrderedAssemblyScenario implements TestScenario {
             master().matrixPort()
                 .group() == group && group.epoch() == epoch,
             "Identical native structure rechecks retain the current group and topology epoch");
+        MatrixResearchStartupProbe.verify(ctx);
+        verifyMatrixResearchRecipes(ctx);
         selectRecipe(ctx);
         verifyHeavyDutyPattern(ctx);
         duplicateRawPositions(ctx);
@@ -413,8 +418,14 @@ final class OrderedAssemblyScenario implements TestScenario {
                     controller.mInputBusses.equals(consumerGroup.itemMembers())
                         && controller.mInputHatches.equals(consumerGroup.fluidMembers()),
                     "After actual formation the native input lists follow the reversed ME-origin allocation");
+                require(
+                    ctx,
+                    controller.getStackInSlot(1) == null && controller.mDataAccessHatches.size() == 1
+                        && controller.mDataAccessHatches.get(0) == researchHatch
+                        && researchHatch.getClass() == MTEHatchDataAccess.class,
+                    "GT formed the line with one ordinary EV data access hatch and no controller research stick");
                 controllerTile.enableWorking();
-                controller.setInventorySlotContents(1, stick.copy());
+                researchHatch.inventoryHandler.setStackInSlot(0, stick.copy());
                 session.requestRecipeCheck();
                 transition(ctx, 4, "Observe native output protection without consuming staged materials");
                 break;
@@ -423,9 +434,14 @@ final class OrderedAssemblyScenario implements TestScenario {
                 require(
                     ctx,
                     group.stage() == OrderedAssemblyGroup.Stage.STAGED && controller.mMaxProgresstime == 0
-                        && stagedStock.equals(stock()),
-                    "Native output protection leaves the full staged batch unconsumed");
-                controller.setInventorySlotContents(1, null);
+                        && stagedStock.equals(stock())
+                        && researchHatch.getAssemblyLineRecipes()
+                            .contains(recipe)
+                        && CheckRecipeResultRegistry.ITEM_OUTPUT_FULL.equals(controller.getCheckRecipeResult()),
+                    "GT recognizes real research in the ordinary hatch and output protection preserves all inputs: "
+                        + controller.getCheckRecipeResult()
+                            .getDisplayString());
+                researchHatch.inventoryHandler.setStackInSlot(0, null);
                 clearOutput();
                 session.requestRecipeCheck();
                 transition(ctx, 5, "Remove the actual research stick before native start");
@@ -437,19 +453,16 @@ final class OrderedAssemblyScenario implements TestScenario {
                     group.stage() == OrderedAssemblyGroup.Stage.STAGED && controller.mMaxProgresstime == 0
                         && stagedStock.equals(stock())
                         && session.runSequence() == firstRun
+                        && researchHatch.getAssemblyLineRecipes()
+                            .isEmpty()
+                        && CheckRecipeResultRegistry.NO_DATA_STICKS.equals(controller.getCheckRecipeResult())
                         && published(ctx),
-                    "Missing research prevents native start and preserves materials while storage keeps advertising");
+                    "Missing research prevents native start and preserves materials while storage keeps advertising: "
+                        + controller.getCheckRecipeResult()
+                            .getDisplayString());
                 ctx.event("research_removed", nativeState() + "; stock=" + stock());
-                fillOutput();
-                controller.setInventorySlotContents(1, stick.copy());
-                session.requestRecipeCheck();
-                transition(ctx, 6, "Restore the same actual research stick and wait for pattern republication");
-                break;
-            case 6:
-                if (!published(ctx)) return;
-                clearOutput();
-                session.requestRecipeCheck();
-                transition(ctx, 17, "Allow native production after research republishes the pattern");
+                researchHatch.inventoryHandler.setStackInSlot(0, stick.copy());
+                transition(ctx, 17, "Restore research through the ordinary hatch inventory and wait for native start");
                 break;
             case 17:
                 if (session.runSequence() == firstRun) return;
@@ -618,6 +631,13 @@ final class OrderedAssemblyScenario implements TestScenario {
         outputTile.disableWorking();
         output = (MTEHatchOutputBus) outputTile.getMetaTileEntity();
         machine(ctx, 0, 2, 2, ItemList.Hatch_Maintenance.get(1), ForgeDirection.DOWN);
+        researchHatch = (MTEHatchDataAccess) machine(
+            ctx,
+            1,
+            0,
+            2,
+            ItemList.Hatch_DataAccess_EV.get(1),
+            ForgeDirection.NORTH).getMetaTileEntity();
         energyTile = machine(ctx, 0, -1, 1, ItemList.Hatch_Energy_UHV.get(1), ForgeDirection.UP);
         energyTile.attachCover(
             CoverRegistry.buildCover(ItemList.Cover_Wireless_Energy_Debug.get(1), ForgeDirection.UP, energyTile));
@@ -776,6 +796,29 @@ final class OrderedAssemblyScenario implements TestScenario {
             .setBlockToAir(first.xCoord, first.yCoord, first.zCoord);
         ctx.world()
             .setBlockToAir(second.xCoord, second.yCoord, second.zCoord);
+    }
+
+    private void verifyMatrixResearchRecipes(TestContext ctx) {
+        for (GTSWNItemList matrix : new GTSWNItemList[] { GTSWNItemList.Matrix_Grouped_Item_Input_ME,
+            GTSWNItemList.Matrix_Grouped_Fluid_Input_ME, GTSWNItemList.Matrix_Grouped_Item_Input_Mirror_ME,
+            GTSWNItemList.Matrix_Grouped_Fluid_Input_Mirror_ME }) {
+            ItemStack output = matrix.get(1);
+            RecipeAssemblyLine registered = RecipeAssemblyLine.sAssemblylineRecipes.stream()
+                .filter(candidate -> candidate.mOutput != null && candidate.mOutput.isItemEqual(output))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Missing matrix assembly recipe for " + matrix));
+            ItemStack research = ItemList.Tool_DataStick.get(1);
+            require(
+                ctx,
+                AssemblyLineUtils.setAssemblyLineRecipeOnDataStick(research, registered),
+                "GT writes registered research to a normal Data Stick for " + matrix);
+            ItemStack restored = ItemStack.loadItemStackFromNBT(research.writeToNBT(new NBTTagCompound()));
+            require(
+                ctx,
+                AssemblyLineUtils.findALRecipeFromDataStick(restored)
+                    .contains(registered),
+                "GT finds the registered recipe after a normal Data Stick NBT round trip for " + matrix);
+        }
     }
 
     private void selectRecipe(TestContext ctx) {
@@ -1190,8 +1233,6 @@ final class OrderedAssemblyScenario implements TestScenario {
         int groupOptions = options[0];
         options[0] = 0;
         ((ICraftingProvider) master()).provideCrafting(helper);
-        Method authorized = OrderedAssemblyGroup.class.getDeclaredMethod("authorizedRecipes");
-        authorized.setAccessible(true);
         return nativeState() + "; preview="
             + group.previewReason(layout)
             + "; readyForAdvertisement="
@@ -1199,7 +1240,8 @@ final class OrderedAssemblyScenario implements TestScenario {
             + "; nativeBound="
             + terminalField(consumerGroup, "nativeBound")
             + "; authorizedRecipes="
-            + ((List<?>) authorized.invoke(consumerGroup)).size()
+            + session.authorizedRecipes()
+                .size()
             + "; groupOptions="
             + groupOptions
             + "; portOptions="

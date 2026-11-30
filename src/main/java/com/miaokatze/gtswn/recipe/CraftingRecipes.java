@@ -56,10 +56,10 @@ public class CraftingRecipes {
         registerAllRecipes();
         registerQuantumIncorporationAnchorRecipe();
         registerNetworkTeleportAnchorRecipe();
-        registerMatrixInputRecipes();
     }
 
-    private static void registerMatrixInputRecipes() {
+    /** Called after GT postload, before persisted research data can trigger GT's recipe lookup. */
+    public static void registerMatrixInputRecipes() {
         for (boolean fluid : new boolean[] { false, true }) {
             GTValues.RA.stdBuilder()
                 .metadata(RESEARCH_ITEM, (fluid ? Network_Teleport_Anchor : Quantum_Incorporation_Anchor).get(1))

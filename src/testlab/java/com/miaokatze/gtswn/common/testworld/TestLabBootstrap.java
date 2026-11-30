@@ -55,6 +55,7 @@ public final class TestLabBootstrap implements DebugTestGate.Harness, LabModule 
 
     @Override
     public void serverStarting() {
+        MatrixResearchStartupProbe.capture();
         TestWorldManager.serverStarting();
     }
 
