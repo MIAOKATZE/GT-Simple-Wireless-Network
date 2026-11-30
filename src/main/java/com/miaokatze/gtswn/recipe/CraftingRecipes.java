@@ -58,7 +58,7 @@ public class CraftingRecipes {
         registerNetworkTeleportAnchorRecipe();
     }
 
-    /** Called after GT postload, before persisted research data can trigger GT's recipe lookup. */
+    /** Runs at the end of GT postload, before consumers can index the native assembly-line recipes. */
     public static void registerMatrixInputRecipes() {
         for (boolean fluid : new boolean[] { false, true }) {
             GTValues.RA.stdBuilder()

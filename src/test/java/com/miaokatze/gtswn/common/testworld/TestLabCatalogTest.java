@@ -35,8 +35,8 @@ public class TestLabCatalogTest {
             scenarios.clear();
             ScenarioRegistry.register();
             List<LabCase> cases = new TestLabBootstrap().cases();
-            assertEquals(41, scenarios.size());
-            assertEquals(53, cases.size());
+            assertEquals(42, scenarios.size());
+            assertEquals(54, cases.size());
             LabCase safetyClient = cases.stream()
                 .filter(entry -> "quantum.safety_client".equals(entry.id()))
                 .findFirst()
@@ -48,7 +48,7 @@ public class TestLabCatalogTest {
                 "quantum.native_security_migration", "quantum.native_security_identity_reload",
                 "quantum.native_historical_actor", "quantum.native_incorporation_scope", "quantum.native_profile_scope",
                 "quantum.native_reload_prepare", "quantum.native_reload_verify", "quantum.native_bus_swap_143",
-                "ordered_assembly.independent_distribution" }) {
+                "ordered_assembly.independent_distribution", "matrix_research.native_manufacture" }) {
                 LabCase item = cases.stream()
                     .filter(entry -> explicit.equals(entry.id()))
                     .findFirst()

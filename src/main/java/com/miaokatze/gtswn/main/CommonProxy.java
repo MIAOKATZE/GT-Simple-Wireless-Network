@@ -145,9 +145,6 @@ public class CommonProxy {
         GregTechAPI.sAfterGTPreload.add(registerRunnable);
         GTSimpleWirelessNetwork.LOG.info("[1/3] 已将机器注册任务加入 GregTech sAfterGTPreload 队列。");
 
-        // Saved data hatches can initialize GT's assembly-line lookup before the first server tick.
-        GregTechAPI.sAfterGTPostload.add(CraftingRecipes::registerMatrixInputRecipes);
-
         // 注册网络包通道（便携监测终端 EU 同步：修复客户端恒显示 0EU 的 Bug）
         GTSWNPacketHandler.register();
         com.miaokatze.gtswn.common.baubles.TerminalBaubles.init();
@@ -284,6 +281,7 @@ public class CommonProxy {
      */
     @SuppressWarnings({ "unused" })
     public void postInit(FMLPostInitializationEvent event) {
+        RecipeRegistration.registerNativeAssemblyLine("gtswn", CraftingRecipes::registerMatrixInputRecipes);
         FMLCommonHandler.instance()
             .bus()
             .register(new MonitorChargingHandler());
