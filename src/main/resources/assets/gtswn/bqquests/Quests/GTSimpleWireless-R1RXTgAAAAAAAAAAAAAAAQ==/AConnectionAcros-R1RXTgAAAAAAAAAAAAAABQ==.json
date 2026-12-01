@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Yellow energy mode draws EU for a machine. Sneak-right-click to switch to purple dynamo mode and upload generated EU. Fit the cover to a compatible face and set its amperage; a dynamo cover takes over that face's cable output.",
+      "desc:8": "Skip running high-voltage lines across the floor: hold a §3Wireless Network Link Terminal§r and §6Shift + right-click§r the air to toggle modes—yellow feeds power in, purple sends power back to the grid. Use the GT face grid to §6right-click§r a free face; the link uses the machine owner's grid.\n\nRight-clicking any face of a linked machine with the terminal §cremoves the cover§r. Hold §6Alt + Shift + right-click§r in the air for ~1 second to reveal nearby links in the current mode.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lA Connection Across Dimensions",
+      "name:8": "Link Power Without Cables",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Read the wireless reserve and its rate of change. Switch a consumer on and off to see the difference between stored EU and a live deficit.",
+      "desc:8": "Before hanging more machines on your wireless grid, know your margin: place a §3Wireless Energy Monitor§r and §6right-click§r to see your total reserve and average EU/t.\n\n§6Start§r a heavy machine drawing from that grid and let the reading settle. §oAverage stuck negative? Add generation while you still have a cushion.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lWatching the Watts",
+      "name:8": "Check Your Grid Reserve First",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

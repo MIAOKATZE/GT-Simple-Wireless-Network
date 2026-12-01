@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Place a card from the dashboard library, resize it and bind a source. Press Ctrl+S to save the layout.",
+      "desc:8": "Curves cramped together? Re-enter §6edit mode§r and drag any card's §3edge handle§r to give it breathing room.\n\nMove groups together by holding §6Ctrl§r to box-drag empty space or pick individual cards, then drag the selection. Use §6Ctrl + Z§r to undo and §6Ctrl + S§r to save.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lArrange Information Your Way",
+      "name:8": "Resize and Arrange Your Cards",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

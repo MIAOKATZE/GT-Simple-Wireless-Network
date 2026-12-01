@@ -2,8 +2,9 @@
 """Compile the complete injector against caller-supplied MCP-mapped native BQ/MC jars.
 
 No Gradle or downloads. The generated fixtures are explicitly limited to mod identity/logger,
-Loader presence, BQ's logger/world-directory holder, network sends and untransformed OreDictionary.
-SaveLoadHandler, database, quest/task, NBT conversion and progress loading are native.
+Loader presence and mod metadata, BQ's logger/world-directory holder, network sends and
+untransformed OreDictionary. SaveLoadHandler, database, quest/task, NBT conversion and progress
+loading are native. The classpath supplies the matching mapped Core dev jar.
 """
 import argparse
 import hashlib
@@ -18,10 +19,9 @@ def main():
     parser.add_argument('--classpath-file', type=Path, required=True)
     parser.add_argument('--java-home', type=Path, required=True)
     parser.add_argument('--work-dir', type=Path, required=True)
-    parser.add_argument('--core-source-root', type=Path, default=Path(__file__).resolve().parents[3] / 'MIAOKATZE-Core')
     args = parser.parse_args()
     root, work = args.source_root.resolve(), args.work_dir.resolve()
-    cp = args.classpath_file.read_text().strip()
+    cp = args.classpath_file.read_text(encoding='utf-8-sig').strip()
     if not cp:
         parser.error('classpath file is empty')
     fixtures, classes, resources = [work / name for name in ('fixtures', 'classes', 'resources')]
@@ -31,7 +31,22 @@ def main():
         'BetterQuesting.java': 'package betterquesting.core;public class BetterQuesting{public static final org.apache.logging.log4j.Logger logger=org.apache.logging.log4j.LogManager.getLogger("BQ-native-progress");}',
         'GTSimpleWirelessNetwork.java': 'package com.miaokatze.gtswn.main;public class GTSimpleWirelessNetwork{public static final org.apache.logging.log4j.Logger LOG=org.apache.logging.log4j.LogManager.getLogger("GTSWN-BQ-progress-regression");}',
         'Tags.java': 'package com.miaokatze.gtswn;public class Tags{public static final String VERSION="test-same";}',
-        'Loader.java': 'package cpw.mods.fml.common;public class Loader{public static boolean isModLoaded(String name){return true;}public static Loader instance(){return new Loader();}public ModContainer activeModContainer(){return null;}}',
+        'Loader.java': '''
+package cpw.mods.fml.common;
+public class Loader {
+    public static boolean savingBq;
+
+    public static boolean isModLoaded(String name) { return true; }
+    public static Loader instance() { return new Loader(); }
+    public ModContainer activeModContainer() {
+        if (!savingBq) return null;
+        ModMetadata metadata = new ModMetadata();
+        metadata.modId = "betterquesting";
+        metadata.version = "3.8.94-GTNH";
+        return new DummyModContainer(metadata);
+    }
+}
+''',
         'BQ_Settings.java': 'package betterquesting.api.storage;public class BQ_Settings{public static java.io.File curWorldDir;}',
         'OreDictionary.java': 'package net.minecraftforge.oredict;public class OreDictionary{public static java.util.ArrayList<net.minecraft.item.ItemStack> getOres(String name){return new java.util.ArrayList<>();}}',
     }
@@ -40,21 +55,25 @@ def main():
     for name, contents in seams.items():
         (fixtures / name).write_text(contents)
     source_dir = root / 'src/main/java/com/miaokatze/gtswn/crossmod/bq'
-    sources = list(fixtures.glob('*.java')) + [source_dir / name for name in ('BqQuestInjector.java', 'BqCompat.java', 'BqStampFile.java')]
+    sources = sorted(fixtures.glob('*.java')) + [
+        source_dir / name for name in (
+            'BqQuestInjector.java', 'BqCompat.java', 'BqStampFile.java', 'BqDefinitionJournal.java'
+        )
+    ]
     sources.append(Path(__file__).with_name('BqProgressRecoveryRegression.java'))
-    sources.append(args.core_source_root / 'src/main/java/com/miaokatze/miaokatzecore/api/bq/QuestProgressRecovery.java')
-    (work / 'source-sha256.txt').write_text('\n'.join(hashlib.sha256(p.read_bytes()).hexdigest() + ' ' + str(p) for p in sources) + '\n')
-    (work / 'classpath-sha256.txt').write_text('\n'.join(hashlib.sha256(Path(p).read_bytes()).hexdigest() + ' ' + p for p in cp.split(os.pathsep) if Path(p).is_file()) + '\n')
+    (work / 'source-sha256.txt').write_text('\n'.join(hashlib.sha256(p.read_bytes()).hexdigest() + ' ' + str(p) for p in sources) + '\n', encoding='utf-8')
+    (work / 'classpath-sha256.txt').write_text('\n'.join(hashlib.sha256(Path(p).read_bytes()).hexdigest() + ' ' + p for p in cp.split(os.pathsep) if Path(p).is_file()) + '\n', encoding='utf-8')
     java = args.java_home / 'bin'
-    compile_command = [str(java / 'javac'), '-encoding', 'UTF-8', '-proc:none', '-cp', cp, '-d', str(classes)] + list(map(str, sources))
+    compile_command = [str(java / 'javac'), '-J-Duser.language=en', '-encoding', 'UTF-8', '-proc:none',
+                       '-cp', cp, '-d', str(classes), *map(str, sources)]
     result = subprocess.run(compile_command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
-    (work / 'compile.log').write_text(result.stdout + result.stderr)
+    (work / 'compile.log').write_text(result.stdout + result.stderr, encoding='utf-8')
     if result.returncode:
         print(result.stdout + result.stderr)
         return result.returncode
     command = [str(java / 'java'), '-cp', os.pathsep.join((str(resources), str(classes), cp)), 'com.miaokatze.gtswn.crossmod.bq.BqProgressRecoveryRegression', str(work)]
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
-    (work / 'tests.log').write_text(result.stdout + result.stderr)
+    (work / 'tests.log').write_text(result.stdout + result.stderr, encoding='utf-8')
     print(result.stdout + result.stderr)
     return result.returncode
 

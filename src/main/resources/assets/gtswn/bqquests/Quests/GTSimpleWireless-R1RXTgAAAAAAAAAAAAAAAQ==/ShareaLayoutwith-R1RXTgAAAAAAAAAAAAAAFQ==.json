@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Export a layout code. Teammates can replace or append after previewing. The code carries layout and style, not access rights or your machine bindings.",
+      "desc:8": "Built a clean layout your team wants too? Copy your §3layout preset code§r under §6Share presets§r. Teammates paste and validate it in Import preset code, then choose §6Place extra§r.\n\nMove the preview into an open spot, §6left-click§r to place, and point the cards at their own sources. Watch out: Overwrite §creplaces the entire page§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lShare a Layout with a Friend",
+      "name:8": "Share Dashboard Layout",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Try the wheel with any terminal. With expanded accessory slots, press C while holding it to equip, then open the wheel empty-handed. Monitor entries open views; link and quantum terminals are borrowed into the hotbar.",
+      "desc:8": "Terminals cluttering your hotbar? With expanded accessory slots, hold any terminal and press the default §6C§r to equip it, then press §6C§r empty-handed to open the wheel: pick a §3monitor or Device Info Terminal§r for instant readouts, or borrow a §3Link or Quantum Terminal§r into your hotbar.\n\nKeep a borrowed terminal in its original slot and press §6C§r to return it. §oPress default §6H§r anytime for a quick portable monitor check.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lA Terminal at Your Fingertips",
+      "name:8": "Use Terminal Wheel",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

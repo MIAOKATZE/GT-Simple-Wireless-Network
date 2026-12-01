@@ -1,0 +1,42 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139829067255644160,
+      "questIDLow:4": 10
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 0,
+      "desc:8": "Playing on a server and want to protect your quantum ME? Set up a working §3AE Security Terminal§r, pair teammates' terminals, and grant them Build access. Then the owner or someone with Security access §6§lShift + right-clicks§r the air with a bound terminal to toggle §6Network safety§r.\n\nUnauthorized nodes disconnect immediately. If a pairing breaks later, the owner or someone with both Build and Security can repair it with a normal §6right-click§r on the controller.\n§4§lWarning: Shift + right-clicking a quantized controller removes quantization!§r",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "appliedenergistics2:tile.BlockSecurity"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Lock Down Your Quantum Grid",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139829067255644160,
+  "questIDLow:4": 28,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "index:3": 0,
+      "taskID:8": "bq_standard:checkbox"
+    }
+  }
+}

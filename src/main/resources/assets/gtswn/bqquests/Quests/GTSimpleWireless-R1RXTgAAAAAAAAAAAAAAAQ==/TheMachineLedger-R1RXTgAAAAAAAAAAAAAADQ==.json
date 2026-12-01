@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Bind supported machines with the device terminal, then open its list in air. Name each machine and compare its active and idle EU/t. Device-side flow is distinct from wireless reserve change.\n\nTravel from the list uses a network teleport anchor, a different item from the ME incorporation anchor.",
+      "desc:8": "Not sure which machine is draining your grid? §6Right-click§r compatible GT machines with your §3Device Info Terminal§r (if visualization is active, toggle it off with §6Shift + Alt + right-click§r first), then right-click the air to inspect status and EU draw. Hold §6Alt + right-click§r for ~1 second to batch-scan eligible machines owned by you or your team in this dimension.\n\nWhen the target chunk is loaded with a safe landing spot, click the travel icon to warp right there: each trip costs §51 Network Teleport Anchor§r (from reserve, then main inventory—or §51 XP level§r by default if you have none).",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lThe Machine Ledger",
+      "name:8": "Track Machine Status & Teleport",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

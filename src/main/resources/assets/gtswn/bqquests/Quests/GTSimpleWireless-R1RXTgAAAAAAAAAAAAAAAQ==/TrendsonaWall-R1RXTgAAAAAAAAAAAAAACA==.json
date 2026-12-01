@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Open the panel empty-handed. Choose wireless EU or attach a powered ME grid and select an item or filled container. Stock and rate are separate readings; unloaded chunks do not produce samples.",
+      "desc:8": "Want live stats at a glance as you walk in? Place a §3Network Info Panel§r to show wireless reserves and trends right away—or wire it to a powered ME network to watch ME stock.\n\n§6Right-click§r empty-handed to choose §6AE Trend§r or §6AE Monitor§r, then right-click with an item or filled fluid container. Trend graphs one resource; Monitor tracks several at once.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lTrends on a Wall",
+      "name:8": "Wall Power & Stock",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -4,7 +4,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Start with the monitor to measure EU, the link terminal to move EU, or the quantum terminal to connect ME devices. Ordered matrix inputs work over an ordinary ME cable.",
+      "desc:8": "Tired of dragging long power cables, ME trunks, and tangled assembly-line inputs? Each branch here stands on its own—jump straight into the one you need most:\n\n§6§l1. Wireless power & monitoring§r: Link GT machines wirelessly and check your grid reserve on a monitor first.\n§6§l2. Remote Quantum ME§r: Bind a Quantum Terminal to a powered ME controller and skip cross-base cabling.\n§6§l3. Matrix ordered inputs§r: Connect matrix item buses to a regular ME cable for exact slot-order feeding.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -15,7 +15,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§2§lEverything Under Control",
+      "name:8": "§3§lWire Your Expanding Factory§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

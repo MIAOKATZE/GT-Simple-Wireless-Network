@@ -2,25 +2,25 @@
   "preRequisites:9": {
     "0:10": {
       "questIDHigh:4": 5139829067255644160,
-      "questIDLow:4": 26
+      "questIDLow:4": 24
     }
   },
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Run a recipe on the ordinary matrix before adding a mirror. Check structure, research, power, output space and the single online ME entry. A mirror shares stock, not machine eligibility.",
+      "desc:8": "With your matrix row built and the machine formed and powered, wire outputs back to an ME grid with free space, load one §3processing pattern§r, and order a single batch to confirm §2products return to ME§r.\n\nFor a native GT Assembly Line, use one group of §55–16 item buses and up to 4 fluid hatches§r facing down for every input (remove regular and dual inputs), put the research stick in the controller or Data Access Hatch, and set voiding to Void Nothing.\n\n§oIngredients loaded but nothing starting? Open the bus panel to read its status.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
-        "Damage:2": 14604,
+        "Damage:2": 14601,
         "OreDict:8": "",
         "id:8": "gregtech:gt.blockmachines"
       },
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lStart the Machine",
+      "name:8": "Test a Matrix Batch",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

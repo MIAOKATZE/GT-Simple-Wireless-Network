@@ -18,17 +18,19 @@ public class QuantumIncorporationConnectionResourcesTest {
     private static final String QUEST_KEY = "betterquesting.quest.R1RXTgAAAAAAAAAAAAAADg.desc=";
 
     @Test
-    public void bothLanguagesDescribeCableOnlyBoundaryAndNativeRules() throws Exception {
+    public void bothLanguagesDescribeIncorporationCostAndCableBoundary() throws Exception {
         String english = description("en_US");
         String chinese = description("zh_CN");
-        assertTrue(english.contains("only to actual ME cables"));
-        assertTrue(english.contains("Use wire cutters"));
-        assertTrue(english.contains("native direction, channel-capacity and security rules"));
-        assertFalse(english.contains("including Quantum Nodes"));
-        assertTrue(chinese.contains("只阻止与实际 ME 线缆的物理连接"));
-        assertTrue(chinese.contains("用剪线钳切换"));
-        assertTrue(chinese.contains("方向、频道容量和安全权限仍遵循原生规则"));
-        assertFalse(chinese.contains("包括量子节点"));
+        assertTrue(english.contains("Alt + right-click"));
+        assertTrue(english.contains("1 Quantum Incorporation Anchor"));
+        assertTrue(english.contains("50 AE/t"));
+        assertTrue(english.contains("disconnects from regular ME cables"));
+        assertTrue(english.contains("use Quantum Nodes for cable-mounted panels and buses"));
+        assertTrue(chinese.contains("Alt + 右击"));
+        assertTrue(chinese.contains("1 个量子并入锚点"));
+        assertTrue(chinese.contains("50 AE/t"));
+        assertTrue(chinese.contains("断开它原本连着的普通 ME 线"));
+        assertTrue(chinese.contains("线上的面板和总线仍须走量子节点"));
     }
 
     @Test

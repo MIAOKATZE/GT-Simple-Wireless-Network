@@ -39,7 +39,7 @@ public class BqStampFileTest {
         File parent = new File(temporary.getRoot(), "World/betterquesting");
         File stamp = new File(parent, STAMP_NAME);
         assertFalse(parent.exists());
-        BqStampFile.write(stamp, "fresh-version");
+        BqStampFile.write(stamp, "fresh-version", 1);
         assertTrue(parent.isDirectory());
         assertEquals("fresh-version", version(stamp));
         assertOnlyStamp(parent);
@@ -49,8 +49,8 @@ public class BqStampFileTest {
     public void replacementWritesCompleteUtf8JsonAndLeavesNoTemporaryFile() throws Exception {
         File parent = temporary.newFolder("betterquesting");
         File stamp = new File(parent, STAMP_NAME);
-        BqStampFile.write(stamp, "previous-version");
-        BqStampFile.write(stamp, "new-版本-\"quoted\"");
+        BqStampFile.write(stamp, "previous-version", 1);
+        BqStampFile.write(stamp, "new-版本-\"quoted\"", 1);
         assertEquals("new-版本-\"quoted\"", version(stamp));
         assertOnlyStamp(parent);
     }
@@ -62,7 +62,7 @@ public class BqStampFileTest {
         Files.write(parent.toPath(), original);
         File stamp = new File(parent, STAMP_NAME);
         try {
-            BqStampFile.write(stamp, "new-version");
+            BqStampFile.write(stamp, "new-version", 1);
             fail("A regular-file parent must not be accepted");
         } catch (IOException expected) {}
         assertArrayEquals(original, Files.readAllBytes(parent.toPath()));
@@ -78,7 +78,7 @@ public class BqStampFileTest {
         byte[] original = "existing contents".getBytes(StandardCharsets.UTF_8);
         Files.write(marker, original);
         try {
-            BqStampFile.write(stamp, "new-version");
+            BqStampFile.write(stamp, "new-version", 1);
             fail("A nonempty directory must not be replaced by a stamp");
         } catch (IOException expected) {}
         assertArrayEquals(original, Files.readAllBytes(marker));
@@ -99,7 +99,7 @@ public class BqStampFileTest {
             assumeFalse("Privileged users may bypass directory permissions", Files.isWritable(directory));
             assertTrue(Files.isWritable(stamp.toPath()));
             try {
-                BqStampFile.write(stamp, "new-version");
+                BqStampFile.write(stamp, "new-version", 1);
                 fail("Unwritable parent must reject temporary-file creation");
             } catch (IOException expected) {}
             assertArrayEquals(original, Files.readAllBytes(stamp.toPath()));
@@ -107,6 +107,17 @@ public class BqStampFileTest {
         } finally {
             Files.setPosixFilePermissions(directory, permissions);
         }
+    }
+
+    @Test
+    public void legacyAndOlderRevisionRefreshEvenAtSameRelease() throws Exception {
+        File stamp = new File(temporary.getRoot(), STAMP_NAME);
+        Files.write(stamp.toPath(), "{\"version\":\"release\"}".getBytes(StandardCharsets.UTF_8));
+        assertFalse(BqStampFile.matches(stamp, "release", 1));
+        BqStampFile.write(stamp, "release", 1);
+        assertTrue(BqStampFile.matches(stamp, "release", 1));
+        assertFalse(BqStampFile.matches(stamp, "release", 2));
+        assertFalse(BqStampFile.matches(stamp, "other", 1));
     }
 
     private String version(File file) throws IOException {

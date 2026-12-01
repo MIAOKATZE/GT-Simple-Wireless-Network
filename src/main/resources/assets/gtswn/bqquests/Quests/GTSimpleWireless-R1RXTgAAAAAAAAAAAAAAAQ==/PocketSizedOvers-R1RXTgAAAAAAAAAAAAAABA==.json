@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Craft the handheld monitor and press H for readings. Configure an information panel and bind it to see ME stock. Fit a compatible battery in a crafting grid; a GT crowbar removes it.",
+      "desc:8": "Want to check home reserves from a distant workshop? §6Right-click§r your new §3Portable Wireless Network Monitor§r to bind it to yourself, then press the default §6H§r anytime for reserve and rate. Right-click a configured §3Network Info Panel§r to pull its readings into your handheld view too.\n\nCraft it with a compatible battery for mobile charging, and use a §3GT crowbar§r in the crafting grid whenever you want the battery back out.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lPocket-Sized Oversight",
+      "name:8": "Carry Your Power Meter",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Bind the terminal to a formed, powered ME controller. Keep a valid AE power path after conversion. Place a remote node with the bound terminal: each bridge carries up to 32 channels and needs its anchor chunk loaded.",
+      "desc:8": "Done dragging dense ME cables across the base? Attach a powered Energy Acceptor or charged Energy Cell directly to your ME controller, wait for it to boot, then §6right-click§r it with the §3ME Network Quantum Terminal§r to quantize the controller and bind your terminal.\n\nQuantizing §cdisconnects regular ME cables and devices§r touching the controller. If your network uses an AE Security Terminal, place it directly against the controller and have the owner or someone with both Build and Security permissions convert it.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lQuantize the ME Network",
+      "name:8": "§3§lQuantize Your ME Controller§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

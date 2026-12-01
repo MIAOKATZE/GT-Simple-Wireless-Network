@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Place a node beside a device with a bound terminal. Each bridge carries up to 32 channels; the node itself uses none. Cross-dimensional bridges still need the controller chunk loaded.",
+      "desc:8": "With your controller quantized, pull ME straight to any remote bay: §6right-click§r a block face beside your machines with the bound terminal to place a §3Quantum Node§r in the open space, then wire cables or devices to it as usual.\n\nEach bridge carries up to §532 channels§r and draws §510 AE/t§r while online (keep the controller chunk loaded, even across dimensions). §6Shift + right-click§r with the terminal to remove it—the §cnode core is lost§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lCompress the Quantum Ring!",
+      "name:8": "Place a Remote Quantum Node",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

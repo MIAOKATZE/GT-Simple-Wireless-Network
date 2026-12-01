@@ -5,7 +5,7 @@ package com.miaokatze.gtswn.crossmod.bq;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -35,6 +35,7 @@ import com.miaokatze.miaokatzecore.api.bq.QuestDefinitionPreflight;
 import com.miaokatze.miaokatzecore.api.bq.QuestPackPreflight;
 import com.miaokatze.miaokatzecore.api.bq.QuestProgressRecovery;
 
+import betterquesting.api.properties.NativeProps;
 import betterquesting.api.questing.IQuest;
 import betterquesting.api.questing.IQuestLine;
 import betterquesting.api.storage.BQ_Settings;
@@ -90,6 +91,7 @@ public final class BqQuestInjector {
     private static final String INDEX_RESOURCE = "assets/gtswn/bqquests/index.json";
 
     /** 世界侧版本戳文件名（位于 BQ_Settings.curWorldDir 下），记录最近一次注入所用定义版本 */
+    private static final int DEFINITION_REVISION = 1;
     private static final String STAMP_FILE_NAME = "gtswn-injected.json";
 
     /** 本包任务 UUID 高 64 位（ASCII "GTWN" 后补零）；不回放或剪枝其他包。 */
@@ -126,9 +128,18 @@ public final class BqQuestInjector {
     private static void verifyCommit() {
         if (pendingCommit == null || pendingWorld == null || !pendingWorld.equals(BQ_Settings.curWorldDir)) return;
         try {
-            pendingCommit.acceptLiveChanges(liveDefinitions());
+            JsonObject live = liveDefinitions();
+            if (!pendingCommit.expectedDefinitionsPresent(live)) {
+                GTSimpleWirelessNetwork.LOG.warn("[BQ] Definition commit PENDING: live definitions disappeared");
+                SaveLoadHandler.INSTANCE.markDirty();
+                return;
+            }
+            pendingCommit.acceptLiveChanges(live);
             File database = new File(pendingWorld, "QuestDatabase.json");
-            if (!database.isFile()) return;
+            if (!database.isFile()) {
+                SaveLoadHandler.INSTANCE.markDirty();
+                return;
+            }
             if (database.length() > 64L * 1024 * 1024) throw new java.io.IOException("Oversized BQ database");
             try (Reader reader = Files.newBufferedReader(database.toPath(), StandardCharsets.UTF_8)) {
                 NBTTagCompound disk = NBTConverter.JSONtoNBT_Object(
@@ -139,10 +150,14 @@ public final class BqQuestInjector {
                 if (!pendingCommit.matches(snapshot(disk))) {
                     GTSimpleWirelessNetwork.LOG
                         .warn("[BQ] Definition commit PENDING: database bytes differ; retry on save/startup");
+                    SaveLoadHandler.INSTANCE.markDirty();
                     return;
                 }
             }
-            BqStampFile.write(new File(pendingWorld, STAMP_FILE_NAME), pendingCommit.version());
+            BqStampFile.write(
+                new File(pendingWorld, STAMP_FILE_NAME),
+                pendingCommit.version(),
+                pendingCommit.definitionRevision());
             pendingCommit.committed();
             GTSimpleWirelessNetwork.LOG
                 .info("[BQ] Verified definition commit; protected editor conflicts={}", pendingCommit.conflicts());
@@ -151,11 +166,25 @@ public final class BqQuestInjector {
         } catch (Exception failure) {
             GTSimpleWirelessNetwork.LOG
                 .warn("[BQ] Definition commit PENDING; retain journal for restart repair", failure);
+            SaveLoadHandler.INSTANCE.markDirty();
         }
     }
 
     private static String questKey(UUID id) {
         return "q:" + id;
+    }
+
+    private static String lineCopyKey(UUID line) {
+        return "l:" + line;
+    }
+
+    private static JsonObject lineCopy(NBTTagCompound line) {
+        NBTTagCompound text = line.getCompoundTag("properties")
+            .getCompoundTag("betterquesting");
+        JsonObject copy = new JsonObject();
+        copy.addProperty("name", text.getString("name"));
+        copy.addProperty("desc", text.getString("desc"));
+        return copy;
     }
 
     private static String entryKey(UUID line, UUID quest) {
@@ -182,6 +211,7 @@ public final class BqQuestInjector {
             NBTTagCompound line = lines.getCompoundTagAt(i);
             UUID lineId = requireId(line, "questLineID");
             if (lineId.getMostSignificantBits() != MANAGED_QUEST_HIGH) continue;
+            if (line.hasKey("properties", 10)) result.add(lineCopyKey(lineId), lineCopy(line));
             NBTTagList entries = line.getTagList("quests", 10);
             for (int j = 0; j < entries.tagCount(); j++) {
                 NBTTagCompound entry = entries.getCompoundTagAt(j);
@@ -213,6 +243,12 @@ public final class BqQuestInjector {
                     .getAsLong(),
                 spec.get("idLow")
                     .getAsLong());
+            if (lineId.getMostSignificantBits() == MANAGED_QUEST_HIGH) desired.add(
+                lineCopyKey(lineId),
+                lineCopy(
+                    resources.get(
+                        spec.get("lineFile")
+                            .getAsString())));
             JsonArray entries = spec.getAsJsonArray("entries");
             for (int j = 0; j < entries.size(); j++) {
                 JsonObject entry = entries.get(j)
@@ -277,6 +313,7 @@ public final class BqQuestInjector {
             BqDefinitionJournal journal = BqDefinitionJournal.prepare(
                 new File(BQ_Settings.curWorldDir, "gtswn-definition-commit.json").toPath(),
                 Tags.VERSION,
+                DEFINITION_REVISION,
                 refresh,
                 current,
                 desiredDefinitions(lines, resources, current));
@@ -382,6 +419,15 @@ public final class BqQuestInjector {
         }
         // Existing foreign/custom lines are get-or-create only; do not reorder another pack.
         boolean managedLine = lineId.getMostSignificantBits() == MANAGED_QUEST_HIGH;
+        if (!lineCreated && managedLine && journal != null && journal.shouldApply(lineCopyKey(lineId))) {
+            QuestLine desired = new QuestLine();
+            desired.readFromNBT(
+                resources.get(
+                    lineSpec.get("lineFile")
+                        .getAsString()));
+            line.setProperty(NativeProps.NAME, desired.getProperty(NativeProps.NAME));
+            line.setProperty(NativeProps.DESC, desired.getProperty(NativeProps.DESC));
+        }
         if (lineCreated || managedLine) QuestLineDatabase.INSTANCE.setOrderIndex(lineId, orderIndex);
 
         int created = 0;
@@ -466,34 +512,13 @@ public final class BqQuestInjector {
         quest.readProgressFromNBT(progress, true);
     }
 
-    /**
-     * 版本戳判定：世界目录缺少版本戳文件（v1.7.5 及之前注入的老世界）或版本号
-     * 与当前构建 {@link Tags#VERSION} 不同时返回 true。
-     */
     private static boolean isDefinitionRefreshNeeded() {
-        String stamped = readStamp();
-        return stamped == null || !stamped.equals(Tags.VERSION);
-    }
-
-    /**
-     * 读取世界侧版本戳（{@value #STAMP_FILE_NAME}），缺失或解析失败返回 null。
-     */
-    private static String readStamp() {
-        File f = new File(BQ_Settings.curWorldDir, STAMP_FILE_NAME);
-        if (!f.isFile()) {
-            return null;
-        }
-        try (BufferedReader br = new BufferedReader(
-            new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8),
-            1024)) {
-            JsonObject o = new JsonParser().parse(br)
-                .getAsJsonObject();
-            return o.has("version") && o.get("version")
-                .isJsonPrimitive() ? o.get("version")
-                    .getAsString() : null;
-        } catch (Exception e) {
-            GTSimpleWirelessNetwork.LOG.warn("[BQ] 版本戳读取失败，本次按需要刷新处理", e);
-            return null;
+        try {
+            return !BqStampFile
+                .matches(new File(BQ_Settings.curWorldDir, STAMP_FILE_NAME), Tags.VERSION, DEFINITION_REVISION);
+        } catch (IOException failure) {
+            GTSimpleWirelessNetwork.LOG.warn("[BQ] 版本戳读取失败，本次按需要刷新处理", failure);
+            return true;
         }
     }
 

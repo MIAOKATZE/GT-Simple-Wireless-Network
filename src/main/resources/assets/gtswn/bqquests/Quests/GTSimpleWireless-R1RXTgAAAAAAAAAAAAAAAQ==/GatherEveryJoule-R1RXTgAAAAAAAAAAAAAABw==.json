@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Purple dynamo mode buffers a machine's real output and uploads it to the grid. That face no longer feeds a cable. No output or an unloaded chunk means no new energy.",
+      "desc:8": "Send generator power home the same way: switch the terminal to purple §6Power Link§r mode and §6right-click§r a compatible free output face. It deposits collected EU every §5600 ticks§r by default—wait one full cycle before checking the grid.\n\nThe cover §ctakes over that output face§r, so relocate any existing cable. Linking a laser hatch in Survival also consumes §51 Laser Vacuum Pipe§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§5§lGather Every Joule",
+      "name:8": "Feed Generator EU Back In",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

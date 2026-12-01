@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Import a bound terminal in /monitorprofile ui. Recover a lost one onto a matching replacement or grant teammates read-only access. Offline sampling needs an explicit opt-in and loaded sources. Web display also requires owner consent and operator setup.",
+      "desc:8": "Don't wait until a heavily bound terminal goes missing—archive it while it's still in your hand:\n\n§6§l1. Save a profile§r: Remove any machines or §3panels§r you don't own and load the rest. Hold the bound terminal, run §6/monitorprofile ui§r, and click §6Import held source§r (secured ME stock panels require grid management access).\n§6§l2. Restore to a new one§r: Hold a matching replacement. For a §3Quantum Terminal§r, pair it at the AE Security Terminal first if present, then bind it to the original controller (saving/restoring requires the old grid's owner or Security access, plus pairing and Build when safety is enabled). Select the profile and click §6Bind held terminal§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lLose the Terminal, Keep the Profile",
+      "name:8": "Back Up Your Terminal Profile",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

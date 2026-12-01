@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "In yellow energy mode, fit the link terminal's cover to a free face of a supported energy container. Check its buffer before tuning amperage. A laser hatch also needs a laser vacuum tube.",
+      "desc:8": "Switch your Link Terminal to yellow §6Energy Link§r mode and §6right-click§r a free face on any consumer. §6Shift + right-click§r the cover empty-handed to adjust amperage; by default, the grid spends §5115 EU§r per 100 EU buffered.\n\nLinking a laser hatch in Survival consumes §51 Laser Vacuum Pipe§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§1§lLight Up Every Corner",
+      "name:8": "Draw Wireless Grid EU",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

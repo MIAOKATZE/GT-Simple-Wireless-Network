@@ -26,33 +26,50 @@ public class BqDefinitionJournalTest {
         Path file = Files.createTempDirectory("gtswn-bq-intent")
             .resolve("intent.json");
         JsonObject old = values("old", "old-position"), target = values("new", "new-position");
-        BqDefinitionJournal first = BqDefinitionJournal.prepare(file, "2", true, old, target);
+        BqDefinitionJournal first = BqDefinitionJournal.prepare(file, "2", 1, true, old, target);
         assertTrue(Files.size(file) > 0);
         assertTrue(first.shouldApply("q:a"));
         assertFalse(first.matches(old));
         BqDefinitionJournal restarted = BqDefinitionJournal
-            .prepare(file, "2", false, values("new", "old-position"), target);
+            .prepare(file, "2", 1, false, values("new", "old-position"), target);
         assertFalse(restarted.shouldApply("q:a"));
         assertTrue(restarted.shouldApply("e:a:b"));
         restarted.expect(target);
         assertTrue(restarted.matches(target));
         restarted.committed();
-        assertNull(BqDefinitionJournal.prepare(file, "2", false, target, target));
+        assertNull(BqDefinitionJournal.prepare(file, "2", 1, false, target, target));
+    }
+
+    @Test
+    public void schemaOneIntentReplaysBeforePublishingNewRevision() throws Exception {
+        Path file = Files.createTempDirectory("gtswn-bq-legacy")
+            .resolve("intent.json");
+        Files.write(
+            file,
+            ("{\"schema\":1,\"version\":\"2\",\"status\":\"PENDING\","
+                + "\"before\":{\"q:a\":\"old\"},\"after\":{\"q:a\":\"previous\"},\"conflicts\":{}}")
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        BqDefinitionJournal resumed = BqDefinitionJournal
+            .prepare(file, "2", 1, true, values("previous", "old-position"), values("new", "new-position"));
+        assertEquals(1, resumed.definitionRevision());
+        assertTrue(resumed.shouldApply("q:a"));
+        assertTrue(resumed.shouldApply("e:a:b"));
+        assertFalse(resumed.matches(values("previous", "old-position")));
     }
 
     @Test
     public void editorConflictSurvivesRepeatedStartupAndIsExplicitlyRecorded() throws Exception {
         Path file = Files.createTempDirectory("gtswn-bq-editor")
             .resolve("intent.json");
-        BqDefinitionJournal.prepare(file, "2", true, values("old", "old"), values("new", "new"));
+        BqDefinitionJournal.prepare(file, "2", 1, true, values("old", "old"), values("new", "new"));
         JsonObject edited = values("admin-edit", "old");
-        BqDefinitionJournal replay = BqDefinitionJournal.prepare(file, "2", false, edited, values("new", "new"));
+        BqDefinitionJournal replay = BqDefinitionJournal.prepare(file, "2", 1, false, edited, values("new", "new"));
         assertEquals(1, replay.conflicts());
         assertFalse(replay.shouldApply("q:a"));
         assertTrue(replay.shouldApply("e:a:b"));
         JsonObject fixed = values("admin-edit", "new");
         replay.expect(fixed);
-        BqDefinitionJournal third = BqDefinitionJournal.prepare(file, "2", false, fixed, values("new", "new"));
+        BqDefinitionJournal third = BqDefinitionJournal.prepare(file, "2", 1, false, fixed, values("new", "new"));
         assertFalse(third.shouldApply("q:a"));
         assertEquals(1, third.conflicts());
         third.committed();
@@ -66,7 +83,7 @@ public class BqDefinitionJournalTest {
         Path file = Files.createTempDirectory("gtswn-bq-live")
             .resolve("intent.json");
         JsonObject target = values("new", "new");
-        BqDefinitionJournal journal = BqDefinitionJournal.prepare(file, "2", true, values("old", "old"), target);
+        BqDefinitionJournal journal = BqDefinitionJournal.prepare(file, "2", 1, true, values("old", "old"), target);
         journal.expect(target);
         JsonObject admin = values("admin", "new");
         journal.acceptLiveChanges(admin);
@@ -81,8 +98,10 @@ public class BqDefinitionJournalTest {
             .resolve("intent.json");
         JsonObject target = values("new", null);
         target.add("e:a:b", com.google.gson.JsonNull.INSTANCE);
-        BqDefinitionJournal journal = BqDefinitionJournal.prepare(file, "2", true, values("old", "old"), target);
+        BqDefinitionJournal journal = BqDefinitionJournal.prepare(file, "2", 1, true, values("old", "old"), target);
         assertTrue(journal.shouldApply("e:a:b"));
+        assertFalse(journal.expectedDefinitionsPresent(values(null, null)));
+        assertTrue(journal.expectedDefinitionsPresent(values("new", null)));
         assertFalse(journal.matches(values(null, null)));
         assertTrue(journal.matches(values("new", null)));
     }
@@ -93,7 +112,7 @@ public class BqDefinitionJournalTest {
             .resolve("intent.json");
         Files.write(file, "{broken".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         try {
-            BqDefinitionJournal.prepare(file, "2", true, values("old", null), values("new", null));
+            BqDefinitionJournal.prepare(file, "2", 1, true, values("old", null), values("new", null));
             fail();
         } catch (java.io.IOException expected) {
             assertTrue(Files.size(file) > 0);
@@ -104,7 +123,7 @@ public class BqDefinitionJournalTest {
     public void failedIntentPublicationNeverReturnsAnApplicablePlan() throws Exception {
         Path file = Files.createTempDirectory("gtswn-bq-blocked");
         try {
-            BqDefinitionJournal.prepare(file, "2", true, values("old", null), values("new", null));
+            BqDefinitionJournal.prepare(file, "2", 1, true, values("old", null), values("new", null));
             fail();
         } catch (java.io.IOException expected) {
             assertTrue(Files.isDirectory(file));

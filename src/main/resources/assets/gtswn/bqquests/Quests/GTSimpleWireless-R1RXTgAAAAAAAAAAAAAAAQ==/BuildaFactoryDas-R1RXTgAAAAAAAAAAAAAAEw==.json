@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Open the dashboard with F10. Device terminals supply machines; portable monitors supply EU and bound screens. Place and size a card, choose its source and save with Ctrl+S. A shared layout transfers no access rights.",
+      "desc:8": "Tired of flipping between terminals and wall screens? Press default §6F10§r, open §6Edit dashboard§r, and drop live cards from §6Components§r:\n§6§l1. Power card§r: Reads automatically while you carry a bound §3portable monitor§r.\n§6§l2. Machine card§r: Pick a Device Info Terminal and target machine.\n§6§l3. Stock card§r: Pick one of the §3panels bound to your portable monitor§r, then select the item or fluid to watch.\n\nOnce numbers appear, press §6Ctrl + S§r to save.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lBuild a Factory Dashboard",
+      "name:8": "Build a Live HUD Dashboard",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

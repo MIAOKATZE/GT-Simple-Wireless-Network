@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Select a workshop in Factory Mode. Check coverage before adding up input and output. Save a baseline and compare the same area later; unloaded does not mean idle.",
+      "desc:8": "Curious what that new production line actually costs? Carry a working §3Device Info Terminal§r, open §6Power audit§r in Factory Mode, show the MC or GT chunk grid, pick §6Enable region selection§r, and §6left-click§r drag over up to §564 cells§r.\n\nCount either bound machines or all loaded GT machines inside the box. Click §6Reset review baseline§r once readings appear, then re-check after rewiring (load any unsampled chunks before comparing).",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lRead the Power in a Region",
+      "name:8": "Audit Workshop Power",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

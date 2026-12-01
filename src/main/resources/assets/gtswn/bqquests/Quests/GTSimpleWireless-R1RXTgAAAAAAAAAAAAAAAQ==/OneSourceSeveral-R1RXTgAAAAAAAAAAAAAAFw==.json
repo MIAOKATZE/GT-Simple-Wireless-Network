@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Import a bound source into a profile and grant read access to teammates. Offline sampling requires a separate opt-in and loaded source chunks; sharing a dashboard layout alone shares no data.",
+      "desc:8": "Once your profile is saved, share live telemetry with teammates—or even a web view:\n§6§l1. Teammate read access§r: Select your profile, enter a teammate's UUID, and click §6Share read access§r. A §3portable monitor§r restored from it charges off your grid, and revoking read access §cstill leaves charging enabled§r.\n§6§l2. Offline & web§r: Enable §6Offline sampling§r (with source chunks loaded) to log while offline. For web dashboards, click Allow Web publishing → Confirm Web consent and ask an admin to add it—anyone holding §ca valid web token§r can view it.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lOne Source, Several Readers",
+      "name:8": "Share Profiles & Live Dashboards",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Place extenders edge to edge around the main panel. The display uses the largest filled rectangle containing it; an unfinished corner can leave a row out.",
+      "desc:8": "Hard to read from across the room? Place §3Network Info Extender Panels§r beside your main panel, §6facing the same direction§r in a complete rectangle.\n\nStart with §52×2§r; if any row stays dark, check for a missing corner or a rotated panel.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lThe Bigger Picture",
+      "name:8": "Expand into a Wall Display",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

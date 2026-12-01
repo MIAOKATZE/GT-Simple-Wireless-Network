@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Bring a comparator and wire the monitor's redstone signal into a test circuit. Check the threshold before connecting the alarm to production.",
+      "desc:8": "Don't want to keep walking back to check the meter? Wire a redstone lamp to the monitor, click the §6anchor§r beside Wireless Network, pick §6Low Level§r, and set your §5alarm threshold in parameter 1§r.\n\nLamp flickering near the cutoff? Switch to §6Low Level (Hysteresis)§r with §5parameter 2§r for lamp-on and a higher parameter 1 for lamp-off. Anchor either grid rate to alarm on EU/t instead.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lSmart Grid",
+      "name:8": "Set Up a Low-EU Alarm",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -21,6 +21,7 @@ import com.miaokatze.miaokatzecore.api.io.AtomicFilePublisher;
 /** Write-ahead intent, never a substitute for observing BetterQuesting's actual database bytes. */
 final class BqDefinitionJournal {
 
+    private static final int SCHEMA = 2;
     private static final int MAX_BYTES = 16 * 1024 * 1024;
     private final Path file;
     private final JsonObject state;
@@ -31,23 +32,27 @@ final class BqDefinitionJournal {
         this.state = state;
     }
 
-    static BqDefinitionJournal prepare(Path file, String version, boolean upgrade, JsonObject current,
-        JsonObject desired) throws IOException {
+    static BqDefinitionJournal prepare(Path file, String version, int definitionRevision, boolean upgrade,
+        JsonObject current, JsonObject desired) throws IOException {
         JsonObject prior = read(file);
         boolean pending = prior != null && "PENDING".equals(
             prior.get("status")
                 .getAsString());
         if (!upgrade && !pending) return null;
         JsonObject state = new JsonObject();
-        state.addProperty("schema", 1);
+        state.addProperty("schema", SCHEMA);
         state.addProperty("version", version);
+        state.addProperty("definitionRevision", definitionRevision);
         state.addProperty("status", "PENDING");
         JsonObject before = new JsonObject(), after = new JsonObject(), conflicts = new JsonObject();
         BqDefinitionJournal result = new BqDefinitionJournal(file, state);
         for (Map.Entry<String, JsonElement> entry : desired.entrySet()) {
             String key = entry.getKey();
             JsonElement live = value(current, key), target = entry.getValue();
-            if (pending) {
+            if (pending && (prior.getAsJsonObject("before")
+                .has(key)
+                || prior.getAsJsonObject("after")
+                    .has(key))) {
                 JsonElement old = value(prior.getAsJsonObject("before"), key);
                 JsonElement previousTarget = value(prior.getAsJsonObject("after"), key);
                 if (prior.has("conflicts") && prior.getAsJsonObject("conflicts")
@@ -86,7 +91,16 @@ final class BqDefinitionJournal {
         persist();
     }
 
-    /** Editor/default-load changes during this running session are authoritative too. */
+    boolean expectedDefinitionsPresent(JsonObject live) {
+        for (Map.Entry<String, JsonElement> entry : state.getAsJsonObject("after")
+            .entrySet()) {
+            if (!entry.getValue()
+                .isJsonNull() && value(live, entry.getKey()).isJsonNull()) return false;
+        }
+        return true;
+    }
+
+    /** An editor can change the contents of definitions still present during this session. */
     void acceptLiveChanges(JsonObject live) throws IOException {
         JsonObject expected = state.getAsJsonObject("after");
         for (Map.Entry<String, JsonElement> entry : expected.entrySet()) {
@@ -120,6 +134,11 @@ final class BqDefinitionJournal {
             .getAsString();
     }
 
+    int definitionRevision() {
+        return state.get("definitionRevision")
+            .getAsInt();
+    }
+
     private void persist() throws IOException {
         byte[] bytes = state.toString()
             .getBytes(StandardCharsets.UTF_8);
@@ -136,8 +155,11 @@ final class BqDefinitionJournal {
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             JsonObject state = new JsonParser().parse(reader)
                 .getAsJsonObject();
-            if (state.get("schema")
-                .getAsInt() != 1 || !state.has("before")
+
+            int schema = state.get("schema")
+                .getAsInt();
+            if ((schema != 1 && schema != SCHEMA) || (schema == SCHEMA && !state.has("definitionRevision"))
+                || !state.has("before")
                 || !state.has("after")
                 || !state.has("status")
                 || !state.has("version")) throw new IOException("Invalid BQ definition journal");

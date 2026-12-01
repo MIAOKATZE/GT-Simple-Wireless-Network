@@ -11,6 +11,8 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import net.minecraft.nbt.NBTTagCompound;
@@ -18,14 +20,18 @@ import net.minecraft.nbt.NBTTagList;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
+import betterquesting.api.questing.IQuestLine;
 import betterquesting.api.properties.NativeProps;
 import betterquesting.api.storage.BQ_Settings;
 import betterquesting.api.utils.NBTConverter;
 import betterquesting.handlers.SaveLoadHandler;
 import betterquesting.questing.QuestDatabase;
 import betterquesting.questing.QuestInstance;
+import betterquesting.questing.QuestLine;
 import betterquesting.questing.QuestLineDatabase;
+import betterquesting.questing.QuestLineEntry;
 import betterquesting.questing.tasks.TaskRegistry;
 import bq_standard.tasks.TaskCheckbox;
 import bq_standard.tasks.factory.FactoryTaskCheckbox;
@@ -38,6 +44,12 @@ public final class BqProgressRecoveryRegression {
     private static final UUID UNLISTED = new UUID(HIGH, 99);
     private static final UUID FOREIGN = new UUID(12, 34);
     private static final UUID PLAYER = new UUID(123, 456);
+    private static final String STAMP = "gtswn-injected.json";
+    private static final String JOURNAL = "gtswn-definition-commit.json";
+    private static final String DATABASE = "QuestDatabase.json";
+    private static final String CHAPTER_NAME = "§3Wireless grid§r";
+    private static final String CHAPTER_DESCRIPTION = "Place a monitor first.";
+    private static final int ENTRY_X = 96;
     private static Path work;
     private static int checks;
     private static int failures;
@@ -49,6 +61,8 @@ public final class BqProgressRecoveryRegression {
             TaskRegistry.INSTANCE.register(FactoryTaskCheckbox.INSTANCE);
             TaskRegistry.INSTANCE.register(bq_standard.tasks.factory.FactoryTaskRetrieval.INSTANCE);
             TaskRegistry.INSTANCE.register(bq_standard.tasks.factory.FactoryTaskCrafting.INSTANCE);
+            // The fixture runs the real verifier explicitly after native saveConfig completes.
+            setInjectorField("verifierRegistered", true);
             BqCompat.detect();
             writeResources();
             recreate(false);
@@ -64,6 +78,7 @@ public final class BqProgressRecoveryRegression {
             unrelated(UNLISTED, false);
             mixedUnknown();
             fresh();
+            sameVersionDefinitionUpgrade();
             packSafety();
             recoverySummary();
             migration(true);
@@ -197,7 +212,11 @@ public final class BqProgressRecoveryRegression {
         BqQuestInjector.inject();
         check(name + " inject preserves exact live progress and identity",
             current() == live && before.equals(live.writeProgressToNBT(new NBTTagCompound(), null)));
-        check(name + " progress files unchanged", diskEquals(disk));
+        check(name + " progress files unchanged", sameBytes(disk, snapshotProgressDisk()));
+        if (refresh) {
+            nativeSaveDefinitions();
+            verifySavedDefinitions();
+        }
         check(name + " final stamp current", stampCurrent());
     }
 
@@ -240,10 +259,122 @@ public final class BqProgressRecoveryRegression {
 
     private static void fresh() throws Exception {
         reset("fresh");
-        Files.delete(BQ_Settings.curWorldDir.toPath().resolve("gtswn-injected.json"));
+        Files.delete(worldFile(STAMP));
         BqQuestInjector.inject();
         check("fresh no-progress world creates quest without completion", current() != null && !current().isComplete(PLAYER));
+        verifySavedDefinitions();
+        check("fresh world does not stamp before the native save", !Files.exists(worldFile(STAMP)));
+        nativeSaveDefinitions();
+        verifySavedDefinitions();
         check("fresh no-progress world publishes current stamp", stampCurrent());
+    }
+
+    private static void sameVersionDefinitionUpgrade() throws Exception {
+        reset("same-version-definition-revision");
+        String legacyStamp = "{\"version\":\"test-same\"}";
+        writeWorld(STAMP, legacyStamp);
+        QuestInstance oldQuest = seed(QUEST, true);
+        oldQuest.setProperty(NativeProps.NAME, "old quest");
+        QuestLine oldChapter = new QuestLine();
+        oldChapter.setProperty(NativeProps.NAME, "old chapter");
+        oldChapter.setProperty(NativeProps.DESC, "old introduction");
+        oldChapter.put(QUEST, new QuestLineEntry(48, 72));
+        QuestLineDatabase.INSTANCE.put(QUEST, oldChapter);
+        writeProgress(playerFile());
+        nativeSaveDefinitions();
+        byte[] oldDatabase = Files.readAllBytes(worldFile(DATABASE));
+
+        BqQuestInjector.inject();
+        check("legacy same-version stamp refreshes definitions, chapter copy and coordinates",
+            current() == oldQuest && candidateDefinitions());
+        check("same-version refresh retains completion, claim and checkbox progress",
+            completeAndClaimed(current()) && checkbox(current()).isComplete(PLAYER));
+        verifySavedDefinitions();
+        check("stale definitions on disk leave the old stamp and pending journal",
+            legacyStamp.equals(readWorld(STAMP)) && "PENDING".equals(readWorldJson(JOURNAL).get("status").getAsString()));
+
+        // BQ's native writer uses this exact temporary path and reports errors without publishing.
+        Path blocked = Files.createDirectory(worldFile(DATABASE + ".tmp"));
+        Path sentinel = Files.write(blocked.resolve("block-native-save"), new byte[] { 1 });
+        nativeSaveDefinitions();
+        verifySavedDefinitions();
+        check("native save failure cannot acknowledge unsaved revision",
+            Arrays.equals(oldDatabase, Files.readAllBytes(worldFile(DATABASE))) && legacyStamp.equals(readWorld(STAMP)));
+        Files.delete(sentinel);
+        Files.delete(blocked);
+
+        reloadSavedWorld();
+        check("restart before successful save sees old definitions and native progress",
+            "old quest".equals(current().getProperty(NativeProps.NAME)) && completeAndClaimed(current()));
+        BqQuestInjector.inject();
+        check("pending journal replays the same revision without losing the native claim",
+            candidateDefinitions() && completeAndClaimed(current()) && legacyStamp.equals(readWorld(STAMP)));
+        nativeSaveDefinitions();
+        verifySavedDefinitions();
+        check("native database save commits same-version revision 1 with verified chapter and coordinates",
+            stampCurrent() && "COMMITTED".equals(readWorldJson(JOURNAL).get("status").getAsString()));
+
+        reloadSavedWorld();
+        check("reopened database contains candidate chapter copy, coordinates and native player progress",
+            candidateDefinitions() && completeAndClaimed(current()) && checkbox(current()).isComplete(PLAYER));
+        current().setProperty(NativeProps.NAME, "editor name");
+        QuestLineDatabase.INSTANCE.get(QUEST).get(QUEST).setPosition(192, 72);
+        byte[] committedJournal = Files.readAllBytes(worldFile(JOURNAL));
+        BqQuestInjector.inject();
+        check("repeated startup on current revision preserves editor changes and player progress",
+            "editor name".equals(current().getProperty(NativeProps.NAME))
+                && QuestLineDatabase.INSTANCE.get(QUEST).get(QUEST).getPosX() == 192 && completeAndClaimed(current())
+                && Arrays.equals(committedJournal, Files.readAllBytes(worldFile(JOURNAL))) && stampCurrent());
+    }
+
+    private static boolean candidateDefinitions() {
+        IQuestLine chapter = QuestLineDatabase.INSTANCE.get(QUEST);
+        return "progress fixture".equals(current().getProperty(NativeProps.NAME))
+            && CHAPTER_NAME.equals(chapter.getProperty(NativeProps.NAME))
+            && CHAPTER_DESCRIPTION.equals(chapter.getProperty(NativeProps.DESC))
+            && chapter.get(QUEST).getPosX() == ENTRY_X;
+    }
+
+    private static void nativeSaveDefinitions() throws Exception {
+        SaveLoadHandler handler = SaveLoadHandler.INSTANCE;
+        Field file = SaveLoadHandler.class.getDeclaredField("fileDatabase");
+        file.setAccessible(true);
+        file.set(handler, worldFile(DATABASE).toFile());
+        Method save = SaveLoadHandler.class.getDeclaredMethod("saveConfig");
+        save.setAccessible(true);
+        Future<?> written;
+        cpw.mods.fml.common.Loader.savingBq = true;
+        try {
+            written = (Future<?>) save.invoke(handler);
+        } finally {
+            cpw.mods.fml.common.Loader.savingBq = false;
+        }
+        written.get(10, TimeUnit.SECONDS);
+    }
+
+    private static void verifySavedDefinitions() throws Exception {
+        Method verify = BqQuestInjector.class.getDeclaredMethod("verifyCommit");
+        verify.setAccessible(true);
+        verify.invoke(null);
+    }
+
+    private static void reloadSavedWorld() throws Exception {
+        clearPendingCommit();
+        NBTTagCompound saved = NBTConverter.JSONtoNBT_Object(readWorldJson(DATABASE), new NBTTagCompound(), true);
+        QuestDatabase.INSTANCE.readFromNBT(saved.getTagList("questDatabase", 10), false);
+        QuestLineDatabase.INSTANCE.readFromNBT(saved.getTagList("questLines", 10), false);
+        nativeLoadProgress();
+    }
+
+    private static void clearPendingCommit() throws Exception {
+        setInjectorField("pendingCommit", null);
+        setInjectorField("pendingWorld", null);
+    }
+
+    private static void setInjectorField(String name, Object value) throws Exception {
+        Field field = BqQuestInjector.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(null, value);
     }
 
     @SuppressWarnings("unchecked")
@@ -376,12 +507,14 @@ public final class BqProgressRecoveryRegression {
     }
 
     private static void reset(String name) throws Exception {
+        clearPendingCommit();
+        SaveLoadHandler.INSTANCE = new SaveLoadHandler();
         QuestDatabase.INSTANCE.clear();
         QuestLineDatabase.INSTANCE.clear();
         Path worlds = work.resolve("worlds");
         Files.createDirectories(worlds);
         BQ_Settings.curWorldDir = Files.createTempDirectory(worlds, name + "-").toFile();
-        writeWorld("gtswn-injected.json", "{\"version\":\"test-same\"}");
+        writeWorld(STAMP, "{\"version\":\"test-same\",\"definitionRevision\":1}");
     }
 
     private static QuestInstance seed(UUID id, boolean claim) {
@@ -428,7 +561,19 @@ public final class BqProgressRecoveryRegression {
     }
 
     private static void writeWorld(String file, String contents) throws Exception {
-        write(BQ_Settings.curWorldDir.toPath().resolve(file), contents);
+        write(worldFile(file), contents);
+    }
+
+    private static Path worldFile(String file) {
+        return BQ_Settings.curWorldDir.toPath().resolve(file);
+    }
+
+    private static String readWorld(String file) throws Exception {
+        return new String(Files.readAllBytes(worldFile(file)), StandardCharsets.UTF_8);
+    }
+
+    private static JsonObject readWorldJson(String file) throws Exception {
+        return new JsonParser().parse(readWorld(file)).getAsJsonObject();
     }
 
     private static void write(Path file, String contents) throws Exception {
@@ -437,13 +582,18 @@ public final class BqProgressRecoveryRegression {
     }
 
     private static boolean stampCurrent() throws Exception {
-        String text = new String(Files.readAllBytes(BQ_Settings.curWorldDir.toPath().resolve("gtswn-injected.json")), StandardCharsets.UTF_8);
-        return new com.google.gson.JsonParser().parse(text).getAsJsonObject().get("version").getAsString().equals("test-same");
+        if (!Files.isRegularFile(worldFile(STAMP))) return false;
+        JsonObject stamp = readWorldJson(STAMP);
+        return "test-same".equals(stamp.get("version").getAsString()) && stamp.has("definitionRevision")
+            && stamp.getAsJsonPrimitive("definitionRevision").isNumber()
+            && stamp.get("definitionRevision").getAsInt() == 1;
     }
 
     private static Map<Path, byte[]> snapshotProgressDisk() throws Exception {
         Map<Path, byte[]> files = snapshotDisk();
-        files.remove(BQ_Settings.curWorldDir.toPath().resolve("gtswn-injected.json"));
+        files.remove(worldFile(STAMP));
+        files.remove(worldFile(JOURNAL));
+        files.remove(worldFile(DATABASE));
         return files;
     }
 
@@ -456,8 +606,10 @@ public final class BqProgressRecoveryRegression {
     }
 
     private static boolean diskEquals(Map<Path, byte[]> expected) throws Exception {
-        Map<Path, byte[]> current = snapshotDisk();
-        current.keySet().removeIf(p -> p.getFileName().toString().equals("gtswn-injected.json") && !expected.containsKey(p));
+        return sameBytes(expected, snapshotDisk());
+    }
+
+    private static boolean sameBytes(Map<Path, byte[]> expected, Map<Path, byte[]> current) {
         if (!current.keySet().equals(expected.keySet())) return false;
         for (Path path : expected.keySet()) if (!Arrays.equals(expected.get(path), current.get(path))) return false;
         return true;
@@ -468,8 +620,15 @@ public final class BqProgressRecoveryRegression {
         NBTTagCompound quest = definition().writeToNBT(new NBTTagCompound());
         NBTConverter.UuidValueType.QUEST.writeId(QUEST, quest);
         write(resources.resolve("quest.json"), NBTConverter.NBTtoJSON_Compound(quest, new JsonObject(), true).toString());
-        write(resources.resolve("entry.json"), "{\"questIDHigh:4\":" + HIGH + ",\"questIDLow:4\":1}");
-        write(resources.resolve("line.json"), "{\"questLineIDHigh:4\":" + HIGH + ",\"questLineIDLow:4\":1}");
+        NBTTagCompound layout = new QuestLineEntry(ENTRY_X, 72).writeToNBT(new NBTTagCompound());
+        NBTConverter.UuidValueType.QUEST.writeId(QUEST, layout);
+        write(resources.resolve("entry.json"), NBTConverter.NBTtoJSON_Compound(layout, new JsonObject(), true).toString());
+        QuestLine chapter = new QuestLine();
+        chapter.setProperty(NativeProps.NAME, CHAPTER_NAME);
+        chapter.setProperty(NativeProps.DESC, CHAPTER_DESCRIPTION);
+        NBTTagCompound chapterData = chapter.writeToNBT(new NBTTagCompound());
+        NBTConverter.UuidValueType.QUEST_LINE.writeId(QUEST, chapterData);
+        write(resources.resolve("line.json"), NBTConverter.NBTtoJSON_Compound(chapterData, new JsonObject(), true).toString());
         JsonObject entry = new JsonObject();
         entry.addProperty("questFile", "quest.json");
         entry.addProperty("entryFile", "entry.json");

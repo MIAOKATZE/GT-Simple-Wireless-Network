@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Check capacity before expanding. Each exposed controller face supplies 32 channels; shared faces do not count. Overload lasting three minutes destroys the controller, so remove devices or expand in time. Infinite-channel mode has no such limit.",
+      "desc:8": "§4§lStay over the channel limit for 3 minutes and every ME Controller explodes, damaging nearby blocks.§r\n\nIf the overload timer appears, immediately unplug devices or nodes until usage drops back within limit.\n\nBefore expanding, §6Shift + right-click§r the air with your Quantum Terminal to check usage. Every exposed controller face adds §532 channels§r. §oSkip this check if AE2 channels are disabled.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lMind Your Channels",
+      "name:8": "Guard Your Quantum Channel Budget",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

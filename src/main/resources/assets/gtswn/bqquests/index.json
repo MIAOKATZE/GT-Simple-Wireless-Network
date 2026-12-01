@@ -105,6 +105,14 @@
         {
           "entryFile": "assets/gtswn/bqquests/QuestLines/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/LettheNativeMach-R1RXTgAAAAAAAAAAAAAAGw==.json",
           "questFile": "assets/gtswn/bqquests/Quests/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/LettheNativeMach-R1RXTgAAAAAAAAAAAAAAGw==.json"
+        },
+        {
+          "entryFile": "assets/gtswn/bqquests/QuestLines/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/SecureQuantumNet-R1RXTgAAAAAAAAAAAAAAHA==.json",
+          "questFile": "assets/gtswn/bqquests/Quests/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/SecureQuantumNet-R1RXTgAAAAAAAAAAAAAAHA==.json"
+        },
+        {
+          "entryFile": "assets/gtswn/bqquests/QuestLines/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/MoveQuantumNet-R1RXTgAAAAAAAAAAAAAAHQ==.json",
+          "questFile": "assets/gtswn/bqquests/Quests/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/MoveQuantumNet-R1RXTgAAAAAAAAAAAAAAHQ==.json"
         }
       ],
       "idHigh": 5139829067255644160,

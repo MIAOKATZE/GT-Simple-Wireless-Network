@@ -1,0 +1,42 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139829067255644160,
+      "questIDLow:4": 10
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 0,
+      "desc:8": "Moving your main server room without rebinding every node? Check the new site's §5channel budget§r first:\n§4§lSustained channel overload blows up the entire ME Controller structure.§r\n\n§6§l1. Prep both sites§r: Keep both controller chunks and the new perimeter loaded with Build access at both ends. If network safety is involved, bring a paired terminal with old-grid management access and connect a working §3AE Security Terminal§r at the destination (operated by its owner or someone with both Build and Security).\n§6§l2. Hold to migrate§r: Aim the §3Quantum Terminal§r bound to the old grid at a formed, powered, unquantized new controller and hold §6Alt + right-click§r for §515 seconds§r—nodes and incorporated devices move over together while the old controller unquantizes.\n§6§l3. Update profiles§r: If your profile still points to the old site, check its ID with /monitorprofile list, hold the terminal, run §6/monitorprofile release <profile-ID>§r, and save a fresh profile.",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "appliedenergistics2:tile.BlockController"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Relocate Your Whole Quantum Grid",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139829067255644160,
+  "questIDLow:4": 29,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "index:3": 0,
+      "taskID:8": "bq_standard:checkbox"
+    }
+  }
+}

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Line up matrix item buses facing the same way and give the group one ME entry. Distance from it sets slot order. A/B/B/C needs four buses, even though two contain B. Start with one known pattern over normal cable.",
+      "desc:8": "Feeding slot-ordered multiblocks like an Assembly Line? Put duplicate items (like A, B, B, C) in separate pattern slots so each goes to its own bus. Scan a §3Quantum Incorporation Anchor§r for the research Data Stick and look up the LuV matrix bus recipe in NEI.\n\nLine up §52–16 matrix item buses§r facing the same way and attach §5one powered ME cable§r with a spare channel to either end bus's front. Ingredients distribute from nearest to farthest.\n\n§oMoved the cable while leftovers were still inside? §6Reconnect it to the original bus§r before running again.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lInput in Pattern Order",
+      "name:8": "Line Up Ordered Matrix Buses",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
