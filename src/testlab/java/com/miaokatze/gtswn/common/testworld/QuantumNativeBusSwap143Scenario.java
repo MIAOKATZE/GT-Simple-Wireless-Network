@@ -309,12 +309,19 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
 
     private void addPart(TestContext ctx, TileCableBus bus, int x, ForgeDirection side, ItemStack stack) {
         positionActor(x);
-        actor.inventory.setInventorySlotContents(0, stack);
-        require(
-            ctx,
-            PartPlacement.tryPlace(stack, actor, ctx.world(), x, Y, Z, side, bus) && stack.stackSize == 0
-                && bus.getPart(side) instanceof AEBasePart,
-            "Native AE2 part placed on " + side);
+        int slot = actor.inventory.currentItem;
+        ItemStack previous = actor.getHeldItem();
+        actor.inventory.setInventorySlotContents(slot, stack);
+        try {
+            require(
+                ctx,
+                PartPlacement.tryPlace(stack, actor, ctx.world(), x, Y, Z, side, bus) && stack.stackSize == 0
+                    && actor.getHeldItem() == null
+                    && bus.getPart(side) instanceof AEBasePart,
+                "Native AE2 part placed on " + side + " and consumed from the active slot");
+        } finally {
+            actor.inventory.setInventorySlotContents(slot, previous);
+        }
     }
 
     private void useTerminal(TestContext ctx, int x, int z, boolean sneaking) {

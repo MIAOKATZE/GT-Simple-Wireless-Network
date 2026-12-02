@@ -1175,7 +1175,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         return f.get(target);
     }
 
-    private static NBTTagCompound persisted(EntityPlayer player) {
+    static NBTTagCompound persisted(EntityPlayer player) {
         if (!player.getEntityData()
             .hasKey(EntityPlayer.PERSISTED_NBT_TAG, 10))
             player.getEntityData()
@@ -1184,7 +1184,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
             .getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG);
     }
 
-    private static void save(EntityPlayerMP player) {
+    static void save(EntityPlayerMP player) {
         player.worldObj.getSaveHandler()
             .getSaveHandler()
             .writePlayerData(player);
@@ -1307,7 +1307,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         }
     }
 
-    private static void transfer(EntityPlayerMP player, WorldServer world, double x, double y, double z, float yaw,
+    static void transfer(EntityPlayerMP player, WorldServer world, double x, double y, double z, float yaw,
         float pitch) {
         if (world == null)
             throw new IllegalStateException("Original actor world unavailable; recovery backup retained");

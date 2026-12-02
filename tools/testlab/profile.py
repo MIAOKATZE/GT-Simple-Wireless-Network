@@ -1,22 +1,26 @@
-"""GTSWN TCP and quantum security remain project-owned profiles."""
+"""GTSWN client and TCP probes remain project-owned profiles."""
 CONFIG = ('config/gtswn/gtswn.cfg', 'testworld', 'enableAgentTestHarness', 19871)
 CLIENT_RUNNER = None
 CLIENT_WORKSPACE = 'miaotest-client-qa'
 CLIENT_METADATA = ('client-launch.json', 'host-helper-compile.json')
 CLIENT_TOPOLOGY = 'dedicated-localhost-TCP'
 CLIENT_JVMS = 2
-CLIENT_SOURCES = ('tools/testlab/client_qa/GtswnQuantumClient.java',)
+CLIENT_SOURCES = ('tools/testlab/client_qa/GtswnQuantumClient.java', 'tools/testlab/client_qa/GtswnNativePartsClient.java')
 CLIENT_JVM = ('-Dmiaotest.host.controller=miaotest.host.GtswnQuantumClient',)
 
 
 def client_mode(args, config, preparing, blockers):
-    mode = 'quantum.safety_client' if args.case == 'quantum.safety_client' else 'device.paged_client'
+    mode = args.case if args.case in ('quantum.safety_client', 'quantum.native_parts_client') else 'device.paged_client'
     if args.case not in ('all', mode):
         blockers.append('Native client adapter profile is ' + mode + '; other cases use their declared lane')
     return mode
 
 
 def client_details(mode):
+    if mode == 'quantum.native_parts_client':
+        return {'tcpController': 'miaotest.host.GtswnNativePartsClient',
+                'businessActor': {'level2': False, 'level4': False, 'evidence': 'native server permission checks required'},
+                'input': 'program-driven vanilla hotbar, sneak and use bindings'}
     if mode != 'quantum.safety_client':
         return {}
     return {'businessActor': {'level2': False, 'level4': False, 'evidence': 'native server permission checks required'},

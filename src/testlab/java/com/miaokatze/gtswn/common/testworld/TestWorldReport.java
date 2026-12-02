@@ -94,10 +94,13 @@ public final class TestWorldReport {
 
         Result(String id) {
             this.id = id;
-            boolean clientServer = "device.paged_client".equals(id) || "quantum.safety_client".equals(id);
+            boolean clientServer = "device.paged_client".equals(id) || "quantum.safety_client".equals(id)
+                || QuantumNativePartsClientScenario.ID.equals(id);
             this.lane = clientServer ? "client-server" : "server";
-            this.requiredTransport = clientServer ? "actual client GUI and decoded Netty packets"
-                : "direct server callbacks; no client/Netty assertion";
+            this.requiredTransport = QuantumNativePartsClientScenario.ID.equals(id)
+                ? "actual client block ray, vanilla use input, decoded Netty placement and native wrench events"
+                : clientServer ? "actual client GUI and decoded Netty packets"
+                    : "direct server callbacks; no client/Netty assertion";
         }
     }
 
