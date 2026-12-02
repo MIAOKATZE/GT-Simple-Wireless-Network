@@ -310,11 +310,11 @@ public final class QuantumSafetyClientCheck {
                 result.put("slotRestoredFromServer", true);
                 result.put("positionRestoredFromServer", true);
                 require(
-                    sentIntents == 4 && sentRequests >= 2,
-                    "Actual client FML outbound observer must see four C2S29 intents and C2S5 polling");
+                    sentIntents == 5 && sentRequests >= 4,
+                    "Actual client FML outbound observer must see five C2S29 intents and C2S5 polling");
                 finish(
                     "PASS",
-                    "Native GUI ON/OFF/ON, stale same-context intent rejected after native card revocation, two real Lite7 denials, original slot and position restored");
+                    "Native GUI ON/OFF/ON, real Lite7 denials after card revocation and station removal, original slot and position restored");
                 return;
             }
             require(TestDimension.isTest(mc.theWorld), "Actor left owned test dimension before restoration");
@@ -501,17 +501,62 @@ public final class QuantumSafetyClientCheck {
                 result.put("replyTokenCleared", true);
                 result.put("replyLiteWireMetricsZero", true);
                 result.put("nativeButtonClicks", 3);
-                result.put("outboundSafetyIntents", sentIntents);
-                result.put("outboundDataRequests", sentRequests);
+                result.put("cardRevocationSafetyIntents", sentIntents);
                 phase = "WAIT_SERVER_REJECT";
                 observe(
                     "client_complete",
                     "Both actual Lite7 denial snapshots clear token/capability/identity and every metric encoded by Lite7; full data isolation is covered by the backend assemble matrix");
             } else if ("WAIT_SERVER_REJECT".equals(phase) && rejectionReceipt) {
+                GTSWNPacketHandler.NETWORK.sendToServer(new PacketRequestQuantumTerminalData());
+                phase = "WAIT_OUTAGE_BRIDGE";
+                observe("server_rejected", "Original two Lite7 denials and server card-revocation proof completed");
+            } else if ("WAIT_OUTAGE_BRIDGE".equals(phase)) {
+                if (!"outage_ready".equals(
+                    held.getTagCompound()
+                        .getString(QuantumSafetyClientScenario.PHASE)))
+                    return;
+                waitAfter = received;
+                GTSWNPacketHandler.NETWORK.sendToServer(new PacketRequestQuantumTerminalData());
+                phase = "WAIT_OUTAGE_TOKEN";
+            } else if ("WAIT_OUTAGE_TOKEN".equals(phase)) {
+                QuantumNetworkData data = latestWire;
+                if (received <= waitAfter || data == null
+                    || latest() != data
+                    || !data.online
+                    || !data.networkSafetyEnabled
+                    || !data.canChangeNetworkSafety
+                    || data.networkSafetyRequestToken == 0) return;
+                require(
+                    data.networkSafetyRequestToken != retained.networkSafetyRequestToken
+                        && data.networkSafetyIdentity.equals(retained.networkSafetyIdentity)
+                        && data.anchorDim == retained.anchorDim
+                        && data.anchorX == retained.anchorX
+                        && data.anchorY == retained.anchorY
+                        && data.anchorZ == retained.anchorZ
+                        && data.quantumNodeCount > 0,
+                    "Real new Lite7 token requires the same protected controller and naturally active nodes");
+                result.put("outageFreshToken", data.networkSafetyRequestToken);
+                waitAfter = received;
+                GTSWNPacketHandler.NETWORK.sendToServer(new PacketSetQuantumNetworkSafety(0, data, false));
+                phase = "WAIT_OUTAGE_DENIAL";
+                observe("outage_intent", "Production TCP sends fifth C2S29 using actual newly authorized Lite7");
+            } else if ("WAIT_OUTAGE_DENIAL".equals(phase)) {
+                if (received <= waitAfter || !denied()) return;
+                require(latest() == latestWire, "Production client applies the provider-outage denied Lite7 snapshot");
+                result.put("outageIntentDeniedLite", true);
+                phase = "WAIT_OUTAGE_BRIDGE_WITHDRAWAL";
+            } else if ("WAIT_OUTAGE_BRIDGE_WITHDRAWAL".equals(phase)) {
+                if (!"outage_done".equals(
+                    held.getTagCompound()
+                        .getString(QuantumSafetyClientScenario.PHASE)))
+                    return;
+                result.put("outageNativeBridgeWithdrawn", true);
+                result.put("outboundSafetyIntents", sentIntents);
+                result.put("outboundDataRequests", sentRequests);
                 phase = "WAIT_RESTORE";
                 observe(
-                    "server_rejected",
-                    "Server independently verified unchanged policy/resources after stale intent; host console may complete/restore");
+                    "outage_complete",
+                    "Real Lite7 denial arrived and native server witnessed bridge withdrawal; host console may restore");
             }
         } catch (Exception | LinkageError failure) {
             finish("FAIL", failure.toString());

@@ -40,20 +40,27 @@ public final class QuantumSecurityScopeIndex {
     private final Map<AnchorKey, Integer> anchors = new HashMap<>();
     private final Set<IGridNode> controllers = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Map<TileEntityNetworkQuantumNode, Set<IGridNode>> owners = new IdentityHashMap<>();
+    private int boundQuantumNodes;
 
-    public void add(IGridNode node) {
+    public static QuantumSecurityScopeIndex withMember(QuantumSecurityScopeIndex index, IGridNode node) {
         IGridHost host = node.getMachine();
-        if ((Object) host instanceof TileController) controllers.add(node);
+        boolean controller = (Object) host instanceof TileController;
         TileEntityNetworkQuantumNode owner = QuantumNodeTypes.owner(host);
+        AnchorKey billingAnchor = owner == null ? QuantumIncorporationRegistry.billingAnchor(host) : null;
+        if (!controller && owner == null && billingAnchor == null) return index;
+
+        if (index == null) index = new QuantumSecurityScopeIndex();
+        if (controller) index.controllers.add(node);
         if (owner != null) {
-            owners.computeIfAbsent(owner, ignored -> Collections.newSetFromMap(new IdentityHashMap<>()))
+            index.owners.computeIfAbsent(owner, ignored -> Collections.newSetFromMap(new IdentityHashMap<>()))
                 .add(node);
             if (owner.getWorldObj() != null && !owner.getWorldObj().isRemote) LOADED_OWNERS
                 .put(owner, owner.getWorldObj().provider.dimensionId, owner.xCoord, owner.yCoord, owner.zCoord);
             OWNERS.computeIfAbsent(owner, ignored -> new WeakHashMap<>())
-                .put(this, Boolean.TRUE);
+                .put(index, Boolean.TRUE);
         }
-        replace(node, anchor(host));
+        index.replace(node, owner == null ? billingAnchor : anchor(owner), owner != null);
+        return index;
     }
 
     public void remove(IGridNode node) {
@@ -73,7 +80,7 @@ public final class QuantumSecurityScopeIndex {
                 }
             }
         }
-        replace(node, null);
+        replace(node, null, owner != null);
     }
 
     /** Binding edits also affect an owner's relay, even when its native grid differs from the core grid. */
@@ -83,14 +90,19 @@ public final class QuantumSecurityScopeIndex {
         if (indexes == null) return;
         for (QuantumSecurityScopeIndex index : new ArrayList<>(indexes.keySet())) {
             Set<IGridNode> entries = index.owners.get(owner);
-            if (entries != null) for (IGridNode node : entries) index.replace(node, anchor(owner));
+            if (entries != null) for (IGridNode node : entries) index.replace(node, anchor(owner), true);
         }
         QuantumSecurityTopology.changed();
     }
 
-    private void replace(IGridNode node, AnchorKey next) {
+    private void replace(IGridNode node, AnchorKey next, boolean quantumOwner) {
         AnchorKey previous = nodes.get(node);
         if (previous == null ? next == null : previous.equals(next)) return;
+        // Incorporated devices contribute billing anchors even when every quantum center on this grid is unbound.
+        if (quantumOwner) {
+            if (previous == null) boundQuantumNodes++;
+            else if (next == null) boundQuantumNodes--;
+        }
         if (previous != null) {
             int count = anchors.get(previous);
             if (count == 1) anchors.remove(previous);
@@ -107,16 +119,21 @@ public final class QuantumSecurityScopeIndex {
         return new ArrayList<>(anchors.keySet());
     }
 
+    public boolean hasQuantumMembers() {
+        return !owners.isEmpty();
+    }
+
+    public boolean hasBoundQuantumMembers() {
+        return boundQuantumNodes > 0;
+    }
+
     Iterable<IGridNode> controllers() {
         return new ArrayList<>(controllers);
     }
 
-    private static AnchorKey anchor(IGridHost host) {
-        TileEntityNetworkQuantumNode owner = QuantumNodeTypes.owner(host);
-        if (owner != null) return owner.hasAnchor()
+    private static AnchorKey anchor(TileEntityNetworkQuantumNode owner) {
+        return owner.hasAnchor()
             ? new AnchorKey(owner.getAnchorDim(), owner.getAnchorX(), owner.getAnchorY(), owner.getAnchorZ())
             : null;
-        // Billing bindings are immutable while live; their existing rebind path destroys the native node first.
-        return QuantumIncorporationRegistry.billingAnchor(host);
     }
 }

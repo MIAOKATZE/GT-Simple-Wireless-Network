@@ -22,6 +22,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
 import appeng.api.AEApi;
@@ -53,6 +54,7 @@ import appeng.parts.automation.PartExportBus;
 import appeng.parts.automation.PartImportBus;
 import appeng.tile.AEBaseInvTile;
 import appeng.tile.misc.TileInterface;
+import appeng.tile.networking.TileCableBus;
 import appeng.tile.networking.TileController;
 import appeng.tile.storage.TileChest;
 import appeng.tile.storage.TileDrive;
@@ -742,8 +744,17 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
         int end = Math.min(machines.size(), cursor + 4);
         for (; cursor < end; cursor++) {
             TileEntityNetworkQuantumNode from = nodes.get(cursor * 2), to = nodes.get(cursor * 2 + 1);
+            TileEntity fromTile = ctx.world()
+                .getTileEntity(from.xCoord, from.yCoord, from.zCoord);
+            TileEntity toTile = ctx.world()
+                .getTileEntity(to.xCoord, to.yCoord, to.zCoord);
+            if (!(fromTile instanceof TileCableBus fromBus) || !(toTile instanceof TileCableBus toBus)
+                || QuantumNodePart.find(fromBus) != from
+                || QuantumNodePart.find(toBus) != to) {
+                throw new IllegalStateException("Fixture native cable bus missing or points at another quantum center");
+            }
             demand(
-                from.addPart(
+                fromBus.addPart(
                     AEApi.instance()
                         .definitions()
                         .parts()
@@ -754,7 +765,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
                     owner) == ForgeDirection.EAST,
                 "Native export bus placement failed");
             demand(
-                to.addPart(
+                toBus.addPart(
                     AEApi.instance()
                         .definitions()
                         .parts()
@@ -764,7 +775,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
                     ForgeDirection.WEST,
                     owner) == ForgeDirection.WEST,
                 "Native import bus placement failed");
-            IPart export = from.getPart(ForgeDirection.EAST), imported = to.getPart(ForgeDirection.WEST);
+            IPart export = fromBus.getPart(ForgeDirection.EAST), imported = toBus.getPart(ForgeDirection.WEST);
             demand(export instanceof PartExportBus && imported instanceof PartImportBus, "Native bus types missing");
             PartExportBus exporter = (PartExportBus) export;
             PartImportBus importer = (PartImportBus) imported;
@@ -1228,6 +1239,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
                 if (delta > 0) interfaceInserted[iface] += delta;
                 else interfaceExtracted[iface] -= delta;
             }
+            if (exporter == null && importer == null) continue;
             ItemStack item = change.getItemStack();
             if (exporter != null && item.isItemEqual(palette.get(0))) {
                 // A native exporter may refund a failed target insertion. Count its signed net debit.

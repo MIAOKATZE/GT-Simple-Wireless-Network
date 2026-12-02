@@ -25,9 +25,20 @@ final class WeakPositionIndex<T> {
 
     void put(T value, int dimension, int x, int y, int z) {
         reap();
-        AnchorKey key = new AnchorKey(dimension, x, y, z);
-        AnchorKey previous = keys.put(value, key);
-        if (previous != null && !previous.equals(key)) removePosition(value, previous);
+        AnchorKey previous = keys.get(value);
+        boolean samePosition = previous != null && previous.getDimension() == dimension
+            && previous.getX() == x
+            && previous.getY() == y
+            && previous.getZ() == z;
+        if (samePosition) {
+            PositionReference<T> reference = positions.get(previous);
+            if (reference != null && reference.get() == value) return;
+        }
+        AnchorKey key = samePosition ? previous : new AnchorKey(dimension, x, y, z);
+        if (!samePosition) {
+            keys.put(value, key);
+            if (previous != null) removePosition(value, previous);
+        }
         positions.put(key, new PositionReference<>(value, key, expired));
     }
 

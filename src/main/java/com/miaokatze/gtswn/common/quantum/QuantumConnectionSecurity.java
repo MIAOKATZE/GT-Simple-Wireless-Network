@@ -232,6 +232,7 @@ public final class QuantumConnectionSecurity {
         for (TileEntityNetworkQuantumNode node : refresh) {
             IGridNode core = node.getCoreGridNode();
             if (core != null) core.updateState();
+            node.retryAfterNativeSecurityChange();
         }
         // Capture the versions from BEFORE the work. Getter/destroy callbacks and newly recorded
         // edges may have emitted another change, which must remain pending for the next tick.
@@ -452,9 +453,10 @@ public final class QuantumConnectionSecurity {
                 Map<ScopeKey, Scope> cached = scopesByGrid.get(grid);
                 if (cached == null) {
                     cached = new LinkedHashMap<>();
-                    QuantumSecurityScopeIndex index = grid instanceof QuantumSecurityTopology.TrackedGrid
-                        ? ((QuantumSecurityTopology.TrackedGrid) grid).quantumSecurityScopes()
+                    QuantumSecurityTopology.TrackedGrid tracked = grid instanceof QuantumSecurityTopology.TrackedGrid
+                        ? (QuantumSecurityTopology.TrackedGrid) grid
                         : null;
+                    QuantumSecurityScopeIndex index = tracked == null ? null : tracked.quantumSecurityScopes();
                     if (index != null) {
                         // The native membership index groups source coordinates before resolving worlds/components.
                         // Policy and component membership are deliberately resolved again for this authorization.
@@ -489,7 +491,7 @@ public final class QuantumConnectionSecurity {
                                 covered.addAll(scope.members);
                             }
                         }
-                    } else {
+                    } else if (tracked == null || !tracked.tracksQuantumSecurityScopes()) {
                         for (Class<? extends IGridHost> type : grid.getMachinesClasses()) {
                             if (!TileController.class.isAssignableFrom(type)
                                 && !QuantumNodePart.class.isAssignableFrom(type)

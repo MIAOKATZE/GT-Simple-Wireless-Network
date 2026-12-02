@@ -46,6 +46,7 @@ import com.miaokatze.gtswn.main.CommonProxy;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
 import appeng.api.networking.GridFlags;
+import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
 import appeng.api.parts.IPart;
 import appeng.api.parts.IPartItem;
@@ -55,6 +56,7 @@ import appeng.me.helpers.AENetworkProxy;
 import appeng.parts.AEBasePart;
 import appeng.parts.networking.PartQuartzFiber;
 import appeng.tile.networking.TileCableBus;
+import appeng.util.ReadOnlyCollection;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import sun.misc.Unsafe;
@@ -303,6 +305,71 @@ public class QuantumNodeNativePartTest {
     }
 
     @Test
+    public void ordinaryHostLoadOwnsWiringWhileLateBindingRecoversOnlyMissingInnerNodes() throws Exception {
+        FixtureBus ordinaryHost = new FixtureBus();
+        QuantumNodePart ordinary = installWiringFixture(ordinaryHost);
+        RecordingNativeNode ordinaryCore = (RecordingNativeNode) ordinary.quantumNode();
+        ordinary.readFromNBT(binding());
+        ordinary.addToWorld();
+        ordinary.activateBoundGrid();
+        assertTrue(ordinaryCore.wired.isEmpty());
+
+        FixtureBus lateHost = new FixtureBus();
+        QuantumNodePart late = installWiringFixture(lateHost);
+        RecordingNativeNode lateCore = (RecordingNativeNode) late.quantumNode();
+        PendingFiber east = (PendingFiber) lateHost.getPart(ForgeDirection.EAST);
+        PendingFiber west = (PendingFiber) lateHost.getPart(ForgeDirection.WEST);
+        lateCore.existing.add(edgeTo(west.getGridNode()));
+
+        late.addToWorld();
+        assertFalse(lateCore.hasAnchor());
+        assertTrue(lateCore.wired.isEmpty());
+        late.readFromNBT(binding());
+        late.activateBoundGrid();
+        late.activateBoundGrid();
+
+        assertEquals(1, lateCore.wired.size());
+        assertSame(east.getGridNode(), lateCore.wired.get(0));
+        assertSame(east, lateHost.getPart(ForgeDirection.EAST));
+        assertSame(west, lateHost.getPart(ForgeDirection.WEST));
+        assertSame(late, QuantumNodePart.centerOf(lateHost));
+    }
+
+    private static QuantumNodePart installWiringFixture(FixtureBus bus) throws Exception {
+        assertEquals(ForgeDirection.UNKNOWN, bus.addPart(new ItemStack(item), ForgeDirection.UNKNOWN, null));
+        QuantumNodePart part = QuantumNodePart.centerOf(bus);
+        field(QuantumNodePart.class, "quantumNode").set(part, new RecordingNativeNode());
+        part.setPartHostInfo(ForgeDirection.UNKNOWN, bus.getCableBus(), bus);
+        for (ForgeDirection side : new ForgeDirection[] { ForgeDirection.EAST, ForgeDirection.WEST }) {
+            assertEquals(side, bus.addPart(new ItemStack(FIBER), side, null));
+            PendingFiber fiber = (PendingFiber) bus.getPart(side);
+            fiber.inner = gridNode(Collections.emptyList());
+            fiber.outer = gridNode(Collections.emptyList());
+        }
+        return part;
+    }
+
+    private static IGridNode gridNode(List<IGridConnection> edges) {
+        return (IGridNode) Proxy.newProxyInstance(
+            IGridNode.class.getClassLoader(),
+            new Class<?>[] { IGridNode.class },
+            (node, method, args) -> {
+                assertEquals("getConnections", method.getName());
+                return new ReadOnlyCollection<>(edges);
+            });
+    }
+
+    private static IGridConnection edgeTo(IGridNode neighbor) {
+        return (IGridConnection) Proxy.newProxyInstance(
+            IGridConnection.class.getClassLoader(),
+            new Class<?>[] { IGridConnection.class },
+            (edge, method, args) -> {
+                assertEquals("getOtherSide", method.getName());
+                return neighbor;
+            });
+    }
+
+    @Test
     public void deferredRecoveryIsOwnedByThePartAndCollectedOnlyOnce() {
         FixtureBus bus = new FixtureBus();
         bus.addPart(new ItemStack(item), ForgeDirection.UNKNOWN, null);
@@ -432,8 +499,20 @@ public class QuantumNodeNativePartTest {
 
     private static final class PendingFiber extends PartQuartzFiber {
 
+        private IGridNode inner, outer;
+
         PendingFiber(ItemStack stack) {
             super(stack);
+        }
+
+        @Override
+        public IGridNode getGridNode() {
+            return inner == null ? super.getGridNode() : inner;
+        }
+
+        @Override
+        public IGridNode getExternalFacingNode() {
+            return outer == null ? super.getExternalFacingNode() : outer;
         }
 
         @Override
@@ -455,6 +534,25 @@ public class QuantumNodeNativePartTest {
                 (String) field(AENetworkProxy.class, "nbtName").get(proxy),
                 (NBTTagCompound) field(AENetworkProxy.class, "data").get(proxy),
                 tag);
+        }
+    }
+
+    private static final class RecordingNativeNode extends TileEntityNetworkQuantumNode {
+
+        private final List<IGridConnection> existing = new ArrayList<>();
+        private final IGridNode core = gridNode(existing);
+        private final List<IGridNode> wired = new ArrayList<>();
+
+        @Override
+        public IGridNode getCoreGridNode() {
+            return core;
+        }
+
+        @Override
+        protected void connectPartNodes(IGridNode first, IGridNode second) {
+            assertSame(core, first);
+            wired.add(second);
+            existing.add(edgeTo(second));
         }
     }
 

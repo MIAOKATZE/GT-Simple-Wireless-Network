@@ -16,6 +16,10 @@ public final class QuantumSecurityTopology {
     /** Implemented only by grids whose add/remove and security events emit this revision. */
     public interface TrackedGrid {
 
+        default boolean tracksQuantumSecurityScopes() {
+            return false;
+        }
+
         default QuantumSecurityScopeIndex quantumSecurityScopes() {
             return null;
         }

@@ -453,6 +453,7 @@ public class QuantumControllerEventHandler {
             return;
         }
         QuantumConnectionSecurity.restoreNativeChecks();
+        TileEntityNetworkQuantumNode.retryDeferredBridges();
         if (this.lastCacheServer != server) {
             if (this.lastCacheServer != null) this.pendingPlacements = null;
             this.lastCacheServer = server;

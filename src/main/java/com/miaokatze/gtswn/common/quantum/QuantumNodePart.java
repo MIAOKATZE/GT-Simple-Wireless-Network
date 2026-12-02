@@ -176,19 +176,23 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
         if (this.inWorld) return;
         this.inWorld = true;
         if (this.quantumNode.hasAnchor()) {
-            activateBoundGrid();
+            activateBoundGrid(false);
         } else {
             this.quantumNode.nativePartReady();
         }
     }
 
     public void activateBoundGrid() {
+        activateBoundGrid(true);
+    }
+
+    private void activateBoundGrid(boolean connectExistingSides) {
         if (!this.inWorld || this.gridActivated || !this.quantumNode.hasAnchor()) return;
         this.gridActivated = true;
         try {
             this.quantumNode.nativePartReady();
             super.addToWorld();
-            this.quantumNode.nativePartBound();
+            this.quantumNode.nativePartBound(connectExistingSides);
         } catch (RuntimeException | Error failure) {
             removeFromWorld();
             throw failure;

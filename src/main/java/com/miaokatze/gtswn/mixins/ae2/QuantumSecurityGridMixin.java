@@ -26,19 +26,23 @@ public abstract class QuantumSecurityGridMixin implements QuantumSecurityTopolog
     private QuantumSecurityScopeIndex gtswn$scopeIndex;
 
     @Override
+    public boolean tracksQuantumSecurityScopes() {
+        return true;
+    }
+
+    @Override
     public QuantumSecurityScopeIndex quantumSecurityScopes() {
-        if (gtswn$scopeIndex == null) gtswn$scopeIndex = new QuantumSecurityScopeIndex();
         return gtswn$scopeIndex;
     }
 
     @Inject(method = "add", at = @At("HEAD"), remap = false, require = 1)
     private void gtswn$scopeAdded(GridNode node, CallbackInfo callback) {
-        quantumSecurityScopes().add(node);
+        gtswn$scopeIndex = QuantumSecurityScopeIndex.withMember(gtswn$scopeIndex, node);
     }
 
     @Inject(method = "remove", at = @At("RETURN"), remap = false, require = 1)
     private void gtswn$scopeRemoved(GridNode node, CallbackInfo callback) {
-        quantumSecurityScopes().remove(node);
+        if (gtswn$scopeIndex != null) gtswn$scopeIndex.remove(node);
         QuantumSecurityTopology.membershipChanged(node);
     }
 

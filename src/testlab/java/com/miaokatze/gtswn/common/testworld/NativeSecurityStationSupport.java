@@ -16,8 +16,10 @@ import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.IChatComponent;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkSecurityRegistry;
@@ -41,6 +43,8 @@ import appeng.container.slot.SlotRestrictedInput;
 import appeng.me.GridAccessException;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
+import appeng.tile.misc.TileSecurity;
+import cpw.mods.fml.common.eventhandler.Event;
 
 /** Shared native card and encoder fixture steps. No mock provider and no client/Netty claim. */
 public final class NativeSecurityStationSupport {
@@ -133,6 +137,59 @@ public final class NativeSecurityStationSupport {
 
     public static IGridNode node(TileEntity tile) {
         return tile instanceof IGridHost ? ((IGridHost) tile).getGridNode(ForgeDirection.UNKNOWN) : null;
+    }
+
+    static TileEntity placeOnController(TestContext ctx, TileEntity controller, FakePlayer player, ItemStack terminal) {
+        int x = controller.xCoord, y = controller.yCoord, z = controller.zCoord;
+        TestWorldFixtures.require(
+            ctx,
+            ctx.world()
+                .isAirBlock(x, y + 1, z),
+            "Real station target is empty");
+        ItemStack placed = AEApi.instance()
+            .definitions()
+            .blocks()
+            .security()
+            .maybeStack(1)
+            .get();
+        int slot = player.inventory.currentItem;
+        TestWorldFixtures.require(ctx, player.getHeldItem() == terminal, "Actor holds the fixture terminal");
+        player.inventory.setInventorySlotContents(slot, placed);
+        try {
+            PlayerInteractEvent event = new PlayerInteractEvent(
+                player,
+                PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK,
+                x,
+                y,
+                z,
+                ForgeDirection.UP.ordinal(),
+                ctx.world());
+            MinecraftForge.EVENT_BUS.post(event);
+            TestWorldFixtures.require(
+                ctx,
+                !event.isCanceled() && event.useItem != Event.Result.DENY,
+                "Real Forge right-click allows a station on the quantum controller");
+            player.theItemInWorldManager.activateBlockOrUseItem(
+                player,
+                ctx.world(),
+                placed,
+                x,
+                y,
+                z,
+                ForgeDirection.UP.ordinal(),
+                .5f,
+                1f,
+                .5f);
+            TileEntity result = ctx.world()
+                .getTileEntity(x, y + 1, z);
+            TestWorldFixtures.require(
+                ctx,
+                placed.stackSize == 0 && result instanceof TileSecurity,
+                "Native ItemBlock consumes a real station above the quantum controller");
+            return result;
+        } finally {
+            player.inventory.setInventorySlotContents(slot, terminal);
+        }
     }
 
     public static boolean ready(TileEntity controller, TileEntity station) {
