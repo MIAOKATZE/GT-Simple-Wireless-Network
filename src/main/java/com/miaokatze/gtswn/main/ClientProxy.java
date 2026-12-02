@@ -37,6 +37,7 @@ import com.miaokatze.gtswn.common.hud.WirelessMonitorHUD;
 import com.miaokatze.gtswn.common.items.ItemDeviceInfoTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkData;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
+import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.crossmod.nei.NEIGTSWNConfig;
 import com.miaokatze.gtswn.network.PacketSyncAEMonitorData;
 import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalData;
@@ -92,6 +93,12 @@ public class ClientProxy extends CommonProxy {
             () -> {
                 if (minecraft.theWorld == receivedWorld) QuantumIncorporationClientState.accept(receivedWorld, message);
             });
+    }
+
+    @Override
+    public void handleSyncQuantumNodeVisual(World syncedWorld, TileEntityNetworkQuantumNode node) {
+        inReceivedWorld(
+            world -> { if (world == syncedWorld) QuantumVoxelParticleHandler.INSTANCE.updateNativeNode(world, node); });
     }
 
     /**

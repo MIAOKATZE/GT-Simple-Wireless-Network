@@ -13,23 +13,37 @@ import static org.junit.Assert.assertTrue;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.profiler.Profiler;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ObjectIntIdentityMap;
 import net.minecraft.util.RegistryNamespaced;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldProvider;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.chunk.IChunkProvider;
+import net.minecraft.world.storage.ISaveHandler;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.event.world.WorldEvent;
 
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import com.miaokatze.gtswn.client.QuantumVoxelParticleHandler;
 import com.miaokatze.gtswn.common.items.ItemBlockNetworkQuantumNode;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.crossmod.mm.AEPartCopy;
+import com.miaokatze.gtswn.main.CommonProxy;
+import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
 import appeng.api.networking.GridFlags;
 import appeng.api.networking.IGridNode;
@@ -197,6 +211,92 @@ public class QuantumNodeNativePartTest {
             assertFalse(
                 decoded.quantumNode()
                     .isLinkedClient());
+        } finally {
+            data.release();
+        }
+    }
+
+    @Test
+    public void nativeVisualSyncTracksOnlyTheLiveLinkedCenterAndClearsOnUnload() throws Exception {
+        FixtureWorld world = (FixtureWorld) ((Unsafe) field(Unsafe.class, "theUnsafe").get(null))
+            .allocateInstance(FixtureWorld.class);
+        field(World.class, "isRemote").setBoolean(world, true);
+        world.loaded = true;
+        world.provider = (IChunkProvider) Proxy.newProxyInstance(
+            IChunkProvider.class.getClassLoader(),
+            new Class<?>[] { IChunkProvider.class },
+            (provider, method, args) -> {
+                assertEquals("chunkExists", method.getName());
+                return world.loaded;
+            });
+
+        QuantumVoxelParticleHandler handler = QuantumVoxelParticleHandler.INSTANCE;
+        Set<?> sources = (Set<?>) field(QuantumVoxelParticleHandler.class, "nodes").get(handler);
+        List<Runnable> received = new ArrayList<>();
+        CommonProxy previous = GTSimpleWirelessNetwork.proxy;
+        GTSimpleWirelessNetwork.proxy = new CommonProxy() {
+
+            @Override
+            public void handleSyncQuantumNodeVisual(World syncedWorld, TileEntityNetworkQuantumNode node) {
+                assertSame(world, syncedWorld);
+                received.add(() -> handler.updateNativeNode(syncedWorld, node));
+            }
+        };
+
+        try {
+            QuantumNodePart first = installClientCenter(world);
+            assertTrue(syncVisual(first, true));
+            assertFalse(syncVisual(first, true));
+            received.remove(0)
+                .run();
+            received.remove(0)
+                .run();
+            assertEquals(Collections.singleton(first.quantumNode()), sources);
+            assertSame(world, field(QuantumVoxelParticleHandler.class, "currentWorld").get(handler));
+
+            assertTrue(syncVisual(first, false));
+            received.remove(0)
+                .run();
+            assertTrue(sources.isEmpty());
+
+            assertTrue(syncVisual(first, true));
+            QuantumNodePart replacement = installClientCenter(world);
+            received.remove(0)
+                .run();
+            assertTrue(sources.isEmpty());
+            assertTrue(syncVisual(replacement, true));
+            received.remove(0)
+                .run();
+            assertEquals(Collections.singleton(replacement.quantumNode()), sources);
+
+            assertFalse(syncVisual(replacement, true));
+            handler.unload(new WorldEvent.Unload(world));
+            world.loaded = false;
+            received.remove(0)
+                .run();
+            assertTrue(sources.isEmpty());
+            assertNull(field(QuantumVoxelParticleHandler.class, "currentWorld").get(handler));
+        } finally {
+            GTSimpleWirelessNetwork.proxy = previous;
+            handler.unload(new WorldEvent.Unload(world));
+        }
+    }
+
+    private static QuantumNodePart installClientCenter(FixtureWorld world) {
+        FixtureBus bus = new FixtureBus();
+        bus.setWorldObj(world);
+        world.tile = bus;
+        assertEquals(ForgeDirection.UNKNOWN, bus.addPart(new ItemStack(item), ForgeDirection.UNKNOWN, null));
+        return QuantumNodePart.centerOf(bus);
+    }
+
+    private static boolean syncVisual(QuantumNodePart part, boolean linked) throws Exception {
+        ByteBuf data = Unpooled.buffer();
+        try {
+            data.writeByte(3)
+                .writeBoolean(linked)
+                .writeByte(5);
+            return part.readFromStream(data);
         } finally {
             data.release();
         }
@@ -379,5 +479,42 @@ public class QuantumNodeNativePartTest {
 
         @Override
         public void partChanged() {}
+    }
+
+    private static final class FixtureWorld extends World {
+
+        private TileEntity tile;
+        private IChunkProvider provider;
+        private boolean loaded;
+
+        private FixtureWorld() {
+            super((ISaveHandler) null, "fixture", (WorldProvider) null, (WorldSettings) null, (Profiler) null);
+        }
+
+        @Override
+        public TileEntity getTileEntity(int x, int y, int z) {
+            assertTrue("An unloaded chunk must not be queried", loaded);
+            return tile;
+        }
+
+        @Override
+        public IChunkProvider getChunkProvider() {
+            return provider;
+        }
+
+        @Override
+        protected IChunkProvider createChunkProvider() {
+            return provider;
+        }
+
+        @Override
+        protected int func_152379_p() {
+            return 0;
+        }
+
+        @Override
+        public Entity getEntityByID(int id) {
+            return null;
+        }
     }
 }

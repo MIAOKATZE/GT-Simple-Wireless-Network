@@ -16,6 +16,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.Vec3;
+import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.miaokatze.gtswn.client.render.RenderNetworkQuantumNode;
@@ -23,6 +24,7 @@ import com.miaokatze.gtswn.common.block.BlockNetworkQuantumNode;
 import com.miaokatze.gtswn.common.items.ItemBlockNetworkQuantumNode;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
+import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.AEApi;
@@ -290,8 +292,14 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
 
     @Override
     public boolean readFromStream(ByteBuf data) throws IOException {
-        return this.quantumNode
+        boolean changed = this.quantumNode
             .readNativePartVisual(data.readUnsignedByte(), data.readBoolean(), data.readUnsignedByte() & 0x3f);
+        TileEntity host = getTile();
+        World world = host == null ? null : host.getWorldObj();
+        if (world != null && world.isRemote) {
+            GTSimpleWirelessNetwork.proxy.handleSyncQuantumNodeVisual(world, this.quantumNode);
+        }
+        return changed;
     }
 
     @Override
