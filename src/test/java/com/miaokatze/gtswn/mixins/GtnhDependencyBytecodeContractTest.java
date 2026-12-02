@@ -99,6 +99,30 @@ public class GtnhDependencyBytecodeContractTest {
                 "(Lappeng/me/GridNode;Lappeng/me/GridNode;)Z"));
     }
 
+    @Test
+    public void quantumDiscoveryHooksBothNativeConstructionPassesAndWrenchUsesTheSameServerEntry() throws Exception {
+        ClassNode node = read("appeng/me/GridNode");
+        method(node, "canConnect", "(Lappeng/me/GridNode;Lnet/minecraftforge/common/util/ForgeDirection;)Z");
+        assertEquals(
+            2,
+            calls(
+                node,
+                "FindConnections",
+                "appeng/me/GridConnection",
+                "<init>",
+                "(Lappeng/api/networking/IGridNode;Lappeng/api/networking/IGridNode;Lnet/minecraftforge/common/util/ForgeDirection;)V"));
+        String wrench = "(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;IIILappeng/api/parts/IPartHost;Lappeng/api/parts/SelectedPart;)Z";
+        method(read("appeng/parts/PartPlacement"), "wrenchLogic", wrench);
+        assertEquals(
+            1,
+            calls(
+                read("appeng/core/sync/packets/PacketPartInteraction"),
+                "process",
+                "appeng/parts/PartPlacement",
+                "wrenchLogic",
+                wrench));
+    }
+
     private static ClassNode read(String name) throws Exception {
         ClassNode type = new ClassNode();
         try (InputStream input = GtnhDependencyBytecodeContractTest.class.getClassLoader()

@@ -44,6 +44,7 @@ import com.miaokatze.gtswn.common.quantum.QuantumConnectionMembership;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkData;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkSecurityRegistry;
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalRequestQueue;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
@@ -464,7 +465,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         if (stage == -9) {
             TileEntity candidate = ctx.world()
                 .getTileEntity(NODE_X, NODE_Y, NODE_Z);
-            if (candidate instanceof TileEntityNetworkQuantumNode) buildNode = (TileEntityNetworkQuantumNode) candidate;
+            buildNode = QuantumNodePart.find(candidate);
             if (buildNode != null && buildNode.isLinked()) {
                 IGridConnection connection = (IGridConnection) field(buildNode, "connection");
                 require(
@@ -542,8 +543,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         if (stage == -4 && allGrantsReadRequest) {
             TileEntity candidate = ctx.world()
                 .getTileEntity(NODE_X, NODE_Y, ALL_NODE_Z);
-            if (candidate instanceof TileEntityNetworkQuantumNode)
-                allGrantsNode = (TileEntityNetworkQuantumNode) candidate;
+            allGrantsNode = QuantumNodePart.find(candidate);
             if (allGrantsNode != null && allGrantsNode.isLinked()) {
                 IGridConnection edge = (IGridConnection) field(allGrantsNode, "connection");
                 require(

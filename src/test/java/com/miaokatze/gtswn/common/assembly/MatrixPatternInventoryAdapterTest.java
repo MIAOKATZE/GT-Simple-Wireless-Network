@@ -5,8 +5,10 @@ package com.miaokatze.gtswn.common.assembly;
 
 import static org.junit.Assert.*;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +23,7 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.profiler.Profiler;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldProviderSurface;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.storage.ISaveHandler;
@@ -320,31 +323,17 @@ public class MatrixPatternInventoryAdapterTest {
         Fixture() throws Exception {
             FixtureWorld world = (FixtureWorld) allocate(FixtureWorld.class);
             world.tiles = new HashMap<>();
+            set(World.class, world, "provider", new WorldProviderSurface());
             List<MatrixAssemblyMember> liveMembers = new ArrayList<>();
             for (int i = 0; i < 5; i++) {
                 Member member = new Member(world, i);
                 members.add(member);
                 liveMembers.add(member.meta);
             }
-            group = (OrderedAssemblyGroup) allocate(OrderedAssemblyGroup.class);
-            set(OrderedAssemblyGroup.class, group, "master", members.get(0).meta);
-            set(OrderedAssemblyGroup.class, group, "members", liveMembers);
-            set(OrderedAssemblyGroup.class, group, "items", liveMembers);
-            set(OrderedAssemblyGroup.class, group, "fluids", new ArrayList<>());
-            List<java.util.UUID> ids = new ArrayList<>();
-            int[][] positions = new int[liveMembers.size()][3];
-            for (int i = 0; i < liveMembers.size(); i++) {
-                ids.add(
-                    liveMembers.get(i)
-                        .orderedMemberId());
-                positions[i] = new int[] { i, 0, 0 };
-            }
-            set(OrderedAssemblyGroup.class, group, "memberIds", ids);
-            set(OrderedAssemblyGroup.class, group, "memberPositions", positions);
-            set(World.class, world, "provider", new net.minecraft.world.WorldProviderSurface());
-            set(OrderedAssemblyGroup.class, group, "sharedRuns", new HashMap<>());
-            set(OrderedAssemblyGroup.class, group, "sharedFailure", "");
-            set(OrderedAssemblyGroup.class, group, "stage", OrderedAssemblyGroup.Stage.IDLE);
+            Constructor<OrderedAssemblyGroup> constructor = OrderedAssemblyGroup.class
+                .getDeclaredConstructor(List.class, List.class, MatrixAssemblyMember.class, NBTTagCompound.class);
+            constructor.setAccessible(true);
+            group = constructor.newInstance(liveMembers, Collections.emptyList(), members.get(0).meta, null);
             set(OrderedAssemblyGroup.class, group, "verified", true);
             for (Member member : members) set(MatrixAssemblyPort.class, member.port, "group", group);
         }
@@ -384,12 +373,17 @@ public class MatrixPatternInventoryAdapterTest {
 
         @Override
         public boolean blockExists(int x, int y, int z) {
-            return tiles.containsKey(x);
+            return y == 0 && z == 0 && tiles.containsKey(x);
+        }
+
+        @Override
+        public long getTotalWorldTime() {
+            return 0;
         }
 
         @Override
         public TileEntity getTileEntity(int x, int y, int z) {
-            return tiles.get(x);
+            return y == 0 && z == 0 ? tiles.get(x) : null;
         }
     }
 

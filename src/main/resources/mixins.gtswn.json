@@ -14,10 +14,14 @@
     "ae2.MonitorGridStorageAccessor",
     "ae2.QuantumIncorporationGridNodeMixin",
     "ae2.QuantumConnectionSecurityMixin",
+    "ae2.QuantumNodeWrenchMixin",
+    "ic2.QuantumNodeIc2WrenchMixin",
     "ae2.QuantumSecurityGridMixin",
     "ae2.TileCableBusAccessor",
     "ae2.CableBusStorageMixin",
     "ae2.QuantumCableBusContainerMixin",
+    "ae2.QuantumNativePartPlacementMixin",
+    "ae2.QuantumSidePartProxyPersistenceMixin",
     "minecraft.QuantumIncorporationIdentityMixin",
     "minecraft.MonitorDeviceIdentityMixin",
     "minecraft.QuantumChunkLifecycleMixin",
@@ -38,6 +42,7 @@
     "mm.PendingBuildMixin"
   ],
   "client": [
+    "ae2.QuantumBusRenderHelperAccessor",
     "baubles.PacketSyncAllBaubleMixin",
     "journeymap.FactoryMiniMapOverlayMixin",
     "waila.FactoryTooltipOverlayMixin",

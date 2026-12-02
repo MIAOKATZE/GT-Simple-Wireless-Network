@@ -27,6 +27,7 @@ import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtswn.client.QuantumParticleDirections.Direction;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkColor;
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
 
@@ -140,15 +141,20 @@ public final class QuantumVoxelParticleHandler {
         int count = Math.min(DISCOVERY_BUDGET, loaded.size());
         for (int i = 0; i < count; i++) {
             Object tile = loaded.get(Math.floorMod(discoveryCursor++, loaded.size()));
-            if (tile instanceof TileEntityNetworkQuantumNode) nodes.add((TileEntityNetworkQuantumNode) tile);
+            if (tile instanceof TileEntity host) {
+                TileEntityNetworkQuantumNode node = QuantumNodePart.find(host);
+                if (node != null) nodes.add(node);
+            }
         }
     }
 
     private static boolean present(World world, TileEntity tile) {
-        return !tile.isInvalid() && tile.getWorldObj() == world
-            && world.getChunkProvider()
-                .chunkExists(tile.xCoord >> 4, tile.zCoord >> 4)
-            && world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) == tile;
+        if (tile.isInvalid() || tile.getWorldObj() != world
+            || !world.getChunkProvider()
+                .chunkExists(tile.xCoord >> 4, tile.zCoord >> 4))
+            return false;
+        TileEntity host = world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord);
+        return host == tile || tile instanceof TileEntityNetworkQuantumNode && QuantumNodePart.find(host) == tile;
     }
 
     private static int airMask(World world, TileEntity tile) {

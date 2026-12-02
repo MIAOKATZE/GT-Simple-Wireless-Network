@@ -81,7 +81,7 @@ public final class QuantumConnectionSecurity {
     private static boolean isQuantumHost(IGridNode node) {
         if (node == null) return false;
         IGridHost host = node.getMachine();
-        return host instanceof TileEntityNetworkQuantumNode
+        return QuantumNodeTypes.core(host) != null
             || host instanceof QuantumNodeBridgeRelay && ((QuantumNodeBridgeRelay) host).isOwned()
             || QuantumIncorporationRegistry.isBillingHost(host);
     }
@@ -96,8 +96,8 @@ public final class QuantumConnectionSecurity {
         for (IGridNode endpoint : new IGridNode[] { first, second }) {
             if (endpoint == null) continue;
             IGridHost host = endpoint.getMachine();
-            if (host instanceof TileEntityNetworkQuantumNode
-                && !((TileEntityNetworkQuantumNode) host).isNativeConnectionAuthorized(first, second)) return false;
+            TileEntityNetworkQuantumNode core = QuantumNodeTypes.core(host);
+            if (core != null && !core.isNativeConnectionAuthorized(first, second)) return false;
             if (host instanceof QuantumNodeBridgeRelay) {
                 QuantumNodeBridgeRelay relay = (QuantumNodeBridgeRelay) host;
                 if (!relay.isOwned() || !relay.owner()
@@ -185,7 +185,7 @@ public final class QuantumConnectionSecurity {
         // types here: grid membership and security enrollment can change during mergeGrids.
         for (IGridNode endpoint : new IGridNode[] { connection.a(), connection.b() }) {
             IGridHost host = endpoint.getMachine();
-            if (host instanceof TileEntityNetworkQuantumNode || host instanceof QuantumNodeBridgeRelay
+            if (QuantumNodeTypes.core(host) != null || host instanceof QuantumNodeBridgeRelay
                 || QuantumIncorporationRegistry.isBillingHost(host)) {
                 if (BYPASSED.add(connection)) bypassRevision++;
                 return;
@@ -221,10 +221,9 @@ public final class QuantumConnectionSecurity {
         }
         for (IGridConnection edge : previous) {
             for (IGridNode endpoint : new IGridNode[] { edge.a(), edge.b() }) {
-                if (endpoint != null && endpoint.getMachine() instanceof TileEntityNetworkQuantumNode) {
-                    TileEntityNetworkQuantumNode node = (TileEntityNetworkQuantumNode) endpoint.getMachine();
-                    if (node.isNativeConnectionAuthorized(edge.a(), edge.b())) refresh.add(node);
-                }
+                TileEntityNetworkQuantumNode node = endpoint == null ? null
+                    : QuantumNodeTypes.core(endpoint.getMachine());
+                if (node != null && node.isNativeConnectionAuthorized(edge.a(), edge.b())) refresh.add(node);
             }
         }
         for (IGridConnection edge : previous) {
@@ -295,9 +294,7 @@ public final class QuantumConnectionSecurity {
     }
 
     private static Scope scope(IGridHost host) {
-        TileEntityNetworkQuantumNode node = host instanceof TileEntityNetworkQuantumNode
-            ? (TileEntityNetworkQuantumNode) host
-            : host instanceof QuantumNodeBridgeRelay ? ((QuantumNodeBridgeRelay) host).owner() : null;
+        TileEntityNetworkQuantumNode node = QuantumNodeTypes.owner(host);
         if (node != null && node.hasAnchor()) return new Scope(
             DimensionManager.getWorld(node.getAnchorDim()),
             node.getAnchorDim(),
@@ -495,6 +492,7 @@ public final class QuantumConnectionSecurity {
                     } else {
                         for (Class<? extends IGridHost> type : grid.getMachinesClasses()) {
                             if (!TileController.class.isAssignableFrom(type)
+                                && !QuantumNodePart.class.isAssignableFrom(type)
                                 && !TileEntityNetworkQuantumNode.class.isAssignableFrom(type)
                                 && !QuantumNodeBridgeRelay.class.isAssignableFrom(type)
                                 && !QuantumIncorporationRegistry.isBillingClass(type)) continue;

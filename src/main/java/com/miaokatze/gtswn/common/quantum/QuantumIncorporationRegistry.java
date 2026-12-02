@@ -185,8 +185,9 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
     private static boolean isCableNode(IGridNode node) {
         if (node == null) return false;
         Object machine = node.getMachine();
-        // The quantum block's virtual cable shares its TE-owned proxy and is not an ordinary ME cable.
-        return machine instanceof IPartCable && !(machine instanceof QuantumNodeCablePart);
+        // Both generations of quantum core use the dedicated quantum connection rules.
+        return machine instanceof IPartCable && !(machine instanceof QuantumNodePart)
+            && !(machine instanceof QuantumNodeCablePart);
     }
 
     public boolean add(World world, int x, int y, int z, NBTTagCompound terminal, EntityPlayer owner) {

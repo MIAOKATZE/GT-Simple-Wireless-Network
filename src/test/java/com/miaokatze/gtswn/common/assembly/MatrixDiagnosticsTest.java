@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
@@ -99,6 +100,7 @@ public class MatrixDiagnosticsTest {
         singleton.setAccessible(true);
         OrderedAssemblyGroup group = (OrderedAssemblyGroup) ((sun.misc.Unsafe) singleton.get(null))
             .allocateInstance(OrderedAssemblyGroup.class);
+        field("topologyRevision").set(group, new AtomicLong());
         field("session").set(group, new NativeAssemblySession(null));
         field("stage").set(group, OrderedAssemblyGroup.Stage.STAGED);
         field("fluids").set(group, Collections.emptyList());

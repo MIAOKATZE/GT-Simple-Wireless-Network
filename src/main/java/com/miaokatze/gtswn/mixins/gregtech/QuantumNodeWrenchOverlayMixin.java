@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.miaokatze.gtswn.common.block.BlockNetworkQuantumNode;
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 
 import gregtech.client.BlockOverlayRenderer;
 
@@ -21,10 +21,9 @@ public abstract class QuantumNodeWrenchOverlayMixin {
     @Inject(method = "drawGrid", at = @At("HEAD"), cancellable = true, require = 0)
     private static void gtswn$skipNodeWrenchGrid(DrawBlockHighlightEvent event, boolean showCoverConnections,
         boolean isWrench, boolean isSneaking, CallbackInfo callback) {
-        if (isWrench && event.player.worldObj.getBlock(
-            event.target.blockX,
-            event.target.blockY,
-            event.target.blockZ) instanceof BlockNetworkQuantumNode) {
+        if (isWrench && QuantumNodePart
+            .find(event.player.worldObj.getTileEntity(event.target.blockX, event.target.blockY, event.target.blockZ))
+            != null) {
             // Return before GT cancels the event, so vanilla still draws the selected core or attached part box.
             callback.cancel();
         }

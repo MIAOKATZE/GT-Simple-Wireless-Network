@@ -20,15 +20,17 @@ val verifyLicenseBundle = tasks.register("verifyLicenseBundle") {
     group = "verification"
     description = "Verify exact project license bytes and asset designations in the ordinary JAR."
     dependsOn(ordinaryJar)
-    inputs.files(legalFiles.map { rootProject.file(it) })
-    inputs.dir(rootProject.file("LICENSES"))
+    val projectDirectory = rootProject.projectDir
+    val sources = files(legalFiles.map { projectDirectory.resolve(it) }, fileTree("LICENSES"))
+    val jarFile = ordinaryJar.flatMap { it.archiveFile }
+    inputs.files(sources)
+    inputs.file(jarFile)
     doLast {
-        val expected = legalFiles.map { rootProject.file(it) } +
-            rootProject.fileTree("LICENSES").files.sortedBy { it.path }
-        java.util.zip.ZipFile(ordinaryJar.get().archiveFile.get().asFile).use { archive ->
+        val expected = sources.files.sortedBy { it.path }
+        java.util.zip.ZipFile(jarFile.get().asFile).use { archive ->
             expected.forEach { source ->
                 check(source.isFile) { "Missing license source: $source" }
-                val name = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+                val name = source.relativeTo(projectDirectory).invariantSeparatorsPath
                 val entry = archive.getEntry(name) ?: error("Missing packaged license: $name")
                 val actual = archive.getInputStream(entry).use { it.readBytes() }
                 check(actual.contentEquals(source.readBytes())) { "Stale packaged license: $name" }
