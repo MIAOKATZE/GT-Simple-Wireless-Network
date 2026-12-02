@@ -1934,8 +1934,21 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             failReconnect(OfflineReason.NETWORK_NOT_READY);
         } finally {
             if (!connected) destroyBridgeConnection();
-            else if (DebugTestGate.probesActive()) BusinessDiagnostics.at(this, Type.QUANTUM_NODE_CONNECT, "");
         }
+        if (connected) {
+            if (nativePart != null) rediscoverNativeNeighbors(myNode, connection);
+            if (DebugTestGate.probesActive()) BusinessDiagnostics.at(this, Type.QUANTUM_NODE_CONNECT, "");
+        }
+    }
+
+    private void rediscoverNativeNeighbors(IGridNode center, IGridConnection bridge) {
+        // During chunk load the secured anchor can be unavailable to AE's first discovery pass.
+        // After authorization and the grid merge, let AE retry once with its normal side and security rules.
+        TickHandler.INSTANCE.addCallable(worldObj, world -> {
+            if (world == worldObj && connection == bridge && !isInvalid() && center == getCoreGridNode() && isLinked())
+                center.updateState();
+            return null;
+        });
     }
 
     private IGridHost nativeMachine() {

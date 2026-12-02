@@ -35,8 +35,8 @@ public class TestLabCatalogTest {
             scenarios.clear();
             ScenarioRegistry.register();
             List<LabCase> cases = new TestLabBootstrap().cases();
-            assertEquals(43, scenarios.size());
-            assertEquals(55, cases.size());
+            assertEquals(44, scenarios.size());
+            assertEquals(56, cases.size());
             LabCase safetyClient = cases.stream()
                 .filter(entry -> "quantum.safety_client".equals(entry.id()))
                 .findFirst()
@@ -44,6 +44,13 @@ public class TestLabCatalogTest {
             assertEquals("client-server", safetyClient.lane());
             assertTrue(safetyClient.requiresRealActor());
             assertFalse(safetyClient.defaultSuite());
+            LabCase partsClient = cases.stream()
+                .filter(entry -> QuantumNativePartsClientScenario.ID.equals(entry.id()))
+                .findFirst()
+                .get();
+            assertEquals("client-server", partsClient.lane());
+            assertTrue(partsClient.requiresRealActor());
+            assertFalse(partsClient.defaultSuite());
             for (String explicit : new String[] { "quantum.native_security_topology",
                 "quantum.native_security_migration", "quantum.native_security_identity_reload",
                 "quantum.native_historical_actor", "quantum.native_incorporation_scope", "quantum.native_profile_scope",

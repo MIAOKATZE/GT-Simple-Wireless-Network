@@ -98,6 +98,7 @@ public final class UiDebugSuite {
         ClientTestPermission.register();
         // Explicit JVM benchmark activation is owned by the testlab bootstrap.
         DevicePagedClientCheck.register();
+        QuantumNativePartsClientCheck.register();
     }
 
     public boolean running() {
