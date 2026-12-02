@@ -6,6 +6,7 @@ package com.miaokatze.gtswn.common.testworld;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import net.minecraft.entity.item.EntityItem;
@@ -14,10 +15,12 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.play.client.C0BPacketEntityAction;
 import net.minecraft.network.play.server.S09PacketHeldItemChange;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraftforge.common.DimensionManager;
@@ -40,6 +43,8 @@ import appeng.api.implementations.tiles.ISegmentedInventory;
 import appeng.api.parts.IFacadePart;
 import appeng.api.parts.IPart;
 import appeng.api.parts.PartItemStack;
+import appeng.api.parts.SelectedPart;
+import appeng.core.sync.AppEngPacketHandlerBase.PacketTypes;
 import appeng.helpers.IPriorityHost;
 import appeng.items.parts.ItemFacade;
 import appeng.parts.CableBusContainer;
@@ -47,11 +52,17 @@ import appeng.parts.networking.PartQuartzFiber;
 import appeng.tile.AEBaseTile;
 import appeng.tile.networking.TileCableBus;
 import appeng.tile.networking.TileController;
+import appeng.util.LookDirection;
+import appeng.util.Platform;
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.network.FMLEmbeddedChannel;
 import cpw.mods.fml.common.network.FMLIndexedMessageToMessageCodec;
 import cpw.mods.fml.common.network.NetworkRegistry;
+import cpw.mods.fml.common.network.internal.FMLProxyPacket;
 import cpw.mods.fml.relauncher.Side;
+import io.netty.buffer.ByteBuf;
+import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 
@@ -60,6 +71,7 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
 
     public static final String ID = "quantum.native_parts_client";
     public static final String RUN_MARKER = "GTSWN_NativeParts_Run", STEP_MARKER = "GTSWN_NativeParts_Step";
+    public static final String READY_MARKER = "GTSWN_NativeParts_ServerPose";
     public static final int X = 24, Y = TestWorldFixtures.Y, Z = -24, CONTROLLER_X = X - 4;
     private static final String BACKUP = "GTSWN_NativeParts_Backup", OBSERVER = "gtswn-native-parts-server-observer";
 
@@ -93,20 +105,24 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
     }
 
     private final AtomicInteger decodedPlacementPackets = new AtomicInteger();
+    private final AtomicInteger sneakStarts = new AtomicInteger(), sneakStops = new AtomicInteger();
+    private final AtomicInteger aeWrenchPackets = new AtomicInteger(), breaks = new AtomicInteger();
+    private final ArrayBlockingQueue<String> packetFacts = new ArrayBlockingQueue<>(32);
     private EntityPlayerMP actor;
     private volatile Object connection;
     private NBTTagCompound original;
-    private ItemStack terminal, facadeItem, wrench, storageDrop, fiberDrop, interfaceDrop, capacity;
+    private ItemStack terminal, facadeItem, wrench, capacity;
+    private ItemStack[] expectedDrops;
     private TileController controller;
     private TileCableBus host;
     private CableBusContainer container;
     private IPart storage, fiber, iface;
     private QuantumNodePart center;
     private IFacadePart facade;
-    private Step step;
-    private FMLEmbeddedChannel channel;
+    private volatile Step step;
+    private FMLEmbeddedChannel channel, aeChannel;
+    private Channel actorChannel;
     private long doneAt;
-    private int breaks;
     private boolean marksInstalled, listenerRegistered;
 
     public String id() {
@@ -128,7 +144,11 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
     public void start(TestContext ctx) {
         TestWorldFixtures.requireTestWorld(ctx.world());
         decodedPlacementPackets.set(0);
-        breaks = 0;
+        sneakStarts.set(0);
+        sneakStops.set(0);
+        aeWrenchPackets.set(0);
+        packetFacts.clear();
+        breaks.set(0);
         step = null;
         for (Object candidate : MinecraftServer.getServer()
             .getConfigurationManager().playerEntityList) {
@@ -223,12 +243,6 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
                 .maybeStack(1)
                 .get(),
             ForgeDirection.WEST);
-        storageDrop = storage.getItemStack(PartItemStack.Wrench)
-            .copy();
-        fiberDrop = fiber.getItemStack(PartItemStack.Wrench)
-            .copy();
-        interfaceDrop = iface.getItemStack(PartItemStack.Wrench)
-            .copy();
         capacity = AEApi.instance()
             .definitions()
             .materials()
@@ -301,23 +315,146 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
                     ctx.fireChannelRead(message);
                 }
             });
+        actorChannel = actor.playerNetServerHandler.netManager.channel();
+        actorChannel.pipeline()
+            .addBefore("packet_handler", OBSERVER, new ChannelInboundHandlerAdapter() {
+
+                @Override
+                public void channelRead(ChannelHandlerContext ctx, Object message) {
+                    if (message instanceof C0BPacketEntityAction action) {
+                        if (action.func_149513_d() == 1) sneakStarts.incrementAndGet();
+                        if (action.func_149513_d() == 2) sneakStops.incrementAndGet();
+                    }
+                    ctx.fireChannelRead(message);
+                }
+            });
+        aeChannel = NetworkRegistry.INSTANCE.getChannel("AE2", Side.SERVER);
+        require(ctx, aeChannel != null, "Native AE2 server packet channel is present");
+        aeChannel.pipeline()
+            .addFirst(OBSERVER, new ChannelInboundHandlerAdapter() {
+
+                @Override
+                public void channelRead(ChannelHandlerContext ctx, Object message) {
+                    if (message instanceof FMLProxyPacket packet && packet.handler() == connection) {
+                        ByteBuf bytes = packet.payload();
+                        int start = bytes.readerIndex();
+                        if (bytes.readableBytes() >= 19
+                            && bytes.getInt(start) == PacketTypes.PACKET_PART_INTERACTION.ordinal()
+                            && bytes.getBoolean(start + 18)) {
+                            aeWrenchPackets.incrementAndGet();
+                            packetFacts.offer(
+                                "AE2 wrench packet at " + step
+                                    + " x="
+                                    + bytes.getInt(start + 4)
+                                    + " y="
+                                    + bytes.getInt(start + 8)
+                                    + " z="
+                                    + bytes.getInt(start + 12)
+                                    + " side="
+                                    + ForgeDirection.getOrientation(bytes.getUnsignedByte(start + 16))
+                                    + " part="
+                                    + bytes.getBoolean(start + 17)
+                                    + " C0B start/stop="
+                                    + sneakStarts.get()
+                                    + "/"
+                                    + sneakStops.get());
+                        }
+                    }
+                    ctx.fireChannelRead(message);
+                }
+            });
         MinecraftForge.EVENT_BUS.register(this);
         listenerRegistered = true;
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public void onBreak(BlockEvent.BreakEvent event) {
         if (actor == null || event.getPlayer() != actor
             || event.world != actor.worldObj
             || event.x != X
             || event.y != Y
             || event.z != Z) return;
-        breaks++;
+        packetFacts.offer("Native BreakEvent at " + step + " canceled=" + event.isCanceled());
+        if (!event.isCanceled()) breaks.incrementAndGet();
     }
 
     private IPart add(TestContext ctx, ItemStack part, ForgeDirection side) {
         require(ctx, host.addPart(part, side, actor) == side, "Native fixture part installed at " + side);
         return host.getPart(side);
+    }
+
+    private void recordTransport(TestContext ctx) {
+        for (String fact; (fact = packetFacts.poll()) != null;) ctx.event("native_wrench_input", fact);
+    }
+
+    private void observeWrenchPose(TestContext ctx, boolean signalClient) {
+        WorldServer world = ctx.world();
+        boolean sameWorld = actor.worldObj == world;
+        boolean sneaking = actor.isSneaking();
+        float eyeY = (float) (actor.posY + actor.getEyeHeight() - (sneaking ? .08F : 0));
+        LookDirection look = Platform.getPlayerRay(actor, eyeY);
+        MovingObjectPosition hit = sameWorld ? world.rayTraceBlocks(look.getA(), look.getB(), false) : null;
+        boolean hitHost = host != null && hit != null
+            && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK
+            && hit.blockX == X
+            && hit.blockY == Y
+            && hit.blockZ == Z
+            && world.getTileEntity(X, Y, Z) == host;
+        SelectedPart actual = hitHost ? host.selectPart(hit.hitVec.addVector(-X, -Y, -Z)) : new SelectedPart();
+        ItemStack held = actor.getHeldItem();
+        boolean nativeTool = held == wrench && Platform.isWrench(actor, held, X, Y, Z);
+        boolean editable = hitHost && world.canMineBlock(actor, X, Y, Z)
+            && actor.canPlayerEdit(X, Y, Z, hit.sideHit, held);
+        boolean ready = sneaking && nativeTool
+            && editable
+            && actual.part != null
+            && actual.side == step.side
+            && actual.part == host.getPart(step.side);
+        if (signalClient && !ready) return;
+        ctx.event(
+            "native_wrench_pose",
+            "step=" + step
+                + " ready="
+                + ready
+                + " player="
+                + actor.posX
+                + ","
+                + actor.posY
+                + ","
+                + actor.posZ
+                + " eyeY="
+                + eyeY
+                + " rotation="
+                + actor.rotationYaw
+                + ","
+                + actor.rotationPitch
+                + " heldSlot="
+                + actor.inventory.currentItem
+                + " nativeWrench="
+                + nativeTool
+                + " sneaking="
+                + sneaking
+                + " selectedSide="
+                + actual.side
+                + " part="
+                + actual.part
+                + " editable="
+                + editable
+                + " ray="
+                + hit
+                + " C0B start/stop="
+                + sneakStarts.get()
+                + "/"
+                + sneakStops.get()
+                + " wrenchPackets="
+                + aeWrenchPackets.get()
+                + " acceptedBreakEvents="
+                + breaks);
+        if (signalClient) {
+            terminal.getTagCompound()
+                .setString(READY_MARKER, step.name());
+            sync();
+        }
     }
 
     public void tick(TestContext ctx) {
@@ -327,6 +464,7 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
             throw new IllegalStateException("Original actor and TCP connection must remain non-OP");
         }
         NativeSecurityStationSupport.power(controller);
+        recordTransport(ctx);
         if (step == null) {
             if (!container.isInWorld() || !ItemNetworkQuantumTerminal.isControllerActive(controller)) return;
             actor.inventory.mainInventory[0] = terminal;
@@ -334,6 +472,12 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
             actor.inventory.mainInventory[2] = wrench;
             advance(ctx, Step.BIND);
             return;
+        }
+        if (step.sneak && !step.name()
+            .equals(
+                terminal.getTagCompound()
+                    .getString(READY_MARKER))) {
+            observeWrenchPose(ctx, true);
         }
         switch (step) {
             case BIND -> {
@@ -395,29 +539,29 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
                 if (host.getPart(ForgeDirection.EAST) != null) return;
                 require(
                     ctx,
-                    breaks == 1 && host.getFacadeContainer()
+                    breaks.get() == 1 && host.getFacadeContainer()
                         .getFacade(ForgeDirection.NORTH) == facade,
                     "Storage bus wrench event kept the original facade");
                 assertHost(ctx, true, false, true);
-                requireDrops(ctx, storageDrop, capacity);
+                requireDrops(ctx);
                 advance(ctx, Step.CORE);
             }
             case CORE -> {
                 if (host.getPart(ForgeDirection.UNKNOWN) != null) return;
                 require(
                     ctx,
-                    breaks == 2 && host.getFacadeContainer()
+                    breaks.get() == 2 && host.getFacadeContainer()
                         .getFacade(ForgeDirection.NORTH) == null,
                     "Center wrench event removed the unsupported facade");
                 assertHost(ctx, false, false, true);
-                requireDrops(ctx, facade.getItemStack());
+                requireDrops(ctx);
                 advance(ctx, Step.FIBER);
             }
             case FIBER -> {
                 if (host.getPart(ForgeDirection.UP) != null) return;
-                require(ctx, breaks == 3, "Fiber removal used the native wrench event");
+                require(ctx, breaks.get() == 3, "Fiber removal used the native wrench event");
                 assertHost(ctx, false, false, false);
-                requireDrops(ctx, fiberDrop);
+                requireDrops(ctx);
                 advance(ctx, Step.INTERFACE);
             }
             case INTERFACE -> {
@@ -425,10 +569,10 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
                     .isAirBlock(X, Y, Z)) return;
                 require(
                     ctx,
-                    breaks == 4 && ctx.world()
+                    breaks.get() == 4 && ctx.world()
                         .getTileEntity(X, Y, Z) == null,
                     "Wrenching the last side part removed the empty host");
-                requireDrops(ctx, interfaceDrop, stock());
+                requireDrops(ctx);
                 require(
                     ctx,
                     actor.inventory.mainInventory[2] == wrench && wrench.stackSize == 1,
@@ -445,15 +589,41 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
     }
 
     private void advance(TestContext ctx, Step next) {
+        if (next.sneak) expectedDrops = snapshotDrops(ctx, next);
         step = next;
         if (!terminal.hasTagCompound()) terminal.setTagCompound(new NBTTagCompound());
         terminal.getTagCompound()
             .setString(RUN_MARKER, ctx.runId());
         terminal.getTagCompound()
             .setString(STEP_MARKER, next.name());
+        terminal.getTagCompound()
+            .removeTag(READY_MARKER);
         QuantumSafetyClientScenario.transfer(actor, ctx.world(), next.cameraX, Y, next.cameraZ, 0, 0);
         sync();
         ctx.event("fixture_step", "run=" + ctx.runId() + " step=" + next.name());
+    }
+
+    private ItemStack[] snapshotDrops(TestContext ctx, Step next) {
+        // Save the live return stack before a wrench can mutate or detach the targeted part.
+        return switch (next) {
+            case BUS -> {
+                ItemStack part = storage.getItemStack(PartItemStack.Wrench)
+                    .copy();
+                NBTTagCompound settings = part.getTagCompound();
+                require(
+                    ctx,
+                    settings != null && settings.getInteger("priority") == 702 && settings.hasKey("configManager", 10),
+                    "AE2 wrench stack carries configured storage bus settings");
+                yield new ItemStack[] { part, capacity.copy() };
+            }
+            case CORE -> new ItemStack[] { facade.getItemStack()
+                .copy() };
+            case FIBER -> new ItemStack[] { fiber.getItemStack(PartItemStack.Wrench)
+                .copy() };
+            case INTERFACE -> new ItemStack[] { iface.getItemStack(PartItemStack.Wrench)
+                .copy(), stock() };
+            default -> throw new IllegalArgumentException("Not a wrench step: " + next);
+        };
     }
 
     private void assertHost(TestContext ctx, boolean keepCore, boolean keepStorage, boolean keepFiber) {
@@ -498,18 +668,27 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
             AxisAlignedBB.getBoundingBox(X - 1, Y - 1, Z - 1, X + 2, Y + 2, Z + 2));
     }
 
-    private void requireDrops(TestContext ctx, ItemStack... expected) {
+    private void requireDrops(TestContext ctx) {
         List<EntityItem> drops = new ArrayList<>(items(ctx.world()));
-        require(ctx, drops.size() == expected.length, "Exact number of native drop entities at " + step);
-        for (ItemStack stack : expected) {
+        List<String> actual = new ArrayList<>(drops.size());
+        for (EntityItem drop : drops) actual.add(describeStack(drop.getEntityItem()));
+        List<String> expected = new ArrayList<>(expectedDrops.length);
+        for (ItemStack stack : expectedDrops) expected.add(describeStack(stack));
+        ctx.event("native_wrench_drops", "step=" + step + " expected=" + expected + " actual=" + actual);
+        require(ctx, drops.size() == expectedDrops.length, "Exact number of native drop entities at " + step);
+        for (ItemStack stack : expectedDrops) {
             EntityItem match = drops.stream()
                 .filter(drop -> ItemStack.areItemStacksEqual(stack, drop.getEntityItem()))
                 .findFirst()
                 .orElse(null);
-            require(ctx, match != null, "Exact native drop stack at " + step + ": " + stack);
+            require(ctx, match != null, "Exact native drop stack at " + step + ": " + describeStack(stack));
             drops.remove(match);
             match.setDead();
         }
+    }
+
+    private static String describeStack(ItemStack stack) {
+        return stack + " NBT=" + stack.getTagCompound();
     }
 
     private void sync() {
@@ -519,12 +698,22 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
     }
 
     public void cleanup(TestContext ctx) {
+        recordTransport(ctx);
+        if (actor != null && actor.worldObj == ctx.world() && step != null && step.sneak) observeWrenchPose(ctx, false);
         if (listenerRegistered) MinecraftForge.EVENT_BUS.unregister(this);
         listenerRegistered = false;
         if (channel != null && channel.pipeline()
             .get(OBSERVER) != null) channel.pipeline()
                 .remove(OBSERVER);
         channel = null;
+        if (aeChannel != null && aeChannel.pipeline()
+            .get(OBSERVER) != null) aeChannel.pipeline()
+                .remove(OBSERVER);
+        if (actorChannel != null && actorChannel.pipeline()
+            .get(OBSERVER) != null) actorChannel.pipeline()
+                .remove(OBSERVER);
+        aeChannel = null;
+        actorChannel = null;
         try {
             if (marksInstalled) {
                 TileEntity tile = ctx.world()

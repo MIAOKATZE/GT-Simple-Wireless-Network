@@ -4,6 +4,7 @@
 package com.miaokatze.gtswn.client.testworld;
 
 import static com.miaokatze.gtswn.common.testworld.QuantumNativePartsClientScenario.CONTROLLER_X;
+import static com.miaokatze.gtswn.common.testworld.QuantumNativePartsClientScenario.READY_MARKER;
 import static com.miaokatze.gtswn.common.testworld.QuantumNativePartsClientScenario.RUN_MARKER;
 import static com.miaokatze.gtswn.common.testworld.QuantumNativePartsClientScenario.STEP_MARKER;
 import static com.miaokatze.gtswn.common.testworld.QuantumNativePartsClientScenario.X;
@@ -70,7 +71,7 @@ public final class QuantumNativePartsClientCheck {
     private File directory;
     private String run;
     private Step step;
-    private int originalDimension, originalSlot, elapsed, phaseTicks, steady, presses;
+    private int originalDimension, originalSlot, elapsed, phaseTicks, steady, presses, missingMarkerTicks;
     private double originalX, originalY, originalZ;
     private boolean originalSneakKey, active, prepared, pressed, capture, captured, previewEvent;
 
@@ -110,7 +111,7 @@ public final class QuantumNativePartsClientCheck {
         check.directory = new File(path);
         require(check.directory.isDirectory(), "Owned host report directory");
         check.step = null;
-        check.elapsed = check.presses = check.steady = check.phaseTicks = 0;
+        check.elapsed = check.presses = check.steady = check.phaseTicks = check.missingMarkerTicks = 0;
         check.pressed = check.capture = check.captured = check.previewEvent = false;
         check.observations.clear();
         check.uses.clear();
@@ -135,7 +136,16 @@ public final class QuantumNativePartsClientCheck {
         if (!active) return;
         try {
             if (event.phase == TickEvent.Phase.START) {
-                if (step != null && step.sneak && mc.thePlayer != null) setSneak(true);
+                if (step != null && step.sneak
+                    && (!pressed || uses.size() < presses)
+                    && mc.thePlayer != null
+                    && mc.getNetHandler() == connection
+                    && fixture() != null) {
+                    setSneak(true);
+                    aim();
+                    // Use Minecraft's vanilla C0B/C03 sender before the use binding is consumed this tick.
+                    mc.thePlayer.sendMotionUpdates();
+                }
                 return;
             }
             tick();
@@ -151,18 +161,17 @@ public final class QuantumNativePartsClientCheck {
                 && mc.getNetHandler() == connection
                 && actor.equals(mc.thePlayer.getUniqueID()),
             "Actor or connection changed");
-        ItemStack fixture = mc.thePlayer.inventory.mainInventory[0];
-        boolean marked = fixture != null && fixture.hasTagCompound()
-            && run.equals(
-                fixture.getTagCompound()
-                    .getString(RUN_MARKER));
-        if (!marked) {
+        ItemStack fixture = fixture();
+        if (fixture == null) {
             if (step == Step.DONE && captured && restored()) {
                 require(uses.size() == 7, "Each vanilla use press must reach the real Forge block interaction event");
                 finish("PASS", "Seven actual block inputs and eight rendered frame observations");
+            } else if (step != null && step != Step.DONE && mc.currentScreen == null && ++missingMarkerTicks >= 20) {
+                finish("FAIL", "Server withdrew this run's fixture before completion at " + step);
             }
             return;
         }
+        missingMarkerTicks = 0;
         Step incoming = Step.valueOf(
             fixture.getTagCompound()
                 .getString(STEP_MARKER));
@@ -184,6 +193,11 @@ public final class QuantumNativePartsClientCheck {
         }
         aim();
         if (pressed || !matches(mc.objectMouseOver)) return;
+        if (step.sneak && !step.name()
+            .equals(
+                fixture.getTagCompound()
+                    .getString(READY_MARKER)))
+            return;
         if (++steady < 6) return;
         if (!captured) {
             capture = true;
@@ -192,6 +206,14 @@ public final class QuantumNativePartsClientCheck {
             presses++;
             pressed = true;
         }
+    }
+
+    private ItemStack fixture() {
+        ItemStack stack = mc.thePlayer.inventory.mainInventory[0];
+        return stack != null && stack.hasTagCompound()
+            && run.equals(
+                stack.getTagCompound()
+                    .getString(RUN_MARKER)) ? stack : null;
     }
 
     private void setSneak(boolean intended) {
@@ -254,6 +276,12 @@ public final class QuantumNativePartsClientCheck {
                 : mc.currentScreen.getClass()
                     .getName());
         if (mc.thePlayer == null || mc.theWorld == null || step == null) return facts;
+        ItemStack marker = mc.thePlayer.inventory.mainInventory[0];
+        facts.put(
+            "serverReadyStep",
+            marker == null || !marker.hasTagCompound() ? ""
+                : marker.getTagCompound()
+                    .getString(READY_MARKER));
         facts.put("camera", mc.thePlayer.posX + "," + mc.thePlayer.posY + "," + mc.thePlayer.posZ);
         facts.put("expectedCamera", step.cameraX + "," + step.cameraZ);
         facts.put("expectedSlot", step.slot);
@@ -322,6 +350,15 @@ public final class QuantumNativePartsClientCheck {
         use.put("z", event.z);
         use.put("face", event.face);
         use.put("forgeConsumed", event.isCanceled());
+        use.put("actorSneaking", mc.thePlayer.isSneaking());
+        use.put("movementInputSneak", mc.thePlayer.movementInput.sneak);
+        use.put("nativeSneakKey", mc.gameSettings.keyBindSneak.getIsKeyPressed());
+        if (step.sneak) {
+            TileEntity tile = mc.theWorld.getTileEntity(X, Y, Z);
+            use.put(
+                "partPresentAfterNativeInteraction",
+                tile instanceof TileCableBus bus && bus.getPart(step.side) != null);
+        }
         uses.add(use);
     }
 
