@@ -53,6 +53,20 @@ public final class QuantumVoxelParticleHandler {
 
     private QuantumVoxelParticleHandler() {}
 
+    // Native AE cable buses do not participate in the ticking tile list used for legacy nodes.
+    public void updateNativeNode(World world, TileEntityNetworkQuantumNode node) {
+        if (!present(world, node)) return;
+        bindWorld(world);
+        if (node.isLinkedClient()) nodes.add(node);
+        else nodes.remove(node);
+    }
+
+    private void bindWorld(World world) {
+        if (currentWorld == world) return;
+        clear();
+        currentWorld = world;
+    }
+
     private void clear() {
         particles.clear();
         nodes.clear();
@@ -66,10 +80,7 @@ public final class QuantumVoxelParticleHandler {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft minecraft = Minecraft.getMinecraft();
         World world = minecraft.theWorld;
-        if (currentWorld != world) {
-            clear();
-            currentWorld = world;
-        }
+        bindWorld(world);
         if (world == null || minecraft.thePlayer == null) return;
         if (minecraft.gameSettings.particleSetting >= 2 || Config.quantumParticleDensity() == 0) {
             particles.clear();
