@@ -28,9 +28,8 @@ public abstract class QuantumCableBusContainerMixin {
     @Inject(method = "canAddPart", at = @At("HEAD"), cancellable = true)
     private void gtswn$canAddPart(ItemStack stack, ForgeDirection side, CallbackInfoReturnable<Boolean> callback) {
         CableBusContainer container = (CableBusContainer) (Object) this;
-        if (container.getTile() instanceof TileEntityNetworkQuantumNode
-            && ((TileEntityNetworkQuantumNode) container.getTile()).getPartContainer() == container
-            && (stack == null || QuantumNodePartRules.conflicts(stack))) {
+        if (container.getTile() instanceof TileEntityNetworkQuantumNode node && node.getPartContainer() == container
+            && (node.legacyPartsFrozen() || stack == null || QuantumNodePartRules.conflicts(stack))) {
             callback.setReturnValue(false);
         }
     }
@@ -39,9 +38,8 @@ public abstract class QuantumCableBusContainerMixin {
     private void gtswn$addPart(ItemStack stack, ForgeDirection side, EntityPlayer player,
         CallbackInfoReturnable<ForgeDirection> callback) {
         CableBusContainer container = (CableBusContainer) (Object) this;
-        if (container.getTile() instanceof TileEntityNetworkQuantumNode
-            && ((TileEntityNetworkQuantumNode) container.getTile()).getPartContainer() == container
-            && (stack == null || QuantumNodePartRules.conflicts(stack))) {
+        if (container.getTile() instanceof TileEntityNetworkQuantumNode node && node.getPartContainer() == container
+            && (node.legacyPartsFrozen() || stack == null || QuantumNodePartRules.conflicts(stack))) {
             callback.setReturnValue(null);
         }
     }

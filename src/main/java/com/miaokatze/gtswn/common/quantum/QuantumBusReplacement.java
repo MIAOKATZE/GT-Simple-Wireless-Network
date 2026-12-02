@@ -25,6 +25,22 @@ public final class QuantumBusReplacement {
         void restore();
     }
 
+    static boolean installPrepared(Placement placement) {
+        boolean committed;
+        try {
+            committed = placement.install();
+        } catch (RuntimeException | Error failure) {
+            try {
+                placement.restore();
+            } catch (RuntimeException | Error rollbackFailure) {
+                failure.addSuppressed(rollbackFailure);
+            }
+            throw failure;
+        }
+        if (!committed) placement.restore();
+        return committed;
+    }
+
     public static boolean replace(TileCableBus original, TileEntityNetworkQuantumNode node, Placement placement) {
         CableBusContainer container = original.getCableBus();
         if (container.isEmpty() || container.getPart(ForgeDirection.UNKNOWN) != null) {

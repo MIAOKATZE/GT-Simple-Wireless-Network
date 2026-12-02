@@ -18,6 +18,7 @@ import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumConnectionMembership;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkSecurityRegistry;
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.testworld.NativeSecurityStationSupport.RecordingActor;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
@@ -140,8 +141,9 @@ final class NativeHistoricalNodeScenario implements TestScenario {
             historical.inventory.mainInventory[0] = historicalTerminal;
             require(ctx, !policy(ctx), "Historical placement starts with local safety OFF");
             placeByItem(ctx, historical, historicalTerminal, Z);
-            oldNode = (TileEntityNetworkQuantumNode) ctx.world()
-                .getTileEntity(NX, Y, Z);
+            oldNode = QuantumNodePart.find(
+                ctx.world()
+                    .getTileEntity(NX, Y, Z));
             require(ctx, oldNode != null, "C real item callback placed the old node while OFF");
             stage = 1;
         } else if (stage == 1 && linked(oldNode)) {
@@ -217,8 +219,9 @@ final class NativeHistoricalNodeScenario implements TestScenario {
                         + member.messages()
                         + "; status used ordinary ItemInWorldManager empty-hand route after validating and temporarily stowing the same terminal, no TCP claim");
                 placeByItem(ctx, member, memberTerminal, NZ);
-                newNode = (TileEntityNetworkQuantumNode) ctx.world()
-                    .getTileEntity(NX, Y, NZ);
+                newNode = QuantumNodePart.find(
+                    ctx.world()
+                        .getTileEntity(NX, Y, NZ));
                 require(
                     ctx,
                     newNode != null,

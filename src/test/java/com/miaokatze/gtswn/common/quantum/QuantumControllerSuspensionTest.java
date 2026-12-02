@@ -505,7 +505,7 @@ public class QuantumControllerSuspensionTest {
             .invoke(field(unsafe, "theUnsafe").get(null), type);
     }
 
-    private static void initializeHeadlessPlatform() throws Exception {
+    static void initializeHeadlessPlatform() throws Exception {
         // Platform only queries optional-mod presence while initializing. Supply the same minimal
         // headless Loader precondition as FluidRegistryTestBootstrap, without any native mod lifecycle.
         Class<?> type = cpw.mods.fml.common.Loader.class;

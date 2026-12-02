@@ -9,11 +9,14 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
+import appeng.api.parts.IPartHost;
 import cpw.mods.fml.common.Optional;
 import mcp.mobius.waila.api.IWailaConfigHandler;
 import mcp.mobius.waila.api.IWailaDataAccessor;
@@ -45,6 +48,14 @@ public class QuantumNodeWailaDataProvider implements IWailaDataProvider {
         if (!tag.hasKey(TAG_LINKED)) {
             return currenttip;
         }
+        if (accessor.getTileEntity() instanceof IPartHost host && !(host instanceof TileEntityNetworkQuantumNode)) {
+            MovingObjectPosition hit = accessor.getPosition();
+            if (hit == null || hit.hitVec == null
+                || !(host.selectPart(
+                    hit.hitVec.addVector(-hit.blockX, -hit.blockY, -hit.blockZ)).part instanceof QuantumNodePart)) {
+                return currenttip;
+            }
+        }
         if (tag.getBoolean(TAG_LINKED)) {
             currenttip.add(StatCollector.translateToLocal("gtswn.waila.quantum_node.online"));
         } else {
@@ -57,8 +68,8 @@ public class QuantumNodeWailaDataProvider implements IWailaDataProvider {
     @Override
     public NBTTagCompound getNBTData(EntityPlayerMP player, TileEntity te, NBTTagCompound tag, World world, int x,
         int y, int z) {
-        if (te instanceof TileEntityNetworkQuantumNode) {
-            TileEntityNetworkQuantumNode node = (TileEntityNetworkQuantumNode) te;
+        TileEntityNetworkQuantumNode node = QuantumNodePart.find(te);
+        if (node != null) {
             tag.setBoolean(TAG_LINKED, node.isLinked());
         }
         return tag;

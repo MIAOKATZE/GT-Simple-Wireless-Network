@@ -40,8 +40,8 @@ import com.miaokatze.gtswn.common.items.PortableWirelessNetworkMonitor;
 import com.miaokatze.gtswn.common.items.WirelessEnergyTap;
 import com.miaokatze.gtswn.common.quantum.QuantumBusTarget;
 import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry;
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
-import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.common.util.LaserHatchUtil;
 import com.miaokatze.gtswn.network.GTSWNPacketHandler;
 import com.miaokatze.gtswn.network.PacketTerminalBaubleAction;
@@ -359,7 +359,7 @@ public final class TerminalBaubleController {
             return;
         }
         if (!incorporated) {
-            if (context.target instanceof TileEntityNetworkQuantumNode)
+            if (QuantumNodePart.find(context.target) != null)
                 hint(controls, !context.alt && context.sneaking, context.sneak + "+" + context.use, "quantum_pickup");
             if (bound) {
                 String placement = quantumPlacementAction(context);
@@ -374,20 +374,14 @@ public final class TerminalBaubleController {
 
     private static String quantumPlacementAction(HudContext context) {
         if (!context.validFace()) return null;
-        QuantumBusTarget swap = QuantumBusTarget.resolve(
-            context.mc.theWorld,
+        QuantumBusTarget swap = QuantumTerminalBusSwapHandler.previewTarget(
+            context.mc.thePlayer,
+            context.held,
             context.hit.blockX,
             context.hit.blockY,
             context.hit.blockZ,
             context.hit.sideHit);
-        if (swap != null)
-            return QuantumIncorporationClientState.registered(context.mc.theWorld, swap.x, swap.y, swap.z) ? null
-                : "quantum_replace";
-        ForgeDirection side = ForgeDirection.getOrientation(context.hit.sideHit);
-        int x = context.hit.blockX + side.offsetX, y = context.hit.blockY + side.offsetY,
-            z = context.hit.blockZ + side.offsetZ;
-        return context.mc.theWorld.blockExists(x, y, z) && context.mc.theWorld.getBlock(x, y, z)
-            .isReplaceable(context.mc.theWorld, x, y, z) ? "quantum_node" : null;
+        return swap == null ? null : swap.bus == null ? "quantum_node" : "quantum_replace";
     }
 
     private static final class HudContext {

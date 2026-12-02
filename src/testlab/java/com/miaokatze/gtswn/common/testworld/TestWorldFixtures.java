@@ -20,13 +20,16 @@ import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.quantum.QuantumTileLifecycle;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
+import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.register.BlockRegistrar;
 import com.mojang.authlib.GameProfile;
 
 import appeng.api.AEApi;
+import appeng.tile.networking.TileCableBus;
 import gregtech.api.GregTechAPI;
 import gregtech.api.covers.CoverRegistry;
 import gregtech.api.enums.ItemList;
@@ -88,7 +91,7 @@ public final class TestWorldFixtures {
                 .energyCell()
                 .maybeBlock()
                 .get());
-        place(world, NODE_X, Y, NODE_Z, BlockRegistrar.networkQuantumNode, 0);
+        placeQuantumNode(world, NODE_X, Y, NODE_Z);
         place(world, -24, Y, 8, Blocks.chest, 2);
         TileEntityChest chest = (TileEntityChest) world.getTileEntity(-24, Y, 8);
         int slot = 0;
@@ -234,6 +237,27 @@ public final class TestWorldFixtures {
         world.setBlockToAir(x, y, z);
         if (!world.setBlock(x, y, z, block, metadata, 3))
             throw new IllegalStateException("Could not place fixture at " + x + "," + y + "," + z);
+    }
+
+    public static TileEntityNetworkQuantumNode placeQuantumNode(WorldServer world, int x, int y, int z) {
+        Block block = AEApi.instance()
+            .definitions()
+            .blocks()
+            .multiPart()
+            .maybeBlock()
+            .get();
+        place(world, x, y, z, block, 0);
+        if (!(world.getTileEntity(x, y, z) instanceof TileCableBus bus)
+            || bus.addPart(QuantumNodePart.identityStack(), ForgeDirection.UNKNOWN, null) != ForgeDirection.UNKNOWN) {
+            throw new IllegalStateException("Could not install quantum center at " + x + "," + y + "," + z);
+        }
+        return QuantumNodePart.find(bus);
+    }
+
+    public static TileEntityNetworkQuantumNode reloadQuantumNode(WorldServer world, TileEntityNetworkQuantumNode node) {
+        TileEntity host = world.getTileEntity(node.xCoord, node.yCoord, node.zCoord);
+        if (QuantumNodePart.find(host) != node) throw new IllegalStateException("Stale quantum test node");
+        return QuantumNodePart.find(reload(world, host));
     }
 
     /** Replays the actual tile serialization and invalidation/validation lifecycle, with no second live copy. */

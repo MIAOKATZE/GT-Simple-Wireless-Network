@@ -23,7 +23,6 @@ import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
-import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
@@ -353,9 +352,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
         for (; cursor < end; cursor++) {
             AeMachineStressLayout.Placement p = layout.placements.get(cursor);
             if (p.kind == AeMachineStressLayout.Kind.NODE) {
-                TestWorldFixtures.place(ctx.world(), p.x, p.y, p.z, BlockRegistrar.networkQuantumNode, 0);
-                TileEntityNetworkQuantumNode tile = (TileEntityNetworkQuantumNode) ctx.world()
-                    .getTileEntity(p.x, p.y, p.z);
+                TileEntityNetworkQuantumNode tile = TestWorldFixtures.placeQuantumNode(ctx.world(), p.x, p.y, p.z);
                 tile.setPlacer(owner);
                 nodes.add(tile);
             } else if (p.kind == AeMachineStressLayout.Kind.MACHINE) {

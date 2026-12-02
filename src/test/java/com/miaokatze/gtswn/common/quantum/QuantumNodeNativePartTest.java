@@ -1,0 +1,383 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtswn.common.quantum;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.ObjectIntIdentityMap;
+import net.minecraft.util.RegistryNamespaced;
+import net.minecraftforge.common.util.ForgeDirection;
+
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+import com.miaokatze.gtswn.common.items.ItemBlockNetworkQuantumNode;
+import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
+import com.miaokatze.gtswn.crossmod.mm.AEPartCopy;
+
+import appeng.api.networking.GridFlags;
+import appeng.api.networking.IGridNode;
+import appeng.api.parts.IPart;
+import appeng.api.parts.IPartItem;
+import appeng.api.parts.PartItemStack;
+import appeng.api.util.AEColor;
+import appeng.me.helpers.AENetworkProxy;
+import appeng.parts.AEBasePart;
+import appeng.parts.networking.PartQuartzFiber;
+import appeng.tile.networking.TileCableBus;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import sun.misc.Unsafe;
+
+public class QuantumNodeNativePartTest {
+
+    private static ItemBlockNetworkQuantumNode item;
+    private static final Item RECOVERED = new Item();
+    private static final Item FIBER = new PendingFiberItem();
+
+    @BeforeClass
+    public static void registerFixtureItems() throws Exception {
+        QuantumControllerSuspensionTest.initializeHeadlessPlatform();
+        // The Forge loader strips absent integration interfaces before ItemMultiPart initializes. In this JVM,
+        // supply only the base proxy and let the production initializer assign the actual part identity.
+        Field unsafeField = Unsafe.class.getDeclaredField("theUnsafe");
+        unsafeField.setAccessible(true);
+        Unsafe unsafe = (Unsafe) unsafeField.get(null);
+        Field proxyField = AEBasePart.class.getDeclaredField("proxy");
+        proxyField.setAccessible(true);
+        Field nodeField = QuantumNodePart.class.getDeclaredField("quantumNode");
+        nodeField.setAccessible(true);
+
+        item = new ItemBlockNetworkQuantumNode(null) {
+
+            @Override
+            public IPart createPartFromItemStack(ItemStack stack) {
+                try {
+                    QuantumNodePart part = (QuantumNodePart) unsafe.allocateInstance(QuantumNodePart.class);
+                    AENetworkProxy proxy = new AENetworkProxy(part, "part", null, true) {
+
+                        @Override
+                        public IGridNode getNode() {
+                            // The fixture's host has not entered a world.
+                            return null;
+                        }
+                    };
+                    proxy.setValidSides(EnumSet.noneOf(ForgeDirection.class));
+                    proxyField.set(part, proxy);
+                    nodeField.set(part, new TileEntityNetworkQuantumNode());
+                    part.initializeItem(this);
+                    return part;
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            }
+        };
+        for (Field field : RegistryNamespaced.class.getDeclaredFields()) {
+            if (field.getType() == ObjectIntIdentityMap.class) {
+                field.setAccessible(true);
+                ObjectIntIdentityMap ids = (ObjectIntIdentityMap) field.get(Item.itemRegistry);
+                ids.func_148746_a(item, 31181);
+                ids.func_148746_a(RECOVERED, 31182);
+                ids.func_148746_a(FIBER, 31183);
+                return;
+            }
+        }
+        throw new AssertionError("Missing vanilla item ID map");
+    }
+
+    @Test
+    public void nativeContainerRecreatesTheCenterIdentityFromDiskAndClientStream() throws Exception {
+        FixtureBus original = new FixtureBus();
+        ItemStack offered = new ItemStack(item, 1, 3);
+        offered.setTagCompound(binding());
+        assertEquals(ForgeDirection.UNKNOWN, original.addPart(offered, ForgeDirection.EAST, null));
+        QuantumNodePart part = QuantumNodePart.centerOf(original);
+        assertNotNull(part);
+        assertSame(part.quantumNode(), QuantumNodeTypes.core(part));
+        assertNull(AEPartCopy.transferablePart(original, ForgeDirection.UNKNOWN));
+        assertFalse(
+            part.quantumNode()
+                .hasAnchor());
+        assertNull(part.getGridNode());
+        assertSame(
+            item,
+            part.getProxy()
+                .getMachineRepresentation()
+                .getItem());
+        assertTrue(
+            part.getProxy()
+                .hasFlag(GridFlags.DENSE_CAPACITY));
+        assertFalse(part.changeColor(AEColor.Red, null));
+        assertEquals(AEColor.Transparent, part.getCableColor());
+        for (PartItemStack use : new PartItemStack[] { PartItemStack.World, PartItemStack.Network,
+            PartItemStack.Pick }) {
+            assertSame(
+                item,
+                part.getItemStack(use)
+                    .getItem());
+            assertEquals(
+                0,
+                part.getItemStack(use)
+                    .getItemDamage());
+            assertNull(
+                part.getItemStack(use)
+                    .getTagCompound());
+        }
+        assertNull(part.getItemStack(PartItemStack.Break));
+        assertNull(part.getItemStack(PartItemStack.Wrench));
+
+        part.readFromNBT(binding());
+        NBTTagCompound saved = new NBTTagCompound();
+        original.getCableBus()
+            .writeToNBT(saved);
+        assertSame(
+            item,
+            ItemStack.loadItemStackFromNBT(saved.getCompoundTag("def:6"))
+                .getItem());
+        assertEquals(
+            7,
+            saved.getCompoundTag("extra:6")
+                .getInteger("color"));
+
+        FixtureBus restored = new FixtureBus();
+        restored.getCableBus()
+            .readFromNBT(saved);
+        QuantumNodePart restoredPart = QuantumNodePart.centerOf(restored);
+        assertNotNull(restoredPart);
+        assertEquals(
+            -17,
+            restoredPart.quantumNode()
+                .getAnchorDim());
+        assertEquals(
+            "generation",
+            restoredPart.quantumNode()
+                .getAnchorGeneration());
+        NBTTagCompound secondSave = new NBTTagCompound();
+        restored.getCableBus()
+            .writeToNBT(secondSave);
+        assertEquals(saved, secondSave);
+
+        ByteBuf data = Unpooled.buffer();
+        try {
+            restored.getCableBus()
+                .writeToStream(data);
+            FixtureBus client = new FixtureBus();
+            client.getCableBus()
+                .readFromStream(data);
+            assertEquals(0, data.readableBytes());
+            QuantumNodePart decoded = QuantumNodePart.centerOf(client);
+            assertNotNull(decoded);
+            assertSame(
+                item,
+                decoded.getItemStack(PartItemStack.Network)
+                    .getItem());
+            assertFalse(
+                decoded.quantumNode()
+                    .hasAnchor());
+            assertEquals(
+                7,
+                decoded.quantumNode()
+                    .getColorIndex());
+            assertFalse(
+                decoded.quantumNode()
+                    .isLinkedClient());
+        } finally {
+            data.release();
+        }
+    }
+
+    @Test
+    public void deferredRecoveryIsOwnedByThePartAndCollectedOnlyOnce() {
+        FixtureBus bus = new FixtureBus();
+        bus.addPart(new ItemStack(item), ForgeDirection.UNKNOWN, null);
+        QuantumNodePart part = QuantumNodePart.centerOf(bus);
+        assertNotNull(part);
+        NBTTagCompound data = binding();
+        NBTTagList recovery = new NBTTagList();
+        recovery.appendTag(new ItemStack(RECOVERED, 3).writeToNBT(new NBTTagCompound()));
+        data.setTag("recoveredPartDrops", recovery);
+        part.readFromNBT(data);
+
+        bus.removePart(ForgeDirection.UNKNOWN, false);
+        List<ItemStack> returned = new ArrayList<>();
+        part.getDrops(returned, true);
+        part.getDrops(returned, false);
+        assertEquals(1, returned.size());
+        assertSame(
+            RECOVERED,
+            returned.get(0)
+                .getItem());
+        assertEquals(3, returned.get(0).stackSize);
+        assertTrue(
+            bus.getCableBus()
+                .isEmpty());
+
+        bus.addPart(new ItemStack(item), ForgeDirection.UNKNOWN, null);
+        QuantumNodePart next = QuantumNodePart.centerOf(bus);
+        assertNotNull(next);
+        next.readFromNBT(data);
+        List<ItemStack> blockDrops = bus.getCableBus()
+            .getDrops(new ArrayList<>());
+        // Native AE collects the null Break stack as well and Platform.spawnDrops ignores that entry.
+        assertEquals(2, blockDrops.size());
+        assertNull(blockDrops.get(0));
+        assertSame(
+            RECOVERED,
+            blockDrops.get(1)
+                .getItem());
+        assertEquals(3, blockDrops.get(1).stackSize);
+        assertTrue(
+            bus.getCableBus()
+                .getNoDrops(new ArrayList<>())
+                .isEmpty());
+    }
+
+    @Test
+    public void migratedFiberKeepsBothUnconsumedProxyIdentitiesAcrossASecondNativeLoad() throws Exception {
+        NBTTagCompound contents = new NBTTagCompound();
+        contents.setTag("def:5", new ItemStack(FIBER).writeToNBT(new NBTTagCompound()));
+        NBTTagCompound outside = proxyIdentity(71, 72L, 73L);
+        NBTTagCompound inside = proxyIdentity(41, 42L, 43L);
+        NBTTagCompound side = new NBTTagCompound();
+        side.setTag("part", inside);
+        side.setTag("outer", outside);
+        contents.setTag("extra:5", side);
+        NBTTagCompound old = new NBTTagCompound();
+        old.setTag("partContainer", contents);
+
+        NBTTagCompound prepared = QuantumLegacyNodeMigration.buildNativeData(old, new ItemStack(item));
+        FixtureBus first = new FixtureBus();
+        first.getCableBus()
+            .readFromNBT(prepared);
+        QuantumLegacyNodeMigration.verifyRestoredParts(prepared, first.getCableBus());
+        PendingFiber firstFiber = (PendingFiber) first.getPart(ForgeDirection.EAST);
+        assertNull(firstFiber.getGridNode());
+        assertNull(firstFiber.getExternalFacingNode());
+        NBTTagCompound firstSave = save(first);
+        assertEquals(side, firstSave.getCompoundTag("extra:5"));
+        assertEquals(side, prepared.getCompoundTag("extra:5"));
+
+        first.invalidate();
+        FixtureBus second = new FixtureBus();
+        second.getCableBus()
+            .readFromNBT(firstSave);
+        assertEquals(side, save(second).getCompoundTag("extra:5"));
+        PendingFiber secondFiber = (PendingFiber) second.getPart(ForgeDirection.EAST);
+        NBTTagCompound live = proxyIdentity(91, 92L, 93L);
+        IGridNode nativeNode = (IGridNode) Proxy.newProxyInstance(
+            IGridNode.class.getClassLoader(),
+            new Class<?>[] { IGridNode.class },
+            (node, method, args) -> {
+                assertEquals("saveToNBT", method.getName());
+                ((NBTTagCompound) args[1]).setTag((String) args[0], live.copy());
+                return null;
+            });
+        field(AENetworkProxy.class, "node").set(secondFiber.getProxy(), nativeNode);
+        NBTTagCompound afterReady = save(second).getCompoundTag("extra:5");
+        assertEquals(live, afterReady.getCompoundTag("part"));
+        assertEquals(outside, afterReady.getCompoundTag("outer"));
+
+        FixtureBus ordinary = new FixtureBus();
+        ordinary.getCableBus()
+            .readFromNBT(contents);
+        NBTTagCompound ordinarySave = save(ordinary).getCompoundTag("extra:5");
+        assertFalse(ordinarySave.hasKey("part"));
+        assertFalse(ordinarySave.hasKey("outer"));
+    }
+
+    private static NBTTagCompound proxyIdentity(int player, long security, long storage) {
+        NBTTagCompound state = new NBTTagCompound();
+        state.setInteger("p", player);
+        state.setLong("k", security);
+        state.setLong("g", storage);
+        return state;
+    }
+
+    private static NBTTagCompound save(FixtureBus bus) {
+        NBTTagCompound saved = new NBTTagCompound();
+        bus.getCableBus()
+            .writeToNBT(saved);
+        return saved;
+    }
+
+    private static Field field(Class<?> type, String name) throws ReflectiveOperationException {
+        Field field = type.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
+    }
+
+    private static final class PendingFiberItem extends Item implements IPartItem {
+
+        @Override
+        public IPart createPartFromItemStack(ItemStack stack) {
+            return new PendingFiber(stack);
+        }
+    }
+
+    private static final class PendingFiber extends PartQuartzFiber {
+
+        PendingFiber(ItemStack stack) {
+            super(stack);
+        }
+
+        @Override
+        public void writeToNBT(NBTTagCompound tag) {
+            super.writeToNBT(tag);
+            // Plain JUnit has no LaunchWrapper transformer. Invoke the hook with the real native proxy fields.
+            try {
+                saveDeferredProxy(getProxy(), tag);
+                saveDeferredProxy((AENetworkProxy) field(PartQuartzFiber.class, "outerProxy").get(this), tag);
+            } catch (ReflectiveOperationException failure) {
+                throw new AssertionError(failure);
+            }
+        }
+
+        private void saveDeferredProxy(AENetworkProxy proxy, NBTTagCompound tag) throws ReflectiveOperationException {
+            QuantumSidePartProxyPersistence.writeDeferred(
+                this,
+                (IGridNode) field(AENetworkProxy.class, "node").get(proxy),
+                (String) field(AENetworkProxy.class, "nbtName").get(proxy),
+                (NBTTagCompound) field(AENetworkProxy.class, "data").get(proxy),
+                tag);
+        }
+    }
+
+    private static NBTTagCompound binding() {
+        NBTTagCompound data = new NBTTagCompound();
+        data.setInteger("anchorDim", -17);
+        data.setInteger("anchorX", 24);
+        data.setInteger("anchorY", 40);
+        data.setInteger("anchorZ", -48);
+        data.setInteger("color", 7);
+        data.setString("anchorGeneration", "generation");
+        return data;
+    }
+
+    private static final class FixtureBus extends TileCableBus {
+
+        @Override
+        public void markForSave() {}
+
+        @Override
+        public void markForUpdate() {}
+
+        @Override
+        public void partChanged() {}
+    }
+}

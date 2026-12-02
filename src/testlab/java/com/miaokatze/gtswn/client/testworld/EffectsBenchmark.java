@@ -54,13 +54,13 @@ import com.miaokatze.gtswn.client.QuantumVoxelParticleHandler;
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry;
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.testworld.TestDimension;
 import com.miaokatze.gtswn.common.testworld.TestWorldFixtures;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
-import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
@@ -465,8 +465,7 @@ public final class EffectsBenchmark {
                 } else if (index < 192) {
                     int local = index - 128, x = -14 + local % 8 * 4, y = 65 + local / 8 * 2;
                     world.theChunkProviderServer.loadChunk(x >> 4, 0);
-                    TestWorldFixtures.place(world, x, y, 5, BlockRegistrar.networkQuantumNode, 0);
-                    TileEntityNetworkQuantumNode node = (TileEntityNetworkQuantumNode) world.getTileEntity(x, y, 5);
+                    TileEntityNetworkQuantumNode node = TestWorldFixtures.placeQuantumNode(world, x, y, 5);
                     ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, node, owner);
                     nodes.add(node);
                 } else {
@@ -636,7 +635,10 @@ public final class EffectsBenchmark {
         }
         List<TileEntity> sources = new ArrayList<>();
         for (Object object : mc.theWorld.loadedTileEntityList) {
-            if (object instanceof TileEntityNetworkQuantumNode) sources.add((TileEntity) object);
+            if (object instanceof TileEntity tile) {
+                TileEntityNetworkQuantumNode node = QuantumNodePart.find(tile);
+                if (node != null) sources.add(node);
+            }
         }
         for (TileEntity tile : QuantumIncorporationClientState.tiles(mc.theWorld)) sources.add(tile);
         sources.sort(Comparator.comparingInt(tile -> tile.zCoord * 65536 + tile.yCoord * 128 + tile.xCoord));
@@ -676,8 +678,10 @@ public final class EffectsBenchmark {
         Map<String, Object> map = new LinkedHashMap<>();
         int linked = 0, incorporatedCount = 0;
         for (Object object : mc.theWorld.loadedTileEntityList) {
-            if (object instanceof TileEntityNetworkQuantumNode
-                && ((TileEntityNetworkQuantumNode) object).isLinkedClient()) linked++;
+            if (object instanceof TileEntity tile) {
+                TileEntityNetworkQuantumNode node = QuantumNodePart.find(tile);
+                if (node != null && node.isLinkedClient()) linked++;
+            }
         }
         for (TileEntity ignored : QuantumIncorporationClientState.tiles(mc.theWorld)) incorporatedCount++;
         map.put("loadedClientTileEntities", mc.theWorld.loadedTileEntityList.size());
