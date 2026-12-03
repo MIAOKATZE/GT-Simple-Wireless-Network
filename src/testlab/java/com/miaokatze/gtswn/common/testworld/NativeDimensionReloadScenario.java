@@ -272,10 +272,12 @@ public final class NativeDimensionReloadScenario implements TestScenario {
                 "native_dimension_before_unload",
                 "dimension=" + dimension + " linked=" + links + " pending=1 votes=4 wiredStone=11");
             stage = 2;
+            watchFml();
             return;
         }
         if (stage == 2) {
             if (DimensionManager.getWorld(dimension) != null || unloadEvents == 0) return;
+            stopWatchingFml();
             if (server.getTickCounter() < unloadRequestedAt + 3) return;
             if (unloadWitnessFailure != null) require(ctx, false, unloadWitnessFailure);
             require(ctx, lastPlacedInterface != null, "The last world tick placed the owned native ME interface");
