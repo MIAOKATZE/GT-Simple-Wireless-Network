@@ -8,54 +8,94 @@ import java.util.function.Function;
 
 import net.minecraftforge.common.util.ForgeDirection;
 
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
+import com.miaokatze.gtswn.common.quantum.QuantumSharedChannelRoutes;
+
+import appeng.api.networking.IGrid;
+import appeng.api.networking.IGridNode;
+import appeng.me.GridConnection;
 import appeng.me.pathfinding.PathingCalculation;
 
-/**
- * 修复 AE2 rv3-beta-1073+ 下「无方向控制器连接共享单一 ControllerFace(32)」的回归
- * （计划 gtswn_ae2_face_channel_fix_plan_20261001124511 §3.1）。
- *
- * <p>
- * {@code PathingCalculation} 构造器内两处（TileController 段与 TileCreativeEnergyController
- * 段）{@code faces.computeIfAbsent(gc.getDirection(node), ignored -> new ControllerFace(...))}
- * 按 {@link ForgeDirection} EnumMap 分桶：gtswn 量子节点经 {@code createGridConnection}
- * 的桥接连接方向恒为 UNKNOWN，全部落入同一桶 → 多节点合计只能分配 32 频道。
- * </p>
- *
- * <p>
- * 修法：UNKNOWN 方向时绕过分桶，直接调 {@code mappingFunction.apply(null)} 造出一个
- * 全新 ControllerFace（原 lambda 形参 {@code ignored} 忽略实参，捕获仅 this 字段）→
- * 每条无方向连接独占一个 face(32)，且不写入 EnumMap。其余方向走原 computeIfAbsent 语义。
- * </p>
- *
- * <p>
- * 零包私有访问：handler 用擦除签名（Map/Object/Function），不引用 ControllerFace 类型。
- * AE2 是必需依赖；本 Mixin 不由可选模组探针开关。当前 .1095 的普通及创造控制器各有一处调用。
- * 注入器要求总数恰好为二；两个分支的具体归属另由依赖字节码合同检查。
- * </p>
- */
+/** Keep one face per UNKNOWN edge and expand only the owned shared wireless uplink in AE1104. */
 @Mixin(value = PathingCalculation.class, remap = false)
 public abstract class PathingCalculationMixin {
 
-    @Redirect(
+    @Shadow
+    @Final
+    private IGrid grid;
+
+    @Unique
+    private boolean gtswn$constructingDedicatedFace;
+
+    @Unique
+    private boolean gtswn$hasDedicatedUplink;
+
+    @WrapOperation(
         method = "<init>(Lappeng/api/networking/IGrid;)V",
-        require = 2,
-        allow = 2,
         at = @At(
             value = "INVOKE",
-            target = "Ljava/util/Map;computeIfAbsent(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;",
-            remap = false))
+            target = "Lappeng/me/GridConnection;getDirection(Lappeng/api/networking/IGridNode;)Lnet/minecraftforge/common/util/ForgeDirection;"),
+        require = 2,
+        allow = 2)
+    private ForgeDirection gtswn$identifyExactFaceEdge(GridConnection edge, IGridNode controller,
+        Operation<ForgeDirection> original, @Share("gtswn$dedicatedFace") LocalBooleanRef dedicatedFace) {
+        ForgeDirection direction = original.call(edge, controller);
+        dedicatedFace.set(direction == ForgeDirection.UNKNOWN && QuantumSharedChannelRoutes.isDedicatedUplink(edge));
+        return direction;
+    }
+
+    @WrapOperation(
+        method = "<init>(Lappeng/api/networking/IGrid;)V",
+        at = @At(
+            value = "INVOKE",
+            target = "Ljava/util/Map;computeIfAbsent(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;"),
+        require = 2,
+        allow = 2)
     private Object gtswn$independentFaceForUnknownDirection(Map<?, ?> faces, Object direction,
-        Function<?, ?> mappingFunction) {
-        if (direction == ForgeDirection.UNKNOWN) {
-            // 原 lambda 忽略实参：apply(null) 造出独立新面，不经 EnumMap 分桶 → 不共享
-            return mappingFunction.apply(null);
+        Function<?, ?> mappingFunction, Operation<Object> original,
+        @Share("gtswn$dedicatedFace") LocalBooleanRef dedicatedFace) {
+        if (direction != ForgeDirection.UNKNOWN) return original.call(faces, direction, mappingFunction);
+        // Unrelated virtual edges still get exactly the stock independent UNKNOWN face.
+        if (!dedicatedFace.get()) return mappingFunction.apply(null);
+        gtswn$constructingDedicatedFace = true;
+        try {
+            Object face = mappingFunction.apply(null);
+            gtswn$hasDedicatedUplink = true;
+            return face;
+        } finally {
+            gtswn$constructingDedicatedFace = false;
         }
-        @SuppressWarnings("unchecked")
-        Map<Object, Object> castFaces = (Map<Object, Object>) faces;
-        return castFaces.computeIfAbsent(direction, (Function<Object, Object>) mappingFunction);
+    }
+
+    @ModifyArg(
+        method = { "lambda$new$0", "lambda$new$1" },
+        at = @At(value = "INVOKE", target = "Lappeng/me/pathfinding/PathingCalculation$ControllerFace;<init>(I)V"),
+        index = 0,
+        require = 2,
+        allow = 2)
+    private int gtswn$dedicatedFaceCapacity(int nativeCapacity) {
+        return gtswn$constructingDedicatedFace ? Integer.MAX_VALUE : nativeCapacity;
+    }
+
+    @WrapMethod(method = "compute()V")
+    private void gtswn$withDedicatedRoutes(Operation<Void> original) {
+        QuantumSharedChannelRoutes.Calculation previous = QuantumSharedChannelRoutes
+            .begin(grid, gtswn$hasDedicatedUplink);
+        try {
+            original.call();
+        } finally {
+            QuantumSharedChannelRoutes.finish(previous, gtswn$hasDedicatedUplink);
+        }
     }
 }

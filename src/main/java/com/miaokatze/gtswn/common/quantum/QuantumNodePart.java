@@ -200,6 +200,12 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
     }
 
     @Override
+    public void gridChanged() {
+        super.gridChanged();
+        quantumNode.sharedColdGridChanged();
+    }
+
+    @Override
     public void removeFromWorld() {
         this.inWorld = false;
         this.gridActivated = false;

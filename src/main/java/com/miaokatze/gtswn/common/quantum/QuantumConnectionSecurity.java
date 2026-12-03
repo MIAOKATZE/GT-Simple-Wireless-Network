@@ -32,6 +32,8 @@ import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.security.ISecurityProvider;
+import appeng.api.parts.IPartHost;
+import appeng.parts.AEBasePart;
 import appeng.tile.networking.TileController;
 
 /** Limits the administrator's safety override to connections owned by actual GTSWN quantum hosts. */
@@ -121,13 +123,59 @@ public final class QuantumConnectionSecurity {
 
     public static QuantumSecurityFailure bridgeFailure(World anchorWorld, int x, int y, int z, IGridNode first,
         IGridNode second, IntSupplier actor) {
+        return bridgeFailure(anchorWorld, x, y, z, first, second, actor, true);
+    }
+
+    static boolean permitsSharedBranchWithoutOverride(TileEntityNetworkQuantumNode owner, IGridNode center,
+        IGridNode hub) {
+        return permitsConnectionWithoutOverride(owner, center, hub);
+    }
+
+    /**
+     * An ordinary lower-level permission remains authoritative for the two parts physically mounted in one bus.
+     * In particular a quartz fiber's remote node does not own the mounted side's grid-node slot.
+     */
+    public static boolean permitsMountedSideWithoutOverride(IGridNode first, IGridNode second) {
+        if (first.getMachine() instanceof QuantumNodePart) return permitsMountedSide(first, second);
+        return second.getMachine() instanceof QuantumNodePart && permitsMountedSide(second, first);
+    }
+
+    private static boolean permitsMountedSide(IGridNode centerNode, IGridNode sideNode) {
+        QuantumNodePart center = (QuantumNodePart) centerNode.getMachine();
+        if (!(sideNode.getMachine() instanceof AEBasePart side) || side.getSide() == null
+            || side.getSide() == ForgeDirection.UNKNOWN) return false;
+        IPartHost host = center.getHost();
+        if (host == null || side.getHost() != host
+            || host.getPart(ForgeDirection.UNKNOWN) != center
+            || host.getPart(side.getSide()) != side
+            || center.getGridNode() != centerNode
+            || side.getGridNode() != sideNode) return false;
+        TileEntityNetworkQuantumNode owner = center.quantumNode();
+        return owner.hasAnchor() && permitsConnectionWithoutOverride(owner, centerNode, sideNode);
+    }
+
+    private static boolean permitsConnectionWithoutOverride(TileEntityNetworkQuantumNode owner, IGridNode first,
+        IGridNode second) {
+        return bridgeFailure(
+            DimensionManager.getWorld(owner.getAnchorDim()),
+            owner.getAnchorX(),
+            owner.getAnchorY(),
+            owner.getAnchorZ(),
+            first,
+            second,
+            owner::getNativeOwnerID,
+            false) == QuantumSecurityFailure.NONE;
+    }
+
+    private static QuantumSecurityFailure bridgeFailure(World anchorWorld, int x, int y, int z, IGridNode first,
+        IGridNode second, IntSupplier actor, boolean allowOverride) {
         Context context = new Context();
-        if (localOverride(first, second, context)) return QuantumSecurityFailure.NONE;
+        if (allowOverride && localOverride(first, second, context)) return QuantumSecurityFailure.NONE;
         Inventory inventory = new Inventory();
         context.collect(first, inventory);
         context.collect(second, inventory);
         Scope anchor = new Scope(anchorWorld, anchorWorld == null ? 0 : anchorWorld.provider.dimensionId, x, y, z);
-        if (allowsLocalScope(anchor, first, second, context)) return QuantumSecurityFailure.NONE;
+        if (allowOverride && allowsLocalScope(anchor, first, second, context)) return QuantumSecurityFailure.NONE;
         context.collectAnchor(anchor, inventory);
         boolean required;
         long checkedRevision;
@@ -222,7 +270,7 @@ public final class QuantumConnectionSecurity {
             }
         }
         for (IGridConnection edge : previous) {
-            if (isLive(edge)) edge.destroy();
+            if (isLive(edge) && !QuantumSharedBridgeHub.removeOverriddenBranch(edge)) edge.destroy();
         }
         for (TileEntityNetworkQuantumNode node : refresh) {
             IGridNode core = node.getCoreGridNode();

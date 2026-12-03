@@ -50,6 +50,9 @@ import com.miaokatze.gtswn.common.quantum.QuantumNodePartRules;
 import com.miaokatze.gtswn.common.quantum.QuantumNodeTypes;
 import com.miaokatze.gtswn.common.quantum.QuantumOverloadCountdown;
 import com.miaokatze.gtswn.common.quantum.QuantumSecurityFailure;
+import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
+import com.miaokatze.gtswn.common.quantum.QuantumSharedColdAdmission;
+import com.miaokatze.gtswn.common.quantum.QuantumSharedConflict;
 import com.miaokatze.gtswn.common.quantum.QuantumTileLifecycle;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.config.Config;
@@ -246,6 +249,10 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private IGridConnection anchorConnection;
     private IGridNode bridgeRelayNode;
     private IGridNode bridgeTargetNode;
+    private QuantumSharedBridgeHub.Branch sharedBranch;
+    private long coldReceipt;
+    private boolean persistedColdBinding, coldPending;
+    private IGrid pendingColdGrid;
     private boolean nativeHostUnloading;
 
     /** 建连成功时的锚点快照：锚点被改指（setAnchor 再次调用）后旧连接不再有效，需销毁重建 */
@@ -373,6 +380,8 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         aeProxyReady = true;
         lastMaintenanceTick = -1L;
         pendingProxyNBT = null;
+        if (persistedColdBinding && worldObj != null && !worldObj.isRemote)
+            setSharedColdPending(QuantumSharedColdAdmission.waitForAnchor(this));
         if (!connectExistingSides || !(nativeHost instanceof TileCableBus bus)
             || bus.getPart(ForgeDirection.UNKNOWN) != nativePart) return;
         IGridNode core = getCoreGridNode();
@@ -397,6 +406,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             return;
         }
         DEFERRED_BRIDGES.remove(this);
+        setSharedColdPending(false);
         if (worldObj == null) return;
         NBTTagCompound saved = new NBTTagCompound();
         gridProxy.writeToNBT(saved);
@@ -424,6 +434,30 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             enqueueDeferredBridge();
     }
 
+    public appeng.api.util.DimensionalCoord sharedHubLoadedCarrierLocation(IGridNode center, World excluded) {
+        TileEntity host = nativeHost;
+        if (!aeProxyReady || nativeHostUnloading
+            || nativePart == null
+            || host == null
+            || host.isInvalid()
+            || QuantumNodePart.centerOf(host) != nativePart
+            || center != getCoreGridNode()) return null;
+        World world = host.getWorldObj();
+        if (!(world instanceof net.minecraft.world.WorldServer) || world == excluded
+            || world.isRemote
+            || QuantumTileLifecycle.isWorldUnloading(world)
+            || DimensionManager.getWorld(world.provider.dimensionId) != world) return null;
+        net.minecraft.world.gen.ChunkProviderServer provider = ((net.minecraft.world.WorldServer) world).theChunkProviderServer;
+        if (provider == null) return null;
+        net.minecraft.world.chunk.Chunk chunk = (net.minecraft.world.chunk.Chunk) provider.loadedChunkHashMap
+            .getValueByKey(net.minecraft.world.ChunkCoordIntPair.chunkXZ2Int(host.xCoord >> 4, host.zCoord >> 4));
+        if (chunk == null || !chunk.isChunkLoaded
+            || chunk.chunkTileEntityMap
+                .get(new net.minecraft.world.ChunkPosition(host.xCoord & 15, host.yCoord, host.zCoord & 15)) != host)
+            return null;
+        return new appeng.api.util.DimensionalCoord(host);
+    }
+
     public void nativeHostLoaded() {
         nativeHostUnloading = false;
     }
@@ -432,7 +466,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     public void nativeHostUnloading() {
         nativeHostUnloading = true;
         DEFERRED_BRIDGES.remove(this);
-        detachOwnedRelayForUnload();
+        if (sharedBranch == null) detachOwnedRelayForUnload();
     }
 
     public void detachUnloadingAnchor(TileEntity controller) {
@@ -440,6 +474,10 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     }
 
     private void detachOwnedRelayForUnload() {
+        if (sharedBranch != null) {
+            destroyBridgeConnection();
+            return;
+        }
         if (bridgeRelayNode == null) return;
         // AE regrids the component which loses the pivot. Keep the controller network while removing our own link.
         if (bridgeTargetNode instanceof GridNode target && anchorConnection != null
@@ -475,6 +513,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     }
 
     public static void clearDeferredBridges() {
+        QuantumSharedBridgeHub.clearRuntime();
         DEFERRED_BRIDGES.clear();
         servicingBridge = null;
         connectBudgetTick = Long.MIN_VALUE;
@@ -522,6 +561,9 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     }
 
     public void setAnchor(int dim, int x, int y, int z, String generation) {
+        coldReceipt = 0;
+        persistedColdBinding = false;
+        setSharedColdPending(false);
         // Explicit bindings start after historical migrations of reused controller coordinates.
         updateMigrationCursor(
             worldObj != null && !worldObj.isRemote ? QuantumMigrationJournal.get(worldObj)
@@ -532,9 +574,16 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     }
 
     private void replaceAnchor(int dim, int x, int y, int z, String generation) {
+        replaceAnchor(dim, x, y, z, generation, false);
+    }
+
+    private void replaceAnchor(int dim, int x, int y, int z, String generation, boolean resolvedMove) {
         DEFERRED_BRIDGES.remove(this);
         normalizedAnchorRegistry = null;
-        destroyBridgeConnection();
+        if (anchorDim != dim || anchorX != x || anchorY != y || anchorZ != z || !anchorGeneration.equals(generation))
+            coldReceipt = 0;
+        if (!resolvedMove || sharedBranch == null || !sharedBranch.move(new AnchorKey(dim, x, y, z), generation))
+            destroyBridgeConnection();
         QuantumNetworkColorSync.untrack(this);
         colorTracked = false;
         this.anchorDim = dim;
@@ -568,7 +617,8 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
                 result.anchor.getX(),
                 result.anchor.getY(),
                 result.anchor.getZ(),
-                result.generation);
+                result.generation,
+                result.generation.equals(anchorGeneration));
             lastMaintenanceTick = -1L;
             reconnectBackoff = (int) MAINTENANCE_INTERVAL_TICKS;
         }
@@ -605,7 +655,8 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
                 QuantumControllerRegistry.unpackX(anchor.position),
                 QuantumControllerRegistry.unpackY(anchor.position),
                 QuantumControllerRegistry.unpackZ(anchor.position),
-                anchor.generation);
+                anchor.generation,
+                anchor.generation.equals(anchorGeneration));
         }
         normalizedAnchorRegistry = registry;
         normalizedAnchorRevision = registry.getRevision();
@@ -629,6 +680,9 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         if (player == null || worldObj == null || worldObj.isRemote) {
             return;
         }
+        if (!player.getUniqueID()
+            .toString()
+            .equals(placerUUID)) coldReceipt = 0;
         getProxy().setOwner(player);
         placerUUID = player.getUniqueID()
             .toString();
@@ -668,6 +722,113 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             second,
             this::getNativeOwnerID);
         return checkedSecurityFailure == QuantumSecurityFailure.NONE;
+    }
+
+    public long sharedColdReceipt() {
+        return coldReceipt;
+    }
+
+    public boolean reserveSharedColdAttempt() {
+        return reserveConnectionAttempt();
+    }
+
+    public boolean sharedColdPending() {
+        return coldPending;
+    }
+
+    public void sharedColdGridChanged() {
+        if (!coldPending) return;
+        IGridNode center = getCoreGridNode();
+        syncSharedColdGrid(center == null ? null : center.getGrid());
+    }
+
+    private void syncSharedColdGrid(IGrid next) {
+        if (pendingColdGrid == next) return;
+        IGrid old = pendingColdGrid;
+        pendingColdGrid = next;
+        QuantumSharedConflict.update(old);
+        QuantumSharedConflict.update(next);
+    }
+
+    private void setSharedColdPending(boolean pending) {
+        if (coldPending == pending) return;
+        coldPending = pending;
+        if (pending) sharedColdGridChanged();
+        else syncSharedColdGrid(null);
+    }
+
+    public void sharedColdWithdraw(boolean revoked) {
+        sharedBridgeWithdraw(revoked ? QuantumSecurityFailure.BUILD_REQUIRED : QuantumSecurityFailure.NONE);
+        setSharedColdPending(true);
+    }
+
+    private void rememberSharedColdAdmission(IGridNode center, IGridNode target) {
+        long receipt = QuantumSharedColdAdmission.onlineReceipt(this, center, target);
+        if (receipt != 0 && receipt != coldReceipt) {
+            coldReceipt = receipt;
+            markDirty();
+        }
+    }
+
+    private boolean maintainSharedCold() {
+        if (nativePart == null || !persistedColdBinding) return false;
+        if (sharedBranch != null && sharedBranch.live() && isLinked()) return false;
+        if (hasAnchor() && QuantumSharedColdAdmission.staleGeneration(this)) {
+            destroyBridgeConnection();
+            if (coldReceipt != 0) {
+                coldReceipt = 0;
+                markDirty();
+            }
+            setSharedColdPending(false);
+            return true;
+        }
+        if (!QuantumSharedColdAdmission.waitForAnchor(this)) {
+            // Allow the exact active original anchor's normal per-actor bridge attempt to close this wait.
+            return false;
+        }
+        if (sharedBranch != null && !sharedBranch.live()) destroyBridgeConnection();
+        if (sharedBranch != null) {
+            sharedBranch.dropUplink();
+            return true;
+        }
+        setSharedColdPending(true);
+        QuantumSharedColdAdmission.Anchor anchor = QuantumSharedColdAdmission.dormantAnchor(this);
+        if (anchor == null) return true;
+        try {
+            QuantumSharedBridgeHub.Branch branch = QuantumSharedBridgeHub.joinDormant(this, getCoreGridNode(), anchor);
+            if (branch != null) {
+                sharedBranch = branch;
+                connection = branch.edge();
+                setSharedColdPending(false);
+            }
+        } catch (FailedConnection ignored) {
+            // A native rejection leaves the independent local grid pending without touching neighboring branches.
+        }
+        return true;
+    }
+
+    public QuantumSharedBridgeHub.Branch sharedBridgeBranch() {
+        return sharedBranch;
+    }
+
+    public QuantumSecurityFailure sharedBridgeAuthorization(IGridNode center, IGridNode peer) {
+        return isNativeConnectionAuthorized(center, peer) ? QuantumSecurityFailure.NONE : checkedSecurityFailure;
+    }
+
+    public void sharedBridgeRecordDenial(QuantumSecurityFailure failure) {
+        checkedSecurityFailure = failure;
+    }
+
+    public void sharedBridgeWithdraw(QuantumSecurityFailure failure) {
+        destroyBridgeConnection();
+        securityFailure = failure;
+        if (failure == QuantumSecurityFailure.BUILD_REQUIRED || failure == QuantumSecurityFailure.ACTOR_UNKNOWN) {
+            if (coldReceipt != 0) {
+                coldReceipt = 0;
+                markDirty();
+            }
+        }
+        if (failure != QuantumSecurityFailure.NONE) failReconnect(OfflineReason.NO_PERMISSION);
     }
 
     public boolean ownsBridgeRelay(IGridNode candidate) {
@@ -726,6 +887,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         }
         IGridNode node = this.gridProxy.getNode();
         if (node == null || !QuantumConnectionMembership.contains(node, this.connection)) return false;
+        if (sharedBranch != null) return sharedBranch.linked();
         // A pre-existing direct native edge may be adopted without allocating a relay.
         if (bridgeRelayNode == null) return true;
         return anchorConnection != null && bridgeTargetNode != null
@@ -930,7 +1092,8 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     /** Called immediately when the bound controller structure ceases to be quantum. */
     public void disconnectFromDequantizedAnchor() {
-        destroyBridgeConnection();
+        if (sharedBranch == null) destroyBridgeConnection();
+        else sharedBranch.dropUplink();
         offlineReason = OfflineReason.ANCHOR_NOT_QUANTIZED;
         reconnectBackoff = (int) MAINTENANCE_INTERVAL_TICKS;
         if (worldObj != null && !worldObj.isRemote) {
@@ -1565,8 +1728,13 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         this.lastMaintenanceTick = tick;
         // Explicit migrations push loaded nodes immediately; unloaded nodes replay on their ordinary maintenance.
         applyPendingMigrations(QuantumMigrationJournal.get(worldObj));
+        if (maintainSharedCold()) {
+            PerformanceAudit.record(auditT0);
+            return;
+        }
         if (!normalizeCanonicalAnchor()) {
-            destroyBridgeConnection();
+            if (sharedBranch == null) destroyBridgeConnection();
+            else sharedBranch.dropUplink();
             failReconnect(OfflineReason.ANCHOR_NOT_QUANTIZED);
             syncLinkedStateIfChanged(false);
             PerformanceAudit.record(auditT0);
@@ -1645,6 +1813,39 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         // v1.6.24：每次维护窗口（20t，≤1s）重算并同步连接方向掩码（在过载检查/桥接分支之前执行，
         // 不受下方 bridge 早退分支影响；空白节点不执行维护，客户端掩码默认 0 不画臂）
         syncSidesIfChanged(computeConnectedSidesMask());
+        if (sharedBranch != null) {
+            if (!sharedBranch.live()) {
+                destroyBridgeConnection();
+            } else if (isLinked() && isAnchorStillQuantized()) {
+                IGridNode target = sharedBranch.target();
+                if (target == null) {
+                    sharedBranch.dropUplink();
+                    tryConnect();
+                    return;
+                }
+                QuantumSecurityFailure authorization = sharedBridgeAuthorization(getCoreGridNode(), target);
+                if (authorization == QuantumSecurityFailure.NONE) {
+                    if (coldReceipt == 0 && getCoreGridNode() instanceof GridNode
+                        && ((GridNode) getCoreGridNode()).getLastSecurityKey() != -1)
+                        rememberSharedColdAdmission(getCoreGridNode(), target);
+                    offlineReason = OfflineReason.NONE;
+                    securityFailure = QuantumSecurityFailure.NONE;
+                    reconnectBackoff = (int) MAINTENANCE_INTERVAL_TICKS;
+                    checkNetworkOverload();
+                } else if (authorization == QuantumSecurityFailure.BUILD_REQUIRED
+                    || authorization == QuantumSecurityFailure.ACTOR_UNKNOWN) sharedBridgeWithdraw(authorization);
+                else {
+                    sharedBranch.dropUplink();
+                    securityFailure = authorization;
+                    failReconnect(OfflineReason.NO_PERMISSION);
+                }
+                return;
+            } else if (!isAnchorStillQuantized()) {
+                sharedBranch.dropUplink();
+            }
+            tryConnect();
+            return;
+        }
         IGridConnection checkedConnection = null;
         IGridNode checkedCore = null, checkedPeer = null;
         IGrid checkedCoreGrid = null, checkedPeerGrid = null;
@@ -1979,12 +2180,20 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             return;
         }
         if (!isNativeConnectionAuthorized(myNode, anchorNode)) {
-            securityFailure = checkedSecurityFailure;
+            QuantumSecurityFailure denial = checkedSecurityFailure;
+            if (sharedBranch != null
+                && (denial == QuantumSecurityFailure.BUILD_REQUIRED || denial == QuantumSecurityFailure.ACTOR_UNKNOWN))
+                sharedBridgeWithdraw(denial);
+            securityFailure = denial;
             failReconnect(OfflineReason.NO_PERMISSION);
             return;
         }
         if (!reserveConnectionAttempt()) {
             deferBridgeAttempt(nowTick);
+            return;
+        }
+        if (nativePart != null) {
+            connectShared(myNode, anchorNode);
             return;
         }
         boolean connected = false;
@@ -2058,6 +2267,35 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         }
     }
 
+    private void connectShared(IGridNode center, IGridNode target) {
+        long audit = PerformanceAudit.startSlice();
+        try {
+            // Existing physical edges remain vanilla connections. The owned branch is a different exact edge.
+            sharedBranch = QuantumSharedBridgeHub.join(this, center, target);
+            connection = sharedBranch.edge();
+            persistedColdBinding = true;
+            setSharedColdPending(false);
+            if (coldReceipt == 0 && center instanceof GridNode && ((GridNode) center).getLastSecurityKey() != -1)
+                rememberSharedColdAdmission(center, target);
+            snapshotAnchor();
+            offlineReason = OfflineReason.NONE;
+            securityFailure = QuantumSecurityFailure.NONE;
+            reconnectBackoff = (int) MAINTENANCE_INTERVAL_TICKS;
+            PerformanceAudit.recordQuantumBridgeSuccess();
+            rediscoverNativeNeighbors(center, connection);
+            if (DebugTestGate.probesActive()) BusinessDiagnostics.at(this, Type.QUANTUM_NODE_CONNECT, "");
+        } catch (SecurityConnectionException failure) {
+            securityFailure = checkedSecurityFailure == QuantumSecurityFailure.NONE
+                ? QuantumSecurityFailure.TOPOLOGY_DISCONNECTED
+                : checkedSecurityFailure;
+            failReconnect(OfflineReason.NO_PERMISSION);
+        } catch (FailedConnection failure) {
+            failReconnect(OfflineReason.NETWORK_NOT_READY);
+        } finally {
+            PerformanceAudit.endSlice(PerformanceAudit.SLICE_AE2_CONNECT, audit);
+        }
+    }
+
     private void deferBridgeAttempt(long nowTick) {
         if (nativePart != null) enqueueDeferredBridge();
         else lastMaintenanceTick = nowTick - reconnectBackoff + 1;
@@ -2087,6 +2325,14 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
      * 活连接销毁异常保留引用并向上传递，避免把未拆完的连接误记为已移除。
      */
     private void destroyBridgeConnection() {
+        if (sharedBranch != null) {
+            sharedBranch.leave();
+            sharedBranch = null;
+            connection = null;
+            PerformanceAudit.recordBridgeDestroyed();
+            if (DebugTestGate.probesActive())
+                BusinessDiagnostics.at(this, Type.QUANTUM_NODE_DISCONNECT, "connection=shared_branch_released");
+        }
         if (bridgeRelayNode != null) {
             // Let native relay teardown choose retained-peer pivots before splitting the bridge.
             // Manually destroying the local edge first can regrid the remote machines and rebuild
@@ -2257,6 +2503,8 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         normalizedAnchorRegistry = null;
         lastAppliedMigration = tag.getLong("lastAppliedMigration");
         anchorGeneration = tag.getString("anchorGeneration");
+        coldReceipt = tag.getLong("qh");
+        persistedColdBinding = !anchorGeneration.isEmpty();
         placerUUID = tag.getString("placerUUID");
         placerName = tag.getString("placerName");
         recoveredPartDrops.clear();
@@ -2316,6 +2564,8 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     private void writeBindingState(NBTTagCompound tag) {
         tag.setLong("lastAppliedMigration", lastAppliedMigration);
+        if (coldReceipt != 0) tag.setLong("qh", coldReceipt);
+        else tag.removeTag("qh");
         writeAnchorState(tag);
         writePlacerState(tag);
         tag.removeTag(NBT_RECOVERED_PART_DROPS);

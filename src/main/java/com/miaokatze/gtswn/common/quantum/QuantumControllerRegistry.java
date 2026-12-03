@@ -416,6 +416,19 @@ public class QuantumControllerRegistry extends WorldSavedData {
         }
     }
 
+    public boolean isStoredCanonical(long member, String generation) {
+        CanonicalAnchor saved = canonicalAnchors.get(generation);
+        return !generation.isEmpty() && controllers.contains(member)
+            && generation.equals(memberGenerations.get(member))
+            && saved != null
+            && saved.position == member;
+    }
+
+    public boolean hasOtherStoredGeneration(long member, String expected) {
+        String current = memberGenerations.get(member);
+        return controllers.contains(member) && current != null && !expected.isEmpty() && !expected.equals(current);
+    }
+
     public CanonicalAnchor canonicalAnchor(long member) {
         String generation = memberGenerations.get(member);
         if (!controllers.contains(member) || suspendedGenerations.contains(generation)) return null;

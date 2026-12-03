@@ -452,6 +452,7 @@ public class QuantumControllerEventHandler {
         if (server == null) {
             return;
         }
+        QuantumSharedBridgeHub.recheckColdSecurity();
         QuantumConnectionSecurity.restoreNativeChecks();
         TileEntityNetworkQuantumNode.retryDeferredBridges();
         if (this.lastCacheServer != server) {

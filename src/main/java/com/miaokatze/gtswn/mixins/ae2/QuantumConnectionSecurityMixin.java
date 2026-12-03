@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
 import com.miaokatze.gtswn.common.quantum.QuantumConnectionMembership;
 import com.miaokatze.gtswn.common.quantum.QuantumConnectionSecurity;
+import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 
 import appeng.api.networking.IGridConnection;
@@ -66,8 +67,27 @@ public abstract class QuantumConnectionSecurityMixin implements QuantumConnectio
         require = 1)
     private boolean gtswn$checkQuantumConnection(GridNode first, GridNode second) {
         if (DebugTestGate.probesActive()) BusinessDiagnostics.aeConnectionAttempt(first, second);
-        // Native true means rejection. No keys, cache entries, player IDs or providers are rewritten.
+        // Native true means rejection. Only the exact temporary lower construction tries both real ACLs first.
+        if (!QuantumSharedBridgeHub.permitsColdNativeMerge(first, second)) return true;
+        if (QuantumSharedBridgeHub.isJoiningDormant(first, second)) {
+            return !QuantumSharedBridgeHub.permitsDormantConstruction(first, second)
+                || Platform.securityCheck(first, second)
+                || !QuantumSharedBridgeHub.isJoiningDormant(first, second);
+        }
+        if (QuantumSharedBridgeHub.isJoiningBranch(first, second)) {
+            boolean nativeAllowed = QuantumSharedBridgeHub.permitsBranchWithoutOverride(first, second)
+                && !Platform.securityCheck(first, second);
+            if (!QuantumSharedBridgeHub.isJoiningBranch(first, second)) return true;
+            if (nativeAllowed) return false;
+
+            boolean permittedOverride = QuantumConnectionSecurity.bypassesNativeCheck(first, second);
+            if (!QuantumSharedBridgeHub.isJoiningBranch(first, second)) return true;
+            gtswn$overrodeSafety = permittedOverride;
+            return !permittedOverride;
+        }
         if (QuantumConnectionSecurity.bypassesNativeCheck(first, second)) {
+            if (QuantumConnectionSecurity.permitsMountedSideWithoutOverride(first, second)
+                && !Platform.securityCheck(first, second)) return false;
             gtswn$overrodeSafety = true;
             return false;
         }

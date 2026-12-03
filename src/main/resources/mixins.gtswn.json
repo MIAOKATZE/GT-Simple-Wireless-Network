@@ -11,6 +11,7 @@
     "baubles.BaubleExpandedSlotsMixin",
     "baubles.ContainerPlayerExpandedMixin",
     "ae2.PathingCalculationMixin",
+    "ae2.QuantumSharedConflictPathGridMixin",
     "ae2.MonitorGridStorageAccessor",
     "ae2.QuantumIncorporationGridNodeMixin",
     "ae2.QuantumConnectionSecurityMixin",
@@ -47,7 +48,9 @@
     "mm.MMUtilsMixin",
     "mm.MMInventoryMixin",
     "mm.PendingBlockMixin",
-    "mm.PendingBuildMixin"
+    "mm.PendingBuildMixin",
+    "ae2.QuantumSharedHubWorldUnloadMixin",
+    "ae2.QuantumSharedPlayerMappingAccessor"
   ],
   "client": [
     "ae2.QuantumBusRenderHelperAccessor",

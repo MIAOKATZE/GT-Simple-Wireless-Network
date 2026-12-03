@@ -98,6 +98,7 @@ public final class QuantumNetworkColorSync {
     }
 
     static void controllerUnloading(TileEntity controller) {
+        QuantumSharedBridgeHub.controllerUnloading(controller);
         AnchorKey key = new AnchorKey(
             controller.getWorldObj().provider.dimensionId,
             controller.xCoord,

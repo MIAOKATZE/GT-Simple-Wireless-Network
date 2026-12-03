@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -19,15 +20,28 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.miaokatze.gtswn.common.quantum.QuantumConnectionMembership;
 import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumPhysicalConnection;
+import com.miaokatze.gtswn.common.quantum.QuantumSharedChannelRoutes;
 
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
 import appeng.me.GridConnection;
 import appeng.me.GridNode;
+import appeng.me.pathfinding.IPathItem;
 
 /** Apply GTSWN world-adjacent restrictions before AE2 can enqueue a machine break. */
 @Mixin(value = GridNode.class, remap = false)
 public abstract class QuantumIncorporationGridNodeMixin implements QuantumConnectionMembership.TrackedNode {
+
+    @Inject(method = "setControllerRoute(Lappeng/me/pathfinding/IPathItem;)V", at = @At("HEAD"), require = 1)
+    private void gtswn$selectDedicatedChannelRoute(IPathItem route, CallbackInfo callback) {
+        QuantumSharedChannelRoutes.select((GridNode) (Object) this, route);
+    }
+
+    @Inject(method = "getMaxChannels()I", at = @At("HEAD"), cancellable = true, require = 1)
+    private void gtswn$extendDedicatedChannelRoute(CallbackInfoReturnable<Integer> callback) {
+        if (QuantumSharedChannelRoutes.usesDedicatedCapacity((GridNode) (Object) this))
+            callback.setReturnValue(Integer.MAX_VALUE);
+    }
 
     @Shadow
     private boolean canConnect(GridNode from, ForgeDirection direction) {
