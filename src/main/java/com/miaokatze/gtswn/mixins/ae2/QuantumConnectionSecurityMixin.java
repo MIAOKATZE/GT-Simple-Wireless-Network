@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.mixins.ae2;
 
+import net.minecraftforge.common.util.ForgeDirection;
+
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -65,9 +67,10 @@ public abstract class QuantumConnectionSecurityMixin implements QuantumConnectio
             value = "INVOKE",
             target = "Lappeng/util/Platform;securityCheck(Lappeng/me/GridNode;Lappeng/me/GridNode;)Z"),
         require = 1)
-    private boolean gtswn$checkQuantumConnection(GridNode first, GridNode second) {
+    private boolean gtswn$checkQuantumConnection(GridNode first, GridNode second, IGridNode aNode, IGridNode bNode,
+        ForgeDirection fromAtoB) {
         if (DebugTestGate.probesActive()) BusinessDiagnostics.aeConnectionAttempt(first, second);
-        // Native true means rejection. Only the exact temporary lower construction tries both real ACLs first.
+        // Native true means rejection. An already authorized physical connection survives a local policy change.
         if (!QuantumSharedBridgeHub.permitsColdNativeMerge(first, second)) return true;
         if (QuantumSharedBridgeHub.isJoiningDormant(first, second)) {
             return !QuantumSharedBridgeHub.permitsDormantConstruction(first, second)
@@ -86,7 +89,8 @@ public abstract class QuantumConnectionSecurityMixin implements QuantumConnectio
             return !permittedOverride;
         }
         if (QuantumConnectionSecurity.bypassesNativeCheck(first, second)) {
-            if (QuantumConnectionSecurity.permitsMountedSideWithoutOverride(first, second)
+            if (first == aNode && second == bNode
+                && QuantumConnectionSecurity.permitsPhysicalSideWithoutOverride(first, second, fromAtoB)
                 && !Platform.securityCheck(first, second)) return false;
             gtswn$overrodeSafety = true;
             return false;

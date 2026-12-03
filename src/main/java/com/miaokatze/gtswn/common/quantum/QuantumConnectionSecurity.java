@@ -154,6 +154,39 @@ public final class QuantumConnectionSecurity {
         return owner.hasAnchor() && permitsConnectionWithoutOverride(owner, centerNode, sideNode);
     }
 
+    /** Recognize the actual ports before AE merges the grids and their security providers. */
+    public static boolean permitsPhysicalSideWithoutOverride(IGridNode first, IGridNode second,
+        ForgeDirection fromFirst) {
+        if (permitsMountedSideWithoutOverride(first, second)) return true;
+        if (fromFirst == null || fromFirst == ForgeDirection.UNKNOWN) return false;
+        if (first.getMachine() instanceof QuantumNodePart center)
+            return permitsAdjacentHost(center, first, second, fromFirst);
+        return second.getMachine() instanceof QuantumNodePart center
+            && permitsAdjacentHost(center, second, first, fromFirst.getOpposite());
+    }
+
+    private static boolean permitsAdjacentHost(QuantumNodePart center, IGridNode centerNode, IGridNode peer,
+        ForgeDirection direction) {
+        IPartHost bus = center.getHost();
+        if (bus == null || bus.getPart(ForgeDirection.UNKNOWN) != center
+            || center.getGridNode() != centerNode
+            || isQuantumHost(peer)) return false;
+        TileEntity tile = bus.getTile();
+        if (!(tile instanceof IGridHost local) || tile.isInvalid()) return false;
+        World world = tile.getWorldObj();
+        if (QuantumSharedColdAdmission.loadedTile(world, tile.xCoord, tile.yCoord, tile.zCoord) != tile
+            || local.getGridNode(direction) != centerNode) return false;
+        TileEntity adjacent = QuantumSharedColdAdmission.loadedTile(
+            world,
+            tile.xCoord + direction.offsetX,
+            tile.yCoord + direction.offsetY,
+            tile.zCoord + direction.offsetZ);
+        if (!(adjacent instanceof IGridHost other) || adjacent.isInvalid()
+            || other.getGridNode(direction.getOpposite()) != peer) return false;
+        TileEntityNetworkQuantumNode owner = center.quantumNode();
+        return owner.hasAnchor() && permitsConnectionWithoutOverride(owner, centerNode, peer);
+    }
+
     private static boolean permitsConnectionWithoutOverride(TileEntityNetworkQuantumNode owner, IGridNode first,
         IGridNode second) {
         return bridgeFailure(
