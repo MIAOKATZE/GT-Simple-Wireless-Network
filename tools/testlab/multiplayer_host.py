@@ -25,7 +25,7 @@ sys.path.append(str(SHARED))
 import client_qa
 import host
 import preparation
-from multiplayer_wire import ACTORS, CASE, IDENTITIES, WindowsMultiplayer, require
+from multiplayer_wire import ACTORS, CASE, HELD_CASE, IDENTITIES, WindowsMultiplayer, require
 from prepare_multiplayer_transport import prepare_transport
 from remote import Remote
 from runtime_windows import launch_private_desktop
@@ -115,7 +115,7 @@ def prepare(args):
         require(set(new.namelist()) - set(old.namelist()) == {DRIVER}
                 and all(old.read(name) == new.read(name) for name in old.namelist()), "Existing Forge helper entries changed")
     transport = prepare_transport(root / "transport", args.nbt)
-    host.write(root / "prepared.json", {"runId": str(args.run_id), "artifacts": artifacts,
+    host.write(root / "prepared.json", {"runId": str(args.run_id), "case": args.case, "artifacts": artifacts,
                "bundleSHA256": host.sha(args.bundle), "helperSHA256": host.sha(target), "transport": transport,
                "helperBaseSHA256": helper_digest, "helperBaseSourceSHA256": source_digest})
 
@@ -142,7 +142,8 @@ def doctor(args, remote_required):
     require(not (root / "report.json").exists(), "This multiplayer UUID already has an execution receipt")
     prepared = host.read(root / "prepared.json")
     helper = root / "miaotest-host-client-qa.jar"
-    require(prepared["runId"] == str(args.run_id) and prepared["bundleSHA256"] == host.sha(args.bundle)
+    require(prepared["runId"] == str(args.run_id) and prepared.get("case", CASE) == args.case
+            and prepared["bundleSHA256"] == host.sha(args.bundle)
             and prepared["artifacts"] == artifacts and host.sha(helper) == prepared["helperSHA256"],
             "Prepared multiplayer exact bundle or helper differs")
     adapter = transport(root, prepared)
@@ -153,10 +154,10 @@ def doctor(args, remote_required):
         _, originals = registered_originals(source, artifacts)
         verify_profiles(root, private, run, artifacts, helper, originals)
     host.require_memory(2)
-    checked = adapter.doctor(Remote.from_workspace(WORKSPACE), adapter.MULTIPLAYER, True) if remote_required else None
+    checked = adapter.doctor(Remote.from_workspace(WORKSPACE), args.case, True) if remote_required else None
     if checked is not None:
         require(checked["status"] == "READY", "Registered Linux dedicated server preflight failed")
-    plan = {"status": "READY", "runId": str(args.run_id), "case": CASE, "actors": IDENTITIES,
+    plan = {"status": "READY", "runId": str(args.run_id), "case": args.case, "actors": IDENTITIES,
             "registeredReadOnlyClient": str(source), "privateProfileRoot": str(private),
             "windowsAvailableBytes": host.available_memory(), "windowsRequiredBytes": host.required_memory(2),
             "linux": checked, "bundleSHA256": prepared["bundleSHA256"], "testlab": artifacts,
@@ -228,6 +229,7 @@ def stage_profiles(args):
     run = str(args.run_id)
     private = profile_root(run)
     require(not (root / "report.json").exists() and prepared["runId"] == run
+            and prepared.get("case", CASE) == args.case
             and prepared["artifacts"] == artifacts and prepared["helperSHA256"] == host.sha(helper),
             "An unstarted, prepared exact multiplayer run is required")
     source = item["_path"]
@@ -333,7 +335,7 @@ def start_client(stack, args, actor, profile, output, spec, port, actors, witnes
         "-javaagent:" + str(args.guard / GUARD) + "=" + str(args.guard / RENDER),
         "-Djava.io.tmpdir=" + str(profile / "tmp"), "-Duser.home=" + str(profile),
         "-Dmiaotest.host.enabled=true", "-Dmiaotest.host.module=gtswn",
-        "-Dmiaotest.host.profile=" + CASE, "-Dmiaotest.host.tcpController=miaotest.host.GtswnMultiplayerClient",
+        "-Dmiaotest.host.profile=" + args.case, "-Dmiaotest.host.tcpController=miaotest.host.GtswnMultiplayerClient",
         "-Dmiaotest.host.runId=" + run, "-Dmiaotest.host.receiptDir=" + str(output),
         "-Dmiaotest.host.remoteLinux=true", "-Dmiaotest.host.actorUuid=" + IDENTITIES[actor],
         "-Dmiaotest.host.port=" + str(port), "-Dmiaotest.host.timeoutMillis=" + str(args.timeout * 1000),
@@ -377,7 +379,7 @@ def observe_witnesses(witnesses, actors, outputs, receipt, control, artifacts):
                     # The observer checks the exit code by PID. The owned process handle can still be unsignaled.
                     require(not host.alive(record["identity"]), "Exact Forge process is still alive")
                     verify_desktop(folder, actor, record)
-                    verify_client(folder, actor, run, control.business, artifacts)
+                    verify_client(folder, actor, run, control.business, artifacts, receipt.get("case", CASE))
                     receipt.setdefault("naturalClientExits", {})[actor] = {
                         "identity": record["identity"], "businessRunId": control.business,
                         "confirmedUtc": host.stamp(),
@@ -417,18 +419,21 @@ def observe_witnesses(witnesses, actors, outputs, receipt, control, artifacts):
     return "inputIsolation" in receipt
 
 
-def verify_client(folder, actor, run, business, artifacts):
+def verify_client(folder, actor, run, business, artifacts, case=CASE):
     status = host.read(folder / "checks.json")
     game = status["nativeProfile"]
     require(status["status"] == game["status"] == "PASS" and status["runId"] == game["hostRunId"] == run
             and status["businessRunId"] == game["businessRunId"] == business
             and status["realClient"] is True and status["osInput"] is False
             and status["connectionEntry"] == "FMLClientHandler.setupServerList/connectToServer(GuiScreen,ServerData)"
-            and game["actorUuid"] == IDENTITIES[actor] and game["originalInventoryRestored"] and len(game["steps"]) == 9,
-            "Expected nine native terminal steps and verified original inventory")
+            and status["profile"] == case and game["actorUuid"] == IDENTITIES[actor] and game["originalInventoryRestored"],
+            "Expected the selected native terminal case and verified original inventory")
     for item in artifacts:
         require(status[item["modId"] + "Artifact"]["jarSha256"] == item["sha256"],
                 "Real client GTSWN/Core artifact differs")
+    if case == HELD_CASE:
+        verify_held_client(folder, actor, game["steps"])
+        return status
     names = ("OPEN", "TAKE_BOTH", "PUT_BOTH", "OPEN_REVOKED", "TAKE_REVOKED", "PUT_OWNER",
              "OPEN_RESTORED", "TAKE_RESTORED", "PUT_RESTORED")
     expected = (0, 1, 0, 0, 1 if actor == ACTORS[0] else 0, 0, 0, 1, 0)
@@ -439,12 +444,49 @@ def verify_client(folder, actor, run, business, artifacts):
     return status
 
 
+def verify_held_client(folder, actor, steps):
+    names = ("OPEN", "TAKE_BOTH", "PUT_BOTH", "SUSPEND", "CONFLICT", "RESUME", "TAKE_HELD", "PUT_HELD",
+             "OPEN_FRESH", "TAKE_FRESH", "PUT_FRESH")
+    require(tuple(row["step"] for row in steps) == names, "The held-window client missed a native phase")
+    by_name = dict(zip(names, steps))
+    taking = {"TAKE_BOTH"} if actor == ACTORS[0] else {"TAKE_BOTH", "TAKE_HELD", "TAKE_FRESH"}
+    require(all(row["cursor"] == int(name in taking) for name, row in by_name.items()),
+            "The native client cursor changed by the wrong amount")
+    if actor == ACTORS[0]:
+        require(all(by_name[name]["observed"] == "CONTROLLER_USE_SENT"
+                    and by_name[name]["dispatchedClientTick"] is not None for name in ("SUSPEND", "RESUME")),
+                "The ordinary owner must send both controller interactions")
+        return
+    original = by_name["OPEN"]["window"]
+    require(all(by_name[name]["window"] == original and by_name[name]["originalGuiAndContainer"] is True
+                for name in names[3:8]), "The peer did not retain the same client GUI and its original window")
+    conflict = by_name["CONFLICT"]
+    sent = conflict["observed"] == "DENIAL_ATTEMPT_SENT"
+    require(conflict["observed"] in ("NO_VISIBLE_STOCK", "DENIAL_ATTEMPT_SENT")
+            and conflict["nativeWindowPowered"] is False and conflict["naturalDraws"] > 0
+            and conflict["businessInputDispatched"] is sent
+            and conflict["stoneVisibleAtDecision"] is sent
+            and (conflict["dispatchedClientTick"] is not None) is sent,
+            "The observed conflict must distinguish the empty GUI from a real extraction attempt")
+    fresh = by_name["OPEN_FRESH"]["window"]
+    require(fresh != original and all(by_name[name]["window"] == fresh
+                and by_name[name]["freshGuiAndContainer"] is True for name in names[8:]),
+            "The peer's fresh window must be distinct and support both transactions")
+    require(all(by_name[name]["observed"] == "ACTION_SENT" and by_name[name]["dispatchedClientTick"] is not None
+                for name in ("TAKE_HELD", "PUT_HELD", "TAKE_FRESH", "PUT_FRESH")),
+            "The four stock transfers must use actual client input")
+    for phase in ("OPEN", "CONFLICT", "TAKE_HELD", "OPEN_FRESH"):
+        require(len(list((folder / "screenshots").glob(f"multiplayer-*-{phase}.png"))) == 1,
+                f"One natural frame is required for the peer's {phase} phase")
+
+
 def verified_linux_close(root, run, receipt):
     if not (root / "gtswn-job.json").exists():
         return "transaction not submitted"
     server = host.read(root / "linux-server-receipt.json")
     state = server["cleanup"]
-    require(server["runId"] == run and server["case"] == CASE
+    case = receipt.get("case", CASE)
+    require(server["runId"] == run and server["case"] == case
             and receipt["cleanup"].get("linuxTunnelClosed") is True
             and all(state.get(key) is True for key in ("serverExited", "settingsRestored", "helperRemoved",
                      "worldBaselineRestored", "jarsAndConfigRestored", "leaseReleased"))
@@ -457,7 +499,7 @@ def verified_linux_close(root, run, receipt):
         acknowledgement = root / "multiplayer-stop-ack.json"
         if acknowledgement.is_file() and host.sha(acknowledgement) == files.get(acknowledgement.name):
             acknowledgement_data = host.read(acknowledgement)
-            if (acknowledgement_data.get("runId") == run and acknowledgement_data.get("case") == CASE
+            if (acknowledgement_data.get("runId") == run and acknowledgement_data.get("case") == case
                     and acknowledgement_data.get("businessRunId") == recovered.get("businessRunId")
                     and acknowledgement_data.get("actors") == IDENTITIES and acknowledgement_data.get("restored") is True
                     and acknowledgement_data.get("nativeSHA256") == files.get("server-native-recovery.json")):
@@ -467,7 +509,7 @@ def verified_linux_close(root, run, receipt):
         original = root / name
         if original.is_file() and claim.get("sha256") == host.sha(original):
             result = host.read(original)
-            if (result.get("selection") == CASE and result.get("runId") == claim.get("runId")
+            if (result.get("selection") == case and result.get("runId") == claim.get("runId")
                     and isinstance(result.get("status"), str) and claim.get("status") in (None, result["status"])):
                 receipt.setdefault("businessRunId", result["runId"])
                 receipt.setdefault("nativeOutcome", result["status"])
@@ -600,7 +642,7 @@ def run_game(args):
     outputs = {actor: root / "clients" / actor for actor in ACTORS}
     actors = {}
     witnesses = {}
-    receipt = {"status": "ERROR", "runId": run, "case": CASE, "cleanup": {}, "startedAt": host.stamp()}
+    receipt = {"status": "ERROR", "runId": run, "case": args.case, "cleanup": {}, "startedAt": host.stamp()}
     try:
         with host.lease(source, run, root, lambda: any(process.poll() is None for process in actors.values())) as (_, lock), ExitStack() as recovery:
             exclude, originals = registered_originals(source, artifacts)
@@ -611,9 +653,9 @@ def run_game(args):
             else:
                 create_profiles(root, private, run, source, lock, artifacts, helper, exclude, originals)
             host.require_memory(2)
-            remote_args = SimpleNamespace(run=run, mode=CASE, bundle=args.bundle, deadline=args.timeout, prepare=True)
+            remote_args = SimpleNamespace(run=run, mode=args.case, bundle=args.bundle, deadline=args.timeout, prepare=True)
             with adapter.connect(remote_args, helper, artifacts, root, receipt, lock) as server:
-                control = WindowsMultiplayer(server, outputs, artifacts)
+                control = WindowsMultiplayer(server, outputs, artifacts, args.case)
                 end = time.monotonic() + args.timeout
                 stop_at = None
                 with ExitStack() as stack:
@@ -661,7 +703,7 @@ def run_game(args):
                             require(all(process.returncode == 0 for process in actors.values()) and control.business is not None,
                                     "One of the real Forge clients failed")
                             for actor, folder in outputs.items():
-                                verify_client(folder, actor, run, control.business, artifacts)
+                                verify_client(folder, actor, run, control.business, artifacts, args.case)
                             response, native = server.completion(control.business)
                             receipt.update(status="PASS", businessRunId=control.business, serverCompletion=response,
                                            nativeSHA256=native["sha256"])
@@ -685,6 +727,7 @@ def run_game(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("prepare", "stage", "doctor", "run"))
+    parser.add_argument("--case", choices=(CASE, HELD_CASE), default=CASE)
     parser.add_argument("--run-id", type=UUID, required=True)
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--expected-testlab-sha", required=True)

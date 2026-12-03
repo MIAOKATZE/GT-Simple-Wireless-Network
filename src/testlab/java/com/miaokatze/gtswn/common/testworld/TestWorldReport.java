@@ -96,11 +96,11 @@ public final class TestWorldReport {
             this.id = id;
             boolean clientServer = "device.paged_client".equals(id) || "quantum.safety_client".equals(id)
                 || QuantumNativePartsClientScenario.ID.equals(id)
-                || QuantumMultiplayerScenario.ID.equals(id);
+                || QuantumMultiplayerScenario.isClientCase(id);
             this.lane = clientServer ? "client-server" : "server";
             this.requiredTransport = QuantumNativePartsClientScenario.ID.equals(id)
                 ? "actual client block ray, vanilla use input, decoded Netty placement and native wrench events"
-                : QuantumMultiplayerScenario.ID.equals(id)
+                : QuantumMultiplayerScenario.isClientCase(id)
                     ? "two simultaneous TCP users, distinct real terminals and native AE transactions"
                     : clientServer ? "actual client GUI and decoded Netty packets"
                         : "direct server callbacks; no client/Netty assertion";

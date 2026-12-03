@@ -21,8 +21,10 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.init.Blocks;
+import net.minecraft.inventory.Container;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.network.play.client.C0BPacketEntityAction;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.ScreenShotHelper;
@@ -35,6 +37,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import org.lwjgl.input.Keyboard;
 
 import com.google.gson.Gson;
+import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.testworld.TestDimension;
 import com.miaokatze.gtswn.common.testworld.TestLabIdentity;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
@@ -44,8 +47,10 @@ import appeng.client.gui.AEBaseGui;
 import appeng.client.gui.implementations.GuiMEMonitorable;
 import appeng.client.gui.slots.VirtualMEMonitorableSlot;
 import appeng.client.gui.slots.VirtualMESlot;
+import appeng.container.implementations.ContainerMEMonitorable;
 import appeng.parts.reporting.PartTerminal;
 import appeng.tile.networking.TileCableBus;
+import appeng.tile.networking.TileController;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.ModContainer;
@@ -61,6 +66,7 @@ public final class QuantumMultiplayerClientCheck {
     private final Minecraft mc = Minecraft.getMinecraft();
     private final Object connection = mc.getNetHandler();
     private final UUID actor = mc.thePlayer.getUniqueID();
+    private final boolean operator = "MiaoHostQA".equals(mc.thePlayer.getCommandSenderName());
     private final Path output;
     private final String hostRun;
     private final ItemStack[] original = new ItemStack[36];
@@ -79,6 +85,14 @@ public final class QuantumMultiplayerClientCheck {
     private int drawCount;
     private int before;
     private boolean captured;
+    private boolean conflictStoneVisible;
+    private boolean conflictDecisionStoneVisible;
+    private boolean preserveWindow;
+    private GuiMEMonitorable heldScreen;
+    private Container heldContainer;
+    private int heldWindow;
+    private GuiMEMonitorable freshScreen;
+    private Container freshContainer;
     private Exception frameFailure;
     private boolean finished;
 
@@ -145,9 +159,14 @@ public final class QuantumMultiplayerClientCheck {
     public void drawn(GuiScreenEvent.DrawScreenEvent.Post event) {
         if (cue == null || event.gui != mc.currentScreen || !(event.gui instanceof GuiMEMonitorable screen)) return;
         drawCount++;
-        if (!captured && cue.step.startsWith("OPEN") && sentAt >= 0) {
+        if (captured) return;
+        boolean conflict = "CONFLICT".equals(cue.step) && !operator;
+        if (conflict && screen == heldScreen && !((ContainerMEMonitorable) heldContainer).isPowered()
+            || cue.step.startsWith("OPEN") && sentAt >= 0
+            || "TAKE_HELD".equals(cue.step) && !operator && sentAt < 0) {
             try {
-                if (visibleStone(screen) != null) {
+                if (conflict || visibleStone(screen) != null) {
+                    if (conflict) conflictStoneVisible = visibleStone(screen) != null;
                     capture();
                     captured = true;
                 }
@@ -164,6 +183,7 @@ public final class QuantumMultiplayerClientCheck {
             require(
                 mc.thePlayer != null && actor.equals(mc.thePlayer.getUniqueID()) && connection == mc.getNetHandler(),
                 "Original dedicated-server connection changed");
+            if (preserveWindow) requireHeldWindow();
             ticks++;
             if (cue == null) {
                 String text = cues.poll();
@@ -193,22 +213,91 @@ public final class QuantumMultiplayerClientCheck {
 
     private void advance() throws Exception {
         switch (cue.step) {
-            case "OPEN", "OPEN_REVOKED", "OPEN_RESTORED" -> {
+            case "OPEN", "OPEN_REVOKED", "OPEN_RESTORED", "OPEN_FRESH" -> {
+                if ("OPEN_FRESH".equals(cue.step)) {
+                    if (operator) {
+                        acknowledge("OPERATOR_OBSERVED");
+                        return;
+                    }
+                    if (preserveWindow) {
+                        requireHeldWindow();
+                        preserveWindow = false;
+                        mc.thePlayer.closeScreen();
+                    }
+                }
                 if (sentAt < 0) {
                     if (!(mc.currentScreen instanceof GuiMEMonitorable) && !open()) return;
                     sentAt = ticks;
                 }
                 if (mc.currentScreen instanceof GuiMEMonitorable current && visibleStone(current) != null && captured) {
+                    if ("OPEN".equals(cue.step)) {
+                        heldScreen = current;
+                        heldContainer = mc.thePlayer.openContainer;
+                        heldWindow = heldContainer.windowId;
+                    } else if ("OPEN_FRESH".equals(cue.step)) {
+                        require(
+                            current != heldScreen && mc.thePlayer.openContainer != heldContainer
+                                && mc.thePlayer.openContainer.windowId != heldWindow,
+                            "Fresh window was not actually reopened");
+                        freshScreen = current;
+                        freshContainer = mc.thePlayer.openContainer;
+                    }
                     acknowledge("WINDOW_OPEN");
                 }
             }
-            case "TAKE_BOTH", "PUT_BOTH", "TAKE_REVOKED", "PUT_OWNER", "TAKE_RESTORED", "PUT_RESTORED" -> {
+            case "SUSPEND", "RESUME" -> {
+                if (operator) {
+                    if (mc.currentScreen instanceof GuiMEMonitorable) mc.thePlayer.closeScreen();
+                    ItemStack held = mc.thePlayer.getHeldItem();
+                    if (held == null || !(held.getItem() instanceof ItemNetworkQuantumTerminal)
+                        || !(mc.theWorld.getTileEntity(cue.x, cue.y, cue.z) instanceof TileController)) return;
+                    if (!useTarget("SUSPEND".equals(cue.step))) return;
+                    sentAt = ticks;
+                    acknowledge("CONTROLLER_USE_SENT");
+                } else {
+                    requireHeldWindow();
+                    preserveWindow = true;
+                    acknowledge("ORIGINAL_WINDOW_HELD");
+                }
+            }
+            case "CONFLICT" -> {
+                if (operator) {
+                    acknowledge("OPERATOR_OBSERVED");
+                    return;
+                }
+                requireHeldWindow();
+                require(cursorCount() == 0, "The peer extracted a stone from the conflicted window");
+                if (!captured || ((ContainerMEMonitorable) heldContainer).isPowered()) return;
+                if (sentAt >= 0) {
+                    if (System.nanoTime() - sentNanos >= 1_200_000_000L) acknowledge("DENIAL_ATTEMPT_SENT");
+                    return;
+                }
+                VirtualMESlot slot = visibleStone(heldScreen);
+                conflictDecisionStoneVisible = slot != null;
+                if (slot == null) {
+                    acknowledge("NO_VISIBLE_STOCK");
+                    return;
+                }
+                takeSingle(heldScreen, slot);
+                sentAt = ticks;
+                sentNanos = System.nanoTime();
+            }
+            case "TAKE_BOTH", "PUT_BOTH", "TAKE_REVOKED", "PUT_OWNER", "TAKE_RESTORED", "PUT_RESTORED", "TAKE_HELD", "PUT_HELD", "TAKE_FRESH", "PUT_FRESH" -> {
+                if (operator && (cue.step.endsWith("_HELD") || cue.step.endsWith("_FRESH"))) {
+                    acknowledge("OPERATOR_OBSERVED");
+                    return;
+                }
+                if (cue.step.endsWith("_FRESH")) {
+                    require(
+                        mc.currentScreen == freshScreen && mc.thePlayer.openContainer == freshContainer,
+                        "The fresh window must stay open through both stock transfers");
+                }
                 if (sentAt < 0) {
                     if (!(mc.currentScreen instanceof GuiMEMonitorable current)) {
                         throw new IllegalStateException("Native AE window was closed before " + cue.step);
                     }
                     VirtualMESlot slot = visibleStone(current);
-                    if (slot == null || drawCount == 0) return;
+                    if (slot == null || drawCount == 0 || "TAKE_HELD".equals(cue.step) && !captured) return;
                     if ("PUT_OWNER".equals(cue.step) && !"MiaoHostQA".equals(mc.thePlayer.getCommandSenderName())) {
                         require(before == 0, "The revoked actor still holds stock");
                         acknowledge("PEER_OBSERVED");
@@ -239,6 +328,10 @@ public final class QuantumMultiplayerClientCheck {
         TileEntity tile = mc.theWorld.getTileEntity(cue.x, cue.y, cue.z);
         if (!(tile instanceof TileCableBus cable) || !(cable.getPart(ForgeDirection.SOUTH) instanceof PartTerminal))
             return false;
+        return useTarget(false);
+    }
+
+    private boolean useTarget(boolean sneak) {
         Vec3 face = Vec3.createVectorHelper(cue.x + 0.5D, cue.y + 0.5D, cue.z + 1.0D);
         Vec3 eyes = mc.thePlayer.getPosition(1.0F);
         Vec3 inside = face.addVector(0, 0, -0.02D);
@@ -252,16 +345,35 @@ public final class QuantumMultiplayerClientCheck {
         double z = face.zCoord - eyes.zCoord;
         mc.thePlayer.rotationYaw = (float) Math.toDegrees(Math.atan2(z, x)) - 90.0F;
         mc.thePlayer.rotationPitch = (float) -Math.toDegrees(Math.atan2(y, Math.hypot(x, z)));
-        mc.playerController.onPlayerRightClick(
-            mc.thePlayer,
-            mc.theWorld,
-            mc.thePlayer.getHeldItem(),
-            hit.blockX,
-            hit.blockY,
-            hit.blockZ,
-            hit.sideHit,
-            hit.hitVec);
+        boolean originalSneak = mc.thePlayer.isSneaking();
+        if (originalSneak != sneak) {
+            mc.thePlayer.setSneaking(sneak);
+            mc.thePlayer.sendQueue.addToSendQueue(new C0BPacketEntityAction(mc.thePlayer, sneak ? 1 : 2));
+        }
+        try {
+            mc.playerController.onPlayerRightClick(
+                mc.thePlayer,
+                mc.theWorld,
+                mc.thePlayer.getHeldItem(),
+                hit.blockX,
+                hit.blockY,
+                hit.blockZ,
+                hit.sideHit,
+                hit.hitVec);
+        } finally {
+            if (originalSneak != sneak) {
+                mc.thePlayer.setSneaking(originalSneak);
+                mc.thePlayer.sendQueue.addToSendQueue(new C0BPacketEntityAction(mc.thePlayer, originalSneak ? 1 : 2));
+            }
+        }
         return true;
+    }
+
+    private void requireHeldWindow() {
+        require(
+            mc.currentScreen == heldScreen && mc.thePlayer.openContainer == heldContainer
+                && heldContainer.windowId == heldWindow,
+            "The original client GUI, container or window ID changed");
     }
 
     private static VirtualMESlot visibleStone(GuiMEMonitorable current) throws ReflectiveOperationException {
@@ -374,6 +486,22 @@ public final class QuantumMultiplayerClientCheck {
                     .getName());
         step.put("beforeCursor", before);
         step.put("cursor", cursorCount());
+        if ("CONFLICT".equals(cue.step) && !operator) {
+            step.put("nativeWindowPowered", ((ContainerMEMonitorable) heldContainer).isPowered());
+            step.put("stoneVisibleInCapturedFrame", conflictStoneVisible);
+            step.put("stoneVisibleAtDecision", conflictDecisionStoneVisible);
+            step.put("businessInputDispatched", sentAt >= 0);
+        }
+        if (heldContainer != null) {
+            step.put(
+                "originalGuiAndContainer",
+                mc.currentScreen == heldScreen && mc.thePlayer.openContainer == heldContainer);
+        }
+        if (freshContainer != null) {
+            step.put(
+                "freshGuiAndContainer",
+                mc.currentScreen == freshScreen && mc.thePlayer.openContainer == freshContainer);
+        }
         step.put("naturalDraws", drawCount);
         step.put("receivedClientTick", receivedTick);
         step.put("dispatchedClientTick", sentAt < 0 ? null : sentAt);
@@ -385,7 +513,7 @@ public final class QuantumMultiplayerClientCheck {
             step.put("deniedObservationMs", (observedAt - sentNanos) / 1_000_000D);
         steps.add(step);
         write("multiplayer-client.json", result);
-        send("OK");
+        send("CONFLICT".equals(cue.step) && !operator ? observation : "OK");
         cue = null;
     }
 

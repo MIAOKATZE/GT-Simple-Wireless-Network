@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
+import net.minecraft.inventory.Container;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -31,6 +32,7 @@ import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumConnectionMembership;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkSecurityRegistry;
+import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalRequestQueue;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
@@ -44,6 +46,8 @@ import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.energy.IEnergyGrid;
+import appeng.api.networking.pathing.ControllerState;
+import appeng.api.networking.pathing.IPathingGrid;
 import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.networking.security.PlayerSource;
 import appeng.api.networking.storage.IStorageGrid;
@@ -72,6 +76,7 @@ import io.netty.channel.ChannelInboundHandlerAdapter;
 public final class QuantumMultiplayerScenario implements TestScenario {
 
     static final String ID = "quantum.multiplayer_access";
+    static final String HELD_ID = "quantum.multiplayer_held_terminal";
     static final String TOPOLOGY_ID = "quantum.multiplayer_stock_topology";
     private static final String BACKUP = "GTSWN_Multiplayer_Backup_v1";
     private static final String OBSERVER = "gtswn-testlab-multiplayer-monitor";
@@ -87,7 +92,15 @@ public final class QuantumMultiplayerScenario implements TestScenario {
         PUT_OWNER(0, 0),
         OPEN_RESTORED(0, 0),
         TAKE_RESTORED(1, 1),
-        PUT_RESTORED(0, 0);
+        PUT_RESTORED(0, 0),
+        SUSPEND(0, 0),
+        CONFLICT(0, 0),
+        RESUME(0, 0),
+        TAKE_HELD(0, 1),
+        PUT_HELD(0, 0),
+        OPEN_FRESH(0, 0),
+        TAKE_FRESH(0, 1),
+        PUT_FRESH(0, 0);
 
         final int a, b;
 
@@ -97,7 +110,10 @@ public final class QuantumMultiplayerScenario implements TestScenario {
         }
 
         MonitorableAction input(boolean first) {
-            if (this == PUT_OWNER && !first) return null;
+            if (this == PUT_OWNER && !first
+                || first && (this == TAKE_HELD || this == PUT_HELD || this == TAKE_FRESH || this == PUT_FRESH))
+                return null;
+            if (this == CONFLICT && !first) return MonitorableAction.ROLL_UP;
             if (name().startsWith("TAKE")) return MonitorableAction.ROLL_UP;
             if (name().startsWith("PUT")) return MonitorableAction.PICKUP_OR_SET_DOWN;
             return null;
@@ -106,9 +122,10 @@ public final class QuantumMultiplayerScenario implements TestScenario {
 
     private final List<TileEntity> placed = new ArrayList<>();
     private final List<Long> introduced = new ArrayList<>();
-    private final boolean topologyOnly;
+    private final String selection;
+    private final boolean topologyOnly, heldWindow;
     private Participant a, b;
-    private TileEntity controller, station;
+    private TileEntity controller, station, remotePower;
     private TileDrive drive;
     private NativeSecurityStationSupport.RecordingActor owner;
     private ItemStack terminal, peerCard, stockCell;
@@ -117,18 +134,32 @@ public final class QuantumMultiplayerScenario implements TestScenario {
     private boolean registered, bound, seeded, hadCards, opened;
     private FMLEmbeddedChannel channel;
     private long began, bothAcknowledged;
+    private long conflictSince;
+    private Container heldContainer, freshContainer;
+    private int heldWindowId;
+    private IGrid heldGrid;
+    private IGridNode heldRelay;
+    private IGridConnection heldUplink, heldBranchA, heldBranchB, heldFaceEdge, heldDriveEdge;
+    private String heldGeneration;
 
-    QuantumMultiplayerScenario(boolean topologyOnly) {
-        this.topologyOnly = topologyOnly;
+    QuantumMultiplayerScenario(String selection) {
+        this.selection = selection;
+        topologyOnly = TOPOLOGY_ID.equals(selection);
+        heldWindow = HELD_ID.equals(selection);
     }
 
     public String id() {
-        return topologyOnly ? TOPOLOGY_ID : ID;
+        return selection;
+    }
+
+    static boolean isClientCase(String selection) {
+        return ID.equals(selection) || HELD_ID.equals(selection);
     }
 
     public String description() {
         return topologyOnly ? "Native shared ME drive geometry, channel, power and forty stone for both terminals"
-            : "Two simultaneous survival clients take and return shared ME stock across card revocation";
+            : heldWindow ? "Two survival clients preserve the peer's open ME terminal across a real anchor pause"
+                : "Two simultaneous survival clients take and return shared ME stock across card revocation";
     }
 
     public boolean includeInAll() {
@@ -149,10 +180,16 @@ public final class QuantumMultiplayerScenario implements TestScenario {
         step = null;
         registered = bound = seeded = hadCards = opened = false;
         controller = station = null;
+        remotePower = null;
         drive = null;
         stockCell = null;
         owner = null;
         channel = null;
+        heldContainer = freshContainer = null;
+        heldGrid = null;
+        heldRelay = null;
+        heldUplink = heldBranchA = heldBranchB = heldFaceEdge = heldDriveEdge = null;
+        conflictSince = -1;
         placed.clear();
         introduced.clear();
         if (!topologyOnly) attachActors(ctx);
@@ -206,6 +243,16 @@ public final class QuantumMultiplayerScenario implements TestScenario {
         drive.setInventorySlotContents(0, stockCell);
         a.placeCenter(ctx, placed);
         b.placeCenter(ctx, placed);
+        if (heldWindow) {
+            remotePower = place(
+                ctx,
+                a.x,
+                Z - 1,
+                defs.blocks()
+                    .energyCellCreative()
+                    .maybeStack(1)
+                    .get());
+        }
         if (topologyOnly) {
             ctx.result.transport = "Native dedicated server with two physical terminal parts and one shared cell";
             return;
@@ -298,6 +345,10 @@ public final class QuantumMultiplayerScenario implements TestScenario {
             b.requireOrdinary();
         }
         NativeSecurityStationSupport.power(controller);
+        if (heldWindow && heldContainer != null) {
+            tickHeld(ctx);
+            return;
+        }
         if (!NativeSecurityStationSupport.ready(controller, station)) return;
         IGrid grid = NativeSecurityStationSupport.node(controller)
             .getGrid();
@@ -412,7 +463,10 @@ public final class QuantumMultiplayerScenario implements TestScenario {
             "The original physical cell and both native cursors still total forty stone");
         ctx.event("two_player_stock", facts(grid));
         switch (step) {
-            case PUT_BOTH -> replacePeerCard(ctx, false);
+            case PUT_BOTH -> {
+                if (heldWindow) startHeld(ctx, grid);
+                else replacePeerCard(ctx, false);
+            }
             case PUT_OWNER -> replacePeerCard(ctx, true);
             case PUT_RESTORED -> {
                 a.cue(run, "DONE");
@@ -422,6 +476,198 @@ public final class QuantumMultiplayerScenario implements TestScenario {
             }
             default -> begin(ctx, Step.values()[step.ordinal() + 1]);
         }
+    }
+
+    private void startHeld(TestContext ctx, IGrid grid) {
+        heldContainer = b.player.openContainer;
+        heldWindowId = heldContainer.windowId;
+        heldGrid = grid;
+        IGridNode first = a.center.getCoreGridNode(), second = b.center.getCoreGridNode();
+        heldRelay = QuantumSharedBridgeHub.relayFor(first);
+        heldBranchA = QuantumSharedBridgeHub.branchFor(first);
+        heldBranchB = QuantumSharedBridgeHub.branchFor(second);
+        heldUplink = QuantumSharedBridgeHub.uplinkFor(heldRelay);
+        heldFaceEdge = edgeBetween(second, b.face.getGridNode());
+        heldDriveEdge = edgeBetween(first, NativeSecurityStationSupport.node(drive));
+        heldGeneration = b.center.getAnchorGeneration();
+        IPathingGrid path = heldGrid.getCache(IPathingGrid.class);
+        require(
+            heldRelay != null && reciprocal(heldUplink, heldRelay, NativeSecurityStationSupport.node(controller))
+                && !heldGeneration.isEmpty()
+                && path.getControllerState() == ControllerState.CONTROLLER_ONLINE,
+            "Both terminals start on the original live shared uplink");
+        verifyHeldEdges(ctx);
+        require(
+            QuantumTerminalAccess.canManageAnchor(a.player, terminal.copy(), ctx.world(), 0, Y, Z),
+            "The ordinary controller operator has native management permission");
+        a.player.inventory.setInventorySlotContents(a.player.inventory.currentItem, terminal.copy());
+        a.sync();
+        QuantumSafetyClientScenario.transfer(a.player, ctx.world(), .5, Y - 1, Z + 2.7, 180, 4);
+        ctx.event("held_terminal_original", heldFacts(ControllerState.CONTROLLER_ONLINE));
+        begin(ctx, Step.SUSPEND);
+    }
+
+    private void tickHeld(TestContext ctx) {
+        require(a.ack == null || a.ack.equals("OK"), a.name + " " + a.ack);
+        require(
+            b.ack == null || b.ack.equals("OK")
+                || step == Step.CONFLICT && (b.ack.equals("NO_VISIBLE_STOCK") || b.ack.equals("DENIAL_ATTEMPT_SENT")),
+            b.name + " " + b.ack);
+        verifyHeldEdges(ctx);
+        if (step.ordinal() < Step.OPEN_FRESH.ordinal()) {
+            require(
+                b.player.openContainer == heldContainer && b.open() && heldContainer.windowId == heldWindowId,
+                "The peer's original server ME container, terminal face and window ID survive every tick");
+        }
+        b.checkParkedInventory();
+        boolean quantized = QuantumControllerRegistry.get(ctx.world())
+            .isQuantized(0, Y, Z);
+        IPathingGrid path = heldGrid.getCache(IPathingGrid.class);
+        ControllerState state = path.getControllerState();
+        require(ctx.tick() - began <= 900, "Timed out " + heldFacts(state));
+        if (step == Step.SUSPEND || step == Step.CONFLICT) {
+            boolean stable = !quantized && !a.center.isLinked()
+                && !b.center.isLinked()
+                && QuantumSharedBridgeHub.uplinkFor(heldRelay) == null
+                && !QuantumConnectionMembership.contains(heldRelay, heldUplink)
+                && !QuantumConnectionMembership.contains(NativeSecurityStationSupport.node(controller), heldUplink)
+                && state == ControllerState.CONTROLLER_CONFLICT
+                && !path.isNetworkBooting()
+                && !b.face.getGridNode()
+                    .isActive()
+                && !((ContainerMEMonitorable) heldContainer).isPowered();
+            if (stable && conflictSince < 0) conflictSince = ctx.tick();
+            if (!stable) conflictSince = -1;
+            if (step == Step.CONFLICT) require(stable, "Detached native conflict remains stable throughout input");
+            require(
+                a.cursor() == 0 && b.cursor() == 0 && physicalStock() == INITIAL,
+                "The original cell keeps all forty stone and both live cursors stay empty during the cut");
+            if (step == Step.SUSPEND && (conflictSince < 0 || ctx.tick() - conflictSince < 20)) return;
+        }
+        if (a.ack == null || b.ack == null) return;
+        if (bothAcknowledged < 0) bothAcknowledged = ctx.tick();
+        if (ctx.tick() - bothAcknowledged < 10) return;
+        if (!a.matches(step, true) || !b.matches(step, false)) return;
+        switch (step) {
+            case SUSPEND -> {
+                require(
+                    a.player.openContainer == a.player.inventoryContainer && a.player.getHeldItem() != null
+                        && !ItemNetworkQuantumTerminal.isBound(a.player.getHeldItem()),
+                    "The operator's native Shift use paused the controller and unbound their held terminal");
+                ctx.event("held_terminal_conflict_stable", heldFacts(state));
+                begin(ctx, Step.CONFLICT);
+            }
+            case CONFLICT -> {
+                require(!"OK".equals(b.ack), "The peer explicitly recorded its conflict window observation");
+                ctx.event("held_terminal_conflict_observed", heldFacts(state));
+                begin(ctx, Step.RESUME);
+            }
+            case RESUME -> {
+                if (!quantized || !a.onGrid(heldGrid)
+                    || !b.onGrid(heldGrid)
+                    || path.isNetworkBooting()
+                    || state != ControllerState.CONTROLLER_ONLINE
+                    || stored(heldGrid) != INITIAL
+                    || !((ContainerMEMonitorable) heldContainer).isPowered()) return;
+                IGridConnection replacement = QuantumSharedBridgeHub.uplinkFor(heldRelay);
+                require(
+                    replacement != heldUplink
+                        && reciprocal(replacement, heldRelay, NativeSecurityStationSupport.node(controller))
+                        && a.player.getHeldItem() != null
+                        && ItemNetworkQuantumTerminal.isBound(a.player.getHeldItem()),
+                    "The operator's native right click binds back to the same controller with a replacement uplink");
+                a.player.inventory.setInventorySlotContents(a.player.inventory.currentItem, null);
+                a.sync();
+                a.checkParkedInventory();
+                ctx.event("held_terminal_restored", heldFacts(state));
+                begin(ctx, Step.TAKE_HELD);
+            }
+            default -> {
+                if (stored(heldGrid) != INITIAL - step.b || physicalStock() != INITIAL - step.b) return;
+                require(
+                    state == ControllerState.CONTROLLER_ONLINE && a.onGrid(heldGrid) && b.onGrid(heldGrid),
+                    "Both original terminals remain on the restored online grid during transactions");
+                require(b.open(), "The peer's native target is still the original terminal face");
+                if (step == Step.OPEN_FRESH) {
+                    freshContainer = b.player.openContainer;
+                    require(
+                        freshContainer != heldContainer && freshContainer.windowId != heldWindowId,
+                        "Fresh control has a different real server container and window ID");
+                } else if (freshContainer != null) require(
+                    b.player.openContainer == freshContainer,
+                    "Fresh take and return use one real server container");
+                ctx.event("held_terminal_stock", heldFacts(state));
+                if (step == Step.PUT_FRESH) {
+                    a.cue(run, "DONE");
+                    b.cue(run, "DONE");
+                    ctx.pass(
+                        "The original peer window denied extraction during native conflict and recovered with its original terminal. Both the recovered and a fresh window took and returned stock.");
+                } else begin(ctx, Step.values()[step.ordinal() + 1]);
+            }
+        }
+    }
+
+    private void verifyHeldEdges(TestContext ctx) {
+        IGridNode first = a.center.getCoreGridNode(), second = b.center.getCoreGridNode();
+        IGridNode power = NativeSecurityStationSupport.node(remotePower);
+        IEnergyGrid energy = heldGrid.getCache(IEnergyGrid.class);
+        require(
+            a.sameInstallation(ctx) && b.sameInstallation(ctx)
+                && a.center.getAnchorGeneration()
+                    .equals(heldGeneration)
+                && b.center.getAnchorGeneration()
+                    .equals(heldGeneration)
+                && a.face.getGridNode()
+                    .getGrid() == heldGrid
+                && b.face.getGridNode()
+                    .getGrid() == heldGrid
+                && first.getGrid() == heldGrid
+                && second.getGrid() == heldGrid
+                && QuantumSharedBridgeHub.branchFor(first) == heldBranchA
+                && QuantumSharedBridgeHub.branchFor(second) == heldBranchB
+                && reciprocal(heldBranchA, first, heldRelay)
+                && reciprocal(heldBranchB, second, heldRelay)
+                && reciprocal(heldFaceEdge, second, b.face.getGridNode())
+                && reciprocal(heldDriveEdge, first, NativeSecurityStationSupport.node(drive))
+                && drive.getStackInSlot(0) == stockCell
+                && power != null
+                && power.getGrid() == heldGrid
+                && energy.isNetworkPowered(),
+            "Original hosts, SOUTH faces, reciprocal local and relay edges, original drive cell and remote power remain intact");
+    }
+
+    private String heldFacts(ControllerState state) {
+        IGridConnection uplink = QuantumSharedBridgeHub.uplinkFor(heldRelay);
+        return step + " controller="
+            + state
+            + " physical="
+            + physicalStock()
+            + " originalWindow="
+            + heldWindowId
+            + " sameServerContainer="
+            + (b.player.openContainer == heldContainer)
+            + " uplink="
+            + (uplink == null ? "absent" : uplink == heldUplink ? "original" : "replacement")
+            + " retainedSouthFace=true reciprocalOriginalEdges=true remotePower=true generation="
+            + heldGeneration
+            + " "
+            + a.facts()
+            + " "
+            + b.facts();
+    }
+
+    private static IGridConnection edgeBetween(IGridNode node, IGridNode neighbor) {
+        for (IGridConnection edge : node.getConnections()) {
+            if (edge.getOtherSide(node) == neighbor) return edge;
+        }
+        return null;
+    }
+
+    private static boolean reciprocal(IGridConnection edge, IGridNode first, IGridNode second) {
+        return edge != null && second != null
+            && QuantumConnectionMembership.contains(first, edge)
+            && QuantumConnectionMembership.contains(second, edge)
+            && edge.getOtherSide(first) == second;
     }
 
     private void replacePeerCard(TestContext ctx, boolean full) {
@@ -482,7 +728,8 @@ public final class QuantumMultiplayerScenario implements TestScenario {
         bothAcknowledged = -1;
         began = ctx.tick();
         step = next;
-        a.cue(run, next.name());
+        if (next == Step.SUSPEND || next == Step.RESUME) a.cue(run, next.name(), 0);
+        else a.cue(run, next.name());
         b.cue(run, next.name());
     }
 
@@ -652,12 +899,22 @@ public final class QuantumMultiplayerScenario implements TestScenario {
         }
 
         void cue(String run, String stage) {
+            cue(run, stage, x);
+        }
+
+        void cue(String run, String stage, int targetX) {
             sentAt = System.nanoTime();
-            player.addChatMessage(new ChatComponentText("GTSWN-MP " + run + " " + stage + " " + x + " " + Y + " " + Z));
+            player.addChatMessage(
+                new ChatComponentText("GTSWN-MP " + run + " " + stage + " " + targetX + " " + Y + " " + Z));
         }
 
         boolean open() {
             return player.openContainer instanceof ContainerMEMonitorable container && container.getTarget() == face;
+        }
+
+        boolean sameInstallation(TestContext ctx) {
+            return ctx.world()
+                .getTileEntity(x, Y, Z) == host && host.getPart(ForgeDirection.SOUTH) == face;
         }
 
         int cursor() {
@@ -668,8 +925,9 @@ public final class QuantumMultiplayerScenario implements TestScenario {
         }
 
         boolean matches(Step step, boolean first) {
-            return packets.get() == (step.input(first) == null ? 0 : 1) && unexpected.get() == 0
-                && cursor() == (first ? step.a : step.b);
+            int expected = step == Step.CONFLICT && !first && "NO_VISIBLE_STOCK".equals(ack) ? 0
+                : step.input(first) == null ? 0 : 1;
+            return packets.get() == expected && unexpected.get() == 0 && cursor() == (first ? step.a : step.b);
         }
 
         String facts() {

@@ -35,8 +35,8 @@ public class TestLabCatalogTest {
             scenarios.clear();
             ScenarioRegistry.register();
             List<LabCase> cases = new TestLabBootstrap().cases();
-            assertEquals(50, scenarios.size());
-            assertEquals(62, cases.size());
+            assertEquals(52, scenarios.size());
+            assertEquals(64, cases.size());
             LabCase safetyClient = cases.stream()
                 .filter(entry -> "quantum.safety_client".equals(entry.id()))
                 .findFirst()
@@ -51,19 +51,22 @@ public class TestLabCatalogTest {
             assertEquals("client-server", partsClient.lane());
             assertTrue(partsClient.requiresRealActor());
             assertFalse(partsClient.defaultSuite());
-            LabCase multiplayer = cases.stream()
-                .filter(entry -> QuantumMultiplayerScenario.ID.equals(entry.id()))
-                .findFirst()
-                .get();
-            assertEquals("client-server", multiplayer.lane());
-            assertTrue(multiplayer.requiresRealActor());
-            assertFalse(multiplayer.defaultSuite());
+            for (String selection : new String[] { QuantumMultiplayerScenario.ID,
+                QuantumMultiplayerScenario.HELD_ID }) {
+                LabCase multiplayer = cases.stream()
+                    .filter(entry -> selection.equals(entry.id()))
+                    .findFirst()
+                    .get();
+                assertEquals("client-server", multiplayer.lane());
+                assertTrue(multiplayer.requiresRealActor());
+                assertFalse(multiplayer.defaultSuite());
+            }
             for (String explicit : new String[] { "quantum.native_security_topology",
                 "quantum.native_security_migration", "quantum.native_security_identity_reload",
                 "quantum.native_historical_actor", "quantum.native_incorporation_scope", "quantum.native_profile_scope",
                 "quantum.native_reload_prepare", "quantum.native_reload_verify", "quantum.native_bus_swap_143",
                 NativeSideOrderScenario.ID, NativeRouteIsolationScenario.ID, NativeCraftingUnloadScenario.ID,
-                NativeDimensionReloadScenario.ID, QuantumMultiplayerScenario.TOPOLOGY_ID,
+                NativeDimensionReloadScenario.ID, NativeHeldTerminalScenario.ID, QuantumMultiplayerScenario.TOPOLOGY_ID,
                 "quantum.native_fiber_isolation", "ordered_assembly.independent_distribution",
                 "matrix_research.native_manufacture" }) {
                 LabCase item = cases.stream()

@@ -68,14 +68,14 @@ class WindowsMultiplayerStopTest(unittest.TestCase):
         self.time = SimpleNamespace(now=0)
         self.enterContext(patch.object(wire, "time", SimpleNamespace(monotonic=lambda: self.time.now)))
 
-    def accept(self):
-        self.messages["multiplayer-start.json"] = {"businessRunId": self.business, "actors": wire.IDENTITIES,
+    def accept(self, case=CASE):
+        self.messages["multiplayer-start.json"] = {"case": case, "businessRunId": self.business, "actors": wire.IDENTITIES,
             "response": {"requestId": self.run, "action": "run", "accepted": True, "schema": 1, "module": "gtswn",
-                "snapshot": {"state": "BUILDING", "taskId": CASE, "runId": self.business},
+                "snapshot": {"state": "BUILDING", "taskId": case, "runId": self.business},
                 "artifact": {"module": {"jarSha256": "mod-sha", "artifactKind": "jar"},
                              "core": {"jarSha256": "core-sha", "artifactKind": "jar"}},
-                "events": [{"module": "gtswn", "run": self.business, "task": CASE,
-                            "phase": "run.started", "check": "selected=" + CASE}]}}
+                "events": [{"module": "gtswn", "run": self.business, "task": case,
+                            "phase": "run.started", "check": "selected=" + case}]}}
 
     def test_stop_with_both_ready_never_publishes_start(self):
         self.control.tick(stop=True)
@@ -97,7 +97,7 @@ class WindowsMultiplayerStopTest(unittest.TestCase):
         self.bridge.publish.assert_called_with("gtswn-multiplayer-stop.json",
                     {"hostRunId": self.run, "businessRunId": self.business, "actors": wire.IDENTITIES})
         self.assertTrue(all(not (folder / "multiplayer-server-run.json").exists() for folder in self.outputs.values()))
-        ack = {"businessRunId": self.business, "actors": wire.IDENTITIES, "restored": True}
+        ack = {"case": CASE, "businessRunId": self.business, "actors": wire.IDENTITIES, "restored": True}
         self.messages["multiplayer-stop-ack.json"] = ack
         self.time.now = 2
         self.control.tick()
@@ -113,6 +113,33 @@ class WindowsMultiplayerStopTest(unittest.TestCase):
             self.assertEqual((receipt["hostRunId"], receipt["businessRunId"], receipt["actorUuid"]),
                              (self.run, self.business, wire.IDENTITIES[actor]))
         self.assertFalse(self.control.stop_sent)
+
+    def test_held_client_rejects_the_permission_case_for_the_same_request(self):
+        self.control.case = wire.HELD_CASE
+        self.accept()
+        with self.assertRaisesRegex(ValueError, "selected multiplayer scenario"):
+            self.control.tick()
+        self.assertIsNone(self.control.business)
+        self.accept(wire.HELD_CASE)
+        self.time.now = 1
+        self.control.tick()
+        self.assertEqual(self.control.business, self.business)
+        self.time.now = 2
+        self.control.tick(stop=True)
+        self.bridge.publish.assert_called_with("gtswn-multiplayer-stop.json",
+            {"hostRunId": self.run, "businessRunId": self.business, "actors": wire.IDENTITIES})
+        ack = {"case": CASE, "businessRunId": self.business, "actors": wire.IDENTITIES, "restored": True}
+        self.messages["multiplayer-stop-ack.json"] = ack
+        self.time.now = 3
+        with self.assertRaisesRegex(ValueError, "Native multiplayer actors were not restored"):
+            self.control.tick()
+        self.assertFalse(self.control.recovered)
+        ack["case"] = wire.HELD_CASE
+        self.time.now = 4
+        self.control.tick()
+        self.assertTrue(self.control.recovered)
+        for folder in self.outputs.values():
+            self.assertEqual(host.read(folder / "multiplayer-stop-ack.json"), ack)
 
 
 if __name__ == '__main__':

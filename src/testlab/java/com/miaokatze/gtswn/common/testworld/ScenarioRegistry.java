@@ -21,8 +21,9 @@ public final class ScenarioRegistry {
         TestWorldManager.register(new DevicePagedClientScenario());
         TestWorldManager.register(new QuantumSafetyClientScenario());
         TestWorldManager.register(new QuantumNativePartsClientScenario());
-        TestWorldManager.register(new QuantumMultiplayerScenario(false));
-        TestWorldManager.register(new QuantumMultiplayerScenario(true));
+        TestWorldManager.register(new QuantumMultiplayerScenario(QuantumMultiplayerScenario.ID));
+        TestWorldManager.register(new QuantumMultiplayerScenario(QuantumMultiplayerScenario.TOPOLOGY_ID));
+        TestWorldManager.register(new QuantumMultiplayerScenario(QuantumMultiplayerScenario.HELD_ID));
         TestWorldManager.register(new PortableMonitorScenario());
         TestWorldManager.register(new MonitorChargingScenario());
         TestWorldManager.register(new WirelessTapScenario());
@@ -44,6 +45,7 @@ public final class ScenarioRegistry {
         TestWorldManager.register(new NativeSideOrderScenario());
         TestWorldManager.register(new NativeRouteIsolationScenario());
         TestWorldManager.register(new NativeCraftingUnloadScenario());
+        TestWorldManager.register(new NativeHeldTerminalScenario());
         TestWorldManager.register(new NativeDimensionReloadScenario());
         TestWorldManager.register(new QuantumNativeFiberScenario());
         TestWorldManager.register(new QuantumNativeReloadScenario(false));

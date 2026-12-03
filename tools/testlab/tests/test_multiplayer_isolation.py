@@ -1,4 +1,4 @@
-from contextlib import nullcontext, redirect_stdout
+from contextlib import ExitStack, nullcontext, redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
@@ -96,7 +96,7 @@ class MultiplayerIsolationTest(unittest.TestCase):
                 (folder / "desktop-witness.log").write_text(json.dumps(event) + "\n", encoding="utf-8")
 
         control.tick = tick
-        args = SimpleNamespace(run_id=self.run, timeout=5, bundle=None)
+        args = SimpleNamespace(run_id=self.run, timeout=5, bundle=None, case=game.CASE)
         with (patch.object(game, "doctor", return_value=(self.out, {"_path": self.root}, None, [], adapter, None)),
               patch.object(game, "profile_root", return_value=self.private),
               patch.object(game, "registered_originals", return_value=([], {})), patch.object(game, "verify_profiles"),
@@ -164,6 +164,66 @@ class MultiplayerIsolationTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "PID and birth"):
                 game.stop_bound_client(process, identity, self.out, str(self.run))
         signal.assert_not_called()
+
+    def test_held_case_assembles_two_exact_client_launches_without_starting_a_process(self):
+        args = SimpleNamespace(run_id=self.run, timeout=5, case=game.HELD_CASE, guard=self.root / "guards")
+        spec = {"command": ["java.exe", "--gameDir", "original", "--username", "original", "--uuid", "original",
+                            "--width", "320", "--height", "240"]}
+        actors, witnesses = {}, {}
+
+        def witness(command, **kwargs):
+            Path(command[command.index("--ready-marker") + 1]).touch()
+            return Mock(pid=17, **{"poll.return_value": None})
+
+        desktop = Mock(**{"CloseDesktop.return_value": True})
+        with (patch.object(game.subprocess, "Popen", side_effect=witness),
+              patch.object(game.host, "identity", side_effect=lambda pid: {"pid": pid, "birth": 100 + pid}),
+              patch.object(game.host, "create_private_desktop", return_value=(desktop, 4, "startup")) as create,
+              patch.object(game, "launch_private_desktop", side_effect=[Mock(pid=21), Mock(pid=22)]) as launch,
+              patch.object(game, "stop_bound_client"), ExitStack() as stack):
+            profiles = game.actor_profiles(self.private)
+            for actor, profile in profiles.items():
+                game.start_client(stack, args, actor, profile, self.out / actor, spec, 25565, actors, witnesses)
+        self.assertEqual(set(actors), set(game.ACTORS))
+        self.assertEqual(len({call.args[0] for call in create.call_args_list}), 2)
+        for actor, call in zip(game.ACTORS, launch.call_args_list):
+            command = call.args[0]
+            self.assertEqual(command[command.index("--username") + 1], actor)
+            self.assertEqual(command[command.index("--uuid") + 1], game.IDENTITIES[actor])
+            self.assertEqual(command[command.index("--gameDir") + 1], str(profiles[actor]))
+            self.assertIn("-Dmiaotest.host.profile=" + game.HELD_CASE, command)
+            self.assertIn("-Dmiaotest.host.port=25565", command)
+            self.assertTrue(witnesses[actor].desktop_closed and witnesses[actor].reaped)
+
+    def test_held_receipts_require_actual_window_identity_and_exact_conflict_disposition(self):
+        names = ("OPEN", "TAKE_BOTH", "PUT_BOTH", "SUSPEND", "CONFLICT", "RESUME", "TAKE_HELD", "PUT_HELD",
+                 "OPEN_FRESH", "TAKE_FRESH", "PUT_FRESH")
+        frames = self.out / "screenshots"
+        frames.mkdir()
+        for phase in ("OPEN", "CONFLICT", "TAKE_HELD", "OPEN_FRESH"):
+            (frames / f"multiplayer-0-{phase}.png").touch()
+        for sent in (False, True):
+            with self.subTest(sent=sent):
+                steps = [{"step": name, "window": 12 if index < 8 else 13, "originalGuiAndContainer": index < 8,
+                          "freshGuiAndContainer": index >= 8, "observed": "ACTION_SENT", "dispatchedClientTick": 100,
+                          "cursor": int(name in ("TAKE_BOTH", "TAKE_HELD", "TAKE_FRESH"))}
+                         for index, name in enumerate(names)]
+                conflict = steps[4]
+                conflict.update(observed="DENIAL_ATTEMPT_SENT" if sent else "NO_VISIBLE_STOCK",
+                                nativeWindowPowered=False, naturalDraws=3, businessInputDispatched=sent,
+                                stoneVisibleAtDecision=sent, dispatchedClientTick=100 if sent else None)
+                game.verify_held_client(self.out, game.ACTORS[1], steps)
+                conflict["businessInputDispatched"] = not sent
+                with self.assertRaisesRegex(ValueError, "distinguish"):
+                    game.verify_held_client(self.out, game.ACTORS[1], steps)
+                conflict["businessInputDispatched"] = sent
+                steps[6]["originalGuiAndContainer"] = False
+                with self.assertRaisesRegex(ValueError, "retain the same"):
+                    game.verify_held_client(self.out, game.ACTORS[1], steps)
+                steps[6]["originalGuiAndContainer"] = True
+                steps[9]["freshGuiAndContainer"] = False
+                with self.assertRaisesRegex(ValueError, "fresh window"):
+                    game.verify_held_client(self.out, game.ACTORS[1], steps)
 
     def test_linux_original_outcome_is_kept_separate_from_failed_witness(self):
         (self.out / "gtswn-job.json").touch()

@@ -9,6 +9,7 @@ import host
 
 
 CASE = "quantum.multiplayer_access"
+HELD_CASE = "quantum.multiplayer_held_terminal"
 ACTORS = ("MiaoHostQA", "MiaoHostQAPeer")
 
 
@@ -45,15 +46,15 @@ def observed_business(response, request, artifacts):
     return run
 
 
-def accepted_business(response, request, artifacts):
+def accepted_business(response, request, artifacts, case=CASE):
     run = observed_business(response, request, artifacts)
     snapshot = response["snapshot"]
     selected = any(event.get("module") == "gtswn" and event.get("run") == run
-                   and event.get("task") == CASE and event.get("phase") == "run.started"
-                   and event.get("check") == "selected=" + CASE for event in response.get("events", []))
+                   and event.get("task") == case and event.get("phase") == "run.started"
+                   and event.get("check") == "selected=" + case for event in response.get("events", []))
     state = snapshot.get("state")
-    require(selected and (state == "BUILDING" and snapshot.get("taskId") in (None, CASE)
-                          or state == "RUNNING" and snapshot.get("taskId") == CASE),
+    require(selected and (state == "BUILDING" and snapshot.get("taskId") in (None, case)
+                          or state == "RUNNING" and snapshot.get("taskId") == case),
             "Dedicated console acceptance did not identify the selected multiplayer scenario")
     return run
 
@@ -79,21 +80,22 @@ def collect_evidence(bridge, receipt):
         require(host.sha(local) == digest, f"Multiplayer evidence bytes differ for {name}")
         value = host.read(local)
         if name == "server-native-recovery.json":
-            require(value["runId"] == business and value["selection"] == CASE, "Multiplayer recovery report is unrelated")
+            require(value["runId"] == business and value["selection"] == bridge.case, "Multiplayer recovery report is unrelated")
         elif name == "multiplayer-offline-recovery.json":
             require(value["hostRunId"] == bridge.run_id and value["businessRunId"] == business,
                     "Multiplayer offline recovery belongs to another run")
         elif name in ("multiplayer-start-console.json", "multiplayer-start.json", "multiplayer-native-failure.json",
                       "multiplayer-stop-ack.json", "multiplayer-native-stop-error.json"):
-            require(value["runId"] == bridge.run_id and value["case"] == CASE
+            require(value["runId"] == bridge.run_id and value["case"] == bridge.case
                     and value.get("businessRunId", business) == business,
                     "Multiplayer console evidence belongs to another run")
 
 
 class DedicatedMultiplayer:
-    def __init__(self, directory, evidence, server, world, run, artifacts):
+    def __init__(self, directory, evidence, server, world, run, artifacts, case=CASE):
         self.directory, self.evidence, self.server, self.world = directory, evidence, server, world
         self.run, self.artifacts, self.business = run, artifacts, None
+        self.case = case
         self.dispatched = False
         self.recovered = False
         self.completed = False
@@ -106,14 +108,14 @@ class DedicatedMultiplayer:
             from multiplayer_recovery import capture_baselines
             capture_baselines(self.server, self.world, IDENTITIES, self.evidence)
             self.dispatched = True
-            response = self.server.report("run " + CASE, time.monotonic() + 20, self.run)
+            response = self.server.report("run " + self.case, time.monotonic() + 20, self.run)
             host.write(self.evidence / "multiplayer-start-console.json", {
-                "runId": self.run, "case": CASE, "command": "miaotest gtswn run " + CASE + " --request " + self.run,
+                "runId": self.run, "case": self.case, "command": "miaotest gtswn run " + self.case + " --request " + self.run,
                 "response": response})
             self.business = observed_business(response, self.run, self.artifacts)
-            accepted_business(response, self.run, self.artifacts)
+            accepted_business(response, self.run, self.artifacts, self.case)
             host.write(self.evidence / "multiplayer-start.json",
-                       {"runId": self.run, "case": CASE, "businessRunId": self.business,
+                       {"runId": self.run, "case": self.case, "businessRunId": self.business,
                         "actors": IDENTITIES, "response": response})
         request = self.directory / "gtswn-multiplayer-stop.json"
         if request.is_file() and not self.recovered:
@@ -131,11 +133,11 @@ class DedicatedMultiplayer:
         outcome = host.native_outcome(native)
         if outcome not in {"FAIL", "SKIP", "INCOMPLETE", "RECOVERY_PENDING", "CANCELLED", "STOPPED", "INTERRUPTED", "BLOCKED"}:
             return
-        rows = [row for row in native["results"] if row["id"] == CASE]
-        require(native["runId"] == self.business and native["selection"] == CASE and len(rows) == 1,
+        rows = [row for row in native["results"] if row["id"] == self.case]
+        require(native["runId"] == self.business and native["selection"] == self.case and len(rows) == 1,
                 "The early native multiplayer report belongs to another run")
         host.write(self.evidence / "multiplayer-native-failure.json",
-                   {"runId": self.run, "case": CASE, "businessRunId": self.business,
+                   {"runId": self.run, "case": self.case, "businessRunId": self.business,
                     "outcome": outcome, "failure": rows[0].get("detail"),
                     "nativeSHA256": host.sha(path)})
         self.stop()
@@ -153,7 +155,7 @@ class DedicatedMultiplayer:
         require(snapshot["runId"] == self.business and not snapshot["cleanupPending"]
                 and snapshot["reportWritten"], "Dedicated multiplayer actors remain pending")
         from multiplayer_recovery import flush_players, markers_clear, player_data, read_player, restored_by_native, unchanged_from_baseline
-        restored = restored_by_native(report, CASE, self.business, IDENTITIES)
+        restored = restored_by_native(report, self.case, self.business, IDENTITIES)
         unchanged = {name: actor for name, actor in IDENTITIES.items() if actor not in restored}
         if unchanged:
             flush_players(self.server, self.world, unchanged, self.evidence, "after-stop")
@@ -163,7 +165,7 @@ class DedicatedMultiplayer:
         proof = {name: "native online restore" if actor in restored else "verified unchanged against saved baseline"
                  for name, actor in IDENTITIES.items()}
         host.write(self.evidence / "multiplayer-stop-ack.json",
-                   {"runId": self.run, "case": CASE, "businessRunId": self.business, "actors": IDENTITIES,
+                   {"runId": self.run, "case": self.case, "businessRunId": self.business, "actors": IDENTITIES,
                     "restored": True, "participantRecovery": proof, "nativeSHA256": native["sha256"],
                     "nativeOutcome": native["status"]})
         self.recovered = True
@@ -175,11 +177,11 @@ class DedicatedMultiplayer:
             self.stop()
         except (OSError, ValueError, KeyError, RuntimeError) as error:
             host.write(self.evidence / "multiplayer-native-stop-error.json",
-                       {"runId": self.run, "case": CASE, "businessRunId": self.business, "error": str(error)})
+                       {"runId": self.run, "case": self.case, "businessRunId": self.business, "error": str(error)})
 
     def verify_completion(self, business, report):
         from multiplayer_recovery import restored_by_native
-        require(business == self.business and restored_by_native(report, CASE, business, IDENTITIES)
+        require(business == self.business and restored_by_native(report, self.case, business, IDENTITIES)
                 == set(IDENTITIES.values()), "The multiplayer result must restore both actors from the accepted run")
 
     def finish_world(self, passed, root, cleanup):
@@ -191,7 +193,7 @@ class DedicatedMultiplayer:
             cleanup["worldDeleted"] = True
         elif self.dispatched:
             original = host.read(self.evidence / "server-native-recovery.json")
-            recover_world(self.world, self.evidence, self.run, self.business, CASE, IDENTITIES, original)
+            recover_world(self.world, self.evidence, self.run, self.business, self.case, IDENTITIES, original)
             cleanup["ownedWorldArchived"] = True
         else:
             markers_clear(self.world, IDENTITIES, required=False)
@@ -211,7 +213,7 @@ class DedicatedMultiplayer:
                 if report.is_file():
                     shutil.copy2(report, path)
                     original = host.read(path)
-            recover_world(self.world, self.evidence, self.run, self.business, CASE, IDENTITIES, original)
+            recover_world(self.world, self.evidence, self.run, self.business, self.case, IDENTITIES, original)
             cleanup["nativeBusinessRestored"] = True
             cleanup["ownedWorldArchived"] = True
         except (OSError, ValueError, KeyError, RuntimeError) as error:
@@ -219,8 +221,9 @@ class DedicatedMultiplayer:
 
 
 class WindowsMultiplayer:
-    def __init__(self, bridge, outputs, artifacts):
+    def __init__(self, bridge, outputs, artifacts, case=CASE):
         self.bridge, self.outputs, self.artifacts = bridge, outputs, artifacts
+        self.case = case
         self.dispatched = False
         self.business = None
         self.next_read = 0
@@ -255,8 +258,8 @@ class WindowsMultiplayer:
                     raise RuntimeError("Owned Linux multiplayer startup stopped: " + str(terminal.get("error")))
                 return
             response = accepted["response"]
-            business = accepted_business(response, self.bridge.run_id, self.artifacts)
-            require(accepted["businessRunId"] == business and accepted["actors"] == IDENTITIES,
+            business = accepted_business(response, self.bridge.run_id, self.artifacts, self.case)
+            require(accepted["case"] == self.case and accepted["businessRunId"] == business and accepted["actors"] == IDENTITIES,
                     "Dedicated start does not identify the two connected actors")
             self.business = business
             if not self.stop_requested:
@@ -267,7 +270,7 @@ class WindowsMultiplayer:
         if self.native_failure is None:
             self.native_failure = self.bridge.read("multiplayer-native-failure.json")
             if self.native_failure is not None:
-                require(self.native_failure["businessRunId"] == self.business,
+                require(self.native_failure["case"] == self.case and self.native_failure["businessRunId"] == self.business,
                         "The early native failure belongs to another business")
         if not self.stop_requested and self.native_failure is None:
             return
@@ -278,7 +281,7 @@ class WindowsMultiplayer:
         restored = self.bridge.read("multiplayer-stop-ack.json")
         if restored is None:
             return
-        require(restored["businessRunId"] == self.business and restored["actors"] == IDENTITIES
+        require(restored["case"] == self.case and restored["businessRunId"] == self.business and restored["actors"] == IDENTITIES
                 and restored["restored"] is True, "Native multiplayer actors were not restored")
         self.recovered = True
         for folder in self.outputs.values():
