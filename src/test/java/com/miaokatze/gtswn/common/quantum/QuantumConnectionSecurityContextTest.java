@@ -915,7 +915,10 @@ public class QuantumConnectionSecurityContextTest {
         }
 
         void addEdge(IGridNode a) {
-            IGridNode b = own.node;
+            addEdge(a, grid, own.node);
+        }
+
+        IGridConnection addEdge(IGridNode a, Grid peer, IGridNode b) {
             IGridConnection edge = (IGridConnection) Proxy.newProxyInstance(
                 IGridConnection.class.getClassLoader(),
                 new Class<?>[] { IGridConnection.class },
@@ -933,7 +936,7 @@ public class QuantumConnectionSecurityContextTest {
                         destroyed++;
                         grid.connections.get(a)
                             .removeIf(value -> value == proxy);
-                        grid.connections.get(b)
+                        peer.connections.get(b)
                             .removeIf(value -> value == proxy);
                         if (grid.tracked) QuantumSecurityTopology.membershipChanged(a);
                     }
@@ -941,10 +944,11 @@ public class QuantumConnectionSecurityContextTest {
                 });
             grid.connections.get(a)
                 .add(edge);
-            grid.connections.get(b)
+            peer.connections.get(b)
                 .add(edge);
             edges.add(edge);
             QuantumConnectionSecurity.recordActual(edge, true);
+            return edge;
         }
 
         @Override
