@@ -272,13 +272,14 @@ public final class QuantumConnectionSecurity {
     private static boolean allowsLocalScope(Scope own, IGridNode first, IGridNode second, Context context) {
         if (own.world == null || QuantumTerminalAccess.networkSafetyIdentity(own.world, own.x, own.y, own.z)
             .isEmpty() || Config.quantumSafetyEnabled && context.safetyEnabled(own)) return false;
-        Set<IGrid> grids = Collections.newSetFromMap(new IdentityHashMap<>());
-        Set<ISecurityProvider> providers = Collections.newSetFromMap(new IdentityHashMap<>());
+        // A local connection starts with two endpoints and one anchor. Provider sets grow for larger networks.
+        Set<IGrid> grids = Collections.newSetFromMap(new IdentityHashMap<>(3));
+        Set<ISecurityProvider> providers = Collections.newSetFromMap(new IdentityHashMap<>(2));
         collectProviders(first, grids, providers, context);
         collectProviders(second, grids, providers, context);
         collectAnchorProviders(own, grids, providers, context);
-        Set<ISecurityProvider> ownProviders = Collections.newSetFromMap(new IdentityHashMap<>());
-        collectAnchorProviders(own, Collections.newSetFromMap(new IdentityHashMap<>()), ownProviders, context);
+        Set<ISecurityProvider> ownProviders = Collections.newSetFromMap(new IdentityHashMap<>(2));
+        collectAnchorProviders(own, Collections.newSetFromMap(new IdentityHashMap<>(1)), ownProviders, context);
         // OFF exempts this anchor's providers; it cannot grant entry into a separate protected AE grid.
         if (!ownProviders.containsAll(providers)) return false;
         for (Scope other : context.scopes(grids)) {
@@ -589,7 +590,7 @@ public final class QuantumConnectionSecurity {
 
         final Set<IGrid> grids;
         final Set<ISecurityProvider> providers;
-        final Set<IGridNode> sources = Collections.newSetFromMap(new IdentityHashMap<>());
+        final Set<IGridNode> sources = Collections.newSetFromMap(new IdentityHashMap<>(2));
         final Set<ScopeKey> anchors = new HashSet<>();
 
         Inventory(Set<IGrid> grids, Set<ISecurityProvider> providers) {

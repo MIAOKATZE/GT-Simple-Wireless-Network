@@ -152,6 +152,52 @@ public class QuantumConnectionSecurityContextTest {
     }
 
     @Test
+    public void expandedProviderSetsKeepIdentityAndObserveGridMovesAndRevocation() throws Exception {
+        FixtureWorld world = world();
+        Grid primary = new Grid(true, true), secondary = new Grid(true, true), unrelated = new Grid(true, true);
+        Controller own = controller(world, 0, primary);
+        Controller peer = controller(world, 32, secondary);
+        List<IGridNode> localStations = new ArrayList<>();
+        for (int slot = 0; slot < 6; slot++) {
+            localStations.add(primary.add(new Provider(true).host));
+        }
+        Provider movable = new Provider(true);
+        assertEquals(
+            localStations.get(0)
+                .getMachine(),
+            movable.host);
+        assertNotSame(
+            localStations.get(0)
+                .getMachine(),
+            movable.host);
+        assertTrue(QuantumConnectionSecurity.bypassesNetworkSafety(world, 0, 64, 0, own.node, peer.node));
+
+        IGridNode foreignStation = secondary.add(movable.host);
+        assertFalse(QuantumConnectionSecurity.bypassesNetworkSafety(world, 0, 64, 0, own.node, peer.node));
+        assertEquals(
+            QuantumSecurityFailure.MULTIPLE_PROVIDERS,
+            QuantumConnectionSecurity.bridgeFailure(world, 0, 64, 0, own.node, peer.node, () -> 7));
+        secondary.remove(foreignStation);
+        IGridNode ownStation = primary.add(movable.host);
+        assertTrue(QuantumConnectionSecurity.bypassesNetworkSafety(world, 0, 64, 0, own.node, peer.node));
+
+        for (IGridNode station : localStations) primary.remove(station);
+        QuantumNetworkSecurityRegistry.get(world)
+            .setSafety(world, component(world, 0), true);
+        assertTrue(QuantumConnectionSecurity.mayBridge(world, 0, 64, 0, own.node, peer.node, () -> 7));
+        movable.granted = false;
+        assertEquals(
+            QuantumSecurityFailure.BUILD_REQUIRED,
+            QuantumConnectionSecurity.bridgeFailure(world, 0, 64, 0, own.node, peer.node, () -> 7));
+        movable.granted = true;
+        primary.remove(ownStation);
+        unrelated.add(movable.host);
+        assertEquals(
+            QuantumSecurityFailure.NO_PROVIDER,
+            QuantumConnectionSecurity.bridgeFailure(world, 0, 64, 0, own.node, peer.node, () -> 7));
+    }
+
+    @Test
     public void unrelatedSuccessfulDiscoveryDoesNotEraseTheLastFailedBridgeDiagnosis() throws Exception {
         try (MaintenanceFixture fixture = new MaintenanceFixture(true, 1, 1)) {
             MaintenanceNode node = (MaintenanceNode) fixture.edges.get(0)
@@ -970,27 +1016,39 @@ public class QuantumConnectionSecurityContextTest {
             .invoke(field(unsafe, "theUnsafe").get(null), type);
     }
 
-    private static final class Provider {
+    static final class Provider {
 
         int owner = 1, ownerReads, aclReads;
         boolean granted = true;
-        final IGridHost host = (IGridHost) Proxy.newProxyInstance(
-            IGridHost.class.getClassLoader(),
-            new Class<?>[] { IGridHost.class, ISecurityProvider.class },
-            (proxy, method, args) -> {
-                if (method.getName()
-                    .equals("getOwner")) {
-                    ownerReads++;
-                    return owner;
-                }
-                if (method.getName()
-                    .equals("readPermissions")) {
-                    aclReads++;
-                    if (granted) ((HashMap<Integer, EnumSet<SecurityPermissions>>) args[0])
-                        .put(7, EnumSet.of(SecurityPermissions.BUILD));
-                }
-                return null;
-            });
+        final IGridHost host;
+
+        Provider() {
+            this(false);
+        }
+
+        Provider(boolean equalProviders) {
+            host = (IGridHost) Proxy.newProxyInstance(
+                IGridHost.class.getClassLoader(),
+                new Class<?>[] { IGridHost.class, ISecurityProvider.class },
+                (proxy, method, args) -> {
+                    if (equalProviders && method.getName()
+                        .equals("equals")) return args[0] instanceof ISecurityProvider;
+                    if (equalProviders && method.getName()
+                        .equals("hashCode")) return 0;
+                    if (method.getName()
+                        .equals("getOwner")) {
+                        ownerReads++;
+                        return owner;
+                    }
+                    if (method.getName()
+                        .equals("readPermissions")) {
+                        aclReads++;
+                        if (granted) ((HashMap<Integer, EnumSet<SecurityPermissions>>) args[0])
+                            .put(7, EnumSet.of(SecurityPermissions.BUILD));
+                    }
+                    return null;
+                });
+        }
     }
 
     static final class Controller extends TileController
