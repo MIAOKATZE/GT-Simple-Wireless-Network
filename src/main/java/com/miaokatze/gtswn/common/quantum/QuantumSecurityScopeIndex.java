@@ -52,11 +52,11 @@ public final class QuantumSecurityScopeIndex {
         if (index == null) index = new QuantumSecurityScopeIndex();
         if (controller) index.controllers.add(node);
         if (owner != null) {
-            index.owners.computeIfAbsent(owner, ignored -> Collections.newSetFromMap(new IdentityHashMap<>()))
+            index.owners.computeIfAbsent(owner, ignored -> Collections.newSetFromMap(new IdentityHashMap<>(2)))
                 .add(node);
             if (owner.getWorldObj() != null && !owner.getWorldObj().isRemote) LOADED_OWNERS
                 .put(owner, owner.getWorldObj().provider.dimensionId, owner.xCoord, owner.yCoord, owner.zCoord);
-            OWNERS.computeIfAbsent(owner, ignored -> new WeakHashMap<>())
+            OWNERS.computeIfAbsent(owner, ignored -> new WeakHashMap<>(2))
                 .put(index, Boolean.TRUE);
         }
         index.replace(node, owner == null ? billingAnchor : anchor(owner), owner != null);

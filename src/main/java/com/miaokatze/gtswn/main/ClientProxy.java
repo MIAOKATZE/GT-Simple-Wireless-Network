@@ -101,6 +101,12 @@ public class ClientProxy extends CommonProxy {
             world -> { if (world == syncedWorld) QuantumVoxelParticleHandler.INSTANCE.updateNativeNode(world, node); });
     }
 
+    @Override
+    public void handleRemoveQuantumNodeVisual(World syncedWorld, TileEntityNetworkQuantumNode node) {
+        inReceivedWorld(
+            world -> { if (world == syncedWorld) QuantumVoxelParticleHandler.INSTANCE.removeNativeNode(world, node); });
+    }
+
     /**
      * 初始化阶段 (Init)
      * 在此阶段注册客户端特定的事件处理器，如 HUD 渲染器。

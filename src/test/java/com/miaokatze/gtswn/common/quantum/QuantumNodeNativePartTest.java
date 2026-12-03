@@ -68,7 +68,8 @@ public class QuantumNodeNativePartTest {
     private static final Item FIBER = new PendingFiberItem();
 
     @BeforeClass
-    public static void registerFixtureItems() throws Exception {
+    public static synchronized void registerFixtureItems() throws Exception {
+        if (item != null) return;
         QuantumControllerSuspensionTest.initializeHeadlessPlatform();
         // The Forge loader strips absent integration interfaces before ItemMultiPart initializes. In this JVM,
         // supply only the base proxy and let the production initializer assign the actual part identity.
@@ -115,6 +116,24 @@ public class QuantumNodeNativePartTest {
             }
         }
         throw new AssertionError("Missing vanilla item ID map");
+    }
+
+    @Test
+    public void nativeCenterUsesTheActualHostWithoutAllocatingLegacyHostState() throws Exception {
+        FixtureBus bus = new FixtureBus();
+        assertEquals(ForgeDirection.UNKNOWN, bus.addPart(new ItemStack(item), ForgeDirection.UNKNOWN, null));
+        TileEntityNetworkQuantumNode node = QuantumNodePart.centerOf(bus)
+            .quantumNode();
+        assertSame(bus.getCableBus(), node.getPartContainer());
+        for (String name : new String[] { "partContainer", "cablePart", "partConnectionRetries",
+            "adjacentConnectionRetries" }) {
+            assertNull(name, field(TileEntityNetworkQuantumNode.class, name).get(node));
+        }
+
+        TileEntityNetworkQuantumNode legacy = new TileEntityNetworkQuantumNode();
+        assertFalse(legacy.hasParts());
+        assertSame(legacy.getPartContainer(), legacy.getPartContainer());
+        assertSame(legacy.getCablePart(), legacy.getPart(ForgeDirection.UNKNOWN));
     }
 
     @Test

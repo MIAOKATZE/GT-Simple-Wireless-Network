@@ -47,6 +47,7 @@ public final class QuantumVoxelParticleHandler {
 
     private final List<Particle> particles = new ArrayList<>();
     private final Set<TileEntityNetworkQuantumNode> nodes = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final ArrayList<TileEntity> sources = new ArrayList<>();
     private World currentWorld;
     private int discoveryCursor;
     private int sourceCursor;
@@ -61,6 +62,10 @@ public final class QuantumVoxelParticleHandler {
         else nodes.remove(node);
     }
 
+    public void removeNativeNode(World world, TileEntityNetworkQuantumNode node) {
+        if (currentWorld == world) nodes.remove(node);
+    }
+
     private void bindWorld(World world) {
         if (currentWorld == world) return;
         clear();
@@ -70,6 +75,8 @@ public final class QuantumVoxelParticleHandler {
     private void clear() {
         particles.clear();
         nodes.clear();
+        sources.clear();
+        sources.trimToSize();
         discoveryCursor = 0;
         sourceCursor = 0;
         currentWorld = null;
@@ -104,9 +111,34 @@ public final class QuantumVoxelParticleHandler {
             }
         }
         discover(world);
-        nodes.removeIf(node -> !present(world, node));
-        List<TileEntity> sources = new ArrayList<>(nodes);
+        try {
+            collectSources(world);
+            emit(world, minecraft, viewer);
+        } finally {
+            sources.clear();
+        }
+    }
+
+    private void collectSources(World world) {
+        boolean removed = false;
+        Iterator<TileEntityNetworkQuantumNode> known = nodes.iterator();
+        while (known.hasNext()) {
+            TileEntityNetworkQuantumNode node = known.next();
+            if (present(world, node)) sources.add(node);
+            else {
+                known.remove();
+                removed = true;
+            }
+        }
+        if (removed) {
+            // Deletions can move entries in IdentityHashMap. Keep the previous post-prune iteration order.
+            sources.clear();
+            for (TileEntityNetworkQuantumNode node : nodes) sources.add(node);
+        }
         for (TileEntity tile : QuantumIncorporationClientState.tiles(world)) sources.add(tile);
+    }
+
+    private void emit(World world, Minecraft minecraft, Entity viewer) {
         if (sources.isEmpty()) return;
         int remaining = EMISSION_BUDGET;
         int count = Math.min(SOURCE_BUDGET, sources.size());

@@ -490,6 +490,8 @@ public class CommonProxy {
 
     public void handleSyncQuantumNodeVisual(World world, TileEntityNetworkQuantumNode node) {}
 
+    public void handleRemoveQuantumNodeVisual(World world, TileEntityNetworkQuantumNode node) {}
+
     public void handleQuantumIncorporationClick(int x, int y, int z, boolean remove) {}
 
     public void handleQuantumMigrationResult(long session, int result) {}

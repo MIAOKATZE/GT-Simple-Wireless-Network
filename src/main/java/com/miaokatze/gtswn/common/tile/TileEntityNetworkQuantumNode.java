@@ -220,9 +220,9 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
      * setCableBus(new CableBusContainer(this)) 与 fmp/CableBusPart.clearContainer）。
      * 客户端实例经 description packet 的 "cbParts" 流字节填充；服务端实例为权威。
      */
-    private CableBusContainer partContainer = new CableBusContainer(this);
+    private CableBusContainer partContainer;
 
-    private final QuantumNodeCablePart cablePart = new QuantumNodeCablePart(this);
+    private QuantumNodeCablePart cablePart;
 
     /** Durable until the loaded server tick can return old conflicting cable/fiber resources. */
     private final List<ItemStack> recoveredPartDrops = new ArrayList<>();
@@ -230,10 +230,10 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private boolean partMigrationPending = true;
 
     /** Per-face repair schedules are runtime facts, never cached native authorization decisions. */
-    private final PartConnectionRetry[] partConnectionRetries = new PartConnectionRetry[6];
+    private PartConnectionRetry[] partConnectionRetries;
     private int partConnectionCursor;
 
-    private final AdjacentConnectionRetry[] adjacentConnectionRetries = new AdjacentConnectionRetry[6];
+    private AdjacentConnectionRetry[] adjacentConnectionRetries;
     private long lastAdjacentMaintenanceTick = -1L;
     private int adjacentConnectionCursor;
 
@@ -391,9 +391,13 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     }
 
     public void nativePartRemoved() {
-        DEFERRED_BRIDGES.remove(this);
         refreshNativeLocation();
-        if (worldObj == null || worldObj.isRemote) return;
+        if (worldObj != null && worldObj.isRemote) {
+            GTSimpleWirelessNetwork.proxy.handleRemoveQuantumNodeVisual(worldObj, this);
+            return;
+        }
+        DEFERRED_BRIDGES.remove(this);
+        if (worldObj == null) return;
         NBTTagCompound saved = new NBTTagCompound();
         gridProxy.writeToNBT(saved);
         if (saved.hasKey("part", 10)) pendingProxyNBT = saved;
@@ -888,7 +892,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         if (worldObj == null || worldObj.isRemote) {
             return null;
         }
-        IGridNode exposed = this.partContainer.getGridNode(dir == null ? ForgeDirection.UNKNOWN : dir);
+        IGridNode exposed = legacyContainer().getGridNode(dir == null ? ForgeDirection.UNKNOWN : dir);
         // v1.6.19：量子节点之间互不连接——相邻为量子节点时该方向不暴露节点，
         // AE2 FindConnections 在两侧都会跳过该方向的建连尝试
         if (dir != null && dir != ForgeDirection.UNKNOWN
@@ -920,6 +924,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     }
 
     public IPartCable getCablePart() {
+        if (cablePart == null) cablePart = new QuantumNodeCablePart(this);
         return cablePart;
     }
 
@@ -986,6 +991,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     /** 是否装有 AE2 部件/外观（双端可查：服务端为权威容器，客户端经 cbParts 流同步） */
     public boolean hasParts() {
+        if (partContainer == null) return false;
         for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
             if (partContainer.getPart(side) != null || partContainer.getFacadeContainer()
                 .getFacade(side) != null) {
@@ -998,7 +1004,13 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     /** 部件容器公开入口（方块碰撞/射线与 ISBRH 渲染消费，仿 TileCableBus.getCableBus） */
     public CableBusContainer getPartContainer() {
-        return nativeHost instanceof TileCableBus bus ? bus.getCableBus() : this.partContainer;
+        return nativeHost instanceof TileCableBus bus ? bus.getCableBus() : legacyContainer();
+    }
+
+    /** Old block hosts own a multipart container. Native centers already have their TileCableBus. */
+    private CableBusContainer legacyContainer() {
+        if (partContainer == null) partContainer = new CableBusContainer(this);
+        return partContainer;
     }
 
     /** 接管原生 bus 的活容器；不拆部件、不重建库存或 GridNode。 */
@@ -1085,13 +1097,13 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     @Override
     public IFacadeContainer getFacadeContainer() {
-        return this.partContainer.getFacadeContainer();
+        return legacyContainer().getFacadeContainer();
     }
 
     @Override
     public IPart getPart(ForgeDirection side) {
-        IPart part = this.partContainer.getPart(side);
-        return side == ForgeDirection.UNKNOWN && part == null ? cablePart : part;
+        IPart part = legacyContainer().getPart(side);
+        return side == ForgeDirection.UNKNOWN && part == null ? getCablePart() : part;
     }
 
     @Override
@@ -1099,12 +1111,12 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         if (side == ForgeDirection.UNKNOWN && getPart(side) instanceof QuantumNodeCablePart) return;
         // 纯委托：part.removeFromWorld → 部件 GridNode.destroy 连带销毁其全部连接（含与宿主
         // proxy 节点的直连），零记账；容器内部再补 update/mark/partChanged
-        this.partContainer.removePart(side, suppressUpdate);
+        legacyContainer().removePart(side, suppressUpdate);
     }
 
     @Override
     public SelectedPart selectPart(Vec3 pos) {
-        return this.partContainer.selectPart(pos);
+        return legacyContainer().selectPart(pos);
     }
 
     @Override
@@ -1114,12 +1126,12 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     @Override
     public Set<LayerFlags> getLayerFlags() {
-        return this.partContainer.getLayerFlags();
+        return legacyContainer().getLayerFlags();
     }
 
     @Override
     public boolean hasRedstone(ForgeDirection side) {
-        return this.partContainer.hasRedstone(side);
+        return legacyContainer().hasRedstone(side);
     }
 
     @Override
@@ -1129,7 +1141,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     @Override
     public AEColor getColor() {
-        return this.partContainer.getColor();
+        return legacyContainer().getColor();
     }
 
     @Override
@@ -1141,21 +1153,21 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     @Override
     public boolean canAddPart(ItemStack is, ForgeDirection side) {
         if (legacyPartsFrozen() || is == null || QuantumNodePartRules.conflicts(is)) return false;
-        return this.partContainer.canAddPart(is, side);
+        return legacyContainer().canAddPart(is, side);
     }
 
     @Override
     public ForgeDirection addPart(ItemStack is, ForgeDirection side, EntityPlayer player) {
         if (!canAddPart(is, side)) return null;
         // 原生容器将侧部件连接到复用宿主 proxy 的中心线缆。
-        ForgeDirection placed = this.partContainer.addPart(is, side, player);
+        ForgeDirection placed = legacyContainer().addPart(is, side, player);
         if (placed == null || placed == ForgeDirection.UNKNOWN) {
             return placed;
         }
         // 部件节点 ↔ 宿主 proxy 节点直连（与容器 :230-245 中心↔侧面建连逐行等价）；
         // appeng.me.GridConnection 公开构造器，与 tryConnect 桥接同一套安全/自重/重复校验
         if (worldObj != null && !worldObj.isRemote) {
-            IPart part = this.partContainer.getPart(placed);
+            IPart part = legacyContainer().getPart(placed);
             if (part != null) {
                 IGridNode proxyNode = getProxy().getNode();
                 IGridNode partNode = part.getGridNode();
@@ -1164,7 +1176,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
                         connectPartNodes(proxyNode, partNode);
                     } catch (FailedConnection e) {
                         // 建连失败回滚（仿容器 :237-243）：拆掉装入的部件，防止其游离在宿主网络之外
-                        this.partContainer.removePart(placed, false);
+                        legacyContainer().removePart(placed, false);
                         return null;
                     }
                 }
@@ -1187,12 +1199,13 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             return;
         }
         long now = worldObj.getTotalWorldTime();
+        if (partConnectionRetries == null) partConnectionRetries = new PartConnectionRetry[6];
         int firstSide = partConnectionCursor;
         partConnectionCursor = (partConnectionCursor + 1) % 6;
         for (int offset = 0; offset < 6; offset++) {
             ForgeDirection side = ForgeDirection.VALID_DIRECTIONS[(firstSide + offset) % 6];
             int index = side.ordinal();
-            IPart part = this.partContainer.getPart(side);
+            IPart part = legacyContainer().getPart(side);
             if (part == null) {
                 partConnectionRetries[index] = null;
                 continue;
@@ -1247,6 +1260,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             || !core.getGridBlock()
                 .isWorldAccessible())
             return;
+        if (adjacentConnectionRetries == null) adjacentConnectionRetries = new AdjacentConnectionRetry[6];
         int first = adjacentConnectionCursor;
         adjacentConnectionCursor = (first + 1) % 6;
         for (int offset = 0; offset < 6; offset++) {
@@ -1420,11 +1434,11 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private void migrateLivePartConflicts() {
         if (!partMigrationPending) return;
         for (ForgeDirection side : ForgeDirection.values()) {
-            IPart part = partContainer.getPart(side);
+            IPart part = legacyContainer().getPart(side);
             if (part == null || part instanceof QuantumNodeCablePart) continue;
             if (side == ForgeDirection.UNKNOWN || part instanceof PartQuartzFiber) {
                 QuantumNodePartMigration.collectDrops(part, recoveredPartDrops);
-                partContainer.removePart(side, false);
+                legacyContainer().removePart(side, false);
                 markDirty();
             }
         }
@@ -1464,7 +1478,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         colorTracked = false;
         // 先隔离远端网络，再销毁本地部件，避免部件拆除反复扰动远端网格。
         destroyBridgeConnection();
-        this.partContainer.removeFromWorld();
+        if (partContainer != null) partContainer.removeFromWorld();
         super.invalidate();
         if (gridProxy != null) {
             gridProxy.invalidate();
@@ -1479,7 +1493,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         colorTracked = false;
         // 同 invalidate：先隔离远端，再拆部件，最后走 proxy 生命周期。
         destroyBridgeConnection();
-        this.partContainer.removeFromWorld();
+        if (partContainer != null) partContainer.removeFromWorld();
         super.onChunkUnload();
         if (gridProxy != null) {
             gridProxy.onChunkUnload();
@@ -1526,9 +1540,10 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         // v1.8.5：部件容器入世（仿 TileCableBus.onReady→cb.addToWorld）：为每个部件
         // setPartHostInfo + addToWorld（创建部件 GridNode）；幂等（inWorld 时早退）。
         // 空白节点（无锚点）在上方早退，部件保持惰性——锚点写入后自动激活。
-        boolean partsReady = this.partContainer.isInWorld();
-        this.partContainer.addToWorld();
-        if (!partsReady || !proxyWasReady) this.partContainer.updateConnections();
+        CableBusContainer container = legacyContainer();
+        boolean partsReady = container.isInWorld();
+        container.addToWorld();
+        if (!partsReady || !proxyWasReady) container.updateConnections();
         // 原位接管已入世的容器需要把现有侧部件接入新的中心代理。
         rewirePartConnections();
         repairAdjacentConnections();
@@ -2289,7 +2304,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         writeProxyState(tag, "proxy");
         if (hasParts()) {
             NBTTagCompound cbTag = new NBTTagCompound();
-            this.partContainer.writeToNBT(cbTag);
+            legacyContainer().writeToNBT(cbTag);
             tag.setTag(NBT_PART_CONTAINER, cbTag);
         }
     }
@@ -2361,7 +2376,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         if (hasParts()) {
             ByteBuf stream = Unpooled.buffer();
             try {
-                this.partContainer.writeToStream(stream);
+                legacyContainer().writeToStream(stream);
                 byte[] bytes = new byte[stream.readableBytes()];
                 stream.readBytes(bytes);
                 tag.setByteArray(NBT_SYNC_CB_PARTS, bytes);
@@ -2396,7 +2411,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         // 容器内部按流差异增删部件——客户端容器不建网格节点，仅渲染/选框用）
         if (tag.hasKey(NBT_SYNC_CB_PARTS)) {
             try {
-                this.partContainer.readFromStream(Unpooled.wrappedBuffer(tag.getByteArray(NBT_SYNC_CB_PARTS)));
+                legacyContainer().readFromStream(Unpooled.wrappedBuffer(tag.getByteArray(NBT_SYNC_CB_PARTS)));
             } catch (IOException e) {
                 GTSimpleWirelessNetwork.LOG.warn("[量子节点] 部件容器流反序列化失败 @ ({},{},{})", xCoord, yCoord, zCoord, e);
             }
