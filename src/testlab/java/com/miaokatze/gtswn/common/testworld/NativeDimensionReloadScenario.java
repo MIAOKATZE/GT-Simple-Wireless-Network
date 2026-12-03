@@ -32,6 +32,7 @@ import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.world.WorldEvent;
 
+import com.google.common.collect.Iterables;
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
@@ -53,7 +54,10 @@ import appeng.api.networking.security.PlayerSource;
 import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.IAEItemStack;
+import appeng.hooks.TickHandler;
+import appeng.me.helpers.AENetworkProxy;
 import appeng.tile.AEBaseTile;
+import appeng.tile.misc.TileInterface;
 import appeng.tile.networking.TileCableBus;
 import appeng.tile.networking.TileController;
 import appeng.util.item.AEItemStack;
@@ -75,6 +79,9 @@ public final class NativeDimensionReloadScenario implements TestScenario {
     private ForgeChunkManager.Ticket ticket;
     private FakePlayer owner;
     private TileEntity controller, creative, survivorHost;
+    private TileInterface lastPlacedInterface;
+    private Field proxyNode;
+    private int unloadRequestedAt;
     private TileEntityNetworkQuantumNode survivor;
     private ItemStack terminal;
     private Path auxiliaryDirectory;
@@ -158,12 +165,16 @@ public final class NativeDimensionReloadScenario implements TestScenario {
             "The auxiliary provider save folder is vacant");
         pendingBridges = TileEntityNetworkQuantumNode.class.getDeclaredField("DEFERRED_BRIDGES");
         pendingBridges.setAccessible(true);
+        proxyNode = AENetworkProxy.class.getDeclaredField("node");
+        proxyNode.setAccessible(true);
         bindingVotes = QuantumNetworkColorSync.class.getDeclaredMethod("bindingVotes", int.class, Set.class);
         bindingVotes.setAccessible(true);
         oldWorld = replacement = null;
         originalWiredGrid = null;
         unloadWitnessFailure = null;
         auxiliaryTickSeen = auxiliaryFixturePlaced = false;
+        lastPlacedInterface = null;
+        unloadRequestedAt = -1;
         stage = loadEvents = unloadEvents = 0;
         owner = TestWorldFixtures.player(runner, TestWorldFixtures.owner("native-dimension-reload"));
         IBlocks blocks = AEApi.instance()
@@ -260,13 +271,28 @@ public final class NativeDimensionReloadScenario implements TestScenario {
             ctx.event(
                 "native_dimension_before_unload",
                 "dimension=" + dimension + " linked=" + links + " pending=1 votes=4 wiredStone=11");
-            releaseTicket();
-            DimensionManager.unloadWorld(dimension);
             stage = 2;
             return;
         }
         if (stage == 2) {
             if (DimensionManager.getWorld(dimension) != null || unloadEvents == 0) return;
+            if (server.getTickCounter() < unloadRequestedAt + 3) return;
+            if (unloadWitnessFailure != null) require(ctx, false, unloadWitnessFailure);
+            require(ctx, lastPlacedInterface != null, "The last world tick placed the owned native ME interface");
+            boolean retiredMember = registeredInterfaceMember(lastPlacedInterface);
+            ctx.event(
+                "native_dimension_last_ready",
+                "retiredWorld=" + identity(oldWorld)
+                    + " requestedTick="
+                    + unloadRequestedAt
+                    + " observedTick="
+                    + server.getTickCounter()
+                    + " registeredMember="
+                    + retiredMember);
+            require(
+                ctx,
+                !retiredMember,
+                "A native interface placed just before dimension retirement must not join a grid in the retired World");
             require(
                 ctx,
                 Files.isRegularFile(auxiliaryDirectory.resolve("region/r.-1.-1.mca"), LinkOption.NOFOLLOW_LINKS),
@@ -303,6 +329,12 @@ public final class NativeDimensionReloadScenario implements TestScenario {
         if (stage == 3) {
             IGrid wired = wiredGrid(replacement);
             if (wired == null) return;
+            TileEntity restoredInterface = replacement.getTileEntity(WIRED_X + 4, Y, WIRED_Z);
+            require(
+                ctx,
+                restoredInterface instanceof TileInterface && restoredInterface != lastPlacedInterface,
+                "The normally saved interface loads as a distinct tile in the replacement World");
+            if (!registeredInterfaceMember((TileInterface) restoredInterface)) return;
             for (int index = 0; index < AUX_X.length; index++) {
                 TileEntityNetworkQuantumNode restored = QuantumNodePart
                     .find(replacement.getTileEntity(AUX_X[index], Y, AUX_Z));
@@ -404,7 +436,38 @@ public final class NativeDimensionReloadScenario implements TestScenario {
 
     @SubscribeEvent
     public void onAuxiliaryTick(TickEvent.WorldTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && event.world == oldWorld) auxiliaryTickSeen = true;
+        if (event.phase != TickEvent.Phase.END || event.world != oldWorld) return;
+        auxiliaryTickSeen = true;
+        if (stage != 2 || unloadRequestedAt >= 0) return;
+        unloadRequestedAt = server.getTickCounter();
+        try {
+            lastPlacedInterface = (TileInterface) place(
+                oldWorld,
+                WIRED_X + 4,
+                WIRED_Z,
+                AEApi.instance()
+                    .definitions()
+                    .blocks()
+                    .iface(),
+                auxiliaryPlacer());
+            if (proxyNode.get(lastPlacedInterface.getProxy()) != null) {
+                unloadWitnessFailure = "The last-tick native interface became ready before the unload request";
+            }
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            unloadWitnessFailure = failure.toString();
+        } finally {
+            releaseTicket();
+            DimensionManager.unloadWorld(dimension);
+        }
+    }
+
+    /** Inspect the existing proxy field without asking AE to create a missing node. */
+    private boolean registeredInterfaceMember(TileInterface tile) throws IllegalAccessException {
+        IGridNode existing = (IGridNode) proxyNode.get(tile.getProxy());
+        IGrid grid = existing == null ? null : existing.getGrid();
+        return grid != null && Iterables.contains(TickHandler.INSTANCE.getGridList(), grid)
+            && grid.getMachines(TileInterface.class)
+                .contains(existing);
     }
 
     @SubscribeEvent
@@ -522,8 +585,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
             ctx,
             DimensionManager.getWorld(dimension) == oldWorld && loadEvents == 1,
             "The registered auxiliary World has already completed a native tick");
-        FakePlayer placer = new FakePlayer(oldWorld, owner.getGameProfile());
-        TestWorldFixtures.ensureActorConnection(placer);
+        FakePlayer placer = auxiliaryPlacer();
         IBlocks blocks = AEApi.instance()
             .definitions()
             .blocks();
@@ -669,6 +731,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
         terminal = null;
         originalWiredGrid = null;
         allocatedDimensions = null;
+        lastPlacedInterface = null;
     }
 
     private void removeOwned(int x, TileEntity tile) {
@@ -684,6 +747,12 @@ public final class NativeDimensionReloadScenario implements TestScenario {
 
     private TileEntity place(WorldServer world, int x, int z, IItemDefinition item) {
         return place(world, x, z, item, owner);
+    }
+
+    private FakePlayer auxiliaryPlacer() {
+        FakePlayer placer = new FakePlayer(oldWorld, owner.getGameProfile());
+        TestWorldFixtures.ensureActorConnection(placer);
+        return placer;
     }
 
     private TileEntity place(WorldServer world, int x, int z, IItemDefinition item, FakePlayer placer) {
