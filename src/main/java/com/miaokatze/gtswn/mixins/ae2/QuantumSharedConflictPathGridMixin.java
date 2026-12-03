@@ -7,13 +7,20 @@ import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
+import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
 import com.miaokatze.gtswn.common.quantum.QuantumSharedConflict;
 
 import appeng.api.networking.IGrid;
+import appeng.api.networking.IGridHost;
+import appeng.api.networking.IGridNode;
 import appeng.api.networking.pathing.ControllerState;
 import appeng.me.cache.PathGridCache;
 
@@ -28,6 +35,31 @@ public abstract class QuantumSharedConflictPathGridMixin implements QuantumShare
 
     @Shadow
     public abstract void repath();
+
+    @Unique
+    private boolean gtswn$mayHaveColdPending;
+
+    @Override
+    public boolean gtswn$hasColdPending() {
+        // Only a scan of the current native membership may clear a stale positive.
+        if (gtswn$mayHaveColdPending) gtswn$mayHaveColdPending = QuantumSharedBridgeHub.coldPendingOn(myGrid);
+        return gtswn$mayHaveColdPending;
+    }
+
+    @Override
+    public void gtswn$markMayHaveColdPending() {
+        gtswn$mayHaveColdPending = true;
+    }
+
+    @Inject(method = { "addNode", "removeNode" }, at = @At("HEAD"), require = 2, allow = 2)
+    private void gtswn$recheckColdMembership(IGridNode node, IGridHost machine, CallbackInfo callback) {
+        // AE can remove a node without notifying the part or clearing GridNode.getGrid().
+        if (machine instanceof QuantumNodePart && ((QuantumNodePart) machine).quantumNode()
+            .sharedColdPending()) {
+            gtswn$mayHaveColdPending = true;
+            recalculateControllerNextTick = true;
+        }
+    }
 
     @Override
     public void gtswn$recalculateSharedController() {
@@ -45,6 +77,6 @@ public abstract class QuantumSharedConflictPathGridMixin implements QuantumShare
         allow = 4)
     private void gtswn$keepStandaloneGroupInNativeConflict(PathGridCache cache, ControllerState stock,
         Operation<Void> original) {
-        original.call(cache, QuantumSharedConflict.resolve(myGrid, stock));
+        original.call(cache, QuantumSharedConflict.resolve(myGrid, stock, this));
     }
 }

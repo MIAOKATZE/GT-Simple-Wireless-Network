@@ -13,13 +13,17 @@ public final class QuantumSharedConflict {
     public interface Pending {
 
         void gtswn$recalculateSharedController();
+
+        boolean gtswn$hasColdPending();
+
+        void gtswn$markMayHaveColdPending();
     }
 
     private QuantumSharedConflict() {}
 
-    public static ControllerState resolve(IGrid grid, ControllerState stock) {
+    public static ControllerState resolve(IGrid grid, ControllerState stock, Pending nativePath) {
         if (stock != ControllerState.CONTROLLER_CONFLICT
-            && (QuantumSharedBridgeHub.standaloneConflicts(grid) || QuantumSharedBridgeHub.coldPendingOn(grid))) {
+            && (QuantumSharedBridgeHub.standaloneConflicts(grid) || nativePath.gtswn$hasColdPending())) {
             return ControllerState.CONTROLLER_CONFLICT;
         }
         return stock;
@@ -29,5 +33,14 @@ public final class QuantumSharedConflict {
         if (grid == null) return;
         IPathingGrid path = grid.getCache(IPathingGrid.class);
         if (path instanceof Pending) ((Pending) path).gtswn$recalculateSharedController();
+    }
+
+    public static void moveColdPending(IGrid previous, IGrid current) {
+        if (current != null) {
+            IPathingGrid path = current.getCache(IPathingGrid.class);
+            if (path instanceof Pending) ((Pending) path).gtswn$markMayHaveColdPending();
+        }
+        update(previous);
+        update(current);
     }
 }

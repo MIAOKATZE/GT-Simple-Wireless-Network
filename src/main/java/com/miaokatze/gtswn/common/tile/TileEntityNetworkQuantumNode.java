@@ -746,8 +746,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         if (pendingColdGrid == next) return;
         IGrid old = pendingColdGrid;
         pendingColdGrid = next;
-        QuantumSharedConflict.update(old);
-        QuantumSharedConflict.update(next);
+        QuantumSharedConflict.moveColdPending(old, next);
     }
 
     private void setSharedColdPending(boolean pending) {
