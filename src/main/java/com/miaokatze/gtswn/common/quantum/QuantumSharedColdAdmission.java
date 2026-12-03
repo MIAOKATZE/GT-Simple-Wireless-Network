@@ -126,7 +126,8 @@ public final class QuantumSharedColdAdmission {
         return DimensionManager.getWorld(owner.getAnchorDim()) == null || dormantAnchor(owner) != null;
     }
 
-    static TileEntity loadedTile(World world, int x, int y, int z) {
+    /** Read only an existing tile from the live server chunk, without creating a chunk or a tile. */
+    public static TileEntity loadedTile(World world, int x, int y, int z) {
         Chunk chunk = loadedChunk(world, x, z);
         return chunk == null ? null : rawTile(chunk, x, y, z);
     }

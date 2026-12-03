@@ -13,9 +13,13 @@ import java.lang.reflect.Proxy;
 import net.minecraft.entity.Entity;
 import net.minecraft.profiler.Profiler;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.LongHashMap;
+import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
+import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
+import net.minecraft.world.gen.ChunkProviderServer;
 import net.minecraft.world.storage.ISaveHandler;
 import net.minecraftforge.common.util.ForgeDirection;
 
@@ -113,6 +117,13 @@ public class QuantumLiveBridgeMaintenanceTest {
         try (MaintenanceFixture fixture = new MaintenanceFixture(true, 16, 0)) {
             LocalWorld local = (LocalWorld) allocate(LocalWorld.class);
             CountingNode node = new CountingNode();
+            Chunk anchorChunk = new Chunk(fixture.world, 0, 0);
+            anchorChunk.isChunkLoaded = true;
+            anchorChunk.chunkTileEntityMap.put(new ChunkPosition(0, 64, 0), fixture.own);
+            CountingLoadedChunks loadedChunks = new CountingLoadedChunks();
+            loadedChunks.add(0L, anchorChunk);
+            fixture.world.theChunkProviderServer = (ChunkProviderServer) allocate(ChunkProviderServer.class);
+            fixture.world.theChunkProviderServer.loadedChunkHashMap = loadedChunks;
             node.setWorldObj(local);
             field(TileEntityNetworkQuantumNode.class, "anchorDim").setInt(node, 37175);
             field(TileEntityNetworkQuantumNode.class, "anchorY").setInt(node, 64);
@@ -145,10 +156,8 @@ public class QuantumLiveBridgeMaintenanceTest {
             assertEquals(0, node.authorizations);
             assertEquals(0, fixture.own.nodeLookups);
             assertEquals(0, fixture.grid.machineReads);
-            assertEquals(
-                "Each callback still reads its anchor for both identity checks and the overload check",
-                60,
-                fixture.world.tileReads);
+            assertEquals("Both anchor identity checks still run on each callback", 40, fixture.world.tileReads);
+            assertEquals("Each overload check consults the resident chunk directory", 20, loadedChunks.reads);
             fixture.own.gtswn$setNetworkSafetyEnabled(true);
             maintain.invoke(node);
             assertTrue("A policy change must use fresh native authorization", node.authorizations > 0);
@@ -205,6 +214,17 @@ public class QuantumLiveBridgeMaintenanceTest {
         public boolean isNativeConnectionAuthorized(IGridNode first, IGridNode second) {
             authorizations++;
             return super.isNativeConnectionAuthorized(first, second);
+        }
+    }
+
+    private static final class CountingLoadedChunks extends LongHashMap {
+
+        int reads;
+
+        @Override
+        public Object getValueByKey(long key) {
+            reads++;
+            return super.getValueByKey(key);
         }
     }
 

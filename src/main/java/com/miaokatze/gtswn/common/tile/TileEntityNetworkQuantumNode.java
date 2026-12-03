@@ -1945,9 +1945,10 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         if (anchorWorld == null) {
             return;
         }
-        // 1. 获取锚点控制器 TE
-        TileEntity anchorTE = anchorWorld.getTileEntity(this.anchorX, this.anchorY, this.anchorZ);
-        if (!(anchorTE instanceof TileController)) {
+        // An outstanding maintenance callback must not load the controller's retiring chunk.
+        TileEntity anchorTE = QuantumSharedColdAdmission
+            .loadedTile(anchorWorld, this.anchorX, this.anchorY, this.anchorZ);
+        if (!(anchorTE instanceof TileController) || anchorTE.isInvalid()) {
             return;
         }
         // 2. 经接口获取 grid（编译坑规避：源表达式静态类型为 TileEntity）
