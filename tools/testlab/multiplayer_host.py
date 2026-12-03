@@ -358,26 +358,45 @@ def read_status(folder):
     return host.read(result) if result.is_file() else {}
 
 
-def observe_witnesses(witnesses, actors, outputs, receipt, dispatched):
+def observe_witnesses(witnesses, actors, outputs, receipt, control, artifacts):
     for actor, witness in witnesses.items():
         result = witness.process.poll()
         if result is None:
             witness.last_alive = host.stamp()
             continue
         client = actors.get(actor)
-        if result == 0 and client is not None and client.poll() is not None:
-            continue
+        folder = outputs[actor]
+        close_error = None
+        if result == 0 and client is not None:
+            if client.poll() is not None or actor in receipt.get("naturalClientExits", {}):
+                continue
+            if control.dispatched and control.business is not None:
+                try:
+                    run = receipt["runId"]
+                    record = verify_actor_record(folder, actor, run, client, witness.client_identity)
+                    # The observer checks the exit code by PID. The owned process handle can still be unsignaled.
+                    require(not host.alive(record["identity"]), "Exact Forge process is still alive")
+                    verify_desktop(folder, actor, record)
+                    verify_client(folder, actor, run, control.business, artifacts)
+                    receipt.setdefault("naturalClientExits", {})[actor] = {
+                        "identity": record["identity"], "businessRunId": control.business,
+                        "confirmedUtc": host.stamp(),
+                    }
+                    continue
+                except (OSError, ValueError, KeyError, RuntimeError) as error:
+                    close_error = str(error)
         isolation = receipt.setdefault("inputIsolation", {
-            "status": "FAIL", "phase": "native_active" if dispatched else "before_dispatch",
+            "status": "FAIL", "phase": "native_active" if control.dispatched else "before_dispatch",
             "clientIdentities": {name: witnesses[name].client_identity if name in witnesses else None for name in ACTORS},
             "failedObservers": {},
         })
         failed = isolation["failedObservers"]
         if actor in failed:
             continue
-        folder = outputs[actor]
         failure = {"detectedUtc": host.stamp(), "lastObserverAliveUtc": witness.last_alive,
                    "watcherPid": witness.process.pid, "watcherIdentity": witness.identity, "exitCode": result}
+        if close_error is not None:
+            failure["naturalExitProofError"] = close_error
         failed[actor] = failure
         try:
             raw = folder / "desktop-witness.json"
@@ -432,6 +451,18 @@ def verified_linux_close(root, run, receipt):
             and state["serverExitCode"] == 0 and not state["serverForcedStop"] and not state["pending"],
             "Dedicated server, files, world, or lease restoration remains unverified")
     claim = server.get("native") or {}
+    if not claim and state.get("nativeBusinessRestored") is True:
+        recovered = server.get("multiplayerEvidence") or {}
+        files = recovered.get("files") or {}
+        acknowledgement = root / "multiplayer-stop-ack.json"
+        if acknowledgement.is_file() and host.sha(acknowledgement) == files.get(acknowledgement.name):
+            acknowledgement_data = host.read(acknowledgement)
+            if (acknowledgement_data.get("runId") == run and acknowledgement_data.get("case") == CASE
+                    and acknowledgement_data.get("businessRunId") == recovered.get("businessRunId")
+                    and acknowledgement_data.get("actors") == IDENTITIES and acknowledgement_data.get("restored") is True
+                    and acknowledgement_data.get("nativeSHA256") == files.get("server-native-recovery.json")):
+                claim = {"runId": acknowledgement_data["businessRunId"], "sha256": acknowledgement_data["nativeSHA256"],
+                         "status": acknowledgement_data.get("nativeOutcome")}
     for name in ("server-native-report.json", "server-native-recovery.json"):
         original = root / name
         if original.is_file() and claim.get("sha256") == host.sha(original):
@@ -452,11 +483,17 @@ def verified_linux_close(root, run, receipt):
     return "failed native result preserved and owned world archived"
 
 
-def verify_actor_exit(folder, actor, run, process, expected):
+def verify_actor_record(folder, actor, run, process, expected):
     record = host.read(folder / "pid.json")
-    require(process.poll() is not None and expected is not None and record["identity"] == expected
+    require(expected is not None and record["identity"] == expected
             and record["hostRunId"] == run and record["actor"] == actor and record["actorUuid"] == IDENTITIES[actor]
-            and record["pid"] == expected["pid"] == process.pid and not host.alive(expected),
+            and record["pid"] == expected["pid"] == process.pid, "Exact actor identity is unverified: " + actor)
+    return record
+
+
+def verify_actor_exit(folder, actor, run, process, expected):
+    record = verify_actor_record(folder, actor, run, process, expected)
+    require(process.poll() is not None and not host.alive(expected),
             "Exact actor JVM exit is unverified: " + actor)
     return record
 
@@ -585,18 +622,18 @@ def run_game(args):
                             start_client(stack, args, actor, instances[actor], outputs[actor], spec, server.port,
                                          actors, witnesses)
                         except (OSError, ValueError, RuntimeError):
-                            observe_witnesses(witnesses, actors, outputs, receipt, control.dispatched)
+                            observe_witnesses(witnesses, actors, outputs, receipt, control, artifacts)
                             raise
 
                     launch(ACTORS[0])
                     while time.monotonic() < end + 90:
                         now = time.monotonic()
-                        if observe_witnesses(witnesses, actors, outputs, receipt, control.dispatched):
+                        if observe_witnesses(witnesses, actors, outputs, receipt, control, artifacts):
                             stop_at = now if stop_at is None else stop_at
                         if (stop_at is None and ACTORS[1] not in actors and
                                 (outputs[ACTORS[0]] / "multiplayer-client-ready.json").is_file()):
                             host.require_memory(1)
-                            if observe_witnesses(witnesses, actors, outputs, receipt, control.dispatched):
+                            if observe_witnesses(witnesses, actors, outputs, receipt, control, artifacts):
                                 stop_at = now
                             else:
                                 launch(ACTORS[1])
@@ -604,7 +641,7 @@ def run_game(args):
                         failed = any(status == "FAIL" for status in states.values()) or any(
                             process.poll() is not None and (process.returncode != 0 or states[actor] != "PASS")
                             for actor, process in actors.items())
-                        if (failed or now >= end or observe_witnesses(witnesses, actors, outputs, receipt, control.dispatched)
+                        if (failed or now >= end or observe_witnesses(witnesses, actors, outputs, receipt, control, artifacts)
                                 or (source / ".testlab-host" / ("stop-" + run + ".json")).exists()):
                             stop_at = now if stop_at is None else stop_at
                         # Before dispatch there is no native business to stop.
