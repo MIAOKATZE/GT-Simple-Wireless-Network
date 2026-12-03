@@ -688,6 +688,38 @@ public class QuantumConnectionSecurityContextTest {
     }
 
     @Test
+    public void controllerIterationPreservesOpenMembershipAndRefreshesMovedKeys() throws Exception {
+        Grid grid = new Grid(true, true);
+        FixtureWorld world = world();
+        Controller first = controller(world, 15, grid);
+        Iterable<QuantumSecurityScopeIndex.ControllerMember> original = grid.index.controllers();
+        QuantumSecurityScopeIndex.ControllerMember member = original.iterator()
+            .next();
+        assertSame(first.node, member.node);
+        long before = QuantumControllerRegistry.pack(15, 64, 0);
+        long after = QuantumControllerRegistry.pack(48, 64, -16);
+        Long key = member.positionKey(before);
+        assertSame(key, member.positionKey(before));
+        assertEquals(
+            after,
+            member.positionKey(after)
+                .longValue());
+        assertEquals(
+            before,
+            member.positionKey(before)
+                .longValue());
+
+        controller(world, 16, grid);
+        Iterable<QuantumSecurityScopeIndex.ControllerMember> both = grid.index.controllers();
+        assertSame(both, grid.index.controllers());
+        assertEquals(1, size(original));
+        assertEquals(2, size(both));
+        grid.remove(first.node);
+        assertEquals(2, size(both));
+        assertEquals(1, size(grid.index.controllers()));
+    }
+
+    @Test
     public void indexedSourcesObservePolicyAclAndProviderChangesImmediately() throws Exception {
         try (MaintenanceFixture fixture = new MaintenanceFixture(true, 1, 0, true)) {
             Grid foreignGrid = new Grid(true, true);
@@ -813,13 +845,17 @@ public class QuantumConnectionSecurityContextTest {
                     "A split/removal must remove the old grid's only raw scope",
                     0,
                     size(relayGrid.index.anchors()));
+                List<AnchorKey> beforeMerge = fixture.grid.index.anchors();
                 IGridNode merged = fixture.grid.add(new QuantumNodeBridgeRelay(node, null));
+                assertSame(beforeMerge, fixture.grid.index.anchors());
                 fixture.grid.remove(node.nativeNode);
+                assertSame(beforeMerge, fixture.grid.index.anchors());
                 assertEquals(
                     "The surviving relay keeps the shared anchor reference alive",
                     1,
                     size(fixture.grid.index.anchors()));
                 fixture.grid.remove(merged);
+                assertEquals(new AnchorKey(37175, 32, 64, 0), beforeMerge.get(0));
                 assertEquals("The final unload releases the raw anchor", 0, size(fixture.grid.index.anchors()));
             } finally {
                 QuantumNetworkColorSync.untrack(node);

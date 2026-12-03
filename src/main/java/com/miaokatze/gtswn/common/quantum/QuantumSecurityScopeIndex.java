@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -38,7 +39,9 @@ public final class QuantumSecurityScopeIndex {
 
     private final Map<IGridNode, AnchorKey> nodes = new IdentityHashMap<>();
     private final Map<AnchorKey, Integer> anchors = new HashMap<>();
-    private final Set<IGridNode> controllers = Collections.newSetFromMap(new IdentityHashMap<>());
+    private List<AnchorKey> anchorSnapshot = Collections.emptyList();
+    private final Map<IGridNode, ControllerMember> controllers = new IdentityHashMap<>();
+    private List<ControllerMember> controllerSnapshot = Collections.emptyList();
     private final Map<TileEntityNetworkQuantumNode, Set<IGridNode>> owners = new IdentityHashMap<>();
     private int boundQuantumNodes;
 
@@ -50,7 +53,10 @@ public final class QuantumSecurityScopeIndex {
         if (!controller && owner == null && billingAnchor == null) return index;
 
         if (index == null) index = new QuantumSecurityScopeIndex();
-        if (controller) index.controllers.add(node);
+        if (controller && !index.controllers.containsKey(node)) {
+            index.controllers.put(node, new ControllerMember(node));
+            index.controllerSnapshot = null;
+        }
         if (owner != null) {
             index.owners.computeIfAbsent(owner, ignored -> Collections.newSetFromMap(new IdentityHashMap<>(2)))
                 .add(node);
@@ -64,7 +70,7 @@ public final class QuantumSecurityScopeIndex {
     }
 
     public void remove(IGridNode node) {
-        controllers.remove(node);
+        if (controllers.remove(node) != null) controllerSnapshot = null;
         TileEntityNetworkQuantumNode owner = QuantumNodeTypes.owner(node.getMachine());
         if (owner != null) {
             Set<IGridNode> entries = owners.get(owner);
@@ -105,18 +111,24 @@ public final class QuantumSecurityScopeIndex {
         }
         if (previous != null) {
             int count = anchors.get(previous);
-            if (count == 1) anchors.remove(previous);
-            else anchors.put(previous, count - 1);
+            if (count == 1) {
+                anchors.remove(previous);
+                anchorSnapshot = null;
+            } else anchors.put(previous, count - 1);
         }
         if (next == null) nodes.remove(node);
         else {
             nodes.put(node, next);
-            anchors.merge(next, 1, Integer::sum);
+            if (anchors.merge(next, 1, Integer::sum) == 1) anchorSnapshot = null;
         }
     }
 
-    Iterable<AnchorKey> anchors() {
-        return new ArrayList<>(anchors.keySet());
+    List<AnchorKey> anchors() {
+        if (anchorSnapshot == null) {
+            anchorSnapshot = anchors.isEmpty() ? Collections.emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(anchors.keySet()));
+        }
+        return anchorSnapshot;
     }
 
     public boolean hasQuantumMembers() {
@@ -127,8 +139,28 @@ public final class QuantumSecurityScopeIndex {
         return boundQuantumNodes > 0;
     }
 
-    Iterable<IGridNode> controllers() {
-        return new ArrayList<>(controllers);
+    List<ControllerMember> controllers() {
+        if (controllerSnapshot == null) {
+            controllerSnapshot = controllers.isEmpty() ? Collections.emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(controllers.values()));
+        }
+        return controllerSnapshot;
+    }
+
+    /** Only the lookup key is reusable. The caller checks the current tile and its grid on every visit. */
+    static final class ControllerMember {
+
+        final IGridNode node;
+        private Long position;
+
+        private ControllerMember(IGridNode node) {
+            this.node = node;
+        }
+
+        Long positionKey(long packed) {
+            if (position == null || position.longValue() != packed) position = Long.valueOf(packed);
+            return position;
+        }
     }
 
     private static AnchorKey anchor(TileEntityNetworkQuantumNode owner) {

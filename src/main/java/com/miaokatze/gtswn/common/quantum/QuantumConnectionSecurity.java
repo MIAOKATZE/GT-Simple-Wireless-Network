@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -421,7 +422,10 @@ public final class QuantumConnectionSecurity {
                 inventory.providers.add((ISecurityProvider) node.getMachine());
             IGrid grid = node.getGrid();
             observe(grid);
-            if (grid != null && inventory.grids.add(grid)) inventory.providers.addAll(providers(grid));
+            if (grid != null && inventory.grids.add(grid)) {
+                Set<ISecurityProvider> current = providers(grid);
+                if (!current.isEmpty()) inventory.providers.addAll(current);
+            }
         }
 
         boolean safetyEnabled(Scope scope) {
@@ -456,14 +460,17 @@ public final class QuantumConnectionSecurity {
             observe(grid);
             Set<ISecurityProvider> found = providersByGrid.get(grid);
             if (found != null) return found;
-            found = Collections.newSetFromMap(new IdentityHashMap<>());
             for (Class<? extends IGridHost> type : grid.getMachinesClasses()) {
                 if (!ISecurityProvider.class.isAssignableFrom(type)) continue;
                 for (IGridNode node : grid.getMachines(type)) {
                     IGridHost machine = node.getMachine();
-                    if (machine instanceof ISecurityProvider) found.add((ISecurityProvider) machine);
+                    if (machine instanceof ISecurityProvider) {
+                        if (found == null) found = Collections.newSetFromMap(new IdentityHashMap<>(2));
+                        found.add((ISecurityProvider) machine);
+                    }
                 }
             }
+            if (found == null) found = Collections.emptySet();
             providersByGrid.put(grid, found);
             return found;
         }
@@ -483,7 +490,9 @@ public final class QuantumConnectionSecurity {
                     if (index != null) {
                         // The native membership index groups source coordinates before resolving worlds/components.
                         // Policy and component membership are deliberately resolved again for this authorization.
-                        for (AnchorKey anchor : index.anchors()) {
+                        List<AnchorKey> anchors = index.anchors();
+                        for (int i = 0; i < anchors.size(); i++) {
+                            AnchorKey anchor = anchors.get(i);
                             Scope scope = new Scope(
                                 DimensionManager.getWorld(anchor.getDimension()),
                                 anchor.getDimension(),
@@ -493,7 +502,10 @@ public final class QuantumConnectionSecurity {
                             cached.putIfAbsent(new ScopeKey(scope, null), scope);
                         }
                         Map<World, CoveredControllers> coveredControllers = new IdentityHashMap<>();
-                        for (IGridNode node : index.controllers()) {
+                        List<QuantumSecurityScopeIndex.ControllerMember> controllers = index.controllers();
+                        for (int i = 0; i < controllers.size(); i++) {
+                            QuantumSecurityScopeIndex.ControllerMember member = controllers.get(i);
+                            IGridNode node = member.node;
                             IGridHost host = node.getMachine();
                             Object machine = host;
                             TileEntity tile = (TileEntity) machine;
@@ -505,7 +517,8 @@ public final class QuantumConnectionSecurity {
                             long position = QuantumControllerRegistry.pack(tile.xCoord, tile.yCoord, tile.zCoord);
                             boolean loaded = world.blockExists(tile.xCoord, tile.yCoord, tile.zCoord)
                                 && world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) == tile;
-                            if (loaded && node.getGrid() == grid && covered.contains(position)) continue;
+                            if (loaded && node.getGrid() == grid && covered.contains(member.positionKey(position)))
+                                continue;
                             Scope scope = scope(host);
                             if (scope == null) continue;
                             IGrid actual = loaded ? node.getGrid() : null;
@@ -615,7 +628,7 @@ public final class QuantumConnectionSecurity {
         private Set<Long> positions;
         private boolean ownsUnion;
 
-        boolean contains(long position) {
+        boolean contains(Long position) {
             return positions != null && positions.contains(position);
         }
 
