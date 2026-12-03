@@ -55,6 +55,8 @@ final class QuantumWorldScenario implements TestScenario {
     private long canonicalBeforePause;
     private String generationBeforePause;
     private int nodeOwnerBeforePause;
+    private TestFixtureAccess.WirelessBridge bridgeBeforePause;
+    private long disconnectsBeforePause;
 
     QuantumWorldScenario(Mode mode) {
         this.mode = mode;
@@ -97,6 +99,7 @@ final class QuantumWorldScenario implements TestScenario {
         incorporationBindingBeforeReject = null;
         terminalBeforeReject = null;
         terminalBeforePause = null;
+        bridgeBeforePause = null;
         terminalBindingBeforePause = null;
         incorporationBindingBeforePause = null;
         if (mode == Mode.SAFETY && !Config.quantumSafetyEnabled) {
@@ -269,6 +272,8 @@ final class QuantumWorldScenario implements TestScenario {
         }
         if (stage == 2 && node.isLinked()) {
             capturePause(ctx);
+            bridgeBeforePause = TestFixtureAccess.wirelessBridge(node, NativeSecurityStationSupport.node(controller));
+            disconnectsBeforePause = TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT);
             clickController(ctx, true);
             TestWorldFixtures.require(
                 ctx,
@@ -280,14 +285,28 @@ final class QuantumWorldScenario implements TestScenario {
             TestWorldFixtures.require(ctx, node.hasAnchor(), "Disconnect retains node anchor for recovery");
             TestWorldFixtures.require(
                 ctx,
-                TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT) > 0
+                bridgeBeforePause.detached()
                     && registry(ctx).isSuspendedAnchor(canonicalBeforePause, generationBeforePause),
-                "Production hooks observed actual bridge disconnection while the same generation is suspended");
+                "The actual upstream is absent during same-generation suspension, with the expected local edge state");
+            long disconnects = TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT)
+                - disconnectsBeforePause;
+            TestWorldFixtures.require(
+                ctx,
+                disconnects == (bridgeBeforePause.shared ? 0 : 1),
+                "Only a released center leg contributes to the node-disconnect probe during suspension");
+            ctx.event(
+                "bridge_pause",
+                "shared=" + bridgeBeforePause.shared + " uplinkAbsent=true nodeDisconnectEvents=" + disconnects);
             requirePausedBinding(ctx);
             clickController(ctx, false);
             next(ctx, 10);
         } else if (stage == 10 && node.isLinked()) {
             requireResumedBinding(ctx);
+            TestWorldFixtures.require(
+                ctx,
+                bridgeBeforePause.recoveredWith(
+                    TestFixtureAccess.wirelessBridge(node, NativeSecurityStationSupport.node(controller))),
+                "Natural recovery replaces the upstream and keeps the original shared center leg");
             ctx.pass(
                 "Real terminal quantization, node NBT reconnect, pause and same-generation natural bridge recovery passed");
         } else if (stage == 11 && NativeSecurityStationSupport.ready(controller, station)) {
@@ -626,7 +645,7 @@ final class QuantumWorldScenario implements TestScenario {
         }
         if (incorporated != null) incorporations(ctx)
             .remove(ctx.world(), incorporated.xCoord, incorporated.yCoord, incorporated.zCoord, player);
-        if (node != null && !node.isInvalid()) node.disconnectFromDequantizedAnchor();
+        if (node != null && !node.isInvalid()) node.sharedBridgeWithdraw(QuantumSecurityFailure.NONE);
         registry(ctx).dequantize(TestWorldFixtures.CONTROLLER_X, TestWorldFixtures.Y, TestWorldFixtures.CONTROLLER_Z);
         registry(ctx).dequantize(TestWorldFixtures.TARGET_X, TestWorldFixtures.Y, TestWorldFixtures.CONTROLLER_Z);
         removeFixtureStation(ctx);

@@ -23,6 +23,8 @@ import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityFailure;
+import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
 import appeng.api.AEApi;
@@ -30,6 +32,7 @@ import appeng.api.config.Actionable;
 import appeng.api.config.IncludeExclude;
 import appeng.api.implementations.tiles.ISegmentedInventory;
 import appeng.api.networking.IGrid;
+import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.energy.IEnergyGrid;
@@ -94,6 +97,8 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
     private final long[] interfaceInserted, interfaceExtracted, interfaceWindowBefore, interfaceWindowInserted,
         interfaceWindowExtracted, machineWindowInput, machineWindowOutput, machineWindowChest;
     private final int[] requested;
+    private final IGridConnection[] originalLegs;
+    private final TestFixtureAccess.WirelessBridge[] disturbedLegs = new TestFixtureAccess.WirelessBridge[DISTURBED_NODES];
     private final Object listenerToken = new Object();
     private TestWorldReport.Workload workload;
     private TestWorldReport.WorkloadPhase phase;
@@ -108,6 +113,10 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
     private long lastChangeTick, currentTick, baselineInput, baselineOutput, finalInput, finalOutput, finalOther;
     private long snapshotCalls, quietAuditStartedTick, busConfigChanges, phaseBusConfig, phaseStartedNanos;
     private boolean listening, quiescing;
+    private long disconnectsBeforeDisturbance;
+    private int untouchedCursor, verifiedUntouched;
+    private IGridNode sharedRelay;
+    private IGridConnection sharedUplink;
 
     AeMachineStressScenario() {
         this(AeMachineStressLayout.Profile.TEN_THOUSAND);
@@ -125,6 +134,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
         machineWindowOutput = new long[profile.machines];
         machineWindowChest = new long[profile.machines];
         requested = new int[profile.nodes];
+        originalLegs = new IGridConnection[profile.nodes];
     }
 
     @Override
@@ -652,7 +662,10 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
                     && tile.getAnchorX() == AeStressControllerLayout.X
                     && tile.getAnchorY() == AeStressControllerLayout.Y
                     && tile.getAnchorZ() == AeStressControllerLayout.Z;
-                if (ready) verifyLinked++;
+                if (ready) {
+                    originalLegs[cursor] = TestFixtureAccess.wirelessBridge(tile, node(controllers.get(0))).branch;
+                    verifyLinked++;
+                }
             } else if (cursor < nodes.size() + endpointNodes.size()) {
                 IGridNode endpoint = endpointNodes.get(cursor - nodes.size());
                 ready = activeOn(endpoint, grid);
@@ -930,34 +943,102 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
     }
 
     private void disturb(TestContext ctx) {
-        // One real bridge removal per tick; do not revoke the whole network or inject synthetic events.
         if (cursor < DISTURBED_NODES) {
-            nodes.get(profile.disturbedFirst + cursor)
-                .disconnectFromDequantizedAnchor();
+            int index = profile.disturbedFirst + cursor;
+            TileEntityNetworkQuantumNode tile = nodes.get(index);
+            TestFixtureAccess.WirelessBridge before = TestFixtureAccess.wirelessBridge(tile, node(controllers.get(0)));
+            long disconnects = TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT);
+            if (cursor == 0) {
+                disconnectsBeforeDisturbance = disconnects;
+                if (before.shared) {
+                    sharedRelay = QuantumSharedBridgeHub.relayFor(tile.getCoreGridNode());
+                    sharedUplink = before.uplink;
+                }
+            }
+            require(
+                ctx,
+                before.branch == originalLegs[index] && before.shared == (sharedRelay != null)
+                    && (sharedRelay == null || before.uplink == sharedUplink),
+                "The eight isolated nodes use the original wireless topology");
+            disturbedLegs[cursor] = before;
+            // Production single-leg withdrawal retains the anchor for normal AE maintenance.
+            tile.sharedBridgeWithdraw(QuantumSecurityFailure.NONE);
+            require(
+                ctx,
+                !tile.isLinked() && TestFixtureAccess.absent(before.branch)
+                    && (before.shared || TestFixtureAccess.absent(before.uplink))
+                    && TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT) == disconnects + 1,
+                "Exactly one real native center leg was removed and observed");
+            requireUntouchedUplink();
+            TileEntityNetworkQuantumNode witness = nodes.get(profile.disturbedFirst - 1);
+            require(
+                ctx,
+                witness.isLinked() && TestFixtureAccess.attached(originalLegs[profile.disturbedFirst - 1]),
+                "The adjacent undisturbed fixture keeps its original native leg");
             cursor++;
             return;
         }
+        requireUntouchedUplink();
+        verifyUntouchedLegs();
         if (ctx.tick() - stageTick < 80) return;
+        require(
+            ctx,
+            verifiedUntouched == profile.nodes - DISTURBED_NODES,
+            "Every undisturbed native center retained its original reciprocal leg");
+        workload.observed.put("unchangedUndisturbedLegs", (long) verifiedUntouched);
         next(ctx, 10, "recover_native_reconnect");
     }
 
     private void recover(TestContext ctx) {
         checkDeadline(ctx, 1800, "Perturbed native quantum bridges recover naturally");
-        int index = profile.disturbedFirst + cursor;
+        requireUntouchedUplink();
         if (cursor < DISTURBED_NODES) {
-            if (!nodes.get(index)
-                .isLinked() || !activeOn(node(interfaces.get(index)), grid())) return;
+            int index = profile.disturbedFirst + cursor;
+            TileEntityNetworkQuantumNode tile = nodes.get(index);
+            if (!tile.isLinked() || !activeOn(node(interfaces.get(index)), grid())) return;
+            TestFixtureAccess.WirelessBridge recovered = TestFixtureAccess
+                .wirelessBridge(tile, node(controllers.get(0)));
+            TestFixtureAccess.WirelessBridge before = disturbedLegs[cursor];
+            require(
+                ctx,
+                recovered.branch != before.branch && recovered.shared == before.shared
+                    && (before.shared ? recovered.uplink == sharedUplink : recovered.uplink != before.uplink),
+                "Native maintenance created a replacement local leg on the original topology");
             cursor++;
             return;
         }
-        workload.observed.put("recoveredDisturbedNodes", (long) DISTURBED_NODES);
-        workload.observed
-            .put("nativeDisconnectEvents", TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT));
+        long disconnects = TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT);
+        long duringDisturbance = disconnects - disconnectsBeforeDisturbance;
         require(
             ctx,
-            TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT) >= DISTURBED_NODES,
-            "Production probes observed all bounded bridge disconnects");
+            duringDisturbance == DISTURBED_NODES,
+            "Only the eight selected native legs emitted disconnect observations during disturbance and recovery");
+        workload.observed.put("recoveredDisturbedNodes", (long) DISTURBED_NODES);
+        workload.observed.put("nativeDisconnectEvents", disconnects);
+        workload.observed.put("disturbanceNativeDisconnectEvents", duringDisturbance);
         startWindow(ctx, 2);
+    }
+
+    private void requireUntouchedUplink() {
+        demand(
+            sharedUplink == null || (TestFixtureAccess.attached(sharedUplink)
+                && QuantumSharedBridgeHub.uplinkFor(sharedRelay) == sharedUplink),
+            "The original common native uplink remains live");
+    }
+
+    private void verifyUntouchedLegs() {
+        // Finish inside the existing 80-tick disturbance, before any measured load window.
+        int end = Math.min(nodes.size(), untouchedCursor + 3 * VERIFY_BATCH);
+        for (; untouchedCursor < end; untouchedCursor++) {
+            if (untouchedCursor >= profile.disturbedFirst && untouchedCursor < profile.disturbedFirst + DISTURBED_NODES)
+                continue;
+            TileEntityNetworkQuantumNode tile = nodes.get(untouchedCursor);
+            IGridConnection original = originalLegs[untouchedCursor];
+            if (!tile.isLinked() || !TestFixtureAccess.attached(original)
+                || sharedRelay != null && QuantumSharedBridgeHub.branchFor(tile.getCoreGridNode()) != original)
+                throw new IllegalStateException("Undisturbed native leg changed at index " + untouchedCursor);
+            verifiedUntouched++;
+        }
     }
 
     private void quiesce(TestContext ctx) {
@@ -1407,6 +1488,11 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
         palette.clear();
         cells.clear();
         endpointNodes.clear();
+        java.util.Arrays.fill(originalLegs, null);
+        java.util.Arrays.fill(disturbedLegs, null);
+        untouchedCursor = verifiedUntouched = 0;
+        sharedRelay = null;
+        sharedUplink = null;
         interfaceSources.clear();
         importSources.clear();
         exportSources.clear();
