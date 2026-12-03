@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import ExitStack
+from dataclasses import dataclass
 import importlib
 import json
 import os
@@ -38,6 +39,17 @@ WITNESS_SHA = "576bb878578c491259ec8ade02c0afabf1091ca3308332305b481700aba4e360"
 NBT_SHA = "3fc8b5c7607d9409502657df61332685e59be7ade8e0f47fbc0f1beb62cd6961"
 DRIVER = "miaotest/host/GtswnMultiplayerClient.class"
 PROFILES = WORKSPACE / ".artifacts/gtswn-mp"
+
+
+@dataclass
+class ClientWitness:
+    process: subprocess.Popen
+    identity: dict | None = None
+    client_identity: dict | None = None
+    last_alive: str | None = None
+    desktop: str | None = None
+    desktop_closed: bool = False
+    reaped: bool = False
 
 
 def bundle(args):
@@ -264,7 +276,15 @@ def stage_client(source, profile, artifacts, helper, exclude):
         "maxFps:30\nenableVsync:false\n", encoding="ascii")
 
 
-def start_client(stack, args, actor, profile, output, spec, port, actors):
+def stop_bound_client(process, identity, output, run):
+    if process.poll() is not None:
+        return
+    require(identity is not None and identity.get("pid") == process.pid and host.alive(identity),
+            "Private Forge client PID and birth no longer match; retain recovery evidence")
+    host.stop_owned_process(process, lambda: host.write(output / "stop.json", {"runId": run}), timeout=35)
+
+
+def start_client(stack, args, actor, profile, output, spec, port, actors, witnesses=None):
     run = str(args.run_id)
     output.mkdir(parents=True, exist_ok=False)
     host.write(output / "owner.json", {"runId": run, "actor": actor, "actorUuid": IDENTITIES[actor]})
@@ -280,18 +300,30 @@ def start_client(stack, args, actor, profile, output, spec, port, actors):
     witness_env = dict(os.environ, PYTHONPATH=str(SHARED))
     watch = subprocess.Popen(cli, stdout=log, stderr=subprocess.STDOUT, env=witness_env,
                              creationflags=subprocess.CREATE_NO_WINDOW)
+    witness = ClientWitness(watch)
+    if witnesses is not None:
+        witnesses[actor] = witness
 
     def close_witness():
         witness_done.touch()
         watch.wait(timeout=15)
+        witness.reaped = True
 
     stack.callback(close_witness)
+    witness.identity = host.identity(watch.pid)
     until = time.monotonic() + 8
     while not witness_ready.is_file() and watch.poll() is None and time.monotonic() < until:
         time.sleep(0.05)
     require(witness_ready.is_file() and watch.poll() is None, "Private desktop witness did not arm")
+    witness.last_alive = host.stamp()
     api, window, startup = host.create_private_desktop(desktop)
-    stack.callback(api.CloseDesktop, window)
+    witness.desktop = desktop
+
+    def close_desktop():
+        witness.desktop_closed = bool(api.CloseDesktop(window))
+        require(witness.desktop_closed, "Private Forge desktop handle did not close: " + actor)
+
+    stack.callback(close_desktop)
     command = client_qa.command_with(spec, {"--gameDir": str(profile), "--username": actor,
                                            "--uuid": IDENTITIES[actor], "--width": "1280", "--height": "720"})
     command = [value for value in command if not value.startswith(("-Xmx", "-Xms", "-Dgtsr.uiqa.enabled=",
@@ -309,14 +341,13 @@ def start_client(stack, args, actor, profile, output, spec, port, actors):
     client_log = stack.enter_context((output / "stdout.log").open("wb"))
     env = dict(os.environ, APPDATA=str(profile / "AppData/Roaming"), LOCALAPPDATA=str(profile / "AppData/Local"),
                TEMP=str(profile / "tmp"), TMP=str(profile / "tmp"))
+    require(watch.poll() is None and (witnesses is None or all(state.process.poll() is None for state in witnesses.values())),
+            "Private desktop witness stopped before the Forge launch")
     process = launch_private_desktop(command, cwd=profile, startup=startup, stdout=client_log, env=env)
     actors[actor] = process
 
-    def stop_client():
-        host.stop_owned_process(process, lambda: host.write(output / "stop.json", {"runId": run}), timeout=35)
-
-    stack.callback(stop_client)
-    identity = host.identity(process.pid)
+    stack.callback(lambda: stop_bound_client(process, witness.client_identity, output, run))
+    identity = witness.client_identity = host.identity(process.pid)
     require(identity is not None, "Private Forge client exited before PID identity was recorded")
     host.write(output / "pid.json", {"identity": identity, "pid": process.pid, "hostRunId": run,
                "actor": actor, "actorUuid": IDENTITIES[actor], "profile": str(profile), "desktop": desktop})
@@ -325,6 +356,46 @@ def start_client(stack, args, actor, profile, output, spec, port, actors):
 def read_status(folder):
     result = folder / "multiplayer-client.json"
     return host.read(result) if result.is_file() else {}
+
+
+def observe_witnesses(witnesses, actors, outputs, receipt, dispatched):
+    for actor, witness in witnesses.items():
+        result = witness.process.poll()
+        if result is None:
+            witness.last_alive = host.stamp()
+            continue
+        client = actors.get(actor)
+        if result == 0 and client is not None and client.poll() is not None:
+            continue
+        isolation = receipt.setdefault("inputIsolation", {
+            "status": "FAIL", "phase": "native_active" if dispatched else "before_dispatch",
+            "clientIdentities": {name: witnesses[name].client_identity if name in witnesses else None for name in ACTORS},
+            "failedObservers": {},
+        })
+        failed = isolation["failedObservers"]
+        if actor in failed:
+            continue
+        folder = outputs[actor]
+        failure = {"detectedUtc": host.stamp(), "lastObserverAliveUtc": witness.last_alive,
+                   "watcherPid": witness.process.pid, "watcherIdentity": witness.identity, "exitCode": result}
+        failed[actor] = failure
+        try:
+            raw = folder / "desktop-witness.json"
+            if raw.is_file():
+                observation = host.read(raw)
+                failure.update(lastSampleCount=observation.get("sampleCount"),
+                               observerError=observation.get("observationError"))
+            for line in (folder / "desktop-witness.log").read_text(encoding="utf-8", errors="replace").splitlines():
+                if not line.startswith("{"):
+                    continue
+                event = json.loads(line)
+                if event.get("event") == "Win32DesktopReadFailed":
+                    failure.update(api=event.get("api"), winError=event.get("winError"), failureUtc=event.get("utc"),
+                                   lastSuccessfulSampleStartUtc=event.get("lastSuccessfulSampleStartUtc"),
+                                   lastSuccessfulSampleEndUtc=event.get("lastSuccessfulSampleEndUtc"))
+        except (OSError, ValueError) as error:
+            failure["diagnosticReadError"] = str(error)
+    return "inputIsolation" in receipt
 
 
 def verify_client(folder, actor, run, business, artifacts):
@@ -360,6 +431,17 @@ def verified_linux_close(root, run, receipt):
                      "worldBaselineRestored", "jarsAndConfigRestored", "leaseReleased"))
             and state["serverExitCode"] == 0 and not state["serverForcedStop"] and not state["pending"],
             "Dedicated server, files, world, or lease restoration remains unverified")
+    claim = server.get("native") or {}
+    for name in ("server-native-report.json", "server-native-recovery.json"):
+        original = root / name
+        if original.is_file() and claim.get("sha256") == host.sha(original):
+            result = host.read(original)
+            if (result.get("selection") == CASE and result.get("runId") == claim.get("runId")
+                    and isinstance(result.get("status"), str) and claim.get("status") in (None, result["status"])):
+                receipt.setdefault("businessRunId", result["runId"])
+                receipt.setdefault("nativeOutcome", result["status"])
+                receipt.setdefault("nativeSHA256", claim["sha256"])
+                break
     if server["status"] == "PASS" and state.get("worldDeleted") is True:
         return "native completed and owned world removed"
     require(receipt["status"] != "PASS" and state.get("ownedWorldArchived") is True
@@ -370,36 +452,66 @@ def verified_linux_close(root, run, receipt):
     return "failed native result preserved and owned world archived"
 
 
-def verify_desktop(folder, actor, run, pid):
-    process = host.read(folder / "pid.json")
+def verify_actor_exit(folder, actor, run, process, expected):
+    record = host.read(folder / "pid.json")
+    require(process.poll() is not None and expected is not None and record["identity"] == expected
+            and record["hostRunId"] == run and record["actor"] == actor and record["actorUuid"] == IDENTITIES[actor]
+            and record["pid"] == expected["pid"] == process.pid and not host.alive(expected),
+            "Exact actor JVM exit is unverified: " + actor)
+    return record
+
+
+def verify_desktop(folder, actor, record):
     proof = host.read(folder / "desktop-witness.json")
-    require(process["hostRunId"] == run and process["actor"] == actor and process["actorUuid"] == IDENTITIES[actor]
-            and process["pid"] == pid and not host.alive(process["identity"]), "Exact actor JVM exit is unverified: " + actor)
-    require(proof["passed"] and process["desktop"] == proof["expectedDesktop"]
+    require(proof["passed"] and record["desktop"] == proof["expectedDesktop"]
             and not any(proof[name] for name in ("foregroundObservedOwned", "inputDesktopChanged", "cursorClipChanged"))
             and any(row["threadName"] == "Client thread" and row["desktop"] == proof["expectedDesktop"]
                     for row in proof["renderProof"]), "Exact private desktop witness failed for " + actor)
-    return {"pid": pid, "desktop": proof["expectedDesktop"], "observations": proof["sampleCount"], "exited": True}
+    return {"pid": record["pid"], "desktop": proof["expectedDesktop"], "observations": proof["sampleCount"], "exited": True}
 
 
-def restore_windows(root, private, run, source, artifacts, originals, actors, outputs, receipt):
+def restore_windows(root, private, run, source, artifacts, originals, actors, outputs, receipt, observations):
     cleanup = receipt["cleanup"]
     errors = []
-    witnesses = {}
+    isolation_errors = []
+    witnesses, exited = {}, {}
+    for actor, witness in observations.items():
+        if not witness.reaped or (witness.desktop is not None and not witness.desktop_closed):
+            errors.append("Private desktop handle or observer exit unverified: " + actor)
     for actor, process in actors.items():
         try:
-            require(process.poll() is not None, "Exact actor JVM remains running: " + actor)
-            witnesses[actor] = verify_desktop(outputs[actor], actor, run, process.pid)
+            record = verify_actor_exit(outputs[actor], actor, run, process, observations[actor].client_identity)
+            exited[actor] = record["identity"]
         except (OSError, ValueError, KeyError, RuntimeError) as error:
             errors.append(str(error))
+            continue
+        try:
+            witnesses[actor] = verify_desktop(outputs[actor], actor, record)
+        except (OSError, ValueError, KeyError, RuntimeError) as error:
+            isolation_errors.append(str(error))
     cleanup["privateDesktops"] = witnesses
+    cleanup["ownedClientExits"] = exited
+    if isolation_errors:
+        cleanup["desktopIsolationErrors"] = isolation_errors
+    isolation_failed = bool(isolation_errors) or receipt.get("inputIsolation", {}).get("status") == "FAIL"
+    if isolation_failed and receipt["status"] == "PASS":
+        receipt.update(status="FAIL", nativeOutcome="PASS", failure="Private desktop isolation lacks required proof")
     try:
         require(registered_originals(source, artifacts)[1] == originals,
                 "Registered Windows original JAR, option or test gate changed")
         cleanup["registeredWindowsOriginalsVerified"] = True
+    except (OSError, ValueError, KeyError, RuntimeError) as error:
+        errors.append(str(error))
+    try:
         cleanup["ownedServerRestoration"] = verified_linux_close(root, run, receipt)
+    except (OSError, ValueError, KeyError, RuntimeError) as error:
+        errors.append(str(error))
+    try:
         if not errors and private.is_dir():
-            delete_private_profiles(run, private)
+            if isolation_failed:
+                cleanup["ownedProfilesArchived"] = str(archive_private_profiles(root, run, private))
+            else:
+                delete_private_profiles(run, private)
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         errors.append(str(error))
     cleanup["ownedProfilesRemoved"] = not private.exists()
@@ -411,12 +523,26 @@ def restore_windows(root, private, run, source, artifacts, originals, actors, ou
             receipt.update(status="FAIL", nativeOutcome="PASS", failure="Windows or Linux restoration lacks required proof")
 
 
-def delete_private_profiles(run, private):
+def verify_private_profile_owner(run, private):
     require(private == profile_root(run) and str(UUID(run)) == run and private.parent == host.unredirected(PROFILES)
             and host.read(private / "owner.json") == {"runId": run, "actors": IDENTITIES},
             "Private Windows profile escaped its exact host directory")
     for path, _ in profile_entries(private):
         require(path.is_relative_to(private), "Private Windows profile contains a redirected path")
+
+
+def archive_private_profiles(root, run, private):
+    verify_private_profile_owner(run, private)
+    archive = host.unredirected(root / "windows-profile-recovery")
+    require(root.name == run and not archive.exists() and private.stat().st_dev == root.stat().st_dev,
+            "Private client evidence cannot be archived to its exact run on the same volume")
+    private.rename(archive)
+    require(not private.exists() and archive.is_dir(), "Exact private profile archive not verified")
+    return archive
+
+
+def delete_private_profiles(run, private):
+    verify_private_profile_owner(run, private)
     script = """$ErrorActionPreference = 'Stop'
 $owned = ConvertFrom-Json -InputObject ([Console]::In.ReadToEnd())
 Remove-Item -LiteralPath $owned.path -Recurse
@@ -436,11 +562,13 @@ def run_game(args):
     instances = actor_profiles(private)
     outputs = {actor: root / "clients" / actor for actor in ACTORS}
     actors = {}
+    witnesses = {}
     receipt = {"status": "ERROR", "runId": run, "case": CASE, "cleanup": {}, "startedAt": host.stamp()}
     try:
         with host.lease(source, run, root, lambda: any(process.poll() is None for process in actors.values())) as (_, lock), ExitStack() as recovery:
             exclude, originals = registered_originals(source, artifacts)
-            recovery.callback(restore_windows, root, private, run, source, artifacts, originals, actors, outputs, receipt)
+            recovery.callback(restore_windows, root, private, run, source, artifacts, originals, actors, outputs,
+                              receipt, witnesses)
             if private.exists():
                 verify_profiles(root, private, run, artifacts, helper, originals)
             else:
@@ -452,28 +580,47 @@ def run_game(args):
                 end = time.monotonic() + args.timeout
                 stop_at = None
                 with ExitStack() as stack:
-                    start_client(stack, args, ACTORS[0], instances[ACTORS[0]], outputs[ACTORS[0]], spec, server.port, actors)
+                    def launch(actor):
+                        try:
+                            start_client(stack, args, actor, instances[actor], outputs[actor], spec, server.port,
+                                         actors, witnesses)
+                        except (OSError, ValueError, RuntimeError):
+                            observe_witnesses(witnesses, actors, outputs, receipt, control.dispatched)
+                            raise
+
+                    launch(ACTORS[0])
                     while time.monotonic() < end + 90:
                         now = time.monotonic()
-                        if ACTORS[1] not in actors and (outputs[ACTORS[0]] / "multiplayer-client-ready.json").is_file():
+                        if observe_witnesses(witnesses, actors, outputs, receipt, control.dispatched):
+                            stop_at = now if stop_at is None else stop_at
+                        if (stop_at is None and ACTORS[1] not in actors and
+                                (outputs[ACTORS[0]] / "multiplayer-client-ready.json").is_file()):
                             host.require_memory(1)
-                            start_client(stack, args, ACTORS[1], instances[ACTORS[1]], outputs[ACTORS[1]], spec, server.port, actors)
+                            if observe_witnesses(witnesses, actors, outputs, receipt, control.dispatched):
+                                stop_at = now
+                            else:
+                                launch(ACTORS[1])
                         states = {actor: read_status(folder).get("status") for actor, folder in outputs.items()}
                         failed = any(status == "FAIL" for status in states.values()) or any(
                             process.poll() is not None and (process.returncode != 0 or states[actor] != "PASS")
                             for actor, process in actors.items())
-                        if (failed or now >= end
+                        if (failed or now >= end or observe_witnesses(witnesses, actors, outputs, receipt, control.dispatched)
                                 or (source / ".testlab-host" / ("stop-" + run + ".json")).exists()):
                             stop_at = now if stop_at is None else stop_at
-                        control.tick(stop=stop_at is not None)
-                        if control.native_failure is not None and stop_at is None:
-                            stop_at = now
+                        # Before dispatch there is no native business to stop.
+                        if stop_at is None or control.dispatched:
+                            control.tick(stop=stop_at is not None)
+                        if control.native_failure is not None:
+                            receipt["nativeFailure"] = control.native_failure
+                            stop_at = now if stop_at is None else stop_at
                         if control.recovered or (stop_at is not None and (not control.dispatched or now - stop_at >= 75)):
+                            if "inputIsolation" in receipt:
+                                raise RuntimeError("Private desktop observation ended before the multiplayer run was verified")
                             failure = control.native_failure
                             if failure is not None:
                                 raise RuntimeError("Native multiplayer " + failure["outcome"] + ": " + str(failure["failure"]))
                             raise RuntimeError("Stopped multiplayer case; original Linux recovery is preserved separately")
-                        if len(actors) == 2 and all(process.poll() is not None for process in actors.values()):
+                        if stop_at is None and len(actors) == 2 and all(process.poll() is not None for process in actors.values()):
                             require(all(process.returncode == 0 for process in actors.values()) and control.business is not None,
                                     "One of the real Forge clients failed")
                             for actor, folder in outputs.items():

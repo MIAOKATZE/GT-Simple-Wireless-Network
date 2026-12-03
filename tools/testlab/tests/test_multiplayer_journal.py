@@ -1,8 +1,9 @@
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 
@@ -11,6 +12,7 @@ sys.path.insert(0, str(PROJECT_TOOLS))
 sys.path.insert(0, str(PROJECT_TOOLS.parents[2] / 'tools/testlab'))
 
 import host
+import multiplayer_wire as wire
 from multiplayer_wire import CASE, DedicatedMultiplayer
 
 
@@ -46,6 +48,71 @@ class MultiplayerJournalTest(unittest.TestCase):
         self.assertEqual(host.read(self.failure), {
             'runId': self.session.run, 'case': CASE, 'businessRunId': self.session.business,
             'outcome': 'FAIL', 'failure': row['detail'], 'nativeSHA256': host.sha(self.report)})
+
+
+class WindowsMultiplayerStopTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        self.run, self.business = str(uuid4()), str(uuid4())
+        self.messages = {}
+        self.bridge = SimpleNamespace(run_id=self.run, read=self.messages.get, publish=Mock())
+        self.outputs = {actor: root / actor for actor in wire.ACTORS}
+        for actor, folder in self.outputs.items():
+            folder.mkdir()
+            host.write(folder / "multiplayer-client-ready.json", {"hostRunId": self.run, "actor": actor,
+                "actorUuid": wire.IDENTITIES[actor], "artifact": {"jarSha256": "mod-sha"}})
+        self.control = wire.WindowsMultiplayer(self.bridge, self.outputs,
+                          [{"modId": "gtswn", "sha256": "mod-sha"}, {"modId": "miaokatzecore", "sha256": "core-sha"}])
+        self.time = SimpleNamespace(now=0)
+        self.enterContext(patch.object(wire, "time", SimpleNamespace(monotonic=lambda: self.time.now)))
+
+    def accept(self):
+        self.messages["multiplayer-start.json"] = {"businessRunId": self.business, "actors": wire.IDENTITIES,
+            "response": {"requestId": self.run, "action": "run", "accepted": True, "schema": 1, "module": "gtswn",
+                "snapshot": {"state": "BUILDING", "taskId": CASE, "runId": self.business},
+                "artifact": {"module": {"jarSha256": "mod-sha", "artifactKind": "jar"},
+                             "core": {"jarSha256": "core-sha", "artifactKind": "jar"}},
+                "events": [{"module": "gtswn", "run": self.business, "task": CASE,
+                            "phase": "run.started", "check": "selected=" + CASE}]}}
+
+    def test_stop_with_both_ready_never_publishes_start(self):
+        self.control.tick(stop=True)
+        self.control.tick()
+        self.bridge.publish.assert_not_called()
+        self.assertFalse(self.control.dispatched)
+
+    def test_stop_while_waiting_for_native_uuid_only_publishes_stop_and_forwards_recovery(self):
+        self.control.tick()
+        self.bridge.publish.assert_called_once_with("gtswn-multiplayer-start.json",
+                                                   {"hostRunId": self.run, "actors": wire.IDENTITIES})
+        self.control.tick(stop=True)
+        self.assertIsNone(self.control.business)
+        self.accept()
+        self.time.now = 1
+        self.control.tick()
+        self.assertEqual(self.control.business, self.business)
+        self.assertEqual(self.bridge.publish.call_count, 2)
+        self.bridge.publish.assert_called_with("gtswn-multiplayer-stop.json",
+                    {"hostRunId": self.run, "businessRunId": self.business, "actors": wire.IDENTITIES})
+        self.assertTrue(all(not (folder / "multiplayer-server-run.json").exists() for folder in self.outputs.values()))
+        ack = {"businessRunId": self.business, "actors": wire.IDENTITIES, "restored": True}
+        self.messages["multiplayer-stop-ack.json"] = ack
+        self.time.now = 2
+        self.control.tick()
+        self.assertTrue(self.control.recovered)
+        self.assertEqual(self.bridge.publish.call_count, 2)
+        self.assertTrue(all(host.read(folder / "multiplayer-stop-ack.json") == ack for folder in self.outputs.values()))
+
+    def test_accepted_native_uuid_notifies_both_clients_on_normal_start(self):
+        self.accept()
+        self.control.tick()
+        for actor, folder in self.outputs.items():
+            receipt = host.read(folder / "multiplayer-server-run.json")
+            self.assertEqual((receipt["hostRunId"], receipt["businessRunId"], receipt["actorUuid"]),
+                             (self.run, self.business, wire.IDENTITIES[actor]))
+        self.assertFalse(self.control.stop_sent)
 
 
 if __name__ == '__main__':

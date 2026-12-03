@@ -224,14 +224,17 @@ class WindowsMultiplayer:
         self.dispatched = False
         self.business = None
         self.next_read = 0
+        self.stop_requested = False
         self.stop_sent = False
         self.recovered = False
         self.native_failure = None
 
     def tick(self, stop=False):
+        self.stop_requested = self.stop_requested or stop
         now = time.monotonic()
         if not self.dispatched:
-            if not all((folder / "multiplayer-client-ready.json").is_file() for folder in self.outputs.values()):
+            if self.stop_requested or not all((folder / "multiplayer-client-ready.json").is_file()
+                                             for folder in self.outputs.values()):
                 return
             artifact = next(row["sha256"] for row in self.artifacts if row["modId"] == "gtswn")
             for actor, folder in self.outputs.items():
@@ -252,19 +255,21 @@ class WindowsMultiplayer:
                     raise RuntimeError("Owned Linux multiplayer startup stopped: " + str(terminal.get("error")))
                 return
             response = accepted["response"]
-            self.business = accepted_business(response, self.bridge.run_id, self.artifacts)
-            require(accepted["businessRunId"] == self.business and accepted["actors"] == IDENTITIES,
+            business = accepted_business(response, self.bridge.run_id, self.artifacts)
+            require(accepted["businessRunId"] == business and accepted["actors"] == IDENTITIES,
                     "Dedicated start does not identify the two connected actors")
-            for actor, folder in self.outputs.items():
-                host.write(folder / "multiplayer-server-run.json",
-                           {"hostRunId": self.bridge.run_id, "businessRunId": self.business,
-                            "actorUuid": IDENTITIES[actor], "nativeResponse": response})
+            self.business = business
+            if not self.stop_requested:
+                for actor, folder in self.outputs.items():
+                    host.write(folder / "multiplayer-server-run.json",
+                               {"hostRunId": self.bridge.run_id, "businessRunId": business,
+                                "actorUuid": IDENTITIES[actor], "nativeResponse": response})
         if self.native_failure is None:
             self.native_failure = self.bridge.read("multiplayer-native-failure.json")
             if self.native_failure is not None:
                 require(self.native_failure["businessRunId"] == self.business,
                         "The early native failure belongs to another business")
-        if not stop and self.native_failure is None:
+        if not self.stop_requested and self.native_failure is None:
             return
         if not self.stop_sent:
             self.bridge.publish("gtswn-multiplayer-stop.json", {"hostRunId": self.bridge.run_id,
