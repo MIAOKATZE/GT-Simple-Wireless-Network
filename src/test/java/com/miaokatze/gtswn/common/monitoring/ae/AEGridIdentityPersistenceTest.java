@@ -5,6 +5,7 @@ package com.miaokatze.gtswn.common.monitoring.ae;
 
 import static org.junit.Assert.*;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.UUID;
@@ -15,6 +16,7 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.profiler.Profiler;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldProvider;
+import net.minecraft.world.WorldProviderSurface;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.storage.ISaveHandler;
@@ -30,6 +32,99 @@ import appeng.api.networking.pathing.IPathingGrid;
 import appeng.me.GridStorage;
 
 public class AEGridIdentityPersistenceTest {
+
+    @Test
+    public void survivingPivotResolvesDeferredIdentityWithoutRetainingTheLastRemovedWorld() throws Exception {
+        AEGridIdentityData backup = new AEGridIdentityData(AEGridIdentityData.DATA_NAME);
+        UUID original = UUID.randomUUID();
+        assertTrue(backup.commit(42, new GridIdentityState.Origin(original)));
+        FixtureWorld live = world(save(backup)), retired = world(null);
+        setDimension(live, 0);
+        setDimension(retired, 7);
+
+        NativeFixture fixture = new NativeFixture(live, 42, null, false);
+        IGridNode retiringNode = NativeFixture.node(retired, fixture.node.getGrid());
+        fixture.cache.addNode(retiringNode, null);
+        fixture.cache.removeNode(retiringNode, null);
+        assertNull(identityPersistence(fixture.cache));
+        assertNull(retired.perWorldStorage.loadData(AEGridIdentityData.class, AEGridIdentityData.DATA_NAME));
+        clearOnlyWeakWorldReference(fixture.cache, retired);
+
+        // The native grid first needs persistence only now. Its live pivot can still reach the original save data.
+        fixture.cache.onJoin(fixture.storage);
+        assertSame(AEGridIdentityData.get(live), identityPersistence(fixture.cache));
+        assertNoWorldReference(fixture.cache);
+        fixture.settle();
+        assertEquals(original, fixture.cache.monitoringIdentity());
+        assertEquals(
+            original,
+            roundTrip(identityPersistence(fixture.cache)).restore(42, new NBTTagCompound(), null).id);
+        assertNull(retired.perWorldStorage.loadData(AEGridIdentityData.class, AEGridIdentityData.DATA_NAME));
+    }
+
+    @Test
+    public void firstCommitUsesTheLivePivotAndKeepsItsIdentityAcrossAnotherWorldRemoval() throws Exception {
+        FixtureWorld live = world(null), retired = world(null);
+        setDimension(live, 0);
+        setDimension(retired, 7);
+        NativeFixture fixture = new NativeFixture(live, 77, null, false);
+        IGridNode retiringNode = NativeFixture.node(retired, fixture.node.getGrid());
+        fixture.cache.addNode(retiringNode, null);
+        fixture.cache.removeNode(retiringNode, null);
+        assertNull(identityPersistence(fixture.cache));
+        assertNull(live.perWorldStorage.loadData(AEGridIdentityData.class, AEGridIdentityData.DATA_NAME));
+        clearOnlyWeakWorldReference(fixture.cache, retired);
+
+        fixture.settle();
+        UUID committed = fixture.cache.monitoringIdentity();
+        assertNotNull(committed);
+        assertSame(AEGridIdentityData.get(live), identityPersistence(fixture.cache));
+        assertEquals(
+            committed,
+            roundTrip(identityPersistence(fixture.cache)).restore(77, new NBTTagCompound(), null).id);
+        fixture.cache.addNode(retiringNode, null);
+        fixture.cache.removeNode(retiringNode, null);
+        fixture.settle();
+        assertNoWorldReference(fixture.cache);
+        assertEquals(committed, fixture.cache.monitoringIdentity());
+        assertNull(retired.perWorldStorage.loadData(AEGridIdentityData.class, AEGridIdentityData.DATA_NAME));
+    }
+
+    private static AEGridIdentityData identityPersistence(MonitorIdentityGridCache cache) throws Exception {
+        Field field = MonitorIdentityGridCache.class.getDeclaredField("persistence");
+        field.setAccessible(true);
+        return (AEGridIdentityData) field.get(cache);
+    }
+
+    private static void clearOnlyWeakWorldReference(MonitorIdentityGridCache cache, World world) throws Exception {
+        WeakReference<?> witness = null;
+        for (Field field : MonitorIdentityGridCache.class.getDeclaredFields()) {
+            field.setAccessible(true);
+            Object value = field.get(cache);
+            assertFalse("The native cache cannot strongly retain a discarded world", value instanceof World);
+            if (value instanceof WeakReference<?> && ((WeakReference<?>) value).get() == world)
+                witness = (WeakReference<?>) value;
+        }
+        assertNotNull("Remember the latest unresolved server world without rooting it", witness);
+        witness.clear();
+    }
+
+    private static void assertNoWorldReference(MonitorIdentityGridCache cache) throws Exception {
+        for (Field field : MonitorIdentityGridCache.class.getDeclaredFields()) {
+            field.setAccessible(true);
+            Object value = field.get(cache);
+            assertFalse(value instanceof World);
+            assertFalse(value instanceof WeakReference<?> && ((WeakReference<?>) value).get() instanceof World);
+        }
+    }
+
+    private static void setDimension(FixtureWorld world, int dimension) throws Exception {
+        WorldProvider provider = new WorldProviderSurface();
+        provider.dimensionId = dimension;
+        Field field = World.class.getDeclaredField("provider");
+        field.setAccessible(true);
+        field.set(world, provider);
+    }
 
     @Test
     public void finalNodeUnloadAndDeletedNativePayloadStillRestoreCommittedSourceAfterRestart() throws Exception {
@@ -278,6 +373,7 @@ public class AEGridIdentityPersistenceTest {
         boolean booting = true;
         final MonitorIdentityGridCache cache;
         final IGridNode node;
+        final GridStorage storage;
 
         NativeFixture(World world, long storageId, NBTTagCompound nativeData) throws Exception {
             this(world, storageId, nativeData, true);
@@ -293,20 +389,10 @@ public class AEGridIdentityPersistenceTest {
                 getClass().getClassLoader(),
                 new Class<?>[] { IGrid.class, MonitorGridStorageAccessor.class },
                 (proxy, method, args) -> "getCache".equals(method.getName()) ? pathing
-                    : "gtswn$getMonitorStorage".equals(method.getName()) ? actual[0] : null);
-            node = (IGridNode) Proxy.newProxyInstance(
-                getClass().getClassLoader(),
-                new Class<?>[] { IGridNode.class },
-                (proxy, method, args) -> {
-                    if ("getWorld".equals(method.getName())) return world;
-                    if ("getGrid".equals(method.getName())) return grid;
-                    if ("hashCode".equals(method.getName())) return System.identityHashCode(proxy);
-                    if ("equals".equals(method.getName())) return proxy == args[0];
-                    if ("saveToNBT".equals(method.getName()))
-                        throw new AssertionError("No node serialization for identity reads");
-                    return null;
-                });
-            GridStorage storage = new GridStorage(storageId, null) {
+                    : "gtswn$getMonitorStorage".equals(method.getName()) ? actual[0]
+                        : "getPivot".equals(method.getName()) ? pivot() : null);
+            node = node(world, grid);
+            storage = new GridStorage(storageId, null) {
 
                 @Override
                 public IGrid getGrid() {
@@ -319,6 +405,25 @@ public class AEGridIdentityPersistenceTest {
             cache = new MonitorIdentityGridCache(grid);
             if (restoring) cache.onJoin(storage); // Native callback occurs before addNode supplies the world.
             cache.addNode(node, null);
+        }
+
+        private IGridNode pivot() {
+            return node;
+        }
+
+        private static IGridNode node(World world, IGrid grid) {
+            return (IGridNode) Proxy.newProxyInstance(
+                NativeFixture.class.getClassLoader(),
+                new Class<?>[] { IGridNode.class },
+                (proxy, method, args) -> {
+                    if ("getWorld".equals(method.getName())) return world;
+                    if ("getGrid".equals(method.getName())) return grid;
+                    if ("hashCode".equals(method.getName())) return System.identityHashCode(proxy);
+                    if ("equals".equals(method.getName())) return proxy == args[0];
+                    if ("saveToNBT".equals(method.getName()))
+                        throw new AssertionError("No node serialization for identity reads");
+                    return null;
+                });
         }
 
         void settle() {
