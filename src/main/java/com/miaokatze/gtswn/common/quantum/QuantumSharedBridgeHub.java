@@ -97,15 +97,28 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
         }
 
         public boolean linked() {
-            return live() && hub.matches(owner) && hub.liveUplink() && center.getGrid() == hub.target.getGrid();
+            return !leaving && live()
+                && hub.matches(owner)
+                && hub.liveUplink()
+                && center.getGrid() == hub.target.getGrid();
         }
 
         public void dropUplink() {
             hub.dropUplink();
         }
 
-        public void leave() {
+        public boolean leave() {
+            if (leaving) return false;
             hub.remove(this);
+            return true;
+        }
+
+        public boolean prepareNativeCenterRemoval() {
+            return hub.prepareNativeCenterRemoval(this);
+        }
+
+        public void finishNativeCenterRemoval() {
+            leaving = false;
         }
 
         public boolean move(AnchorKey destination, String generation) {
@@ -606,6 +619,49 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
         } finally {
             branch.leaving = false;
         }
+    }
+
+    private boolean prepareNativeCenterRemoval(Branch branch) {
+        if (branch.leaving || clearingRuntime
+            || node == null
+            || !(branch.center instanceof GridNode)
+            || members.size() == 1 && !liveUplink()) return false;
+        IGrid grid = node.getGrid();
+        if (!(grid instanceof GridPivotAccessor) || !ownsRetiringCenter(branch, grid)) return false;
+        var connections = branch.center.getConnections();
+        if (connections.size() < 2) return false;
+        ArrayList<IGridConnection> physical = new ArrayList<>(connections.size() - 1);
+        for (IGridConnection edge : connections) {
+            if (edge == branch.edge) continue;
+            if (!edge.hasDirection() || !reciprocal(edge)) return false;
+            physical.add(edge);
+        }
+
+        boolean prepared = false;
+        branch.leaving = true;
+        try {
+            if (residency.uses(branch.center)) rehome(null, branch);
+            for (IGridConnection edge : physical) {
+                if (!ownsRetiringCenter(branch, grid)) return false;
+                if (!reciprocal(edge)) continue;
+                keepPivot(node, branch.center, edge);
+                edge.destroy();
+            }
+            // Let the native GridNode clear its storage and destroy its final wireless edge itself.
+            prepared = ownsRetiringCenter(branch, grid) && branch.center.getConnections()
+                .size() == 1;
+            return prepared;
+        } finally {
+            if (!prepared) branch.leaving = false;
+        }
+    }
+
+    private boolean ownsRetiringCenter(Branch branch, IGrid original) {
+        return node != null && node.getGrid() == original
+            && branch.center.getGrid() == original
+            && branch.owner.sharedBridgeBranch() == branch
+            && branch.owner.ownsNativeRetiringCenter(branch.center)
+            && branch.live();
     }
 
     private void retireIfEmpty() {

@@ -47,7 +47,8 @@ public final class ScenarioRegistry {
         TestWorldManager.register(new NativeStorageBusScenario());
         TestWorldManager.register(new NativeStorageTargetScenario());
         TestWorldManager.register(new NativeSideOrderScenario());
-        TestWorldManager.register(new NativeRouteIsolationScenario());
+        TestWorldManager.register(new NativeRouteIsolationScenario(false));
+        TestWorldManager.register(new NativeRouteIsolationScenario(true));
         TestWorldManager.register(new NativeCraftingUnloadScenario());
         TestWorldManager.register(new NativeHeldTerminalScenario());
         TestWorldManager.register(new NativeDimensionReloadScenario());

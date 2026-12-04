@@ -69,6 +69,7 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
     private final TileEntityNetworkQuantumNode quantumNode = new TileEntityNetworkQuantumNode();
     private boolean inWorld;
     private boolean gridActivated;
+    private boolean removingFromWorld;
 
     public QuantumNodePart(ItemBlockNetworkQuantumNode item) {
         // PartCable's constructor requires an AE ItemMultiPart. Replace its item and proxy representation immediately.
@@ -207,13 +208,35 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
 
     @Override
     public void removeFromWorld() {
+        if (this.removingFromWorld) return;
+        this.removingFromWorld = true;
         this.inWorld = false;
         this.gridActivated = false;
+        QuantumSharedBridgeHub.Branch departing = null;
         try {
-            this.quantumNode.nativePartRemoved();
+            departing = this.quantumNode.nativePartRemoved();
         } finally {
-            super.removeFromWorld();
+            try {
+                super.removeFromWorld();
+            } finally {
+                try {
+                    this.quantumNode.nativePartRemovalComplete(departing);
+                } finally {
+                    this.removingFromWorld = false;
+                }
+            }
         }
+    }
+
+    @Override
+    public IGridNode getGridNode() {
+        // A native neighbor or storage callback can rediscover this host while its proxy is being retired.
+        return this.removingFromWorld ? null : super.getGridNode();
+    }
+
+    @Override
+    public IGridNode getGridNode(ForgeDirection side) {
+        return getGridNode();
     }
 
     @Override
@@ -365,7 +388,8 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
     public void securityBreak() {
         TileEntity tile = getTile();
         IPartHost host = getHost();
-        if (tile == null || tile.getWorldObj() == null
+        if (this.removingFromWorld || tile == null
+            || tile.getWorldObj() == null
             || tile.getWorldObj().isRemote
             || host == null
             || host.getPart(ForgeDirection.UNKNOWN) != this) return;

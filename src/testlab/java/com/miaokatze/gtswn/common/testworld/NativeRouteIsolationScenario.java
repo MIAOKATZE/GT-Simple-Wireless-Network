@@ -4,6 +4,7 @@
 package com.miaokatze.gtswn.common.testworld;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
 import net.minecraft.block.Block;
@@ -11,6 +12,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.ForgeDirection;
 
@@ -19,6 +21,7 @@ import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerEventHandler;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
+import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
 import appeng.api.AEApi;
@@ -41,10 +44,11 @@ import appeng.tile.networking.TileController;
 import appeng.util.item.AEItemStack;
 import appeng.util.item.AEItemStackType;
 
-/** A real cross-chunk cable reroute, intentional partition and repair among three independent networks. */
+/** Explicit native cases for cable rerouting and shared-hub center retirement. */
 final class NativeRouteIsolationScenario implements TestScenario {
 
     static final String ID = "quantum.native_route_isolation";
+    static final String RETIREMENT_ID = "quantum.native_center_retirement";
     private static final int Y = TestWorldFixtures.Y;
     private static final int ROUTE_Z = 20;
     private static final int BACKUP_Z = 22;
@@ -54,20 +58,27 @@ final class NativeRouteIsolationScenario implements TestScenario {
     private static final Block[] MARKERS = { Blocks.stone, Blocks.cobblestone, Blocks.dirt };
 
     private final List<OwnedFixture> fixtures = new ArrayList<>();
+    private final CenterRetirement retirement;
     private Network a, b, ordinary;
     private IGrid originalA, originalB, originalOrdinary;
     private IMEMonitor<IAEItemStack> originalAMonitor, originalBMonitor, ordinaryMonitor;
     private long changedAt;
     private int stage;
 
+    NativeRouteIsolationScenario(boolean centerRetirement) {
+        retirement = centerRetirement ? new CenterRetirement() : null;
+    }
+
     @Override
     public String id() {
-        return ID;
+        return retirement == null ? ID : RETIREMENT_ID;
     }
 
     @Override
     public String description() {
-        return "Three independent networks retain their own stock through a cross-chunk cable cut and repair";
+        return retirement == null
+            ? "Three independent networks retain their own stock through a cross-chunk cable cut and repair"
+            : "Removing one shared-hub center keeps the original grid and stock on its surviving physical route";
     }
 
     @Override
@@ -84,6 +95,10 @@ final class NativeRouteIsolationScenario implements TestScenario {
     public void start(TestContext ctx) {
         WorldServer world = ctx.world();
         TestWorldFixtures.requireTestWorld(world);
+        if (retirement != null) {
+            retirement.start(ctx);
+            return;
+        }
         a = quantum(ctx, "owner", ROUTE_Z, 3);
         b = quantum(ctx, "member", 4, -1);
         NativeSecurityStationSupport.RecordingActor actor = NativeSecurityStationSupport.actor(ctx, "outsider");
@@ -97,6 +112,10 @@ final class NativeRouteIsolationScenario implements TestScenario {
 
     @Override
     public void tick(TestContext ctx) {
+        if (retirement != null) {
+            retirement.tick(ctx);
+            return;
+        }
         NativeSecurityStationSupport.power(a.controller);
         NativeSecurityStationSupport.power(b.controller);
         if (stage == 0) {
@@ -249,10 +268,14 @@ final class NativeRouteIsolationScenario implements TestScenario {
     }
 
     private Network quantum(TestContext ctx, String alias, int z, int driveX) {
-        WorldServer world = ctx.world();
         NativeSecurityStationSupport.RecordingActor actor = NativeSecurityStationSupport.actor(ctx, alias);
+        TileEntity controller = controller(ctx, actor, z);
+        return new Network(actor, controller, center(ctx, actor, -2, z), drive(ctx, actor, driveX, z));
+    }
+
+    private TileEntity controller(TestContext ctx, NativeSecurityStationSupport.RecordingActor actor, int z) {
         power(ctx, actor, -25, z);
-        TileEntity controller = placeOwnedBlock(
+        return placeOwnedBlock(
             ctx,
             actor,
             -24,
@@ -264,15 +287,20 @@ final class NativeRouteIsolationScenario implements TestScenario {
                 .maybeStack(1)
                 .get(),
             true);
-        OwnedFixture partHost = reserve(ctx, -2, Y, z, multipartBlock(), false);
+    }
+
+    private TileEntityNetworkQuantumNode center(TestContext ctx, NativeSecurityStationSupport.RecordingActor actor,
+        int x, int z) {
+        WorldServer world = ctx.world();
+        OwnedFixture partHost = reserve(ctx, x, Y, z, multipartBlock(), false);
         TileEntityNetworkQuantumNode center;
         try {
-            center = TestWorldFixtures.placeQuantumNode(world, -2, Y, z);
+            center = TestWorldFixtures.placeQuantumNode(world, x, Y, z);
         } finally {
             partHost.capture(world);
         }
         center.setPlacer(actor);
-        return new Network(actor, controller, center, drive(ctx, actor, driveX, z));
+        return center;
     }
 
     private TileEntity drive(TestContext ctx, NativeSecurityStationSupport.RecordingActor actor, int x, int z) {
@@ -367,10 +395,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
             .5F,
             .5F,
             .5F);
-        require(
-            ctx,
-            ItemNetworkQuantumTerminal.isBound(terminal),
-            "A real terminal anchors its own independent quantum network");
+        require(ctx, ItemNetworkQuantumTerminal.isBound(terminal), "A real terminal binds to the fixture's controller");
         network.center.setAnchor(ctx.world().provider.dimensionId, controller.xCoord, Y, controller.zCoord);
     }
 
@@ -405,16 +430,18 @@ final class NativeRouteIsolationScenario implements TestScenario {
     }
 
     private void cut(TestContext ctx, int x, int z) {
+        require(ctx, cablePart(ctx.world(), x, z) != null, "The cable to cut is a real AE glass cable");
+        removeOwnedFixture(ctx, x, z, "A real AE cable block is physically removed at " + x + "/" + z);
+    }
+
+    private void removeOwnedFixture(TestContext ctx, int x, int z, String detail) {
         WorldServer world = ctx.world();
         for (OwnedFixture fixture : fixtures) {
             if (fixture.x != x || fixture.y != Y || fixture.z != z || !fixture.matches(world)) continue;
-            require(
-                ctx,
-                cablePart(world, x, z) != null && fixture.remove(world),
-                "A real AE cable block is physically removed at " + x + "/" + z);
+            require(ctx, fixture.remove(world), detail);
             return;
         }
-        throw new IllegalStateException("The cable to cut does not belong to this fixture at " + x + "/" + z);
+        throw new IllegalStateException("The block to remove does not belong to this fixture at " + x + "/" + z);
     }
 
     private static IGridNode cableNode(WorldServer world, int x, int z) {
@@ -440,12 +467,16 @@ final class NativeRouteIsolationScenario implements TestScenario {
     }
 
     private static boolean reciprocal(IGridNode first, IGridNode second) {
-        if (first == null || second == null) return false;
+        return edgeBetween(first, second) != null;
+    }
+
+    private static IGridConnection edgeBetween(IGridNode first, IGridNode second) {
+        if (first == null || second == null) return null;
         for (IGridConnection edge : first.getConnections()) {
             if (edge.getOtherSide(first) == second && second.getConnections()
-                .contains(edge)) return true;
+                .contains(edge)) return edge;
         }
-        return false;
+        return null;
     }
 
     private void unchangedOthers(TestContext ctx, IGrid bGrid, IGrid cGrid, IMEMonitor<IAEItemStack> bItems,
@@ -571,28 +602,262 @@ final class NativeRouteIsolationScenario implements TestScenario {
                 }
             }
             ctx.event(
-                "native_route_cleanup",
+                retirement == null ? "native_route_cleanup" : "native_center_retirement_cleanup",
                 "status=" + (failure == null ? "PASS" : "FAIL")
                     + " removed="
                     + removed
                     + " reserved="
                     + fixtures.size());
             if (failure != null) throw failure;
+            if (retirement != null) retirement.checkRelayReleased(ctx);
         } finally {
-            for (Network network : new Network[] { a, b, ordinary }) {
-                if (network != null) network.actor.inventory.setInventorySlotContents(0, null);
+            try {
+                if (retirement != null) {
+                    retirement.restoreActor(ctx);
+                } else {
+                    for (Network network : new Network[] { a, b, ordinary }) {
+                        if (network != null) network.actor.inventory.setInventorySlotContents(0, null);
+                    }
+                }
+            } finally {
+                fixtures.clear();
+                a = null;
+                b = null;
+                ordinary = null;
+                originalA = null;
+                originalB = null;
+                originalOrdinary = null;
+                originalAMonitor = null;
+                originalBMonitor = null;
+                ordinaryMonitor = null;
             }
-            fixtures.clear();
-            a = null;
-            b = null;
-            ordinary = null;
-            originalA = null;
-            originalB = null;
-            originalOrdinary = null;
-            originalAMonitor = null;
-            originalBMonitor = null;
-            ordinaryMonitor = null;
         }
+    }
+
+    private enum RetirementPhase {
+        BIND,
+        LINK,
+        P2,
+        P1,
+        RETIRED
+    }
+
+    private final class CenterRetirement {
+
+        private static final int A_X = -2, B_X = 2, P2_X = -3, P2_POWER_X = -4, STOCK_Z = ROUTE_Z + 1;
+        private static final int STOCK = 37;
+
+        private RetirementPhase phase;
+        private NativeSecurityStationSupport.RecordingActor actor;
+        private Vec3 actorPosition;
+        private ItemStack actorSlot, stockCell;
+        private TileEntity p2Power;
+        private IGridNode retiring, surviving, relay, anchor;
+        private IGridConnection aBranch, bBranch, uplink;
+        private IGrid retained;
+        private IMEMonitor<IAEItemStack> retainedItems;
+
+        private void start(TestContext ctx) {
+            actor = NativeSecurityStationSupport.actor(ctx, "owner");
+            actorPosition = Vec3.createVectorHelper(actor.posX, actor.posY, actor.posZ);
+            actorSlot = actor.inventory.getStackInSlot(0);
+            TileEntity controller = controller(ctx, actor, ROUTE_Z);
+            a = new Network(actor, controller, center(ctx, actor, A_X, ROUTE_Z), drive(ctx, actor, 0, STOCK_Z));
+            b = new Network(actor, controller, center(ctx, actor, B_X, ROUTE_Z), null);
+            stockCell = ((IInventory) a.drive).getStackInSlot(0);
+            move(ctx, RetirementPhase.BIND);
+        }
+
+        private void tick(TestContext ctx) {
+            WorldServer world = ctx.world();
+            switch (phase) {
+                case BIND -> {
+                    TileController controller = (TileController) a.controller;
+                    NativeSecurityStationSupport.power(controller);
+                    if (!ItemNetworkQuantumTerminal.isControllerActive(controller)) return;
+                    bind(ctx, a);
+                    bind(ctx, b);
+                    move(ctx, RetirementPhase.LINK);
+                }
+                case LINK -> {
+                    if (!a.center.isLinked() || !b.center.isLinked()) return;
+                    retiring = a.center.getCoreGridNode();
+                    surviving = b.center.getCoreGridNode();
+                    anchor = node(a.controller);
+                    relay = QuantumSharedBridgeHub.relayFor(retiring);
+                    aBranch = QuantumSharedBridgeHub.branchFor(retiring);
+                    bBranch = QuantumSharedBridgeHub.branchFor(surviving);
+                    uplink = QuantumSharedBridgeHub.uplinkFor(relay);
+                    require(
+                        ctx,
+                        QuantumSharedBridgeHub.relayFor(surviving) == relay && wireless(aBranch, retiring, relay)
+                            && wireless(bBranch, surviving, relay)
+                            && wireless(uplink, relay, anchor),
+                        "A and B share the same real relay and reciprocal wireless uplink to the controller");
+                    power(ctx, actor, P2_POWER_X, ROUTE_Z);
+                    p2Power = world.getTileEntity(P2_POWER_X, Y, ROUTE_Z);
+                    cable(ctx, P2_X, ROUTE_Z);
+                    move(ctx, RetirementPhase.P2);
+                }
+                case P2 -> {
+                    IGridNode p2 = cableNode(world, P2_X, ROUTE_Z);
+                    if (!physical(retiring, p2, ForgeDirection.WEST)
+                        || !physical(p2, node(p2Power), ForgeDirection.WEST)) return;
+                    for (int x = A_X + 1; x < B_X; x++) cable(ctx, x, ROUTE_Z);
+                    move(ctx, RetirementPhase.P1);
+                }
+                case P1 -> {
+                    IGridNode leaf = node(a.drive);
+                    IGridNode west = cableNode(world, -1, ROUTE_Z);
+                    IGridNode p2 = cableNode(world, P2_X, ROUTE_Z);
+                    if (ctx.tick() - changedAt < 10 || !active(leaf)
+                        || !physical(retiring, west, ForgeDirection.EAST)
+                        || !survivingRoute(world, leaf)) return;
+                    retained = anchor.getGrid();
+                    retainedItems = monitor(retained);
+                    require(
+                        ctx,
+                        retiring.getGrid() == retained && leaf.getGrid() == retained
+                            && physical(retiring, p2, ForgeDirection.WEST)
+                            && physical(p2, node(p2Power), ForgeDirection.WEST)
+                            && p2.getGrid() == retained
+                            && survivorIntact(leaf),
+                        "Both physical routes, both quantum centers and the drive start in the controller's original grid");
+                    var edges = retiring.getConnections();
+                    require(ctx, edges.size() == 3, "A has one shared wireless edge and two physical edges");
+                    Iterator<IGridConnection> ordered = edges.iterator();
+                    require(
+                        ctx,
+                        ordered.next() == aBranch && ordered.next() == edgeBetween(retiring, p2)
+                            && ordered.next() == edgeBetween(retiring, west),
+                        "Native connection order puts the independent P2 edge before the redundant P1 edge");
+                    inject(ctx, a, retainedItems, MARKERS[0], STOCK);
+                    account(ctx, retainedItems, STOCK, 0, 0);
+                    accountPhysicalCell(ctx, a, STOCK, 0, 0);
+                    removeOwnedFixture(ctx, A_X, ROUTE_Z, "Vanilla block removal retires A's actual AE multipart host");
+                    ctx.event(
+                        "native_center_retirement_partition",
+                        "controllerRetained=" + (anchor.getGrid() == retained)
+                            + " p1Retained="
+                            + (leaf.getGrid() == retained)
+                            + " p2Retained="
+                            + (p2.getGrid() == retained));
+                    require(
+                        ctx,
+                        survivorIntact(leaf) && p2.getGrid() != retained,
+                        "The original grid stays with the controller, shared relay, B and P1 as soon as A is removed");
+                    move(ctx, RetirementPhase.RETIRED);
+                }
+                case RETIRED -> {
+                    IGridNode leaf = node(a.drive);
+                    IGridNode p2 = cableNode(world, P2_X, ROUTE_Z);
+                    if (ctx.tick() - changedAt < 10 || !active(leaf) || !active(p2)) return;
+                    require(
+                        ctx,
+                        survivorIntact(leaf) && survivingRoute(world, leaf)
+                            && b.center.getCoreGridNode() == surviving
+                            && b.center.isLinked()
+                            && retiring.getConnections()
+                                .size() == 0
+                            && !relay.getConnections()
+                                .contains(aBranch)
+                            && world.isAirBlock(A_X, Y, ROUTE_Z),
+                        "The remaining physical path and original shared edges stay online after A is gone");
+                    require(
+                        ctx,
+                        physical(p2, node(p2Power), ForgeDirection.WEST) && p2.getGrid() == node(p2Power).getGrid()
+                            && p2.getGrid() != retained
+                            && monitor(p2.getGrid()) != retainedItems,
+                        "P2 keeps its actual powered cable edge on a separate native grid and monitor");
+                    require(
+                        ctx,
+                        ((IInventory) a.drive).getStackInSlot(0) == stockCell && monitor(retained) == retainedItems,
+                        "The remaining grid exposes the original storage monitor and original mounted 1K cell");
+                    account(ctx, monitor(p2.getGrid()), 0, 0, 0);
+                    account(ctx, retainedItems, STOCK, 0, 0);
+                    extract(ctx, a, retainedItems, MARKERS[0], 1);
+                    accountPhysicalCell(ctx, a, STOCK - 1, 0, 0);
+                    inject(ctx, a, retainedItems, MARKERS[0], 1);
+                    account(ctx, retainedItems, STOCK, 0, 0);
+                    accountPhysicalCell(ctx, a, STOCK, 0, 0);
+                    ctx.pass(
+                        "The original grid and its 37 stone survive native center retirement; the P2 grid stays isolated");
+                }
+            }
+        }
+
+        private boolean survivorIntact(IGridNode leaf) {
+            return anchor.getGrid() == retained && relay.getGrid() == retained
+                && surviving.getGrid() == retained
+                && leaf.getGrid() == retained
+                && wireless(bBranch, surviving, relay)
+                && wireless(uplink, relay, anchor);
+        }
+
+        private boolean survivingRoute(WorldServer world, IGridNode leaf) {
+            IGridNode west = cableNode(world, -1, ROUTE_Z);
+            IGridNode middle = cableNode(world, 0, ROUTE_Z);
+            IGridNode east = cableNode(world, 1, ROUTE_Z);
+            return physical(west, middle, ForgeDirection.EAST) && physical(middle, east, ForgeDirection.EAST)
+                && physical(east, surviving, ForgeDirection.EAST)
+                && physical(middle, leaf, ForgeDirection.SOUTH);
+        }
+
+        private void move(TestContext ctx, RetirementPhase next) {
+            phase = next;
+            changedAt = ctx.tick();
+            ctx.event("native_center_retirement_phase", next.name());
+        }
+
+        private void checkRelayReleased(TestContext ctx) {
+            if (relay == null) return;
+            require(
+                ctx,
+                relay.getConnections()
+                    .size() == 0 && QuantumSharedBridgeHub.relayFor(surviving) == null
+                    && QuantumSharedBridgeHub.uplinkFor(relay) == null,
+                "Cleanup releases the exact fixture relay, branch and uplink");
+        }
+
+        private void restoreActor(TestContext ctx) {
+            if (actor == null) return;
+            try {
+                actor.inventory.setInventorySlotContents(0, actorSlot);
+                actor.setPosition(actorPosition.xCoord, actorPosition.yCoord, actorPosition.zCoord);
+                require(
+                    ctx,
+                    actor.inventory.getStackInSlot(0) == actorSlot && actor.inventory.currentItem == 0
+                        && actor.posX == actorPosition.xCoord
+                        && actor.posY == actorPosition.yCoord
+                        && actor.posZ == actorPosition.zCoord,
+                    "Cleanup restores the synthetic actor's original held slot and position");
+            } finally {
+                actor = null;
+                actorPosition = null;
+                actorSlot = null;
+                stockCell = null;
+                p2Power = null;
+                retiring = null;
+                surviving = null;
+                relay = null;
+                anchor = null;
+                aBranch = null;
+                bBranch = null;
+                uplink = null;
+                retained = null;
+                retainedItems = null;
+            }
+        }
+    }
+
+    private static boolean wireless(IGridConnection edge, IGridNode first, IGridNode second) {
+        return edge != null && !edge.hasDirection() && edgeBetween(first, second) == edge;
+    }
+
+    private static boolean physical(IGridNode first, IGridNode second, ForgeDirection direction) {
+        IGridConnection edge = edgeBetween(first, second);
+        return edge != null && edge.getDirection(first) == direction
+            && edge.getDirection(second) == direction.getOpposite();
     }
 
     private static final class OwnedFixture {

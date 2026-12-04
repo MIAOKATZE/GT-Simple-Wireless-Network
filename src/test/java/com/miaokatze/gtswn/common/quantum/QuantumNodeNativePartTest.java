@@ -208,6 +208,26 @@ public class QuantumNodeNativePartTest {
     }
 
     @Test
+    public void nativeCenterIsUnavailableToDiscoveryDuringReentrantProxyInvalidation() {
+        FixtureBus bus = new FixtureBus();
+        assertEquals(ForgeDirection.UNKNOWN, bus.addPart(new ItemStack(item), ForgeDirection.UNKNOWN, null));
+        QuantumNodePart part = QuantumNodePart.centerOf(bus);
+        FixtureNetworkProxy proxy = (FixtureNetworkProxy) part.getProxy();
+        proxy.node = new GridNode(proxy);
+        assertSame(proxy.node, part.getGridNode());
+        proxy.beforeInvalidation = () -> {
+            assertNull(part.getGridNode());
+            assertNull(part.getGridNode(ForgeDirection.EAST));
+            part.removeFromWorld();
+        };
+
+        part.removeFromWorld();
+
+        assertEquals(1, proxy.invalidations);
+        assertNull(part.getGridNode());
+    }
+
+    @Test
     public void nativeContainerRecreatesTheCenterIdentityFromDiskAndClientStream() throws Exception {
         FixtureBus original = new FixtureBus();
         ItemStack offered = new ItemStack(item, 1, 3);
@@ -691,6 +711,8 @@ public class QuantumNodeNativePartTest {
     private static final class FixtureNetworkProxy extends AENetworkProxy {
 
         private GridNode node;
+        private Runnable beforeInvalidation;
+        private int invalidations;
 
         FixtureNetworkProxy(QuantumNodePart part) {
             super(part, "part", null, true);
@@ -699,6 +721,14 @@ public class QuantumNodeNativePartTest {
         @Override
         public IGridNode getNode() {
             return node;
+        }
+
+        @Override
+        public void invalidate() {
+            invalidations++;
+            if (beforeInvalidation != null) beforeInvalidation.run();
+            node = null;
+            super.invalidate();
         }
     }
 

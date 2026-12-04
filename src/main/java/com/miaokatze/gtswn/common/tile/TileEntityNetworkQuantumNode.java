@@ -399,23 +399,40 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         }
     }
 
-    public void nativePartRemoved() {
+    public QuantumSharedBridgeHub.Branch nativePartRemoved() {
         refreshNativeLocation();
         if (worldObj != null && worldObj.isRemote) {
             GTSimpleWirelessNetwork.proxy.handleRemoveQuantumNodeVisual(worldObj, this);
-            return;
+            return null;
         }
         DEFERRED_BRIDGES.remove(this);
         setSharedColdPending(false);
-        if (worldObj == null) return;
+        if (worldObj == null) return null;
         NBTTagCompound saved = new NBTTagCompound();
         gridProxy.writeToNBT(saved);
         if (saved.hasKey("part", 10)) pendingProxyNBT = saved;
         QuantumNetworkColorSync.untrack(this);
         colorTracked = false;
-        destroyBridgeConnection();
         aeProxyReady = false;
         lastMaintenanceTick = -1L;
+        QuantumSharedBridgeHub.Branch branch = sharedBranch;
+        boolean prepared = false;
+        try {
+            prepared = branch != null && branch.prepareNativeCenterRemoval();
+            return prepared ? branch : null;
+        } finally {
+            if (!prepared) destroyBridgeConnection();
+        }
+    }
+
+    public void nativePartRemovalComplete(QuantumSharedBridgeHub.Branch branch) {
+        if (branch == null) return;
+        branch.finishNativeCenterRemoval();
+        if (sharedBranch == branch) destroyBridgeConnection();
+    }
+
+    public boolean ownsNativeRetiringCenter(IGridNode center) {
+        return nativePart != null && QuantumNodePart.centerOf(nativeHost) == nativePart && getCoreGridNode() == center;
     }
 
     public void maintainNativePart() {
@@ -2306,7 +2323,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
      */
     private void destroyBridgeConnection() {
         if (sharedBranch != null) {
-            sharedBranch.leave();
+            if (!sharedBranch.leave()) return;
             sharedBranch = null;
             connection = null;
             PerformanceAudit.recordBridgeDestroyed();
