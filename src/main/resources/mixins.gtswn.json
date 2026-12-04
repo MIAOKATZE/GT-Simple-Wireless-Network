@@ -50,6 +50,7 @@
     "mm.PendingBlockMixin",
     "mm.PendingBuildMixin",
     "ae2.QuantumSharedHubWorldUnloadMixin",
+    "ae2.QuantumSharedHubServerStoppingMixin",
     "ae2.QuantumSharedPlayerMappingAccessor"
   ],
   "server": [
