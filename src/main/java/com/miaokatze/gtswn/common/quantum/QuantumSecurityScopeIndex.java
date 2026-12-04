@@ -44,7 +44,7 @@ public final class QuantumSecurityScopeIndex {
     public void add(IGridNode node) {
         IGridHost host = node.getMachine();
         if ((Object) host instanceof TileController) controllers.add(node);
-        TileEntityNetworkQuantumNode owner = QuantumNodeTypes.owner(host);
+        TileEntityNetworkQuantumNode owner = owner(host);
         if (owner != null) {
             owners.computeIfAbsent(owner, ignored -> Collections.newSetFromMap(new IdentityHashMap<>()))
                 .add(node);
@@ -58,7 +58,7 @@ public final class QuantumSecurityScopeIndex {
 
     public void remove(IGridNode node) {
         controllers.remove(node);
-        TileEntityNetworkQuantumNode owner = QuantumNodeTypes.owner(node.getMachine());
+        TileEntityNetworkQuantumNode owner = owner(node.getMachine());
         if (owner != null) {
             Set<IGridNode> entries = owners.get(owner);
             if (entries != null && entries.remove(node) && entries.isEmpty()) {
@@ -111,8 +111,13 @@ public final class QuantumSecurityScopeIndex {
         return new ArrayList<>(controllers);
     }
 
+    private static TileEntityNetworkQuantumNode owner(IGridHost host) {
+        return host instanceof TileEntityNetworkQuantumNode ? (TileEntityNetworkQuantumNode) host
+            : host instanceof QuantumNodeBridgeRelay ? ((QuantumNodeBridgeRelay) host).owner() : null;
+    }
+
     private static AnchorKey anchor(IGridHost host) {
-        TileEntityNetworkQuantumNode owner = QuantumNodeTypes.owner(host);
+        TileEntityNetworkQuantumNode owner = owner(host);
         if (owner != null) return owner.hasAnchor()
             ? new AnchorKey(owner.getAnchorDim(), owner.getAnchorX(), owner.getAnchorY(), owner.getAnchorZ())
             : null;

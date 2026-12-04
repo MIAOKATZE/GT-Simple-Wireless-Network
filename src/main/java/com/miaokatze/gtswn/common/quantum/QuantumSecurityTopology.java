@@ -5,6 +5,8 @@ package com.miaokatze.gtswn.common.quantum;
 
 import java.util.concurrent.atomic.AtomicLong;
 
+import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
+
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.security.ISecurityProvider;
@@ -38,7 +40,7 @@ public final class QuantumSecurityTopology {
         if (node == null) return;
         IGridHost host = node.getMachine();
         Object machine = host;
-        if (machine instanceof TileController || QuantumNodeTypes.core(host) != null
+        if (machine instanceof TileController || host instanceof TileEntityNetworkQuantumNode
             || host instanceof QuantumNodeBridgeRelay
             || host instanceof ISecurityProvider
             || QuantumIncorporationRegistry.isBillingHost(host)) changed();

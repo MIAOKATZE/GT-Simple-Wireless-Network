@@ -18,6 +18,7 @@ import com.miaokatze.gtswn.common.quantum.QuantumNetworkMigration;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
+import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
@@ -105,8 +106,15 @@ final class QuantumWorldScenario implements TestScenario {
         player.inventory.setInventorySlotContents(0, terminal);
         controller = controller(ctx, TestWorldFixtures.CONTROLLER_X);
         target = controller(ctx, TestWorldFixtures.TARGET_X);
-        node = TestWorldFixtures
-            .placeQuantumNode(ctx.world(), TestWorldFixtures.NODE_X, TestWorldFixtures.Y, TestWorldFixtures.NODE_Z);
+        TestWorldFixtures.place(
+            ctx.world(),
+            TestWorldFixtures.NODE_X,
+            TestWorldFixtures.Y,
+            TestWorldFixtures.NODE_Z,
+            BlockRegistrar.networkQuantumNode,
+            0);
+        node = (TileEntityNetworkQuantumNode) ctx.world()
+            .getTileEntity(TestWorldFixtures.NODE_X, TestWorldFixtures.Y, TestWorldFixtures.NODE_Z);
         incorporated = TestWorldFixtures.aeOwnedBlock(
             ctx.world(),
             TestWorldFixtures.INCORPORATION_X,
@@ -275,7 +283,7 @@ final class QuantumWorldScenario implements TestScenario {
                     "Native encoded security-station permissions require a separately provisioned station; this case verifies controller ownership and unpaired rejection");
                 ctx.pass("Real controller safety authority and unpaired terminal rejection passed");
             } else {
-                node = TestWorldFixtures.reloadQuantumNode(ctx.world(), node);
+                node = (TileEntityNetworkQuantumNode) TestWorldFixtures.reload(ctx.world(), node);
                 TestWorldFixtures.require(
                     ctx,
                     node.hasAnchor() && node.getAnchorX() == TestWorldFixtures.CONTROLLER_X,
@@ -392,7 +400,7 @@ final class QuantumWorldScenario implements TestScenario {
             ctx.pass(
                 "Actual incorporation recovered after NBT reload and same-generation pause/resume, then enforced removal ownership");
         } else if (stage == 6 && node.getAnchorX() == TestWorldFixtures.TARGET_X && node.isLinked()) {
-            node = TestWorldFixtures.reloadQuantumNode(ctx.world(), node);
+            node = (TileEntityNetworkQuantumNode) TestWorldFixtures.reload(ctx.world(), node);
             TestWorldFixtures
                 .require(ctx, node.getAnchorX() == TestWorldFixtures.TARGET_X, "Node NBT persists migrated anchor");
             next(ctx, 7);

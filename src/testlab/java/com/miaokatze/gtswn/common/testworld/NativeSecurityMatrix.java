@@ -27,6 +27,7 @@ import com.miaokatze.gtswn.common.quantum.QuantumNetworkMigration;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
+import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
@@ -200,7 +201,7 @@ final class NativeSecurityMatrix {
                     || !node.isLinked()) return;
                 requireMemberBridge(ctx);
                 require(ctx, linkedBinding.equals(binding(node)), "Card regrant naturally reconnects same binding");
-                node = TestWorldFixtures.reloadQuantumNode(ctx.world(), node);
+                node = (TileEntityNetworkQuantumNode) TestWorldFixtures.reload(ctx.world(), node);
                 require(ctx, linkedBinding.equals(binding(node)), "Node NBT restores native actor and anchor metadata");
                 next(ctx, 4);
                 return;
@@ -580,7 +581,9 @@ final class NativeSecurityMatrix {
         // AE's setOwner initializes a new node; changing the fixture actor is explicit replacement.
         if (nodePlaced) remove(ctx, NODE_X, NODE_Z);
         nodePlaced = true;
-        node = TestWorldFixtures.placeQuantumNode(ctx.world(), NODE_X, Y, NODE_Z);
+        TestWorldFixtures.place(ctx.world(), NODE_X, Y, NODE_Z, BlockRegistrar.networkQuantumNode, 0);
+        node = (TileEntityNetworkQuantumNode) ctx.world()
+            .getTileEntity(NODE_X, Y, NODE_Z);
         ItemNetworkQuantumTerminal.applyAnchorToNode(held, node, actor);
         ctx.event("security_fixture_node", "Fresh native node for ordinary actor=" + actor.getCommandSenderName());
     }

@@ -427,8 +427,33 @@ public class QuantumTerminalUpgradeTest {
             Method normalize = TileEntityNetworkQuantumNode.class.getDeclaredMethod("normalizeCanonicalAnchor");
             normalize.setAccessible(true);
             for (int oldX : new int[] { 0, 2 }) {
-                assertCanonicalNodePersistence(fixture, normalize, currentGeneration, oldX, true);
-                assertCanonicalNodePersistence(fixture, normalize, currentGeneration, oldX, false);
+                Node node = new Node();
+                try {
+                    NBTTagCompound nodeSave = new NBTTagCompound();
+                    nodeSave.setInteger("anchorDim", DIM);
+                    nodeSave.setInteger("anchorX", oldX);
+                    nodeSave.setInteger("anchorY", 64);
+                    nodeSave.setString("anchorGeneration", "old-canceled-generation");
+                    nodeSave.setString("placerUUID", "unchanged-node-owner");
+                    nodeSave.setString("placerName", "unchanged name");
+                    node.readFromNBT(nodeSave);
+                    node.setWorldObj(fixture.world);
+                    assertEquals(true, normalize.invoke(node));
+                    NBTTagCompound normalizedSave = new NBTTagCompound();
+                    node.writeToNBT(normalizedSave);
+                    assertEquals(1, normalizedSave.getInteger("anchorX"));
+                    assertEquals(currentGeneration, normalizedSave.getString("anchorGeneration"));
+                    assertEquals("unchanged-node-owner", normalizedSave.getString("placerUUID"));
+                    Node restored = new Node();
+                    restored.readFromNBT(normalizedSave);
+                    assertEquals(1, restored.getAnchorX());
+                    assertEquals(currentGeneration, restored.getAnchorGeneration());
+                    int reads = fixture.registry.resolutions;
+                    for (int tick = 0; tick < 20; tick++) assertEquals(true, normalize.invoke(node));
+                    assertEquals(reads, fixture.registry.resolutions);
+                } finally {
+                    QuantumNetworkColorSync.untrack(node);
+                }
             }
             ItemStack terminal = terminal();
             NBTTagCompound tag = terminal.getTagCompound();
@@ -448,61 +473,6 @@ public class QuantumTerminalUpgradeTest {
                 fixture.item.onUpdate(terminal, fixture.world, fixture.actor, 0, false);
             assertEquals(0, ((CountingTag) tag).writes);
             assertEquals(reads, fixture.registry.resolutions);
-        }
-    }
-
-    private static void assertCanonicalNodePersistence(Fixture fixture, Method normalize, String generation, int oldX,
-        boolean legacy) throws Exception {
-        Node node = new Node();
-        try {
-            NBTTagCompound nodeSave = new NBTTagCompound();
-            nodeSave.setInteger("anchorDim", DIM);
-            nodeSave.setInteger("anchorX", oldX);
-            nodeSave.setInteger("anchorY", 64);
-            nodeSave.setInteger("anchorZ", 0);
-            nodeSave.setString("anchorGeneration", "old-canceled-generation");
-            nodeSave.setString("placerUUID", "unchanged-node-owner");
-            nodeSave.setString("placerName", "unchanged name");
-            NBTTagCompound proxy = new NBTTagCompound();
-            proxy.setInteger("p", 37);
-            proxy.setLong("k", 41L);
-            proxy.setLong("g", 43L);
-            String proxyKey = legacy ? "proxy" : "part";
-            nodeSave.setTag(proxyKey, proxy);
-            if (legacy) {
-                NBTTagCompound opaqueContainer = new NBTTagCompound();
-                opaqueContainer.setString("unknown", "preserve unrecognized attachments");
-                nodeSave.setTag("partContainer", opaqueContainer);
-                node.readFromNBT(nodeSave);
-            } else {
-                node.readNativePartNBT(nodeSave);
-            }
-            node.setWorldObj(fixture.world);
-            assertEquals(true, normalize.invoke(node));
-            NBTTagCompound normalizedSave = new NBTTagCompound();
-            Node restored = new Node();
-            if (legacy) {
-                node.writeToNBT(normalizedSave);
-                restored.readFromNBT(normalizedSave);
-                assertEquals(nodeSave.getTag("partContainer"), normalizedSave.getTag("partContainer"));
-            } else {
-                node.writeNativePartNBT(normalizedSave);
-                restored.readNativePartNBT(normalizedSave);
-                assertFalse(normalizedSave.hasKey("id"));
-                assertFalse(normalizedSave.hasKey("partContainer"));
-            }
-            assertEquals(oldX, nodeSave.getInteger("anchorX"));
-            assertEquals(1, normalizedSave.getInteger("anchorX"));
-            assertEquals(generation, normalizedSave.getString("anchorGeneration"));
-            assertEquals("unchanged-node-owner", normalizedSave.getString("placerUUID"));
-            assertEquals(proxy, normalizedSave.getCompoundTag(proxyKey));
-            assertEquals(1, restored.getAnchorX());
-            assertEquals(generation, restored.getAnchorGeneration());
-            int reads = fixture.registry.resolutions;
-            for (int tick = 0; tick < 20; tick++) assertEquals(true, normalize.invoke(node));
-            assertEquals(reads, fixture.registry.resolutions);
-        } finally {
-            QuantumNetworkColorSync.untrack(node);
         }
     }
 

@@ -27,7 +27,6 @@ import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkColor;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkColorRegistry;
-import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.common.util.PlayerRequestQueue;
@@ -157,8 +156,8 @@ public class PacketRequestQuantumReveal implements IMessage {
             Chunk chunk = world.getChunkFromChunkCoords(cx, cz);
             for (Object object : chunk.chunkTileEntityMap.values()) {
                 TileEntity tile = (TileEntity) object;
-                TileEntityNetworkQuantumNode node = QuantumNodePart.find(tile);
-                if (node != null) {
+                if (tile instanceof TileEntityNetworkQuantumNode) {
+                    TileEntityNetworkQuantumNode node = (TileEntityNetworkQuantumNode) tile;
                     if (all || node.hasAnchor() && belongsToNetwork(
                         anchor[0],
                         members,

@@ -6,12 +6,11 @@ package com.miaokatze.gtswn.crossmod.mm;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.miaokatze.gtswn.common.quantum.QuantumNodeCablePart;
-import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 
 import appeng.api.parts.IPart;
 import appeng.api.parts.IPartHost;
 
-/** MM accounts for side parts normally. QuantumCopy restores the free core and its binding. */
+/** MM transfers item-backed AE parts; the quantum block owns its virtual cable slot. */
 public final class AEPartCopy {
 
     private AEPartCopy() {}
@@ -21,7 +20,6 @@ public final class AEPartCopy {
     }
 
     public static IPart filterTransferablePart(IPart part, ForgeDirection side) {
-        return side == ForgeDirection.UNKNOWN
-            && (part instanceof QuantumNodePart || part instanceof QuantumNodeCablePart) ? null : part;
+        return side == ForgeDirection.UNKNOWN && part instanceof QuantumNodeCablePart ? null : part;
     }
 }

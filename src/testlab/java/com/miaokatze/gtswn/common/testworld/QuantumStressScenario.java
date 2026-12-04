@@ -18,6 +18,7 @@ import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
+import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
@@ -229,7 +230,9 @@ final class QuantumStressScenario implements TestScenario {
     private void placeNode(TestContext ctx) {
         long started = ctx.operationStart();
         int x = -8 + placedNodes * 3;
-        TileEntityNetworkQuantumNode node = TestWorldFixtures.placeQuantumNode(ctx.world(), x, Y, NODE_Z);
+        TestWorldFixtures.place(ctx.world(), x, Y, NODE_Z, BlockRegistrar.networkQuantumNode, 0);
+        TileEntityNetworkQuantumNode node = (TileEntityNetworkQuantumNode) ctx.world()
+            .getTileEntity(x, Y, NODE_Z);
         // Public legacy binding entrypoint deliberately alternates member aliases; production canonicalizes it.
         node.setAnchor(ctx.world().provider.dimensionId, X + placedNodes % 2, Y, Z);
         node.setPlacer(owner);

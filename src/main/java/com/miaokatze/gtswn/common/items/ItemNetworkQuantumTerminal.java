@@ -6,6 +6,7 @@ package com.miaokatze.gtswn.common.items;
 import java.util.List;
 import java.util.Set;
 
+import net.minecraft.block.Block;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.Entity;
@@ -19,6 +20,7 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import com.miaokatze.gtswn.client.render.QuantumTintedTextures;
 import com.miaokatze.gtswn.common.gui.GTSWNGuiHandler;
@@ -28,16 +30,18 @@ import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumMigrationJournal;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkColor;
-import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.quantum.QuantumSecurityPreflight;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalSyncEpoch;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
+import com.miaokatze.gtswn.common.util.AnimationQualityHints;
 import com.miaokatze.gtswn.common.util.DeviceTooltip;
+import com.miaokatze.gtswn.common.util.QualityHintCounter;
 import com.miaokatze.gtswn.common.util.QuantumTerminalSecurityHints;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 import com.miaokatze.gtswn.network.PacketQuantumTerminalSwapBus;
+import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.features.IWirelessTermHandler;
 import appeng.api.networking.pathing.ControllerState;
@@ -227,7 +231,7 @@ public class ItemNetworkQuantumTerminal extends Item
     @Override
     public boolean doesSneakBypassUse(World world, int x, int y, int z, EntityPlayer player) {
         return (world.isRemote && GTSimpleWirelessNetwork.proxy.isQuantumIncorporationMode())
-            || QuantumNodePart.find(world.getTileEntity(x, y, z)) != null;
+            || world.getBlock(x, y, z) == BlockRegistrar.networkQuantumNode;
     }
 
     // ==================== 手势 1-4：右击方块（onItemUseFirst） ====================
@@ -312,7 +316,10 @@ public class ItemNetworkQuantumTerminal extends Item
                         anchor[3]));
             return true;
         }
-        return PacketQuantumTerminalSwapBus.handleInteraction(player, x, y, z, side);
+        if (PacketQuantumTerminalSwapBus.handleInteraction(player, x, y, z, side)) {
+            return true;
+        }
+        return handleBlockClick(stack, player, world, x, y, z, side);
     }
 
     /**
@@ -404,6 +411,36 @@ public class ItemNetworkQuantumTerminal extends Item
         boolean wasOpen = QuantumTerminalSecurityHints.isOpen(world, x, y, z);
         quantizeStructure(stack, player, world, registry, x, y, z);
         QuantumTerminalSecurityHints.show(player, wasOpen);
+        return true;
+    }
+
+    /**
+     * 手势 4：右击普通方块 = 放置量子节点（服务端）。
+     * <p>
+     * 未绑定或按住 Shift 时放行（终端等效空手，不妨碍开箱等日常交互）；
+     * 已绑定时一律拦截：目标位置可替换则放置节点，不可替换则静默拦截（§7 暂无对应提示键）。
+     *
+     * @return true = 拦截后续交互；false = 放行
+     */
+    private boolean handleBlockClick(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side) {
+        if (player.isSneaking()) {
+            return false;
+        }
+        if (!isBound(stack)) {
+            return false;
+        }
+        if (side < 0 || side >= 6) return false;
+        // 放置位置 = 点击面偏移格
+        ForgeDirection face = ForgeDirection.getOrientation(side);
+        int nx = x + face.offsetX;
+        int ny = y + face.offsetY;
+        int nz = z + face.offsetZ;
+        if (!world.getBlock(nx, ny, nz)
+            .isReplaceable(world, nx, ny, nz)) {
+            // 位置被占用：静默拦截，防止误触发对方块功能（§7 无对应提示键，T7 可增补）
+            return true;
+        }
+        placeQuantumNode(stack, player, world, nx, ny, nz);
         return true;
     }
 
@@ -500,9 +537,54 @@ public class ItemNetworkQuantumTerminal extends Item
         return true;
     }
 
-    /** Apply the validated binding and owner before a terminal-placed center joins the native grid. */
+    /**
+     * 放置量子节点（手势 4 主体）：setBlock → 写 TE 锚点 → 提示。
+     * <p>
+     * 锚点原样写入终端绑定的 dim/xyz：跨维度放置自 v1.6.10 起已支持——节点侧按锚点维度解析
+     * world（tryConnect 经 DimensionManager.getWorld(anchorDim)），锚点维度未加载或其区块未加载
+     * 时节点离线（ANCHOR_UNREACHABLE，自然加载策略，非跨维度限制）；锚点控制器已失效时节点同样
+     * 离线（D7）。本方法不做锚点有效性预校验。
+     */
+    private void placeQuantumNode(ItemStack stack, EntityPlayer player, World world, int x, int y, int z) {
+        if (!QuantumTerminalAccess.validate(player, stack) || !world.canMineBlock(player, x, y, z)
+            || !player.canPlayerEdit(x, y, z, 1, stack)) return;
+        Block nodeBlock = BlockRegistrar.networkQuantumNode;
+        boolean wasOpen = QuantumTerminalSecurityHints.isOpen(stack);
+        // flag 3 = 通知客户端 + 触发邻接更新（邻接更新驱动连接过滤重算）
+        if (!world.setBlock(x, y, z, nodeBlock, 0, 3)) return;
+        // 与 ItemBlock 一致的放置音效
+        world.playSoundEffect(
+            x + 0.5D,
+            y + 0.5D,
+            z + 0.5D,
+            nodeBlock.stepSound.func_150496_b(),
+            (nodeBlock.stepSound.getVolume() + 1.0F) / 2.0F,
+            nodeBlock.stepSound.getPitch() * 0.8F);
+        TileEntity te = world.getTileEntity(x, y, z);
+        if (te instanceof TileEntityNetworkQuantumNode) {
+            // v1.8.5：锚点 + owner 写入抽取为 {@link #applyAnchorToNode}，与裸 bus 原位替换路径共用
+            applyAnchorToNode(stack, (TileEntityNetworkQuantumNode) te, player);
+        }
+        if (!(te instanceof TileEntityNetworkQuantumNode)) return;
+        sendMessage(player, "gtswn.chat.quantum.node_placed");
+        AnimationQualityHints.show(player, QualityHintCounter.Kind.NODE);
+        QuantumTerminalSecurityHints.show(player, wasOpen);
+    }
+
+    /**
+     * 把终端绑定锚点写入量子节点并补 AE2 owner（v1.8.5 自 placeQuantumNode 抽取的公共辅助，
+     * 供 {@code PacketQuantumTerminalSwapBus} 裸 bus 原位替换路径复用，勿复制粘贴）。
+     * <p>
+     * 锚点原样写入终端绑定的 dim/xyz：跨维度放置自 v1.6.10 起已支持——节点侧按锚点维度解析
+     * world（tryConnect 经 DimensionManager.getWorld(anchorDim)），锚点维度未加载或其区块未加载
+     * 时节点离线（ANCHOR_UNREACHABLE，自然加载策略，非跨维度限制）；锚点控制器已失效时节点同样
+     * 离线（D7）。本方法不做锚点有效性预校验。
+     * owner 语义：AE2 标准 owner 模式（AEBaseItemBlock 放置路径会 setOwner，绕过路径必须手动补）：
+     * 否则节点 GridNode.playerID 恒为 -1，带安全终端的网络上 securityCheck 恒失败，
+     * 连网络主人自己的网络也桥接不上。
+     */
     public static void applyAnchorToNode(ItemStack stack, TileEntityNetworkQuantumNode node, EntityPlayer player) {
-        if (!QuantumTerminalAccess.validate(player, stack) || !isBound(stack)
+        if (!QuantumTerminalAccess.validate(player, stack)
             || !com.miaokatze.gtswn.common.monitoring.QuantumProfileAdapter.profilePermits(player, stack, true)) return;
         NBTTagCompound tag = stack.stackTagCompound;
         node.setAnchor(

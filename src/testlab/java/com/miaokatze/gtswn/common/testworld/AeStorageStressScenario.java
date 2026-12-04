@@ -19,6 +19,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
+import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
@@ -182,7 +183,9 @@ final class AeStorageStressScenario implements TestScenario {
         for (; cursor < limit; cursor++) {
             AeStorageStressLayout.Placement p = layout.placements.get(cursor);
             if (p.kind == AeStorageStressLayout.Kind.NODE) {
-                TileEntityNetworkQuantumNode node = TestWorldFixtures.placeQuantumNode(ctx.world(), p.x, p.y, p.z);
+                TestWorldFixtures.place(ctx.world(), p.x, p.y, p.z, BlockRegistrar.networkQuantumNode, 0);
+                TileEntityNetworkQuantumNode node = (TileEntityNetworkQuantumNode) ctx.world()
+                    .getTileEntity(p.x, p.y, p.z);
                 node.setPlacer(owner);
                 nodes.add(node);
             } else if (p.kind == AeStorageStressLayout.Kind.ENTRY_CHEST) {

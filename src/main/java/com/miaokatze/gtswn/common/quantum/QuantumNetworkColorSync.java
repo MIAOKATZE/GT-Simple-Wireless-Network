@@ -62,21 +62,6 @@ public final class QuantumNetworkColorSync {
 
     /** Snapshot before rebinding: replaceAnchor mutates the same source index. */
     public static void migrateNodes(QuantumMigrationJournal journal, int dimension, Set<Long> members) {
-        for (TileEntityNetworkQuantumNode node : boundNodes(dimension, members)) {
-            if (!node.isInvalid()) QuantumNetworkMigration.finishStep(
-                "quantum node at " + node.xCoord + "," + node.yCoord + "," + node.zCoord,
-                () -> node.applyPendingMigrations(journal));
-        }
-    }
-
-    public static void disconnectNodes(int dimension, Set<Long> members) {
-        if (members == null || members.isEmpty()) return;
-        for (TileEntityNetworkQuantumNode node : boundNodes(dimension, members)) {
-            if (!node.isInvalid()) node.disconnectFromDequantizedAnchor();
-        }
-    }
-
-    private static Set<TileEntityNetworkQuantumNode> boundNodes(int dimension, Set<Long> members) {
         Set<TileEntityNetworkQuantumNode> affected = new HashSet<>();
         for (long position : members) {
             Set<TileEntityNetworkQuantumNode> indexed = NODES.get(
@@ -87,7 +72,9 @@ public final class QuantumNetworkColorSync {
                     QuantumControllerRegistry.unpackZ(position)));
             if (indexed != null) affected.addAll(indexed);
         }
-        return affected;
+        for (TileEntityNetworkQuantumNode node : affected) if (!node.isInvalid()) QuantumNetworkMigration.finishStep(
+            "quantum node at " + node.xCoord + "," + node.yCoord + "," + node.zCoord,
+            () -> node.applyPendingMigrations(journal));
     }
 
     public static void changed(int dimension, Set<Long> members, int index) {

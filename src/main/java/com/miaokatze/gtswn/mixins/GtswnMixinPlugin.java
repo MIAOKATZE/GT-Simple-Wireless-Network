@@ -28,7 +28,6 @@ public class GtswnMixinPlugin implements IMixinConfigPlugin {
                 .getResource("com/mitchej123/hodgepodge/mixins/interfaces/SafeWriteNBT.class") != null;
         }
         if (mixinClassName.startsWith("com.miaokatze.gtswn.mixins.baubles.")
-            || mixinClassName.startsWith("com.miaokatze.gtswn.mixins.ic2.")
             || mixinClassName.startsWith("com.miaokatze.gtswn.mixins.journeymap.")
             || mixinClassName.startsWith("com.miaokatze.gtswn.mixins.waila.")) {
             // Optional mod; test resource presence before FML's mod list becomes available.

@@ -509,7 +509,7 @@ public class BlockNetworkQuantumNode extends BlockContainer {
     @Override
     public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
         TileEntityNetworkQuantumNode node = getNodeTE(world, x, y, z);
-        if (node != null && !node.isLegacyMigrationInProgress()) {
+        if (node != null) {
             List<ItemStack> drops = new ArrayList<>();
             node.collectRecoveredPartDrops(drops);
             if (node.hasParts()) node.getPartContainer()

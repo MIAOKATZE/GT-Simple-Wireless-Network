@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtswn.config;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -33,13 +34,14 @@ public class ClientEffectsLocalizationTest {
                 assertTrue(warning.contains("安全为OFF"));
                 assertTrue(warning.contains("终端界面开启"));
                 assertTrue(warning.contains("不会自动开启"));
-                assertTrue(management.contains("当前原生网络的拥有者身份或 SECURITY 权限"));
+                assertEquals("必须是网络拥有者或者持有‘安全’权限", management);
             } else {
                 assertTrue(warning.contains("Anyone can recolor or migrate"));
                 assertTrue(warning.contains("safety OFF"));
                 assertTrue(warning.contains("quantum terminal UI"));
                 assertTrue(warning.contains("Pairing alone does not enable it"));
-                assertTrue(management.contains("current native network owner or SECURITY permission"));
+                assertTrue(management.contains("network owner or"));
+                assertTrue(management.contains("'Security' permission"));
             }
         }
     }

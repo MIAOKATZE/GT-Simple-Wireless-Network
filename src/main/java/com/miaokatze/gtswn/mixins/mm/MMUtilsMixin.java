@@ -27,7 +27,9 @@ public abstract class MMUtilsMixin {
             value = "INVOKE",
             target = "Lappeng/api/parts/IPartHost;getPart(Lnet/minecraftforge/common/util/ForgeDirection;)Lappeng/api/parts/IPart;"))
     private static IPart gtswn$transferableCable(IPartHost host, ForgeDirection side, Operation<IPart> original) {
-        // MM must not bill a free terminal-created core as an ordinary cable.
+        // Returning no transferable cable leaves the caller's BlockSpec unchanged and returns
+        // false. In particular, exchanging matches the quantum block and never consumes a
+        // fabricated cable item or converts the node into a TileCableBus.
         return AEPartCopy.filterTransferablePart(original.call(host, side), side);
     }
 }

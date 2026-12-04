@@ -122,7 +122,6 @@ public class QuantumControllerEventHandler {
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public void onNodeWrenchInteract(PlayerInteractEvent event) {
-        // A native AE host selects its hit part itself. Only an unconverted legacy block needs this handler.
         if (event.action != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK) return;
         Block block = event.world.getBlock(event.x, event.y, event.z);
         if (block instanceof BlockNetworkQuantumNode) ((BlockNetworkQuantumNode) block).handleWrenchInteract(event);
