@@ -3,13 +3,17 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
+import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.FakePlayer;
 
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
@@ -46,6 +50,7 @@ final class QuantumNativeReloadScenario implements TestScenario {
     private TileEntityChest chest;
     private ItemStack terminal;
     private int stage;
+    private NativeJoinTiming timing;
 
     QuantumNativeReloadScenario(boolean verify) {
         this.verify = verify;
@@ -76,6 +81,66 @@ final class QuantumNativeReloadScenario implements TestScenario {
     @Override
     public int timeoutTicks() {
         return 900;
+    }
+
+    void beginLoadTiming(WorldServer world, BiConsumer<String, String> sink) {
+        timing = new NativeJoinTiming(world, "reload_anchor_after_endpoint", sink);
+        boolean endpointLoaded = loaded(world, X, Z);
+        boolean anchorLoaded = loaded(world, AX, AZ);
+        timing.note("before_fixture_load", "endpointLoaded=" + endpointLoaded + "; anchorLoaded=" + anchorLoaded);
+        if (endpointLoaded || anchorLoaded)
+            throw new IllegalStateException("Cannot prove a cold boundary: a target chunk was loaded before its lease");
+        TestWorldProbes.addPosition(X, Y, Z);
+        TestWorldProbes.addPosition(AX, Y, AZ);
+    }
+
+    void captureLoad(WorldServer world, int cx, int cz, String phase) {
+        String target;
+        if (cx == X >> 4 && cz == Z >> 4) target = "endpoint";
+        else if (cx == AX >> 4 && cz == AZ >> 4) target = "anchor";
+        else return;
+        boolean present = world.theChunkProviderServer.chunkExists(cx, cz);
+        timing.note(target + "_" + phase, "chunk=" + cx + ":" + cz + "; present=" + present);
+        if ("before_lease".equals(phase) && present)
+            throw new IllegalStateException(target + " chunk loaded before its scheduled lease");
+        if ("after_load".equals(phase) && !present)
+            throw new IllegalStateException(target + " chunk absent after its synchronous load");
+    }
+
+    void observeReadiness(WorldServer world) {
+        TileEntity anchorTile = loaded(world, AX, AZ) ? world.getTileEntity(AX, Y, AZ) : null;
+        TileEntity securityTile = anchorTile == null ? null : world.getTileEntity(AX + 1, Y, AZ);
+        TileEntity endpointHost = loaded(world, X, Z) ? world.getTileEntity(X, Y, Z) : null;
+        TileEntityNetworkQuantumNode center = QuantumNodePart.find(endpointHost);
+        IGridNode anchorNode = NativeJoinTiming.readyNode(anchorTile);
+        if (anchorNode != null) {
+            timing.note("anchor_proxy_ready", "sample=actual controller proxy and GridNode");
+            if (NativeSecurityStationSupport.ready(anchorTile, securityTile)) timing.note(
+                "ae_security_cache_ready",
+                "sample=powered controller and security provider with available native cache");
+            if (center != null && !timing.has("provider_grants_build")
+                && providerGrantsBuild(securityTile, anchorNode, center.getNativeOwnerID()))
+                timing.note(
+                    "provider_grants_build",
+                    "sample=persisted actor has BUILD in the actual anchor provider ACL; separate from the bridge verdict");
+        }
+        IGridNode attachment = endpointHost == null ? null
+            : NativeJoinTiming.readyNode(world.getTileEntity(X - 1, Y, Z));
+        timing.observeGrid(center, anchorNode, attachment);
+    }
+
+    private static boolean providerGrantsBuild(TileEntity station, IGridNode anchor, int actorId) {
+        if (actorId < 0 || !(station instanceof ISecurityProvider provider) || provider.getOwner() < 0) return false;
+        IGridNode stationNode = NativeJoinTiming.readyNode(station);
+        if (stationNode == null || stationNode.getGrid() != anchor.getGrid()) return false;
+        HashMap<Integer, EnumSet<SecurityPermissions>> grants = new HashMap<>();
+        provider.readPermissions(grants);
+        EnumSet<SecurityPermissions> actor = grants.getOrDefault(actorId, grants.get(-1));
+        return actor != null && actor.contains(SecurityPermissions.BUILD);
+    }
+
+    private static boolean loaded(WorldServer world, int x, int z) {
+        return world.theChunkProviderServer.chunkExists(x >> 4, z >> 4);
     }
 
     @Override
@@ -189,6 +254,10 @@ final class QuantumNativeReloadScenario implements TestScenario {
     @Override
     public void tick(TestContext ctx) throws Exception {
         NativeSecurityStationSupport.power(controller);
+        if (verify) {
+            timing.note("fixture_power_started", "first scenario tick supplying fixture energy");
+            observeReadiness(ctx.world());
+        }
         if (stage == 0) {
             if (!NativeSecurityStationSupport.ready(controller, station)) return;
             TestWorldFixtures.require(
@@ -264,6 +333,14 @@ final class QuantumNativeReloadScenario implements TestScenario {
             return;
         }
         if (ctx.tick() < 100) return;
+        if (verify) TestWorldFixtures.require(
+            ctx,
+            timing.has("bound_host_ready") && timing.has("anchor_proxy_ready")
+                && timing.has("provider_grants_build")
+                && timing.has("ae_security_cache_ready")
+                && timing.has("bridge_live")
+                && timing.has("attachment_active"),
+            "Cross-JVM sample contains the native host, authority prerequisites, exact bridge and active attachment");
         NativeSecurityMatrix.assertOrdinaryActors(ctx, "completed", owner, member);
         TestWorldFixtures.require(
             ctx,

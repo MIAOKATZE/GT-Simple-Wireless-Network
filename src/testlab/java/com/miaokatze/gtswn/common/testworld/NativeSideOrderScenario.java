@@ -30,7 +30,6 @@ import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridConnection;
-import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.MachineSource;
@@ -52,7 +51,7 @@ final class NativeSideOrderScenario implements TestScenario {
 
     static final String ID = "quantum.native_side_order";
     private static final int Y = TestWorldFixtures.Y, Z = 24, CONTROLLER_X = -24, SOURCE_X = -26, DRIVE_X = -27;
-    private static final int FIRST_X = -17, LATE_X = -11, MARKERS = 4, OBSERVE_TICKS = 160;
+    private static final int FIRST_X = -17, LATE_X = -11, WARM_X = -7, MARKERS = 4, OBSERVE_TICKS = 160;
     private static final ForgeDirection FACE = ForgeDirection.EAST;
 
     private TileEntity controller;
@@ -61,10 +60,11 @@ final class NativeSideOrderScenario implements TestScenario {
     private TileEntityNetworkQuantumNode source;
     private RecordingActor owner;
     private ItemStack terminal;
-    private Arm first, late;
+    private Arm first, late, warm;
+    private NativeJoinTiming lateTiming, warmTiming;
     private int stage, lateChestBeforeReload;
     private long phaseTick;
-    private boolean ownsCoordinates;
+    private boolean ownsCoordinates, ownsWarmSupport;
 
     @Override
     public String id() {
@@ -186,7 +186,13 @@ final class NativeSideOrderScenario implements TestScenario {
             stage = 1;
             return;
         }
+        IGridNode anchor = NativeJoinTiming.readyNode(controller);
         if (stage == 1) {
+            if (anchor == null || !anchor.isActive() || !driveOnGrid(anchor.getGrid())) return;
+            supply(ctx, late);
+            lateTiming = new NativeJoinTiming(ctx.world(), "loaded_late_bind", ctx::event);
+            lateTiming.note("blank_host_ready", "sample=in-world native bus with live side and inactive blank center");
+            lateTiming.note("anchor_ready", "sample=active controller and pre-seeded native drive");
             IPart oldSide = late.host.getPart(FACE);
             owner.setPosition(LATE_X + .5, Y, Z + 2.5);
             ((ItemNetworkQuantumTerminal) terminal.getItem()).onItemUseFirst(
@@ -205,6 +211,7 @@ final class NativeSideOrderScenario implements TestScenario {
                 QuantumNodePart.find(late.host) == late.node && !late.node.hasAnchor()
                     && late.host.getPart(FACE) == oldSide,
                 "A normal terminal click left the already installed blank center and its side intact");
+            lateTiming.note("binding_call", "actual native MM apply begins");
             NativeCopy.bind(ctx, first, late, owner);
             TestWorldFixtures.require(
                 ctx,
@@ -212,10 +219,12 @@ final class NativeSideOrderScenario implements TestScenario {
                     && late.node.getAnchorX() == CONTROLLER_X
                     && late.host.getPart(FACE) == oldSide,
                 "Native MM apply bound the already installed blank center and kept the original side part");
+            lateTiming.note("binding_accepted", "actual native MM apply installed the expected anchor");
+            observeArm(lateTiming, late, anchor);
             stage = 2;
             return;
         }
-        IGridNode anchor = ((IGridHost) controller).getGridNode(ForgeDirection.UNKNOWN);
+        if (stage <= 3) observeArm(lateTiming, late, anchor);
         if (stage == 2) {
             if (anchor == null || !anchor.isActive()
                 || !driveOnGrid(anchor.getGrid())
@@ -225,7 +234,6 @@ final class NativeSideOrderScenario implements TestScenario {
                 "physical_drive_ready",
                 "The real 1k drive joined the anchor through its own bound native center");
             supply(ctx, first);
-            supply(ctx, late);
             phaseTick = ctx.tick();
             stage = 3;
             return;
@@ -237,6 +245,18 @@ final class NativeSideOrderScenario implements TestScenario {
             supply(ctx, late);
             phaseTick = ctx.tick();
             stage = 5;
+            return;
+        }
+        if (stage == 6) {
+            observeArm(warmTiming, warm, anchor);
+            if (!warmTiming.has("physical_transfer") || !warmTiming.has("attachment_active")
+                || ctx.tick() - phaseTick < OBSERVE_TICKS) return;
+            Snapshot placed = Snapshot.read(warm, anchor.getGrid());
+            TestWorldFixtures.require(
+                ctx,
+                placed.success(MARKERS, 0) && warmTiming.has("bridge_live"),
+                "Pre-bound placement has a live bridge and exact passive marker conservation");
+            ctx.pass("Native late binding, pre-bound placement and host NBT reload all preserve real item flow");
             return;
         }
         if (ctx.tick() - phaseTick < OBSERVE_TICKS) return;
@@ -275,7 +295,85 @@ final class NativeSideOrderScenario implements TestScenario {
             ctx,
             delayed.success(2 * MARKERS, lateChestBeforeReload),
             "The reloaded center and original filter resume marker transfer with one internal edge");
-        ctx.pass("Bind-before-side, real MM late binding and NBT reload preserve internal edges and natural item flow");
+        TestWorldFixtures.require(
+            ctx,
+            lateTiming.has("bridge_live") && lateTiming.has("attachment_active") && lateTiming.has("physical_transfer"),
+            "Late binding has a complete native timing sample");
+        startWarmPlacement(ctx, anchor);
+        phaseTick = ctx.tick();
+        stage = 6;
+    }
+
+    private void startWarmPlacement(TestContext ctx, IGridNode anchor) throws GridAccessException {
+        TestWorldFixtures.require(
+            ctx,
+            anchor != null && anchor.isActive() && driveOnGrid(anchor.getGrid()),
+            "Warm placement starts with the actual controller and disk already available");
+        warm = new Arm(Items.diamond, placeChest(ctx.world(), WARM_X));
+        supply(ctx, warm);
+        warmTiming = new NativeJoinTiming(ctx.world(), "warm_prebound_placement", ctx::event);
+        warmTiming.note("anchor_ready", "sample=active controller and pre-seeded native drive");
+        if (ctx.world()
+            .isAirBlock(WARM_X, Y - 1, Z)) {
+            TestWorldFixtures.place(ctx.world(), WARM_X, Y - 1, Z, Blocks.stone, 0);
+            ownsWarmSupport = true;
+        }
+        int slot = owner.inventory.currentItem;
+        owner.setPosition(WARM_X + .5, Y, Z + 2.5);
+        owner.setSneaking(false);
+        owner.inventory.setInventorySlotContents(slot, terminal);
+        TestWorldProbes.addPosition(WARM_X, Y, Z);
+        warmTiming.note("placement_call", "native bound-terminal placement begins");
+        TestWorldFixtures.require(
+            ctx,
+            owner.theItemInWorldManager.activateBlockOrUseItem(
+                owner,
+                ctx.world(),
+                terminal,
+                WARM_X,
+                Y - 1,
+                Z,
+                ForgeDirection.UP.ordinal(),
+                .5F,
+                .5F,
+                .5F),
+            "A real bound terminal accepts placement at the warm coordinate");
+        TileEntity tile = ctx.world()
+            .getTileEntity(WARM_X, Y, Z);
+        warm.node = QuantumNodePart.find(tile);
+        TestWorldFixtures.require(
+            ctx,
+            tile instanceof TileCableBus && warm.node != null
+                && warm.node.hasAnchor()
+                && warm.node.getAnchorX() == CONTROLLER_X
+                && owner.getUniqueID()
+                    .toString()
+                    .equals(warm.node.getPlacerUUID()),
+            "Native placement installed a pre-bound center for the actual actor");
+        warmTiming.note("placement_accepted", "actual native center with the expected anchor and actor");
+        warm.host = (TileCableBus) tile;
+        installExport(ctx, warm);
+        observeArm(warmTiming, warm, anchor);
+    }
+
+    private static void observeArm(NativeJoinTiming timing, Arm arm, IGridNode anchor) {
+        timing.observeGrid(arm.node, anchor, arm.side.getGridNode());
+        if (!timing.has("physical_transfer") && markerCount(arm) > 0)
+            timing.note("physical_transfer", "sample=first marker observed in the real export destination chest");
+    }
+
+    private static TileEntityChest placeChest(WorldServer world, int x) {
+        TestWorldFixtures.place(world, x + 1, Y, Z, Blocks.chest, 2);
+        return (TileEntityChest) world.getTileEntity(x + 1, Y, Z);
+    }
+
+    private static int markerCount(Arm arm) {
+        int count = 0;
+        for (int slot = 0; slot < arm.chest.getSizeInventory(); slot++) {
+            ItemStack stack = arm.chest.getStackInSlot(slot);
+            if (stack != null && stack.getItem() == arm.marker) count += stack.stackSize;
+        }
+        return count;
     }
 
     private void bind(TestContext ctx, TileEntityNetworkQuantumNode node) {
@@ -338,7 +436,8 @@ final class NativeSideOrderScenario implements TestScenario {
     }
 
     private static int[] coordinates() {
-        return new int[] { CONTROLLER_X, SOURCE_X, DRIVE_X, FIRST_X, FIRST_X + 1, LATE_X, LATE_X + 1 };
+        return new int[] { CONTROLLER_X, SOURCE_X, DRIVE_X, FIRST_X, FIRST_X + 1, LATE_X, LATE_X + 1, WARM_X,
+            WARM_X + 1 };
     }
 
     @Override
@@ -346,11 +445,16 @@ final class NativeSideOrderScenario implements TestScenario {
         if (!ownsCoordinates) return;
         clearArm(first);
         clearArm(late);
+        clearArm(warm);
+        if (ownsWarmSupport) ctx.world()
+            .setBlockToAir(WARM_X, Y - 1, Z);
+        ownsWarmSupport = false;
         if (drive != null) drive.setInventorySlotContents(0, null);
         for (int x : coordinates()) ctx.world()
             .setBlockToAir(x, Y, Z);
         if (owner != null) owner.inventory.clearInventory(null, -1);
-        first = late = null;
+        first = late = warm = null;
+        lateTiming = warmTiming = null;
         controller = null;
         drive = null;
         sourceHost = null;
@@ -363,7 +467,7 @@ final class NativeSideOrderScenario implements TestScenario {
     private static void clearArm(Arm arm) {
         if (arm == null) return;
         for (int slot = 0; slot < arm.chest.getSizeInventory(); slot++) arm.chest.setInventorySlotContents(slot, null);
-        arm.host.removePart(FACE, true);
+        if (arm.host != null && arm.side != null) arm.host.removePart(FACE, true);
     }
 
     private static final class Arm {
@@ -375,11 +479,14 @@ final class NativeSideOrderScenario implements TestScenario {
         PartSharedItemBus<?> side;
 
         Arm(WorldServer world, int x, Item marker) {
-            this.marker = marker;
+            this(marker, placeChest(world, x));
             node = TestWorldFixtures.placeQuantumNode(world, x, Y, Z);
             host = (TileCableBus) world.getTileEntity(x, Y, Z);
-            TestWorldFixtures.place(world, x + 1, Y, Z, Blocks.chest, 2);
-            chest = (TileEntityChest) world.getTileEntity(x + 1, Y, Z);
+        }
+
+        Arm(Item marker, TileEntityChest chest) {
+            this.marker = marker;
+            this.chest = chest;
         }
     }
 
@@ -399,10 +506,7 @@ final class NativeSideOrderScenario implements TestScenario {
                 .isPowered();
             report.channel = side != null && side.meetsChannelRequirements();
             report.active = side != null && side.isActive();
-            for (int slot = 0; slot < arm.chest.getSizeInventory(); slot++) {
-                ItemStack stack = arm.chest.getStackInSlot(slot);
-                if (stack != null && stack.getItem() == arm.marker) report.chest += stack.stackSize;
-            }
+            report.chest = markerCount(arm);
             IAEItemStack inCell = ((IStorageGrid) anchor.getCache(IStorageGrid.class)).getItemInventory()
                 .getStorageList()
                 .findPrecise(AEItemStack.create(new ItemStack(arm.marker)));
