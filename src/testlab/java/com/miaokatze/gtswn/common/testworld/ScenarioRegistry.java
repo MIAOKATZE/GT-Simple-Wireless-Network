@@ -44,6 +44,8 @@ public final class ScenarioRegistry {
         TestWorldManager.register(new QuantumNativeBusSwap143Scenario());
         TestWorldManager.register(new QuantumNativeEnderIoScenario());
         TestWorldManager.register(new QuantumNativeEnderIoFluidScenario());
+        TestWorldManager.register(new NativeStorageBusScenario());
+        TestWorldManager.register(new NativeStorageTargetScenario());
         TestWorldManager.register(new NativeSideOrderScenario());
         TestWorldManager.register(new NativeRouteIsolationScenario());
         TestWorldManager.register(new NativeCraftingUnloadScenario());
