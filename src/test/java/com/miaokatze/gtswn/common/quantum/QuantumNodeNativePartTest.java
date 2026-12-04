@@ -453,8 +453,12 @@ public class QuantumNodeNativePartTest {
             .readFromNBT(prepared);
         QuantumLegacyNodeMigration.verifyRestoredParts(prepared, first.getCableBus());
         PendingFiber firstFiber = (PendingFiber) first.getPart(ForgeDirection.EAST);
-        assertNull(firstFiber.getGridNode());
-        assertNull(firstFiber.getExternalFacingNode());
+        AENetworkProxy firstInner = firstFiber.getProxy();
+        AENetworkProxy firstOuter = (AENetworkProxy) field(PartQuartzFiber.class, "outerProxy").get(firstFiber);
+        assertFalse(firstInner.isReady());
+        assertFalse(firstOuter.isReady());
+        assertNull(field(AENetworkProxy.class, "node").get(firstInner));
+        assertNull(field(AENetworkProxy.class, "node").get(firstOuter));
         NBTTagCompound firstSave = save(first);
         assertEquals(side, firstSave.getCompoundTag("extra:5"));
         assertEquals(side, prepared.getCompoundTag("extra:5"));
@@ -526,12 +530,13 @@ public class QuantumNodeNativePartTest {
 
         @Override
         public IGridNode getGridNode() {
-            return inner == null ? super.getGridNode() : inner;
+            // The fixture never launches Forge. The native proxy would query FML before checking readiness.
+            return inner;
         }
 
         @Override
         public IGridNode getExternalFacingNode() {
-            return outer == null ? super.getExternalFacingNode() : outer;
+            return outer;
         }
 
         @Override

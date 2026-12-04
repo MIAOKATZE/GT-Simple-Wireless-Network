@@ -35,8 +35,8 @@ public class TestLabCatalogTest {
             scenarios.clear();
             ScenarioRegistry.register();
             List<LabCase> cases = new TestLabBootstrap().cases();
-            assertEquals(52, scenarios.size());
-            assertEquals(64, cases.size());
+            assertEquals(54, scenarios.size());
+            assertEquals(66, cases.size());
             LabCase safetyClient = cases.stream()
                 .filter(entry -> "quantum.safety_client".equals(entry.id()))
                 .findFirst()
@@ -65,10 +65,10 @@ public class TestLabCatalogTest {
                 "quantum.native_security_migration", "quantum.native_security_identity_reload",
                 "quantum.native_historical_actor", "quantum.native_incorporation_scope", "quantum.native_profile_scope",
                 "quantum.native_reload_prepare", "quantum.native_reload_verify", "quantum.native_bus_swap_143",
-                NativeSideOrderScenario.ID, NativeRouteIsolationScenario.ID, NativeCraftingUnloadScenario.ID,
-                NativeDimensionReloadScenario.ID, NativeHeldTerminalScenario.ID, QuantumMultiplayerScenario.TOPOLOGY_ID,
-                "quantum.native_fiber_isolation", "ordered_assembly.independent_distribution",
-                "matrix_research.native_manufacture" }) {
+                "quantum.native_enderio_item", "quantum.native_enderio_fluid", NativeSideOrderScenario.ID,
+                NativeRouteIsolationScenario.ID, NativeCraftingUnloadScenario.ID, NativeDimensionReloadScenario.ID,
+                NativeHeldTerminalScenario.ID, QuantumMultiplayerScenario.TOPOLOGY_ID, "quantum.native_fiber_isolation",
+                "ordered_assembly.independent_distribution", "matrix_research.native_manufacture" }) {
                 LabCase item = cases.stream()
                     .filter(entry -> explicit.equals(entry.id()))
                     .findFirst()
