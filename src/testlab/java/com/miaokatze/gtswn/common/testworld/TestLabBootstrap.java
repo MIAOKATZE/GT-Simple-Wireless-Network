@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.UUID;
 
 import net.minecraft.command.ICommandSender;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
@@ -191,7 +192,23 @@ public final class TestLabBootstrap implements DebugTestGate.Harness, LabModule 
 
             @Override
             public void aeConnectionAttempt(IGridNode first, IGridNode second) {
+                NativeColdRecoveryProbe.construction(first, second);
                 TestWorldProbes.aeConnectionAttempt(first, second);
+            }
+
+            @Override
+            public void coldAdmissionCheck(TileEntity owner) {
+                NativeColdRecoveryProbe.check(owner);
+            }
+
+            @Override
+            public void coldPermissionRead() {
+                NativeColdRecoveryProbe.permissionRead();
+            }
+
+            @Override
+            public void coldConnectionBudget(boolean reserved) {
+                NativeColdRecoveryProbe.budget(reserved);
             }
 
             @Override

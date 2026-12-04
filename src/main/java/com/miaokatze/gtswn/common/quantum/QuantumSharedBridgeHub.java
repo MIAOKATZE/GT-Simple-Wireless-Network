@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -48,6 +49,9 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
     private static final Set<QuantumSharedBridgeHub> COLD_REVIEW = Collections.newSetFromMap(new IdentityHashMap<>());
     private QuantumSharedColdAdmission.Anchor joiningCold;
     private boolean coldGrafts;
+    private long rejectedMemberTick = Long.MIN_VALUE;
+    private long rejectedMemberTopology;
+    private long rejectedMemberPolicy;
     private final String generation;
     private final Map<TileEntityNetworkQuantumNode, Branch> members = new IdentityHashMap<>();
     private AnchorKey key;
@@ -288,12 +292,31 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
         String generation = owner.getAnchorGeneration();
         QuantumSharedBridgeHub hub = HUBS.get(generation);
         if (hub != null && (hub.editing || !hub.matches(owner) || hub.liveUplink())) return null;
+        long tick = MinecraftServer.getServer()
+            .getTickCounter();
+        long topology = QuantumSecurityTopology.current();
+        long policy = QuantumPolicyEpoch.current();
+        boolean reviewMembers = hub != null && !hub.coldGrafts;
+        if (reviewMembers && tick == hub.rejectedMemberTick
+            && topology == hub.rejectedMemberTopology
+            && policy == hub.rejectedMemberPolicy) return null;
+        if (!TileEntityNetworkQuantumNode.hasSharedColdConnectionBudget()
+            || reviewMembers && !owner.canCheckSharedColdMembers()) return null;
         IGridNode existing = hub == null ? null : hub.node;
         if (!QuantumSharedColdAdmission.permitted(owner, center, existing, anchor)) return null;
-        if (hub != null && !hub.coldGrafts) {
+        if (reviewMembers) {
+            TileEntityNetworkQuantumNode.recordSharedColdMemberProof();
             // Existing hot branches cannot lend an unverified source to a new cold admission.
-            for (Branch member : hub.members.values()) if (!member.live()
-                || !QuantumSharedColdAdmission.permitted(member.owner, member.center, existing, anchor)) return null;
+            for (Branch member : hub.members.values()) {
+                if (!member.live()
+                    || !QuantumSharedColdAdmission.permitted(member.owner, member.center, existing, anchor)) {
+                    // Share only this tick's denial. Live native construction still checks current permissions.
+                    hub.rejectedMemberTick = tick;
+                    hub.rejectedMemberTopology = topology;
+                    hub.rejectedMemberPolicy = policy;
+                    return null;
+                }
+            }
         }
         if (!owner.reserveSharedColdAttempt()) return null;
         if (hub == null) {
@@ -399,6 +422,7 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
 
     private void finishColdGrafts() {
         coldGrafts = false;
+        rejectedMemberTick = Long.MIN_VALUE;
         COLD.remove(this);
         COLD_REVIEW.remove(this);
     }
@@ -543,6 +567,7 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
         if (!matches(owner)) return false;
         if (uplink != null) dropUplink();
         key = destination;
+        rejectedMemberTick = Long.MIN_VALUE;
         return true;
     }
 
@@ -642,6 +667,7 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
             keepPivot(node, branch.center, branch.edge);
             destroy(branch.edge);
             members.remove(branch.owner);
+            rejectedMemberTick = Long.MIN_VALUE;
             if (members.isEmpty()) signalConflict(before, node.getGrid());
             retireIfEmpty();
         } finally {

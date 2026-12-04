@@ -156,12 +156,16 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     /** 单 tick 全局建连预算，避免区块批量重载时触发 AE2 重路由风暴 */
     private static final int MAX_CONNECTS_PER_TICK = 2;
     private static int connectsThisTick = 0;
+    private static int coldMemberProofsThisTick;
     private static long connectBudgetTick = Long.MIN_VALUE;
     /** Only native centers waiting for an available connection slot. Accessed on the server thread. */
     private static final Set<TileEntityNetworkQuantumNode> DEFERRED_BRIDGES = new LinkedHashSet<>();
+    /** Deferred relay reviews leave the existing connection and optional cold-start queues independent. */
+    private static final Set<TileEntityNetworkQuantumNode> DEFERRED_COLD_MEMBER_PROOFS = new LinkedHashSet<>();
     /** Optional saved starts use the slots left at END. Ordinary maintenance never waits for these. */
     private static final Set<TileEntityNetworkQuantumNode> FIRST_COLD_JOINS = new LinkedHashSet<>();
     private static TileEntityNetworkQuantumNode servicingBridge;
+    private static boolean servicingColdMemberProof;
 
     /** 本类异常日志的冷却窗口（JVM 单调纳秒，30 秒）：抑制刷屏同时保留「仍在复发」信号。 */
     private static final long LOG_COOLDOWN_NANOS = 30_000_000_000L;
@@ -535,7 +539,8 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     public void maintainNativePart() {
         refreshNativeLocation();
-        if (!canMaintainNativePart() || DEFERRED_BRIDGES.contains(this)) return;
+        if (!canMaintainNativePart() || DEFERRED_BRIDGES.contains(this) || DEFERRED_COLD_MEMBER_PROOFS.contains(this))
+            return;
         maintainWireless(worldObj.getTotalWorldTime(), PerformanceAudit.start());
     }
 
@@ -608,21 +613,10 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     }
 
     public static void retryDeferredBridges() {
-        if (DEFERRED_BRIDGES.isEmpty() && FIRST_COLD_JOINS.isEmpty()) return;
+        if (DEFERRED_BRIDGES.isEmpty() && FIRST_COLD_JOINS.isEmpty() && DEFERRED_COLD_MEMBER_PROOFS.isEmpty()) return;
         int available = remainingConnectionBudget();
         int slots = Math.min(DEFERRED_BRIDGES.size(), available);
-        for (int i = 0; i < slots && !DEFERRED_BRIDGES.isEmpty(); i++) {
-            Iterator<TileEntityNetworkQuantumNode> waiting = DEFERRED_BRIDGES.iterator();
-            TileEntityNetworkQuantumNode node = waiting.next();
-            waiting.remove();
-            if (!node.hasLoadedDeferredHost()) continue;
-            servicingBridge = node;
-            try {
-                node.maintainNativePart();
-            } finally {
-                servicingBridge = null;
-            }
-        }
+        retryDeferred(DEFERRED_BRIDGES, slots);
         int coldSlots = DEFERRED_BRIDGES.isEmpty() ? available - slots : 0;
         for (int i = 0; i < coldSlots && !FIRST_COLD_JOINS.isEmpty(); i++) {
             Iterator<TileEntityNetworkQuantumNode> waiting = FIRST_COLD_JOINS.iterator();
@@ -634,6 +628,27 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
                 && !QuantumTileLifecycle.isWorldUnloading(node.worldObj)) node.tryConnect(true);
         }
         FIRST_COLD_JOINS.clear();
+        if (!DEFERRED_COLD_MEMBER_PROOFS.isEmpty()) {
+            int proofSlots = Math.min(remainingConnectionBudget(), MAX_CONNECTS_PER_TICK - coldMemberProofsThisTick);
+            retryDeferred(DEFERRED_COLD_MEMBER_PROOFS, Math.min(DEFERRED_COLD_MEMBER_PROOFS.size(), proofSlots));
+        }
+    }
+
+    private static void retryDeferred(Set<TileEntityNetworkQuantumNode> queue, int slots) {
+        for (int i = 0; i < slots && !queue.isEmpty(); i++) {
+            Iterator<TileEntityNetworkQuantumNode> waiting = queue.iterator();
+            TileEntityNetworkQuantumNode node = waiting.next();
+            waiting.remove();
+            if (!node.hasLoadedDeferredHost()) continue;
+            servicingBridge = node;
+            servicingColdMemberProof = queue == DEFERRED_COLD_MEMBER_PROOFS;
+            try {
+                node.maintainNativePart();
+            } finally {
+                servicingBridge = null;
+                servicingColdMemberProof = false;
+            }
+        }
     }
 
     private boolean hasLoadedDeferredHost() {
@@ -646,14 +661,18 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     public static void clearDeferredBridges() {
         QuantumSharedBridgeHub.clearRuntime();
         DEFERRED_BRIDGES.clear();
+        DEFERRED_COLD_MEMBER_PROOFS.clear();
         FIRST_COLD_JOINS.clear();
         servicingBridge = null;
+        servicingColdMemberProof = false;
         connectBudgetTick = Long.MIN_VALUE;
         connectsThisTick = 0;
+        coldMemberProofsThisTick = 0;
     }
 
     public static void discardDeferredBridges(World world) {
         DEFERRED_BRIDGES.removeIf(node -> node.worldObj == world);
+        DEFERRED_COLD_MEMBER_PROOFS.removeIf(node -> node.worldObj == world);
         FIRST_COLD_JOINS.removeIf(node -> node.worldObj == world);
     }
 
@@ -864,6 +883,23 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     public boolean reserveSharedColdAttempt() {
         return reserveConnectionAttempt();
+    }
+
+    public static boolean hasSharedColdConnectionBudget() {
+        return hasConnectionBudget();
+    }
+
+    public boolean canCheckSharedColdMembers() {
+        // Bound complete relay reviews without spending slots needed for real AE connections.
+        if (coldMemberProofsThisTick < MAX_CONNECTS_PER_TICK
+            && (servicingColdMemberProof && this == servicingBridge || DEFERRED_COLD_MEMBER_PROOFS.isEmpty()))
+            return true;
+        DEFERRED_COLD_MEMBER_PROOFS.add(this);
+        return false;
+    }
+
+    public static void recordSharedColdMemberProof() {
+        coldMemberProofsThisTick++;
     }
 
     public boolean sharedColdPending() {
@@ -1689,12 +1725,14 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         if (serverTick != connectBudgetTick) {
             connectBudgetTick = serverTick;
             connectsThisTick = 0;
+            coldMemberProofsThisTick = 0;
         }
         return MAX_CONNECTS_PER_TICK - connectsThisTick;
     }
 
     private static boolean hasConnectionBudget() {
         if (remainingConnectionBudget() == 0) {
+            if (DebugTestGate.probesActive()) BusinessDiagnostics.coldConnectionBudget(false);
             PerformanceAudit.recordConnectBudgetDeferred();
             return false;
         }
@@ -1704,6 +1742,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private static boolean reserveConnectionAttempt() {
         if (!hasConnectionBudget()) return false;
         connectsThisTick++;
+        if (DebugTestGate.probesActive()) BusinessDiagnostics.coldConnectionBudget(true);
         return true;
     }
 
@@ -2443,12 +2482,14 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     private void enqueueDeferredBridge() {
         FIRST_COLD_JOINS.remove(this);
+        DEFERRED_COLD_MEMBER_PROOFS.remove(this);
         if (worldObj != null && !QuantumTileLifecycle.isWorldUnloading(worldObj)) DEFERRED_BRIDGES.add(this);
     }
 
     private void cancelDeferredBridge() {
         firstColdMaintenancePending = false;
         DEFERRED_BRIDGES.remove(this);
+        DEFERRED_COLD_MEMBER_PROOFS.remove(this);
         FIRST_COLD_JOINS.remove(this);
     }
 

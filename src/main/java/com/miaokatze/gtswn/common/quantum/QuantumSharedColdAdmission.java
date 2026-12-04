@@ -16,7 +16,9 @@ import net.minecraft.world.gen.ChunkProviderServer;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
+import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.mixins.ae2.QuantumSharedPlayerMappingAccessor;
 
 import appeng.api.networking.IGrid;
@@ -175,6 +177,7 @@ public final class QuantumSharedColdAdmission {
     }
 
     static boolean permitted(TileEntityNetworkQuantumNode owner, IGridNode center, IGridNode relay, Anchor anchor) {
+        if (DebugTestGate.probesActive()) BusinessDiagnostics.coldAdmissionCheck(owner);
         if (anchor == null || center == null
             || center.getGrid() == null
             || !sameScope(center.getGrid(), anchor.key)

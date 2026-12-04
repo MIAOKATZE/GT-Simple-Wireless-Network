@@ -55,6 +55,8 @@ public final class ScenarioRegistry {
         TestWorldManager.register(new NativeCrossDimensionSidesScenario());
         TestWorldManager.register(new NativeOpenColdDiscoveryScenario(false));
         TestWorldManager.register(new NativeOpenColdDiscoveryScenario(true));
+        NativeColdRecoveryScenario.register(false);
+        NativeColdRecoveryScenario.registerBehavior();
         TestWorldManager.register(new QuantumNativeFiberScenario());
         TestWorldManager.register(new QuantumNativeReloadScenario(false));
         TestWorldManager.register(new QuantumNativeReloadScenario(true));
