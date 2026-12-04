@@ -96,12 +96,12 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
         ContainerTerminal container = ContainerTerminal.forUi(player, quantum);
         settings.customContainer(() -> container);
         settings.canInteractWith(container::canInteractWith);
-        settings.useTheme(GtswnMuiTheme.THEME_ID);
+        settings.useTheme(GtswnV9.THEME_ID);
         // The terminal already supplies the complete locked player inventory. Prevent MSM's fallback from
         // binding a second set of 36 player slots during construct().
         sync.registerSlotGroup(new PlayerSlotGroup(PlayerSlotGroup.NAME));
         String prefix = quantum ? "quantum" : "link";
-        ModularPanel panel = GtswnMuiTheme.panel(prefix + "_terminal", 450, 286);
+        ModularPanel panel = GtswnV9.panel(prefix + "_terminal", 450, 286);
         PagedWidget.Controller tabs = new PagedWidget.Controller();
         PagedWidget<?> pages = new PagedWidget<>().controller(tabs)
             .pos(12, 40)
@@ -114,6 +114,8 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
             if (player.worldObj.isRemote) com.miaokatze.gtswn.common.device.TerminalLinkSettings.requestSettings();
         }
         panel.child(pages);
+        panel.child(GtswnV9.band(prefix + ".inventory", 10, 183, 170, 96));
+        panel.child(GtswnV9.band(prefix + ".reserve", 190, 183, 250, 96));
         panel.child(
             IKey.lang(quantum ? "gtswn.gui.quantum.network_details" : "gtswn.gui.terminal.link_details")
                 .color(GtswnMuiTheme.TEXT_TITLE)
@@ -142,7 +144,7 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
             int y = index == 0 ? 222 : index <= 27 ? 201 + ((index - 1) / 9) * 18 : 259;
             panel.child(
                 new ItemSlot().syncHandler(handler)
-                    .background(GtswnMuiTheme.LIST_PANEL)
+                    .background(GtswnV9.SLOT)
                     .pos(x, y)
                     .name(prefix + ".slot." + index));
         }
@@ -162,8 +164,8 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
         return new PageButton(page, tabs).name(name)
             .pos(x, 12)
             .size(70, 20)
-            .background(true, GtswnMuiTheme.TAB_ACTIVE)
-            .background(false, GtswnMuiTheme.TAB_INACTIVE)
+            .background(true, GtswnV9.TAB_ACTIVE)
+            .background(false, GtswnV9.TAB_INACTIVE)
             .overlay(
                 IKey.lang(text)
                     .color(GtswnMuiTheme.TEXT_BODY));
@@ -171,7 +173,7 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
 
     private ParentWidget<?> quantumDetails(EntityPlayer player) {
         ParentWidget<?> body = new ParentWidget<>().size(426, 140)
-            .background(GtswnMuiTheme.LIST_PANEL)
+            .background(GtswnV9.LIST_PANEL)
             .name("quantum.details");
         body.child(label(() -> detailsLine(player, 0), 8, 8, 240));
         for (int i = 1; i <= 6; i++) {
@@ -194,14 +196,12 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
                     .size(76, 14)
                     .background(
                         new DynamicDrawable(
-                            () -> clientSnapshot != null && clientSnapshot.managementOnly
-                                ? GtswnMuiTheme.BUTTON_DISABLED
-                                : GtswnMuiTheme.BUTTON))
+                            () -> clientSnapshot != null && clientSnapshot.managementOnly ? GtswnV9.BUTTON_DISABLED
+                                : GtswnV9.BUTTON))
                     .hoverBackground(
                         new DynamicDrawable(
-                            () -> clientSnapshot != null && clientSnapshot.managementOnly
-                                ? GtswnMuiTheme.BUTTON_DISABLED
-                                : GtswnMuiTheme.BUTTON_HOVER))
+                            () -> clientSnapshot != null && clientSnapshot.managementOnly ? GtswnV9.BUTTON_DISABLED
+                                : GtswnV9.BUTTON_HOVER))
                     .child(
                         new ParentWidget<>().size(76, 14)
                             .child(
@@ -234,11 +234,10 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
                 .size(154, 16)
                 .background(
                     new DynamicDrawable(
-                        () -> canToggleSafety(clientSnapshot) ? GtswnMuiTheme.BUTTON : GtswnMuiTheme.BUTTON_DISABLED))
+                        () -> canToggleSafety(clientSnapshot) ? GtswnV9.BUTTON : GtswnV9.BUTTON_DISABLED))
                 .hoverBackground(
                     new DynamicDrawable(
-                        () -> canToggleSafety(clientSnapshot) ? GtswnMuiTheme.BUTTON_HOVER
-                            : GtswnMuiTheme.BUTTON_DISABLED))
+                        () -> canToggleSafety(clientSnapshot) ? GtswnV9.BUTTON_HOVER : GtswnV9.BUTTON_DISABLED))
                 .overlay(
                     IKey.dynamic(
                         () -> tr("gtswn.gui.quantum.safety") + ": "
@@ -318,26 +317,28 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
 
     private ParentWidget<?> linkDetails(EntityPlayer player, ContainerTerminal container) {
         ParentWidget<?> body = new ParentWidget<>().size(426, 140)
-            .background(GtswnMuiTheme.LIST_PANEL)
+            .background(GtswnV9.LIST_PANEL)
             .name("link.details");
         body.child(label(() -> tr("gtswn.gui.terminal.player") + ": " + player.getCommandSenderName(), 10, 12, 404));
         body.child(label(() -> tr("gtswn.gui.terminal.dimension") + ": " + player.dimension, 10, 34, 404));
         body.child(label(() -> tr("gtswn.gui.terminal.level") + ": " + player.experienceLevel, 10, 56, 404));
         body.child(label(() -> tr("gtswn.gui.terminal.team") + ": " + container.team(), 10, 78, 404));
-        body.child(label(() -> "EU: " + container.balance(), 10, 104, 404));
+        body.child(
+            GtswnV9.readout("link.balance", container::balance, "EU", () -> "EU " + container.balance(), 196, 31)
+                .pos(214, 15));
         return body;
     }
 
     private ParentWidget<?> linkSettings() {
         ParentWidget<?> body = new ParentWidget<>().size(426, 140)
-            .background(GtswnMuiTheme.LIST_PANEL)
+            .background(GtswnV9.LIST_PANEL)
             .name("link.settings.page");
         body.child(
             new ButtonWidget<>().name("link.auto")
                 .pos(10, 16)
                 .size(404, 24)
-                .background(GtswnMuiTheme.BUTTON)
-                .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
+                .background(GtswnV9.BUTTON)
+                .hoverBackground(GtswnV9.BUTTON_HOVER)
                 .overlay(
                     IKey.dynamic(
                         () -> tr("gtswn.device.link.auto") + ": "
@@ -364,7 +365,7 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
     private ParentWidget<?> rename(EntityPlayer player, ContainerTerminal container, PagedWidget.Controller tabs,
         PagedWidget<?> pages) {
         ParentWidget<?> body = new ParentWidget<>().size(426, 140)
-            .background(GtswnMuiTheme.LIST_PANEL)
+            .background(GtswnV9.LIST_PANEL)
             .name("quantum.rename.page");
         StringValue draft = new StringValue(ContainerTerminal.customName(player.getHeldItem()));
         String[] expected = { ContainerTerminal.customName(player.getHeldItem()) };
@@ -432,8 +433,8 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
             new ButtonWidget<>().name("quantum.rename.confirm")
                 .pos(246, 100)
                 .size(80, 22)
-                .background(GtswnMuiTheme.BUTTON)
-                .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
+                .background(GtswnV9.BUTTON)
+                .hoverBackground(GtswnV9.BUTTON_HOVER)
                 .overlay(IKey.lang("gui.done"))
                 .onMousePressed(mouse -> {
                     if (mouse != 0) return false;
@@ -444,7 +445,7 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
             new ButtonWidget<>().name("quantum.rename.cancel")
                 .pos(332, 100)
                 .size(80, 22)
-                .background(GtswnMuiTheme.BUTTON)
+                .background(GtswnV9.BUTTON)
                 .overlay(IKey.lang("gui.cancel"))
                 .onMousePressed(mouse -> {
                     if (mouse != 0) return false;
@@ -456,7 +457,7 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
 
     private ParentWidget<?> effects(EntityPlayer player) {
         ParentWidget<?> body = new ParentWidget<>().size(426, 140)
-            .background(GtswnMuiTheme.LIST_PANEL)
+            .background(GtswnV9.LIST_PANEL)
             .name(quantum ? "quantum.effects" : "link.effects");
         for (int id = 0; id < 8; id++) {
             if (quantum && (id == 4 || id >= 6)) continue;
@@ -467,8 +468,8 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
                 new ButtonWidget<>().name((quantum ? "quantum" : "link") + ".effects." + id)
                     .pos(8 + (position / rows) * 208, 7 + (position % rows) * (quantum ? 42 : 32))
                     .size(202, quantum ? 34 : 26)
-                    .background(GtswnMuiTheme.BUTTON)
-                    .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
+                    .background(GtswnV9.BUTTON)
+                    .hoverBackground(GtswnV9.BUTTON_HOVER)
                     .overlay(IKey.dynamic(() -> effectLabel(quantum, setting)))
                     .tooltip(t -> t.addLine(IKey.lang("gtswn.gui.terminal.numeric_hint")))
                     .onMousePressed(mouse -> {

@@ -9,6 +9,7 @@ import net.minecraft.client.gui.FontRenderer;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.ModularScreen;
 import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
+import com.miaokatze.gtswn.common.gui.GtswnV9;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -28,6 +29,11 @@ public abstract class GtswnMuiScreen extends ModularScreen {
         super("gtswn", panel);
         pausesGame(false);
         useTheme(GtswnMuiTheme.THEME_ID);
+    }
+
+    protected final void useV9() {
+        GtswnV9.style(getMainPanel());
+        useTheme(GtswnV9.THEME_ID);
     }
 
     protected final int panelLeft() {

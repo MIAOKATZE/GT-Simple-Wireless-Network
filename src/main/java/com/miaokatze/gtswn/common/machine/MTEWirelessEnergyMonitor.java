@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -15,18 +16,17 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.factory.PosGuiData;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.UISettings;
-import com.cleanroommc.modularui.utils.Alignment;
 import com.cleanroommc.modularui.value.sync.IntSyncValue;
 import com.cleanroommc.modularui.value.sync.LongSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
-import com.cleanroommc.modularui.widgets.ButtonWidget;
-import com.cleanroommc.modularui.widgets.layout.Flow;
+import com.cleanroommc.modularui.widget.ParentWidget;
+import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
+import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.common.machine.base.MTEMonitor;
 import com.miaokatze.gtswn.common.machine.widgets.ScientificTextFieldWidget;
 import com.miaokatze.gtswn.common.monitoring.NativeEUHistory;
@@ -36,13 +36,14 @@ import com.miaokatze.gtswn.common.util.EUDataSet;
 import com.miaokatze.gtswn.common.util.FormatUtil;
 import com.miaokatze.gtswn.common.util.GTTierUtil;
 import com.miaokatze.gtswn.common.util.SaturatingLong;
+import com.miaokatze.miaoui.widget.MiaoDisplay.MiaoCard;
 
+import codegt.mui2.v7.modules.V8ControlSurfaces;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.metatileentity.IMetricsExporter;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.modularui2.GTGuiTextures;
 import gregtech.api.modularui2.GTGuis;
 
 /**
@@ -723,390 +724,165 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
             this::setCachedModeDescText);
         syncManager.syncValue("cachedModeDescText", modeDescTextSync);
 
-        // Preserve GT cover tabs while placing the title inside the terminal frame.
         ModularPanel panel = GTGuis.mteTemplatePanelBuilder(this, guiData, syncManager, uiSettings)
             .setWidth(414)
             .setHeight(214)
             .doesBindPlayerInventory(false)
             .doesAddGregTechLogo(false)
             .doesAddTitle(false)
-            .build()
-            .background(GtswnMuiTheme.PANEL)
-            .themeOverride(GtswnMuiTheme.THEME_ID);
+            .build();
+        GtswnV9.style(panel);
         GtswnMuiTheme.fit(panel, 24, 0);
 
-        // Explicit bounds keep the content clear of the frame and bottom warning stripe.
-        Flow column = Flow.column()
-            .pos(16, 14)
-            .size(382, 180)
-            .childPadding(0)
-            .crossAxisAlignment(Alignment.CrossAxis.START);
+        MiaoCard body = GtswnV9.card("wireless_monitor.title", () -> translate("gtswn.ui.title"), 414, 214);
+        panel.child(body);
+        body.child(
+            GtswnV9
+                .button(
+                    "wireless_monitor.control.1",
+                    () -> currentReading(cachedModeText),
+                    () -> displayModeSync.setValue((displayModeSync.getIntValue() + 1) % 3))
+                .pos(279, 4)
+                .size(123, 17)
+                .addTooltipLine(translate("gtswn.ui.tooltip.toggle.mode")));
 
-        // 第 1 行：标题 + 切换模式按钮（SPACE_BETWEEN 让标题在左、按钮在右）
-        // v1.1.10 修复：显式 height(16) 紧贴按钮高度，避免行高被拉大
-        // v1.1.11 修复：无按钮行也改为 height(16)，所有行高统一
-        column.child(
-            Flow.row()
-                .widthRel(1f)
-                .height(20)
-                .mainAxisAlignment(Alignment.MainAxis.SPACE_BETWEEN)
-                .crossAxisAlignment(Alignment.CrossAxis.CENTER)
-                .childPadding(4)
-                .child(
-                    IKey.lang("gtswn.ui.title")
-                        .color(GtswnMuiTheme.TEXT_TITLE)
-                        .asWidget()
-                        .alignment(Alignment.CenterLeft))
-                .child(
-                    new ButtonWidget<>().name("wireless_monitor.control.1")
-                        .onMousePressed(mouseButton -> {
-                            // 切换显示模式：0->1->2->0（常规/科学/千位）
-                            // 关键：通过 IntSyncValue.setValue 触发 C2S 同步，让服务端也更新
-                            // 直接调用 setDisplayMode 只会改客户端副本，服务端不会收到
-                            displayModeSync.setValue((displayModeSync.getIntValue() + 1) % 3);
-                            return true;
-                        })
-                        .background(GtswnMuiTheme.BUTTON)
-                        .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
-                        // 添加循环切换图标（最接近"模式切换"语义）
-                        .overlay(GTGuiTextures.OVERLAY_BUTTON_CYCLIC)
-                        .size(16, 16)
-                        .tooltip(t -> t.addLine(translate("gtswn.ui.tooltip.toggle.mode")))));
+        ParentWidget<?> readings = GtswnV9.band("wireless_monitor.readings", 12, 24, 390, 89);
+        body.child(readings);
+        addReading(readings, 0, "gtswn.ui.v9.energy", "EU", () -> cachedEUText, anchorModeSync);
+        addReading(readings, 1, "gtswn.ui.v9.average", "EU/t", () -> cachedStatusText, anchorModeSync);
+        addReading(readings, 2, "gtswn.ui.v9.instant", "EU/t", () -> cachedRealtimeStatusText, anchorModeSync);
 
-        // 第 2-7 行：6 个动态文本（模式/能量/状态/红石模式/红石输出/模式说明）
-        // v1.1.11 修复：无按钮行也显式 height(16)，与有按钮行高一致，行间距均匀
-        column.child(
-            IKey.dynamic(() -> cachedModeText)
-                .asWidget()
-                .height(16)
-                .alignment(Alignment.CenterLeft));
-        // 电网容量行 + 锚定按钮1（点击设置 anchorMode=0：电网电量）
-        // 选中时显示"="（当前锚定），未选中显示"<"（可切换）
-        // v1.1.10 修复：显式 height(16) 紧贴按钮高度
-        // v1.1.11 修复：无按钮行也改为 height(16)，所有行高统一
-        column.child(
-            Flow.row()
-                .widthRel(1f)
-                .height(16)
-                .mainAxisAlignment(Alignment.MainAxis.SPACE_BETWEEN)
-                .crossAxisAlignment(Alignment.CrossAxis.CENTER)
-                .childPadding(4)
-                .child(
-                    IKey.dynamic(() -> cachedEUText)
-                        .asWidget()
-                        .alignment(Alignment.CenterLeft))
-                .child(
-                    new ButtonWidget<>().name("wireless_monitor.control.2")
-                        .onMousePressed(mouseButton -> {
-                            // 切换锚定参数为电网电量模式
-                            anchorModeSync.setValue(0);
-                            return true;
-                        })
-                        .background(GtswnMuiTheme.BUTTON)
-                        .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
-                        .overlay(IKey.dynamic(() -> anchorModeSync.getIntValue() == 0 ? "=" : "<"))
-                        .size(16, 16)
-                        .tooltip(t -> t.addLine(translate("gtswn.ui.tooltip.toggle.anchor")))));
-
-        // 电网状态行 + 锚定按钮2（点击设置 anchorMode=1：电网状态 EU/t）
-        // 选中时显示"="（当前锚定），未选中显示"<"（可切换）
-        // v1.1.10 修复：显式 height(16) 紧贴按钮高度
-        // v1.1.11 修复：无按钮行也改为 height(16)，所有行高统一
-        column.child(
-            Flow.row()
-                .widthRel(1f)
-                .height(16)
-                .mainAxisAlignment(Alignment.MainAxis.SPACE_BETWEEN)
-                .crossAxisAlignment(Alignment.CrossAxis.CENTER)
-                .childPadding(4)
-                .child(
-                    IKey.dynamic(
-                        () -> cachedStatusText
-                            .replace(EnumChatFormatting.DARK_GRAY.toString(), EnumChatFormatting.GRAY.toString()))
-                        .asWidget()
-                        .alignment(Alignment.CenterLeft))
-                .child(
-                    new ButtonWidget<>().name("wireless_monitor.control.3")
-                        .onMousePressed(mouseButton -> {
-                            // 切换锚定参数为电网状态模式
-                            anchorModeSync.setValue(1);
-                            return true;
-                        })
-                        .background(GtswnMuiTheme.BUTTON)
-                        .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
-                        .overlay(IKey.dynamic(() -> anchorModeSync.getIntValue() == 1 ? "=" : "<"))
-                        .size(16, 16)
-                        .tooltip(t -> t.addLine(translate("gtswn.ui.tooltip.toggle.anchor")))));
-
-        column.child(
-            Flow.row()
-                .widthRel(1f)
-                .height(16)
-                .mainAxisAlignment(Alignment.MainAxis.SPACE_BETWEEN)
-                .crossAxisAlignment(Alignment.CrossAxis.CENTER)
-                .childPadding(4)
-                .child(
-                    IKey.dynamic(() -> cachedRealtimeStatusText)
-                        .asWidget()
-                        .alignment(Alignment.CenterLeft))
-                .child(
-                    new ButtonWidget<>().name("wireless_monitor.control.4")
-                        .onMousePressed(mouseButton -> {
-                            anchorModeSync.setValue(2);
-                            return true;
-                        })
-                        .background(GtswnMuiTheme.BUTTON)
-                        .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
-                        .overlay(IKey.dynamic(() -> anchorModeSync.getIntValue() == 2 ? "=" : "<"))
-                        .size(16, 16)
-                        .tooltip(t -> t.addLine(translate("gtswn.ui.tooltip.toggle.anchor")))));
-
-        // 红石模式行：文本 + 切换红石按钮
-        // v1.1.10 修复：显式 height(16) 紧贴按钮高度
-        // v1.1.11 修复：无按钮行也改为 height(16)，所有行高统一
-        column.child(
-            Flow.row()
-                .widthRel(1f)
-                .height(16)
-                .mainAxisAlignment(Alignment.MainAxis.SPACE_BETWEEN)
-                .crossAxisAlignment(Alignment.CrossAxis.CENTER)
-                .childPadding(4)
-                .child(
-                    IKey.dynamic(() -> cachedRedstoneModeText)
-                        .asWidget()
-                        .alignment(Alignment.CenterLeft))
-                .child(
-                    new ButtonWidget<>().name("wireless_monitor.control.5")
-                        .onMousePressed(mouseButton -> {
-                            // 循环切换红石模式 0->1->2->3->4->0
-                            // 关键：通过 IntSyncValue.setValue 触发 C2S 同步，让服务端也更新
-                            redstoneModeSync.setValue((redstoneModeSync.getIntValue() + 1) % 5);
-                            return true;
-                        })
-                        .background(GtswnMuiTheme.BUTTON)
-                        .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
-                        // 添加模拟信号图标（最接近"红石比较器"语义）
-                        .overlay(GTGuiTextures.OVERLAY_BUTTON_ANALOG)
-                        .size(16, 16)
-                        .tooltip(t -> t.addLine(translate("gtswn.ui.tooltip.toggle.redstone")))));
-
-        // v1.1.11 修复：无按钮行也显式 height(16)
-        column.child(
-            IKey.dynamic(() -> cachedRedstoneOutputText)
-                .asWidget()
-                .height(16)
-                .alignment(Alignment.CenterLeft));
-        // v1.1.11 修复：无按钮行也显式 height(16)
-        column.child(
-            IKey.dynamic(() -> cachedModeDescText)
-                .asWidget()
-                .height(16)
-                .alignment(Alignment.CenterLeft));
-
-        // 参数1行：[左组：标签+输入框] [右组：4个位数调整按钮]（SPACE_BETWEEN 让按钮组右对齐到 UI 边框）
-        // v1.1.10 修复：显式 height(17) 对齐输入框高度
-        // v1.1.12 调整：输入框 110→220（+110），外层 row 加 right padding 5 让按钮组右移95px（其余按钮右移100px）
-        // v1.1.13 调整：输入框 220→200（-20）
-        column.child(
-            Flow.row()
-                .widthRel(1f)
-                .height(17)
-                .mainAxisAlignment(Alignment.MainAxis.SPACE_BETWEEN)
-                .crossAxisAlignment(Alignment.CrossAxis.CENTER)
-                .padding(0, 5, 0, 0)
-                .child(
-                    // 左组：标签 + 输入框
-                    Flow.row()
-                        .coverChildren()
-                        .childPadding(2)
-                        .crossAxisAlignment(Alignment.CrossAxis.CENTER)
-                        .child(
-                            IKey.str(translate("gtswn.ui.param1", ""))
-                                .asWidget()
-                                .alignment(Alignment.CenterLeft))
-                        .child(
-                            // 科学计数法输入框：displayMode==1 时失焦后格式化为 1.5E6 形式
-                            new ScientificTextFieldWidget().displayMode(() -> displayMode)
-                                .name("wireless_monitor.param1")
-                                .formatAsInteger(true)
-                                .numbersLong(() -> Long.MIN_VALUE, () -> Long.MAX_VALUE)
-                                .size(200, 17)
-                                .value(param1Sync)))
-                .child(
-                    // 右组：4 个位数调整按钮（-, +, ×10, ÷10）
-                    Flow.row()
-                        .coverChildren()
-                        .childPadding(2)
-                        .crossAxisAlignment(Alignment.CrossAxis.CENTER)
-                        // - 按钮（减少最高位）
-                        .child(
-                            new ButtonWidget<>().name("wireless_monitor.control.6")
-                                .onMousePressed(mouseButton -> {
-                                    long currentValue = param1Sync.getLongValue();
-                                    long absValue = Math.abs(currentValue);
-                                    long step = absValue > 0 ? (long) Math.pow(10, (int) Math.log10(absValue)) : 1;
-                                    // 退位处理：100 -> 90, 1000 -> 900
-                                    long newValue;
-                                    if (currentValue == step) {
-                                        long nextStep = step / 10;
-                                        if (nextStep < 1) nextStep = 1;
-                                        newValue = currentValue - nextStep;
-                                    } else {
-                                        newValue = safeAddStep(currentValue, -step);
-                                    }
-                                    // 支持负数：不再截断为 0
-                                    param1Sync.setValue(newValue);
-                                    return true;
-                                })
-                                .background(GtswnMuiTheme.BUTTON)
-                                .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
-                                .overlay(IKey.str("-"))
-                                .size(16, 16)
-                                .tooltip(t -> t.addLine(translate("gtswn.ui.tooltip.param1.minus"))))
-                        // + 按钮（增加最高位）
-                        .child(
-                            new ButtonWidget<>().name("wireless_monitor.control.7")
-                                .onMousePressed(mouseButton -> {
-                                    long currentValue = param1Sync.getLongValue();
-                                    long absValue = Math.abs(currentValue);
-                                    long step = absValue > 0 ? (long) Math.pow(10, (int) Math.log10(absValue)) : 1;
-                                    param1Sync.setValue(safeAddStep(currentValue, step));
-                                    return true;
-                                })
-                                .background(GtswnMuiTheme.BUTTON)
-                                .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
-                                .overlay(IKey.str("+"))
-                                .size(16, 16)
-                                .tooltip(t -> t.addLine(translate("gtswn.ui.tooltip.param1.plus"))))
-                        // ×10 按钮
-                        .child(
-                            new ButtonWidget<>().name("wireless_monitor.control.8")
-                                .onMousePressed(mouseButton -> {
-                                    param1Sync.setValue(safeMul10(param1Sync.getLongValue()));
-                                    return true;
-                                })
-                                .background(GtswnMuiTheme.BUTTON)
-                                .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
-                                .overlay(IKey.str("\u00D7"))
-                                .size(16, 16)
-                                .tooltip(t -> t.addLine(translate("gtswn.ui.tooltip.param1.mul10"))))
-                        // ÷10 按钮
-                        .child(
-                            new ButtonWidget<>().name("wireless_monitor.control.9")
-                                .onMousePressed(mouseButton -> {
-                                    param1Sync.setValue(param1Sync.getLongValue() / 10);
-                                    return true;
-                                })
-                                .background(GtswnMuiTheme.BUTTON)
-                                .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
-                                .overlay(IKey.str("\u00F7"))
-                                .size(16, 16)
-                                .tooltip(t -> t.addLine(translate("gtswn.ui.tooltip.param1.div10"))))));
-
-        // 参数2行：[左组：标签+输入框] [右组：4个位数调整按钮]（SPACE_BETWEEN 让按钮组右对齐到 UI 边框）
-        // v1.1.10 修复：显式 height(17) 对齐输入框高度
-        // v1.1.11 修复：保留 height(17) 与输入框 size 一致，其他行统一 16
-        // v1.1.12 调整：输入框 110→220（+110），外层 row 加 right padding 5 让按钮组右移95px
-        // v1.1.13 调整：输入框 220→200（-20）
-        column.child(
-            Flow.row()
-                .widthRel(1f)
-                .height(17)
-                .mainAxisAlignment(Alignment.MainAxis.SPACE_BETWEEN)
-                .crossAxisAlignment(Alignment.CrossAxis.CENTER)
-                .padding(0, 5, 0, 0)
-                .child(
-                    // 左组：标签 + 输入框
-                    Flow.row()
-                        .coverChildren()
-                        .childPadding(2)
-                        .crossAxisAlignment(Alignment.CrossAxis.CENTER)
-                        .child(
-                            IKey.str(translate("gtswn.ui.param2", ""))
-                                .asWidget()
-                                .alignment(Alignment.CenterLeft))
-                        .child(
-                            // 科学计数法输入框：displayMode==1 时失焦后格式化为 1.5E6 形式
-                            new ScientificTextFieldWidget().displayMode(() -> displayMode)
-                                .name("wireless_monitor.param2")
-                                .formatAsInteger(true)
-                                .numbersLong(() -> Long.MIN_VALUE, () -> Long.MAX_VALUE)
-                                .size(200, 17)
-                                .value(param2Sync)))
-                .child(
-                    // 右组：4 个位数调整按钮（-, +, ×10, ÷10）
-                    Flow.row()
-                        .coverChildren()
-                        .childPadding(2)
-                        .crossAxisAlignment(Alignment.CrossAxis.CENTER)
-                        // - 按钮（减少最高位）
-                        .child(
-                            new ButtonWidget<>().name("wireless_monitor.control.10")
-                                .onMousePressed(mouseButton -> {
-                                    long currentValue = param2Sync.getLongValue();
-                                    long absValue = Math.abs(currentValue);
-                                    long step = absValue > 0 ? (long) Math.pow(10, (int) Math.log10(absValue)) : 1;
-                                    long newValue;
-                                    if (currentValue == step) {
-                                        long nextStep = step / 10;
-                                        if (nextStep < 1) nextStep = 1;
-                                        newValue = currentValue - nextStep;
-                                    } else {
-                                        newValue = safeAddStep(currentValue, -step);
-                                    }
-                                    // 支持负数：不再截断为 0
-                                    param2Sync.setValue(newValue);
-                                    return true;
-                                })
-                                .background(GtswnMuiTheme.BUTTON)
-                                .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
-                                .overlay(IKey.str("-"))
-                                .size(16, 16)
-                                .tooltip(t -> t.addLine(translate("gtswn.ui.tooltip.param2.minus"))))
-                        // + 按钮（增加最高位）
-                        .child(
-                            new ButtonWidget<>().name("wireless_monitor.control.11")
-                                .onMousePressed(mouseButton -> {
-                                    long currentValue = param2Sync.getLongValue();
-                                    long absValue = Math.abs(currentValue);
-                                    long step = absValue > 0 ? (long) Math.pow(10, (int) Math.log10(absValue)) : 1;
-                                    param2Sync.setValue(safeAddStep(currentValue, step));
-                                    return true;
-                                })
-                                .background(GtswnMuiTheme.BUTTON)
-                                .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
-                                .overlay(IKey.str("+"))
-                                .size(16, 16)
-                                .tooltip(t -> t.addLine(translate("gtswn.ui.tooltip.param2.plus"))))
-                        // ×10 按钮
-                        .child(
-                            new ButtonWidget<>().name("wireless_monitor.control.12")
-                                .onMousePressed(mouseButton -> {
-                                    param2Sync.setValue(safeMul10(param2Sync.getLongValue()));
-                                    return true;
-                                })
-                                .background(GtswnMuiTheme.BUTTON)
-                                .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
-                                .overlay(IKey.str("\u00D7"))
-                                .size(16, 16)
-                                .tooltip(t -> t.addLine(translate("gtswn.ui.tooltip.param2.mul10"))))
-                        // ÷10 按钮
-                        .child(
-                            new ButtonWidget<>().name("wireless_monitor.control.13")
-                                .onMousePressed(mouseButton -> {
-                                    param2Sync.setValue(param2Sync.getLongValue() / 10);
-                                    return true;
-                                })
-                                .background(GtswnMuiTheme.BUTTON)
-                                .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
-                                .overlay(IKey.str("\u00F7"))
-                                .size(16, 16)
-                                .tooltip(t -> t.addLine(translate("gtswn.ui.tooltip.param2.div10"))))));
-
-        // 将列添加到面板
-        panel.child(column);
-
+        ParentWidget<?> rules = GtswnV9.band("wireless_monitor.rules", 12, 116, 390, 72);
+        body.child(rules);
+        rules.child(
+            GtswnV9.label("wireless_monitor.redstone", () -> GtswnV9.plain(cachedRedstoneModeText), 7, 2, 272, 17));
+        rules.child(
+            GtswnV9
+                .button(
+                    "wireless_monitor.control.5",
+                    () -> translate("gtswn.ui.v9.redstone.next"),
+                    () -> redstoneModeSync.setValue((redstoneModeSync.getIntValue() + 1) % 5))
+                .pos(281, 2)
+                .size(103, 17)
+                .addTooltipLine(translate("gtswn.ui.tooltip.toggle.redstone")));
+        rules.child(GtswnV9.label("wireless_monitor.rule", () -> GtswnV9.plain(cachedModeDescText), 7, 20, 376, 12));
+        addThreshold(rules, 1, 33, 6, param1Sync);
+        addThreshold(rules, 2, 51, 10, param2Sync);
+        body.child(
+            GtswnV9.status("wireless_monitor.output", () -> GtswnV9.plain(cachedRedstoneOutputText))
+                .pos(12, 192)
+                .size(390, 17));
         return panel;
+    }
+
+    private void addReading(ParentWidget<?> readings, int row, String key, String unit, Supplier<String> reading,
+        IntSyncValue anchorMode) {
+        int y = 2 + row * 29;
+        readings.child(GtswnV9.label("wireless_monitor.source." + row, () -> translate(key), 7, y, 91, 28));
+        readings.child(
+            GtswnV9
+                .readout(
+                    "wireless_monitor.reading." + row,
+                    () -> displayNumber(reading.get(), unit),
+                    unit,
+                    () -> currentReading(reading.get()),
+                    183,
+                    28)
+                .pos(100, y));
+        readings.child(
+            GtswnV9
+                .button(
+                    "wireless_monitor.control." + (row + 2),
+                    () -> translate(
+                        row == anchorMode.getIntValue() ? "gtswn.ui.v9.anchor.active" : "gtswn.ui.v9.anchor.use"),
+                    () -> anchorMode.setValue(row))
+                .selectedIf(() -> row == anchorMode.getIntValue())
+                .pos(288, y + 4)
+                .size(96, 20)
+                .addTooltipLine(translate("gtswn.ui.tooltip.toggle.anchor")));
+    }
+
+    private static String currentReading(String text) {
+        String plain = GtswnV9.plain(text);
+        if ("...".equals(plain)) return StatCollector.translateToLocal("gtswn.ui.v9.wait");
+        int separator = plain.indexOf(':');
+        if (separator < 0) separator = plain.indexOf('：');
+        return separator < 0 ? plain
+            : plain.substring(separator + 1)
+                .trim();
+    }
+
+    private static String displayNumber(String text, String unit) {
+        String reading = currentReading(text);
+        int unitStart = reading.indexOf(" " + unit);
+        return unitStart < 0 ? "" : reading.substring(0, unitStart);
+    }
+
+    private void addThreshold(ParentWidget<?> rules, int index, int y, int firstControl, LongSyncValue value) {
+        String fieldName = "param" + index;
+        rules.child(
+            GtswnV9.label(
+                "wireless_monitor." + fieldName + ".label",
+                () -> GtswnV9.plain(translate("gtswn.ui." + fieldName, "")),
+                7,
+                y,
+                71,
+                16));
+        TextFieldWidget field = new ScientificTextFieldWidget().displayMode(() -> displayMode)
+            .formatAsInteger(true)
+            .numbersLong(() -> Long.MIN_VALUE, () -> Long.MAX_VALUE);
+        rules.child(
+            V8ControlSurfaces.skinInput(GtswnV9.SKIN, field)
+                .name("wireless_monitor." + fieldName)
+                .pos(80, y)
+                .size(179, 16)
+                .value(value));
+        thresholdButton(rules, firstControl, fieldName, "minus", "-", 263, y, () -> {
+            long current = value.getLongValue();
+            long step = thresholdStep(current);
+            value.setValue(current == step ? current - Math.max(1, step / 10) : safeAddStep(current, -step));
+        });
+        thresholdButton(
+            rules,
+            firstControl + 1,
+            fieldName,
+            "plus",
+            "+",
+            294,
+            y,
+            () -> value.setValue(safeAddStep(value.getLongValue(), thresholdStep(value.getLongValue()))));
+        thresholdButton(
+            rules,
+            firstControl + 2,
+            fieldName,
+            "mul10",
+            "×10",
+            325,
+            y,
+            () -> value.setValue(safeMul10(value.getLongValue())));
+        thresholdButton(
+            rules,
+            firstControl + 3,
+            fieldName,
+            "div10",
+            "÷10",
+            356,
+            y,
+            () -> value.setValue(value.getLongValue() / 10));
+    }
+
+    private static long thresholdStep(long current) {
+        long magnitude = Math.abs(current);
+        return magnitude > 0 ? (long) Math.pow(10, (int) Math.log10(magnitude)) : 1;
+    }
+
+    private void thresholdButton(ParentWidget<?> rules, int id, String field, String tooltip, String mark, int x, int y,
+        Runnable action) {
+        rules.child(
+            GtswnV9.button("wireless_monitor.control." + id, () -> mark, action)
+                .pos(x, y)
+                .size(28, 16)
+                .addTooltipLine(translate("gtswn.ui.tooltip." + field + "." + tooltip)));
     }
 
     // === UI 同步用的 getter/setter ===

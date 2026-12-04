@@ -39,12 +39,19 @@ import com.miaokatze.gtswn.client.engineering.desktop.DesktopDeviceSources;
 import com.miaokatze.gtswn.client.engineering.terminal.EngineeringTerminalActions;
 import com.miaokatze.gtswn.common.baubles.TerminalBaubles;
 import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
+import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.common.items.ItemDeviceInfoTerminal;
 import com.miaokatze.gtswn.common.util.FormatUtil;
 import com.miaokatze.gtswn.common.util.GTTierUtil;
 import com.miaokatze.gtswn.network.GTSWNPacketHandler;
 import com.miaokatze.gtswn.network.PacketDeviceTerminalAction;
 import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalData.Entry;
+import com.miaokatze.miaoui.widget.MiaoButton;
+import com.miaokatze.miaoui.widget.MiaoDisplay.MiaoCard;
+
+import codegt.mui2.v7.modules.EmptyTelemetryState;
+import codegt.mui2.v7.modules.SmartFilterBar;
+import codegt.mui2.v7.modules.V8ControlSurfaces;
 
 /**
  * Full-screen device catalogue with native filters and a shared list/card presentation.
@@ -130,7 +137,7 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
     private int powerFilter = 0;
 
     /** Native secondary panel controls the filter menu lifecycle. */
-    private IPanelHandler tagPanel;
+    private IPanelHandler tagPanel, filterPanel;
 
     /** 状态筛选会话态：0 全部 / 1 待机 / 2 运行 / 3 停机 / 4 忽略（重开 GUI 复位为全部） */
     private int stateFilter = 0;
@@ -145,7 +152,10 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
     private GuiDeviceNameEditor nameEditor;
     private Entry selectedDesktopEntry;
     private ParentWidget<?> content;
-    private ParentWidget<?> tagStrip;
+    private ParentWidget<?> tagStrip, toolbar, filterBand, countReadout, actionDock;
+    private Widget<?> title, footer;
+    private SmartFilterBar quickFilters;
+    private EmptyTelemetryState emptyState;
     private final List<Widget<?>> filterControls = new ArrayList<>();
     private final List<Widget<?>> headerControls = new ArrayList<>();
     private ButtonWidget<?> resetFilter, listView, iconView, sortDirection, filterVisibility, mountButton,
@@ -154,8 +164,6 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
     private String tagSignature = "";
     private boolean iconMode;
     private boolean tagStripDirty;
-    private boolean filtersExpanded = true;
-    private boolean filterVisibilityChosen;
 
     /**
      * 构造：锚点 UUID + 初始 UI 偏好来源 stack（排序列/方向/计数法，只读）。
@@ -169,6 +177,7 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
             new ModularPanel("device_info_terminal").sizeRel(1f)
                 .pos(0, 0)
                 .background(IDrawable.EMPTY));
+        useV9();
         this.anchor = terminalId;
         this.requestedTerminalId = terminalId;
         this.sortColumn = prefStack == null ? PacketDeviceTerminalAction.COLUMN_AVG
@@ -195,17 +204,44 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
     }
 
     private void buildPanel() {
-        // MUI draws sibling backgrounds before their content; the full-screen fill belongs to the parent.
         content = new FullscreenContent().name("device.fullscreen")
-            .sizeRel(1f)
-            .background((context, x, y, width, height, theme) -> GtswnMuiWidgets.drawLegacy(this::drawPanelBackground));
+            .sizeRel(1f);
         getMainPanel().child(content);
-        content.child(GtswnMuiWidgets.canvas("device.chrome", 0, 0, 1, 1, (context, mouseX, mouseY, partialTicks) -> {
-            drawTitle();
-            drawBody(mouseX, mouseY);
-            drawFooter();
-        })
-            .sizeRel(1f));
+        toolbar = GtswnV9.band("device.toolbar", 8, 6, 1, 23);
+        filterBand = GtswnV9.band("device.filters.band", 8, 60, 1, 34);
+        actionDock = GtswnV9.band("device.actions", 8, 0, 1, 23);
+        content.child(toolbar)
+            .child(filterBand)
+            .child(actionDock);
+        title = GtswnV9.label("device.title", () -> tr("gtswn.device.gui.title"), 12, 8, 1, 19);
+        content.child(title);
+        quickFilters = new SmartFilterBar(GtswnV9.SKIN, "device.filters.quick")
+            .addChip(
+                "generates",
+                () -> tr("gtswn.device.gui.v9.generate"),
+                () -> powerFilter == 1,
+                0xFF76C8FF,
+                () -> quickPower(1))
+            .addChip(
+                "consumes",
+                () -> tr("gtswn.device.gui.v9.consume"),
+                () -> powerFilter == 2,
+                0xFFF8C36D,
+                () -> quickPower(2))
+            .addChip("running", () -> tr("gtswn.device.gui.v9.running"), () -> stateFilter == 2, 0xFF6DDAA0, () -> {
+                stateFilter = stateFilter == 2 ? 0 : 2;
+                filterChanged();
+            });
+        content.child(quickFilters);
+        countReadout = GtswnV9.readout(
+            "device.telemetry",
+            () -> displayedSnapshot == null ? "" : sortedEntries.size() + "/" + displayedSnapshot.entries.size(),
+            "",
+            this::countText,
+            121,
+            28);
+        content.child(countReadout);
+
         headerControls.add(
             DeviceTerminalUi.button(
                 "device.refresh",
@@ -249,15 +285,11 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
         }.value(new com.cleanroommc.modularui.value.StringValue(""))
             .autoUpdateOnChange(true)
             .setMaxLength(64)
-            .background(DeviceTerminalUi.INPUT)
-            .hoverBackground(DeviceTerminalUi.INPUT_HOVER)
-            .setTextColor(GtswnGuiPalette.TEXT_BODY)
-            .hintColor(GtswnGuiPalette.TEXT_MUTED)
             .hintText(tr("gtswn.device.filter.search_hint"))
             .size(100, 20)
             .name("device.filter.search");
         searchField.tooltip(t -> t.addLine(IKey.lang("gtswn.device.filter.search")));
-        content.child(searchField);
+        content.child(V8ControlSurfaces.skinInput(GtswnV9.SKIN, searchField));
         listView = DeviceTerminalUi
             .button("device.view.list", () -> tr("gtswn.device.view.list"), 0, 0, 52, 20, () -> setIconMode(false));
         iconView = DeviceTerminalUi
@@ -343,26 +375,11 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
             20,
             () -> onColumnHeaderClicked(sortColumn));
         content.child(sortDirection);
-        filterVisibility = DeviceTerminalUi.button(
-            "device.filters.expand",
-            () -> tr(filtersExpanded ? "gtswn.device.filters.collapse" : "gtswn.device.filters.expand"),
-            0,
-            0,
-            82,
-            20,
-            () -> {
-                filterVisibilityChosen = true;
-                filtersExpanded = !filtersExpanded;
-                layoutControls(xSize, ySize);
-                content.scheduleResize();
-            })
-            .background(
-                (context, x, y, w, h, theme) -> (filtersExpanded ? DeviceTerminalUi.SELECTED : DeviceTerminalUi.NORMAL)
-                    .draw(context, x, y, w, h, theme))
-            .hoverBackground(
-                (context, x, y, w, h,
-                    theme) -> (filtersExpanded ? DeviceTerminalUi.SELECTED_HOVER : DeviceTerminalUi.HOVER)
-                        .draw(context, x, y, w, h, theme));
+        filterPanel = IPanelHandler.simple(getMainPanel(), (parent, player) -> buildFilterPanel(), true);
+        filterVisibility = GtswnV9
+            .button("device.filters.expand", () -> tr("gtswn.device.filters.expand"), filterPanel::togglePanel)
+            .size(82, 20)
+            .selectedIf(filterPanel::isPanelOpen);
         content.child(filterVisibility);
         tagStrip = new ParentWidget<>().name("device.tags")
             .height(20)
@@ -370,6 +387,10 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
         content.child(tagStrip);
         entryList = new GuiDeviceEntryList(this);
         content.child(entryList);
+        emptyState = new EmptyTelemetryState(GtswnV9.SKIN, "device.entries.status").title(this::emptyTitle)
+            .subtitle(this::emptyHint)
+            .setEnabledIf(widget -> sortedEntries.isEmpty());
+        content.child(emptyState);
         nameEditor = new GuiDeviceNameEditor(this);
         tagPanel = IPanelHandler.simple(getMainPanel(), (parent, player) -> buildTagPanel(), true);
         mountButton = DeviceTerminalUi
@@ -396,6 +417,8 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
             .tooltip(t -> t.addLine(IKey.lang("gtswn.device.gui.engineering.hint")));
         content.child(mountButton)
             .child(engineeringButton);
+        footer = GtswnV9.label("device.footer", () -> tr("gtswn.device.gui.footer"), 12, 0, 1, 12);
+        content.child(footer);
     }
 
     private void layoutControls(int width, int height) {
@@ -409,17 +432,17 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
         listView.pos(width - 186, 36);
         iconView.pos(width - 128, 36);
         resetFilter.pos(width - 70, 36);
-        if (!filterVisibilityChosen) filtersExpanded = height >= 360;
-        int columns = Math.max(3, Math.min(9, (width - 14) / 104));
-        int cellWidth = Math.max(1, (width - 20 - (columns - 1) * 6) / columns);
-        for (int i = 0; i < filterControls.size(); i++) {
-            filterControls.get(i)
-                .setEnabled(filtersExpanded);
-            filterControls.get(i)
-                .pos(10 + i % columns * (cellWidth + 6), 62 + i / columns * 24)
-                .size(cellWidth, 20);
-        }
-        int tagY = 62 + (filtersExpanded ? ((filterControls.size() + columns - 1) / columns) * 24 : 0);
+        toolbar.width(Math.max(1, width - 16));
+        filterBand.width(Math.max(1, width - 16));
+        actionDock.pos(8, height - 30)
+            .width(Math.max(1, width - 16));
+        title.width(Math.max(1, width - 198));
+        footer.pos(12, height - 43)
+            .width(Math.max(1, width - 24));
+        quickFilters.pos(12, 62)
+            .size(Math.max(1, width - 153), 29);
+        countReadout.pos(width - 134, 63);
+        int tagY = 97;
         tagStrip.pos(10, tagY)
             .width(width - 20);
         headerY = tagY + 24;
@@ -428,6 +451,8 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
         filterVisibility.pos(width - 178, headerY);
         entryList.pos(10, listTop)
             .size(Math.max(1, width - 20), Math.max(12, height - listTop - 46));
+        emptyState.pos(11, listTop + 1)
+            .size(Math.max(1, width - 22), Math.max(11, height - listTop - 48));
         mountButton.pos(10, height - 28);
         engineeringButton.pos(width - 120, height - 28);
         if (changed) {
@@ -465,7 +490,6 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
             .tooltipBuilder(t -> t.addLine(label + ": " + text.apply(getter.get())))
             .tooltipAutoUpdate(true);
         filterControls.add(dropdown);
-        content.child(dropdown);
     }
 
     private static final class DeviceDropdown extends DropdownWidget<Integer, DeviceDropdown> {
@@ -648,12 +672,41 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
                 () -> tagPanel.togglePanel()));
     }
 
+    private ModularPanel buildFilterPanel() {
+        int width = Math.min(432, Math.max(264, xSize - 32));
+        int height = 126;
+        ModularPanel panel = GtswnMuiTheme
+            .fit(GtswnV9.style(new Dialog<>("device.filters.advanced").size(width, height)));
+        MiaoCard card = GtswnV9.card("device.filters.title", () -> tr("gtswn.device.gui.v9.advanced"), width, height);
+        panel.child(card);
+        int columns = 3;
+        int cellWidth = (width - 32) / columns;
+        for (int i = 0; i < filterControls.size(); i++) {
+            card.child(
+                filterControls.get(i)
+                    .pos(10 + i % columns * (cellWidth + 6), 23 + i / columns * 23)
+                    .size(cellWidth, 19));
+        }
+        card.child(
+            new MiaoButton(GtswnV9.SKIN).name("device.filters.done")
+                .label(() -> tr("gui.done"))
+                .variant(MiaoButton.Variant.PRIMARY)
+                .pos(width - 96, 98)
+                .size(86, 19)
+                .onMouseTapped(button -> {
+                    if (button != 0) return false;
+                    panel.closeIfOpen();
+                    return true;
+                }));
+        return panel;
+    }
+
     private ModularPanel buildTagPanel() {
         int width = Math.min(520, Math.max(280, xSize - 36));
         int height = Math.min(330, Math.max(120, ySize - 36));
         ModularPanel panel = new Dialog<>("device.tags.expanded").size(width, height)
-            .background(GtswnMuiTheme.PANEL)
-            .themeOverride(GtswnMuiTheme.THEME_ID);
+            .background(GtswnV9.PANEL)
+            .themeOverride(GtswnV9.THEME_ID);
         GtswnMuiTheme.fit(panel);
         panel.child(
             IKey.lang("gtswn.device.tags.title")
@@ -674,7 +727,7 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
                 .size(width - 24, 24));
         ListWidget<com.cleanroommc.modularui.api.widget.IWidget, ?> list = new ListWidget<>().pos(12, 56)
             .size(width - 24, height - 68)
-            .background(GtswnMuiTheme.LIST_PANEL);
+            .background(GtswnV9.LIST_PANEL);
         ParentWidget<?> row = null;
         int x = 0;
         List<String> labels = new ArrayList<>(availableTags);
@@ -1000,19 +1053,13 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
 
     // ==================== 绘制 ====================
 
-    /**
-     * 面板背景：消费 gtswn 整版贴图 panel_device_info（450×252，1:1 绘制，plan/ui/texture-list.md §2/§3 #1），
-     * 几何与尺寸零变化；标题/列头两条分隔线仍代码绘制，色值琥珀化（GtswnGuiPalette.DIVIDER）。
-     */
-    private void drawPanelBackground() {
-        fillRect(0, 0, xSize, ySize, 0xFF111820);
-        fillRect(0, 0, xSize, 31, 0xFF263442);
-        fillRect(0, 30, xSize, 31, 0xFF638292);
-        fillRect(10, headerY + 22, xSize - 10, headerY + 23, 0xFF465563);
+    private String countText() {
+        if (anchor == null) return tr("gtswn.device.gui.v9.unavailable");
+        if (displayedSnapshot == null) return tr("gtswn.device.gui.v9.wait");
         String count = StatCollector.translateToLocalFormatted(
             "gtswn.device.gui.visible_count",
             sortedEntries.size(),
-            displayedSnapshot == null ? 0 : displayedSnapshot.entries.size());
+            displayedSnapshot.entries.size());
         if (DeviceTerminalClientCache.hasMorePending(anchor)) count += " " + StatCollector.translateToLocalFormatted(
             "gtswn.device.gui.loading_pages",
             DeviceTerminalClientCache.receivedPages(anchor),
@@ -1020,36 +1067,24 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
         else if (!com.miaokatze.gtswn.network.telemetry.MonitorCapabilities
             .clientSupports(com.miaokatze.gtswn.network.telemetry.MonitorCapabilities.DIT_PAGED))
             count += " " + tr("gtswn.device.gui.legacy_limit");
-        fontRendererObj.drawString(
-            GuiDeviceEntryList.ellipsis(fontRendererObj, count, xSize - 202),
-            12,
-            headerY + 6,
-            GtswnGuiPalette.TEXT_BODY);
+        return count;
     }
 
-    private void drawTitle() {
-        fontRendererObj.drawString(
-            GuiDeviceEntryList.ellipsis(fontRendererObj, tr("gtswn.device.gui.title"), Math.max(1, xSize - 202)),
-            12,
-            13,
-            GtswnGuiPalette.TEXT_TITLE);
+    private String emptyTitle() {
+        if (anchor == null) return tr("gtswn.device.gui.v9.unavailable");
+        if (displayedSnapshot == null) return tr("gtswn.device.gui.v9.wait");
+        return tr(displayedSnapshot.entries.isEmpty() ? "gtswn.device.gui.no_bindings" : "gtswn.device.gui.no_matches");
     }
 
-    private void drawBody(int mouseX, int mouseY) {
-        if (displayedSnapshot == null) drawCenteredListText("...");
-        else if (displayedSnapshot.entries.isEmpty()) drawCenteredListText(tr("gtswn.device.gui.no_bindings"));
-        else if (sortedEntries.isEmpty()) drawCenteredListText(tr("gtswn.device.gui.no_matches"));
+    private String emptyHint() {
+        if (anchor == null) return tr("gtswn.device.gui.v9.carry");
+        if (displayedSnapshot == null) return tr("gtswn.device.gui.v9.wait.hint");
+        return tr(displayedSnapshot.entries.isEmpty() ? "gtswn.device.gui.v9.bind" : "gtswn.device.gui.v9.reset");
     }
 
-    private void drawCenteredListText(String text) {
-        int x = (xSize - fontRendererObj.getStringWidth(text)) / 2;
-        int y = listTop + Math.max(12, ySize - listTop - 46) / 2 - 4;
-        fontRendererObj.drawString(text, x, y, GtswnGuiPalette.TEXT_MUTED);
-    }
-
-    private void drawFooter() {
-        String text = GuiDeviceEntryList.ellipsis(fontRendererObj, tr("gtswn.device.gui.footer"), xSize - 24);
-        fontRendererObj.drawString(text, 12, ySize - 42, GtswnGuiPalette.TEXT_MUTED);
+    private void quickPower(int mode) {
+        powerFilter = powerFilter == mode ? 0 : mode;
+        filterChanged();
     }
 
     void selectDesktopEntry(Entry entry) {

@@ -11,7 +11,9 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.cleanroommc.modularui.api.IPanelHandler;
 import com.cleanroommc.modularui.api.drawable.IKey;
+import com.cleanroommc.modularui.factory.PosGuiData;
 import com.cleanroommc.modularui.screen.ModularPanel;
+import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
 import com.cleanroommc.modularui.value.sync.InteractionSyncHandler;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
@@ -25,9 +27,13 @@ import com.cleanroommc.modularui.widgets.layout.Grid;
 import com.cleanroommc.modularui.widgets.slot.ModularSlot;
 import com.miaokatze.gtswn.common.assembly.pattern.OrderedPatternLayout;
 import com.miaokatze.gtswn.common.assembly.pattern.PatternValidationException;
+import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
+import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.common.util.DeviceTooltip;
 import com.miaokatze.miaokatzecore.api.tooltip.IntroductoryControlTooltip;
 
+import codegt.mui2.v7.modules.V8ControlSurfaces;
+import codegt.mui2.v7.modules.V8ControlSurfaces.Surface;
 import gregtech.api.enums.GTValues;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.modularui2.GTGuiTextures;
@@ -88,6 +94,12 @@ public final class MatrixAssemblyUi extends MTEHatchBaseGui<MTEHatch> {
 
     private static String tr(String key) {
         return StatCollector.translateToLocal(key);
+    }
+
+    @Override
+    public ModularPanel build(PosGuiData data, PanelSyncManager sync, UISettings settings) {
+        settings.useTheme(GtswnV9.THEME_ID);
+        return GtswnV9.style(super.build(data, sync, settings));
     }
 
     @Override
@@ -198,6 +210,7 @@ public final class MatrixAssemblyUi extends MTEHatchBaseGui<MTEHatch> {
                     return editable.getBoolValue() && super.canDragIntoSlot();
                 }
             }.slotGroup("matrix_patterns"));
+        widget.background(V8ControlSurfaces.texture(GtswnV9.SKIN, Surface.SLOT_PATTERN));
         return widget;
     }
 
@@ -260,30 +273,27 @@ public final class MatrixAssemblyUi extends MTEHatchBaseGui<MTEHatch> {
         sync.syncValue("matrix_overview_text", text);
         sync.syncValue("matrix_preview_slot", selected);
         sync.syncValue("matrix_preview_browsing", browsing);
-        return GTGuis.createPopUpPanel("matrix_overview")
-            .size(360, 300)
-            .child(
-                IKey.lang("gtswn.matrix.overview")
-                    .asWidget()
-                    .pos(8, 8)
-                    .width(336))
-            .child(previewButton(-1, 8, browsing))
-            .child(
-                IKey.dynamic(() -> translateTokens(selected.getStringValue()))
-                    .asWidget()
-                    .pos(30, 29)
-                    .width(300)
-                    .height(16)
-                    .scale(.75f))
-            .child(previewButton(1, 334, browsing))
-            .child(
-                new ListWidget<>().pos(8, 52)
-                    .size(344, 240)
-                    .child(
-                        IKey.dynamic(() -> translateTokens(text.getStringValue()))
-                            .asWidget()
-                            .width(330)
-                            .scale(.75f)));
+        ModularPanel panel = GtswnV9.style(
+            GTGuis.createPopUpPanel("matrix_overview")
+                .size(360, 300));
+        GtswnMuiTheme.fit(panel);
+        panel.child(GtswnV9.label("matrix.overview.title", () -> tr("gtswn.matrix.overview"), 8, 5, 326, 18));
+        panel.child(previewButton(-1, 8, browsing));
+        panel.child(
+            GtswnV9
+                .label("matrix.overview.selection", () -> translateTokens(selected.getStringValue()), 31, 27, 299, 18));
+        panel.child(previewButton(1, 334, browsing));
+        panel.child(
+            new ListWidget<>().name("matrix.overview.details")
+                .pos(8, 52)
+                .size(344, 240)
+                .background(GtswnV9.LIST_PANEL)
+                .child(
+                    IKey.dynamic(() -> translateTokens(text.getStringValue()))
+                        .asWidget()
+                        .width(330)
+                        .scale(.75f)));
+        return panel;
     }
 
     private ButtonWidget<?> previewButton(int direction, int x, BooleanSyncValue browsing) {

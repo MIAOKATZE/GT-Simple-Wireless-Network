@@ -7,19 +7,23 @@ import java.util.Locale;
 
 import net.minecraft.util.StatCollector;
 
-import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.factory.ClientGUI;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.ModularScreen;
 import com.cleanroommc.modularui.screen.SecondaryPanel;
-import com.cleanroommc.modularui.utils.Alignment;
-import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.Dialog;
 import com.miaokatze.gtswn.common.device.DeviceTerminalTeleport.PaymentSource;
 import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
+import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.network.GTSWNPacketHandler;
 import com.miaokatze.gtswn.network.PacketDeviceTeleportRequest;
 import com.miaokatze.gtswn.network.PacketSyncDeviceTeleportQuote;
+import com.miaokatze.miaoui.widget.MiaoButton;
+import com.miaokatze.miaoui.widget.MiaoDisplay.MiaoCalloutBanner;
+import com.miaokatze.miaoui.widget.MiaoDisplay.MiaoCard;
+import com.miaokatze.miaoui.widget.MiaoDisplay.StatusTone;
+
+import codegt.mui2.v7.modules.StatusFooterDock.DockTone;
 
 /** One native modal shared by the list, world marker and any existing caller of the server travel service. */
 public final class GuiDeviceTeleportConfirmation extends GtswnMuiScreen {
@@ -28,6 +32,7 @@ public final class GuiDeviceTeleportConfirmation extends GtswnMuiScreen {
 
     private GuiDeviceTeleportConfirmation(State state) {
         super("device_teleport_confirmation", 320, 174);
+        useV9();
         state.owner = this;
         populate(getMainPanel(), state);
     }
@@ -57,9 +62,8 @@ public final class GuiDeviceTeleportConfirmation extends GtswnMuiScreen {
         else {
             state.owner = current;
             state.modal = new SecondaryPanel(current.getMainPanel(), (parent, player) -> {
-                ModularPanel panel = GtswnMuiTheme.fit(
-                    new Dialog<>("device_teleport_confirmation").size(320, 174)
-                        .background(GtswnMuiTheme.PANEL));
+                ModularPanel panel = GtswnMuiTheme
+                    .fit(GtswnV9.style(new Dialog<>("device_teleport_confirmation").size(320, 174)));
                 populate(panel, state);
                 return panel;
             }, true);
@@ -74,77 +78,75 @@ public final class GuiDeviceTeleportConfirmation extends GtswnMuiScreen {
 
     private static void populate(ModularPanel panel, State state) {
         state.panel = panel;
-        panel.child(
-            IKey.lang("gtswn.device.teleport.confirm.title")
-                .color(GtswnMuiTheme.TEXT_TITLE)
-                .asWidget()
-                .pos(12, 12)
-                .size(296, 16)
-                .alignment(Alignment.Center));
-        panel.child(
-            IKey.dynamic(
+        MiaoCard body = GtswnV9.card("device.teleport.title", () -> tr("title"), 320, 174);
+        panel.child(body);
+        body.child(
+            GtswnV9.label(
+                "device.teleport.target",
                 () -> StatCollector
-                    .translateToLocalFormatted("gtswn.device.teleport.confirm.target", state.quote.targetKey))
-                .asWidget()
-                .pos(12, 40)
-                .size(296, 16)
-                .alignment(Alignment.CenterLeft));
-        panel.child(
-            IKey.dynamic(
-                () -> StatCollector.translateToLocal(
-                    "gtswn.device.teleport.confirm.source." + state.quote.source.name()
-                        .toLowerCase(Locale.ROOT)))
-                .asWidget()
-                .pos(12, 62)
-                .size(296, 16)
-                .alignment(Alignment.CenterLeft));
-        panel.child(
-            IKey.dynamic(
+                    .translateToLocalFormatted("gtswn.device.teleport.confirm.target", state.quote.targetKey),
+                12,
+                29,
+                296,
+                16));
+        body.child(
+            GtswnV9.label(
+                "device.teleport.source",
+                () -> tr(
+                    "source." + state.quote.source.name()
+                        .toLowerCase(Locale.ROOT)),
+                12,
+                49,
+                296,
+                16));
+        body.child(
+            new MiaoCalloutBanner(
+                GtswnV9.SKIN,
+                "info",
                 () -> StatCollector.translateToLocalFormatted(
                     "gtswn.device.teleport.confirm.amount."
                         + (state.quote.source == PaymentSource.EXPERIENCE ? "experience"
                             : state.quote.source == PaymentSource.FREE ? "free" : "anchor"),
-                    state.quote.amount))
-                .asWidget()
-                .pos(12, 84)
-                .size(296, 16)
-                .alignment(Alignment.CenterLeft));
-        panel.child(
-            IKey.dynamic(
-                () -> state.quote.changed ? StatCollector.translateToLocal("gtswn.device.teleport.confirm.changed")
-                    : "")
-                .color(GtswnMuiTheme.STATE_OFFLINE)
-                .asWidget()
-                .pos(12, 106)
-                .size(296, 24)
-                .alignment(Alignment.TopLeft));
-        // A cached MUI2 panel must receive release before it closes: press callbacks run
-        // before the framework records mouse.held, and a closed panel misses that release.
-        panel.child(
-            new ButtonWidget<>().name("device.teleport.confirm")
-                .pos(12, 140)
-                .size(140, 22)
-                .background(GtswnMuiTheme.BUTTON)
-                .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
-                .overlay(IKey.lang("gui.yes"))
-                .onMouseTapped(button -> {
-                    if (button != 0) return false;
-                    state.submit(true, panel);
-                    return true;
-                }));
-        panel.child(
-            new ButtonWidget<>().name("device.teleport.cancel")
-                .pos(168, 140)
-                .size(140, 22)
-                .background(GtswnMuiTheme.BUTTON)
-                .hoverBackground(GtswnMuiTheme.BUTTON_HOVER)
-                .overlay(IKey.lang("gui.cancel"))
-                .onMouseTapped(button -> {
-                    if (button != 0) return false;
-                    state.submit(false, panel);
-                    return true;
-                }));
+                    state.quote.amount),
+                StatusTone.ACCENT).name("device.teleport.cost")
+                    .pos(10, 70)
+                    .size(300, 20));
+        body.child(
+            new MiaoCalloutBanner(GtswnV9.SKIN, "warn", () -> tr("changed"), StatusTone.WARN)
+                .name("device.teleport.changed")
+                .pos(10, 96)
+                .size(300, 20)
+                .setEnabledIf(widget -> state.quote.changed));
+        body.child(
+            GtswnV9.status("device.teleport.pending", () -> tr("pending"))
+                .tone(() -> DockTone.PENDING)
+                .pos(10, 122)
+                .size(300, 17)
+                .setEnabledIf(widget -> state.submitted));
+        // Close on release so the cached panel has already processed the matching press.
+        body.child(
+            quoteButton("confirm", "gui.yes", state, panel, true).variant(MiaoButton.Variant.PRIMARY)
+                .pos(10, 146)
+                .size(146, 19));
+        body.child(
+            quoteButton("cancel", "gui.cancel", state, panel, false).pos(164, 146)
+                .size(146, 19));
         panel.onCloseAction(() -> state.submit(false, null));
+    }
+
+    private static MiaoButton quoteButton(String name, String key, State state, ModularPanel panel, boolean accept) {
+        return new MiaoButton(GtswnV9.SKIN).name("device.teleport." + name)
+            .label(() -> StatCollector.translateToLocal(key))
+            .availableIf(() -> !state.submitted)
+            .onMouseTapped(button -> {
+                if (button != 0 || state.submitted) return false;
+                state.submit(accept, panel);
+                return true;
+            });
+    }
+
+    private static String tr(String key) {
+        return StatCollector.translateToLocal("gtswn.device.teleport.confirm." + key);
     }
 
     private static final class State {

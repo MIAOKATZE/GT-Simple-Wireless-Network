@@ -3,15 +3,17 @@
 
 package com.miaokatze.gtswn.client.gui;
 
+import java.util.Locale;
 import java.util.UUID;
 
-import net.minecraft.client.gui.GuiButton;
-import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.GuiTextField;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.util.StatCollector;
 
 import org.lwjgl.input.Keyboard;
 
+import com.cleanroommc.modularui.api.IPanelHandler;
+import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.common.monitoring.MonitorProfile;
 import com.miaokatze.gtswn.network.C2SPacketMonitorProfileAction;
 import com.miaokatze.gtswn.network.GTSWNPacketHandler;
@@ -19,382 +21,401 @@ import com.miaokatze.gtswn.network.S2CPacketMonitorProfiles;
 import com.miaokatze.gtswn.network.S2CPacketMonitorProfiles.Entry;
 import com.miaokatze.gtswn.network.telemetry.MonitorCapabilities;
 
-/** Server-authoritative recoverable profile manager, accessible without the lost terminal. */
-public final class GuiMonitorProfiles extends GuiScreen {
+import codegt.mui2.v7.modules.StatusFooterDock.DockTone;
 
+/** Native presentation of the authoritative, paginated profile metadata. */
+public final class GuiMonitorProfiles extends GtswnMuiScreen implements MonitorProfilesList.Binding {
+
+    private static final int RETRY_TICKS = 100;
     private static long sequence = 1;
+
+    private final IPanelHandler renamePanel;
     private S2CPacketMonitorProfiles state;
     private UUID selected;
     private UUID webConfirmation;
-    private GuiTextField reader, interval;
-    private String status = "";
-    private int left, top, panelWidth, pendingTicks, readerIndex;
+    private String reader = "";
+    private String interval = "20";
+    private String status;
+    private DockTone statusTone = DockTone.READY;
+    private int pendingTicks;
+    private int readerIndex;
     private C2SPacketMonitorProfileAction pending;
-    private GuiButton recover, share, revoke, offline, web, refresh, importHeld, rename;
+    private MonitorProfileRename rename;
 
     public GuiMonitorProfiles(S2CPacketMonitorProfiles initial) {
+        this(initial, resolution());
+    }
+
+    private GuiMonitorProfiles(S2CPacketMonitorProfiles initial, ScaledResolution viewport) {
+        this(initial, viewport.getScaledWidth(), viewport.getScaledHeight());
+    }
+
+    GuiMonitorProfiles(S2CPacketMonitorProfiles initial, int width, int height) {
+        super("monitor_profiles", panelWidth(width), panelHeight(height));
         state = initial;
         status = initial.message;
-        if (!initial.entries.isEmpty()) selected = initial.entries.get(0).id;
+        if (!initial.entries.isEmpty()) select(0);
+        useV9();
+        new MonitorProfilesList(
+            getMainPanel(),
+            GtswnV9.SKIN,
+            GuiMonitorProfiles::labelText,
+            this,
+            panelWidth(width),
+            panelHeight(height));
+        renamePanel = IPanelHandler.simple(getMainPanel(), (parent, player) -> {
+            Entry entry = selection();
+            rename = new MonitorProfileRename(
+                GtswnV9.SKIN,
+                GuiMonitorProfiles::renameText,
+                entry.name,
+                name -> saveName(entry.id, name),
+                this::retry,
+                panelWidth(width));
+            return rename.panel();
+        }, true);
+    }
+
+    private static ScaledResolution resolution() {
+        Minecraft mc = Minecraft.getMinecraft();
+        return new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+    }
+
+    private static int panelWidth(int width) {
+        return Math.max(320, Math.min(640, width));
+    }
+
+    private static int panelHeight(int height) {
+        return Math.max(240, Math.min(360, height));
     }
 
     private static String tr(String key) {
         return StatCollector.translateToLocal("gtswn.profiles." + key);
     }
 
-    @Override
-    public void initGui() {
-        Keyboard.enableRepeatEvents(true);
-        buttonList.clear();
-        panelWidth = Math.max(280, Math.min(490, width - 16));
-        left = (width - panelWidth) / 2;
-        top = Math.max(4, (height - 228) / 2);
-        int third = (panelWidth - 8) / 3, half = (panelWidth - 4) / 2;
-        for (int i = 0; i < S2CPacketMonitorProfiles.PAGE_SIZE; i++)
-            buttonList.add(new GuiButton(100 + i, left, top + 19 + i * 16, panelWidth, 16, ""));
-        rename = new GuiButton(9, left + panelWidth - 68, top + 100, 68, 13, tr("rename"));
-        buttonList.add(rename);
-        reader = new GuiTextField(fontRendererObj, left, top + 115, panelWidth - 150, 18);
-        reader.setMaxStringLength(36);
-        interval = new GuiTextField(fontRendererObj, left + panelWidth - 66, top + 115, 66, 18);
-        interval.setMaxStringLength(5);
-        interval.setText("20");
-        share = add(3, left, top + 137, third, tr("share"));
-        revoke = add(4, left + third + 4, top + 137, third, tr("revoke"));
-        recover = add(2, left + (third + 4) * 2, top + 137, third, tr("recover"));
-        offline = add(5, left, top + 159, half, "");
-        web = add(6, left + half + 4, top + 159, half, "");
-        importHeld = add(1, left, top + 181, third, tr("import"));
-        refresh = add(0, left + third + 4, top + 181, third, tr("refresh"));
-        add(7, left + (third + 4) * 2, top + 181, (third - 4) / 2, "<");
-        add(8, left + (third + 4) * 2 + (third + 4) / 2, top + 181, (third - 4) / 2, ">");
-        if (selected() != null) interval.setText(Integer.toString(selected().interval));
-        updateButtons();
+    private static String labelText(String key) {
+        String local = "gtswn.profiles.v9.list." + key;
+        return StatCollector.canTranslate(local) ? StatCollector.translateToLocal(local) : tr(key);
     }
 
-    private GuiButton add(int id, int x, int y, int w, String label) {
-        GuiButton button = new GuiButton(id, x, y, w, 20, label);
-        buttonList.add(button);
-        return button;
+    private static String renameText(String key) {
+        return tr("v9.rename." + key);
     }
 
-    private Entry selected() {
-        for (Entry entry : state.entries) if (entry.id.equals(selected)) return entry;
-        return null;
+    private Entry selection() {
+        int row = selected();
+        return row < 0 ? null : state.entries.get(row);
     }
 
-    private void updateButtons() {
-        Entry entry = selected();
-        boolean ready = pending == null && MonitorCapabilities.clientSupports(MonitorCapabilities.PROFILES);
-        for (Object item : buttonList) {
-            GuiButton button = (GuiButton) item;
-            if (button.id >= 100) {
-                int row = button.id - 100;
-                button.visible = row < state.entries.size();
-                if (button.visible) {
-                    Entry value = state.entries.get(row);
-                    button.displayString = (value.id.equals(selected) ? "> " : "")
-                        + fontRendererObj.trimStringToWidth(
-                            value.name.isEmpty() ? value.id.toString()
-                                .substring(0, 8) : value.name,
-                            Math.max(65, panelWidth - 190))
-                        + "  "
-                        + tr(value.editable ? "owner" : "reader")
-                        + "  "
-                        + tr(
-                            "status." + MonitorProfile.Status.values()[value.status].name()
-                                .toLowerCase(java.util.Locale.ROOT));
-                }
-            } else button.enabled = ready;
-            if (button.id == 7) button.enabled &= state.page > 0;
-            if (button.id == 8) button.enabled &= (state.page + 1) * S2CPacketMonitorProfiles.PAGE_SIZE < state.total;
-        }
-        recover.enabled = ready && entry != null;
-        rename.enabled = share.enabled = revoke.enabled = offline.enabled = web.enabled = ready && entry != null
-            && entry.editable;
-        offline.displayString = tr("offline") + ": " + tr(entry != null && entry.offline ? "on" : "off");
-        web.displayString = entry != null && entry.id.equals(webConfirmation) ? tr("confirmWeb")
-            : tr("web") + ": " + tr(entry != null && entry.web ? "on" : "off");
-        refresh.enabled = ready || pending != null && pendingTicks >= 100;
-        refresh.displayString = tr(pending != null && pendingTicks >= 100 ? "retry" : "refresh");
+    private boolean supported() {
+        return MonitorCapabilities.clientSupports(MonitorCapabilities.PROFILES);
+    }
+
+    private boolean canRetry() {
+        return pending != null && pendingTicks >= RETRY_TICKS && supported();
     }
 
     @Override
-    protected void actionPerformed(GuiButton button) {
-        if (button.id >= 100) {
-            selected = state.entries.get(button.id - 100).id;
-            webConfirmation = null;
-            readerIndex = 0;
-            interval.setText(Integer.toString(selected().interval));
-            updateButtons();
+    public boolean allowed(String action) {
+        if ("refresh".equals(action) && canRetry()) return true;
+        if (pending != null || !supported()) return false;
+        Entry entry = selection();
+        return switch (action) {
+            case "prev" -> state.page > 0;
+            case "next" -> (state.page + 1) * S2CPacketMonitorProfiles.PAGE_SIZE < state.total;
+            case "refresh", "import" -> true;
+            case "recover" -> entry != null;
+            case "rename", "share", "revoke", "offline", "web" -> entry != null && entry.editable;
+            default -> false;
+        };
+    }
+
+    @Override
+    public void send(String action) {
+        if (!allowed(action)) return;
+        if ("refresh".equals(action) && canRetry()) {
+            retry(pending.requestId);
             return;
         }
-        if (pending != null) {
-            if (button.id == 0 && pendingTicks >= 100
-                && MonitorCapabilities.clientSupports(MonitorCapabilities.PROFILES)) {
-                GTSWNPacketHandler.NETWORK.sendToServer(pending);
-                pendingTicks = 0;
-                status = tr("waiting");
-            }
+        Entry entry = selection();
+        if ("rename".equals(action)) {
+            renamePanel.deleteCachedPanel();
+            renamePanel.openPanel();
             return;
         }
-        if (!MonitorCapabilities.clientSupports(MonitorCapabilities.PROFILES)) {
-            status = tr("unsupported");
-            return;
-        }
-        Entry entry = selected();
-        if (button.id == 9 && entry != null && entry.editable) {
-            mc.displayGuiScreen(new RenameScreen(this, entry));
-            return;
-        }
-        if (button.id == 6 && entry != null && !entry.web && !entry.id.equals(webConfirmation)) {
+        if ("web".equals(action) && !entry.web && !entry.id.equals(webConfirmation)) {
             webConfirmation = entry.id;
             status = tr("webWarning");
-            updateButtons();
+            statusTone = DockTone.DIRTY;
             return;
         }
         webConfirmation = null;
         UUID target = null;
         int ticks = entry == null ? 20 : entry.interval;
         try {
-            if (button.id == 3 || button.id == 4) {
-                target = UUID.fromString(
-                    reader.getText()
-                        .trim());
+            if ("share".equals(action) || "revoke".equals(action)) {
+                String uuid = reader.trim();
+                target = UUID.fromString(uuid);
                 if (!target.toString()
-                    .equalsIgnoreCase(
-                        reader.getText()
-                            .trim()))
-                    throw new IllegalArgumentException();
-            }
-            if (button.id == 5) {
-                ticks = Integer.parseInt(
-                    interval.getText()
-                        .trim());
+                    .equalsIgnoreCase(uuid)) throw new IllegalArgumentException();
+            } else if ("offline".equals(action)) {
+                ticks = Integer.parseInt(interval.trim());
                 if (ticks < 20 || ticks > 72000) throw new IllegalArgumentException();
             }
         } catch (IllegalArgumentException invalid) {
             status = tr("invalid");
+            statusTone = DockTone.ERROR;
             return;
         }
-        int page = state.page + (button.id == 7 ? -1 : button.id == 8 ? 1 : 0);
-        int action = button.id >= 7 ? C2SPacketMonitorProfileAction.LIST : button.id;
-        boolean enable = entry != null && (button.id == 5 ? !entry.offline : !entry.web);
-        pending = new C2SPacketMonitorProfileAction(sequence++, action, page, selected, target, enable, ticks);
+        int page = state.page + ("prev".equals(action) ? -1 : "next".equals(action) ? 1 : 0);
+        int kind = switch (action) {
+            case "import" -> C2SPacketMonitorProfileAction.IMPORT_HELD;
+            case "recover" -> C2SPacketMonitorProfileAction.RECOVER;
+            case "share" -> C2SPacketMonitorProfileAction.SHARE;
+            case "revoke" -> C2SPacketMonitorProfileAction.REVOKE;
+            case "offline" -> C2SPacketMonitorProfileAction.OFFLINE;
+            case "web" -> C2SPacketMonitorProfileAction.WEB;
+            default -> C2SPacketMonitorProfileAction.LIST;
+        };
+        boolean enable = entry != null && (kind == C2SPacketMonitorProfileAction.OFFLINE ? !entry.offline : !entry.web);
+        dispatch(new C2SPacketMonitorProfileAction(sequence++, kind, page, selected, target, enable, ticks));
+    }
+
+    private long saveName(UUID id, String name) {
+        Entry entry = selection();
+        if (!allowed("rename") || !entry.id.equals(id)) return -1;
+        try {
+            dispatch(C2SPacketMonitorProfileAction.rename(sequence++, state.page, id, name));
+            return pending.requestId;
+        } catch (IllegalArgumentException invalid) {
+            return -1;
+        }
+    }
+
+    private void dispatch(C2SPacketMonitorProfileAction packet) {
+        pending = packet;
         pendingTicks = 0;
         status = tr("waiting");
-        GTSWNPacketHandler.NETWORK.sendToServer(pending);
-        updateButtons();
+        statusTone = DockTone.PENDING;
+        GTSWNPacketHandler.NETWORK.sendToServer(packet);
+    }
+
+    private boolean retry(long request) {
+        if (!canRetry() || pending.requestId != request) return false;
+        dispatch(pending);
+        return true;
     }
 
     public void receive(S2CPacketMonitorProfiles response) {
         if (pending == null || response.requestId != pending.requestId) return;
-        boolean imported = pending.action == C2SPacketMonitorProfileAction.IMPORT_HELD;
+        C2SPacketMonitorProfileAction request = pending;
         pending = null;
         state = response;
         status = response.message;
-        if (imported && !state.entries.isEmpty()) selected = state.entries.get(state.entries.size() - 1).id;
-        if (selected() == null) selected = state.entries.isEmpty() ? null : state.entries.get(0).id;
-        Entry entry = selected();
-        if (entry != null) interval.setText(Integer.toString(entry.interval));
-        updateButtons();
-    }
-
-    @Override
-    public void updateScreen() {
-        reader.updateCursorCounter();
-        interval.updateCursorCounter();
-        if (pending != null && ++pendingTicks == 100) status = tr("timeout");
-        updateButtons();
-    }
-
-    @Override
-    protected void mouseClicked(int x, int y, int button) {
-        super.mouseClicked(x, y, button);
-        reader.mouseClicked(x, y, button);
-        interval.mouseClicked(x, y, button);
-    }
-
-    @Override
-    protected void keyTyped(char key, int code) {
-        if (code == Keyboard.KEY_TAB && selected() != null && !selected().readerIds.isEmpty()) {
-            reader.setText(
-                selected().readerIds.get(readerIndex++ % selected().readerIds.size())
-                    .toString());
-            reader.setFocused(true);
-            interval.setFocused(false);
-            status = tr("readerHint");
-            return;
-        }
-        if (code == Keyboard.KEY_ESCAPE) {
-            mc.displayGuiScreen(null);
-            return;
-        }
-        if (reader.textboxKeyTyped(key, code) || interval.textboxKeyTyped(key, code)) return;
-        super.keyTyped(key, code);
-    }
-
-    @Override
-    public void drawScreen(int x, int y, float partial) {
-        drawDefaultBackground();
-        drawCenteredString(
-            fontRendererObj,
-            tr("title") + "  "
-                + (state.page + 1)
-                + "/"
-                + Math.max(
-                    1,
-                    (state.total + S2CPacketMonitorProfiles.PAGE_SIZE - 1) / S2CPacketMonitorProfiles.PAGE_SIZE),
-            width / 2,
-            top + 3,
-            0xffffff);
-        Entry entry = selected();
-        String detail = entry == null ? tr("empty")
-            : tr("sources") + ": " + entry.sources + "  " + tr("readers") + ": " + entry.readers;
-        drawString(
-            fontRendererObj,
-            fontRendererObj.trimStringToWidth(detail, panelWidth - 74),
-            left,
-            top + 102,
-            0xcccccc);
-        drawString(fontRendererObj, tr("ticks"), left + panelWidth - 145, top + 121, 0xcccccc);
-        reader.drawTextBox();
-        interval.drawTextBox();
-        if (reader.getText()
-            .isEmpty() && !reader.isFocused()) drawString(fontRendererObj, tr("uuid"), left + 4, top + 121, 0x888888);
-        drawString(fontRendererObj, fontRendererObj.trimStringToWidth(status, panelWidth), left, top + 205, 0xffdd88);
-        drawString(
-            fontRendererObj,
-            fontRendererObj.trimStringToWidth(tr(webConfirmation == null ? "recoverCharging" : "webSetup"), panelWidth),
-            left,
-            top + 217,
-            0xaaaaaa);
-        super.drawScreen(x, y, partial);
-        if (recover != null && x >= recover.xPosition
-            && x < recover.xPosition + recover.width
-            && y >= recover.yPosition
-            && y < recover.yPosition + recover.height) {
-            java.util.List<String> help = new java.util.ArrayList<>(
-                fontRendererObj.listFormattedStringToWidth(tr("recoverNativePairing"), Math.min(300, panelWidth - 12)));
-            help.addAll(
-                fontRendererObj.listFormattedStringToWidth(tr("recoverNativeBinding"), Math.min(300, panelWidth - 12)));
-            help.addAll(
-                fontRendererObj.listFormattedStringToWidth(tr("recoverCharging"), Math.min(300, panelWidth - 12)));
-            drawHoveringText(help, x, y, fontRendererObj);
-        }
-        if (x >= left && x < left + panelWidth && y >= top + 19 && y < top + 99) {
-            int row = (y - top - 19) / 16;
-            if (row < state.entries.size()) {
-                Entry hover = state.entries.get(row);
-                drawHoveringText(
-                    java.util.Arrays
-                        .asList(hover.name, hover.id.toString(), tr("owner") + ": " + hover.owner, tr("readerHint")),
-                    x,
-                    y,
-                    fontRendererObj);
-            }
+        statusTone = response.success ? DockTone.SUCCESS : DockTone.ERROR;
+        if (request.action == C2SPacketMonitorProfileAction.IMPORT_HELD && !state.entries.isEmpty())
+            selected = state.entries.get(state.entries.size() - 1).id;
+        if (selection() == null) selected = state.entries.isEmpty() ? null : state.entries.get(0).id;
+        Entry entry = selection();
+        if (entry != null && (response.success || request.action != C2SPacketMonitorProfileAction.OFFLINE))
+            interval = Integer.toString(entry.interval);
+        if (renamePanel.isPanelOpen() && rename != null && rename.expectsReceipt(response.requestId)) {
+            String name = entry != null && entry.id.equals(request.profile) ? entry.name : request.name;
+            rename.receive(response.requestId, response.success, name, response.message);
         }
     }
 
     @Override
-    public boolean doesGuiPauseGame() {
-        return false;
+    public void onUpdate() {
+        super.onUpdate();
+        if (pending == null || ++pendingTicks != RETRY_TICKS) return;
+        status = tr("timeout");
+        statusTone = DockTone.DIRTY;
+        if (renamePanel.isPanelOpen() && rename != null) rename.retryAvailable(pending.requestId, supported());
     }
 
     @Override
-    public void onGuiClosed() {
-        Keyboard.enableRepeatEvents(false);
-    }
-
-    private static final class RenameScreen extends GuiScreen {
-
-        private final GuiMonitorProfiles parent;
-        private final Entry profile;
-        private GuiTextField name;
-
-        RenameScreen(GuiMonitorProfiles parent, Entry profile) {
-            this.parent = parent;
-            this.profile = profile;
-        }
-
-        @Override
-        public void initGui() {
-            Keyboard.enableRepeatEvents(true);
-            buttonList.clear();
-            name = new GuiTextField(fontRendererObj, width / 2 - 130, height / 2 - 18, 260, 20);
-            name.setMaxStringLength(MonitorProfile.MAX_NAME_LENGTH);
-            name.setText(profile.name);
-            name.setFocused(true);
-            buttonList.add(new GuiButton(0, width / 2 - 130, height / 2 + 12, 128, 20, tr("saveName")));
-            buttonList.add(new GuiButton(1, width / 2 + 2, height / 2 + 12, 128, 20, tr("cancel")));
-        }
-
-        @Override
-        protected void actionPerformed(GuiButton button) {
-            if (button.id == 1) {
-                mc.displayGuiScreen(parent);
-                return;
-            }
-            if (!MonitorCapabilities.clientSupports(MonitorCapabilities.PROFILES)) {
-                mc.displayGuiScreen(parent);
-                return;
-            }
-            String value;
-            try {
-                value = MonitorProfile.normalizeName(name.getText());
-            } catch (IllegalArgumentException invalid) {
-                return;
-            }
-            mc.displayGuiScreen(parent);
-            parent.pending = C2SPacketMonitorProfileAction.rename(sequence++, parent.state.page, profile.id, value);
-            parent.pendingTicks = 0;
-            parent.status = tr("waiting");
-            GTSWNPacketHandler.NETWORK.sendToServer(parent.pending);
-            parent.updateButtons();
-        }
-
-        @Override
-        protected void keyTyped(char key, int code) {
-            if (code == Keyboard.KEY_ESCAPE) {
-                mc.displayGuiScreen(parent);
-                return;
-            }
+    public boolean onKeyPressed(char key, int code) {
+        if (renamePanel.isPanelOpen() && rename != null) {
             if (code == Keyboard.KEY_RETURN || code == Keyboard.KEY_NUMPADENTER) {
-                actionPerformed((GuiButton) buttonList.get(0));
-                return;
+                rename.save();
+                return true;
             }
-            name.textboxKeyTyped(key, code);
+            if (code == Keyboard.KEY_ESCAPE) {
+                rename.cancel();
+                return true;
+            }
+        } else if (code == Keyboard.KEY_TAB && canCycleReader()) {
+            cycleReader();
+            return true;
         }
-
-        @Override
-        protected void mouseClicked(int x, int y, int button) {
-            super.mouseClicked(x, y, button);
-            name.mouseClicked(x, y, button);
-        }
-
-        @Override
-        public void updateScreen() {
-            name.updateCursorCounter();
-        }
-
-        @Override
-        public void drawScreen(int x, int y, float partial) {
-            drawDefaultBackground();
-            drawCenteredString(fontRendererObj, tr("rename"), width / 2, height / 2 - 48, 0xffffff);
-            drawCenteredString(fontRendererObj, tr("nameHint"), width / 2, height / 2 - 34, 0xaaaaaa);
-            name.drawTextBox();
-            super.drawScreen(x, y, partial);
-        }
-
-        @Override
-        public boolean doesGuiPauseGame() {
-            return false;
-        }
-
-        @Override
-        public void onGuiClosed() {
-            Keyboard.enableRepeatEvents(false);
-        }
+        return super.onKeyPressed(key, code);
     }
 
+    @Override
+    public int rowCount() {
+        return state.entries.size();
+    }
+
+    @Override
+    public String rowLabel(int index) {
+        Entry row = state.entries.get(index);
+        return profileName(row) + " · "
+            + tr(row.editable ? "owner" : "reader")
+            + " · "
+            + tr(
+                "status." + MonitorProfile.Status.values()[row.status].name()
+                    .toLowerCase(Locale.ROOT));
+    }
+
+    @Override
+    public String title() {
+        int pages = Math
+            .max(1, (state.total + S2CPacketMonitorProfiles.PAGE_SIZE - 1) / S2CPacketMonitorProfiles.PAGE_SIZE);
+        return tr("title") + "  " + (state.page + 1) + "/" + pages;
+    }
+
+    @Override
+    public String details() {
+        return selection() == null ? profileName()
+            : tr("sources") + " " + sources() + "  " + tr("readers") + " " + readers();
+    }
+
+    @Override
+    public String profileName() {
+        Entry entry = selection();
+        return entry == null ? labelText("noSelection") : profileName(entry);
+    }
+
+    private static String profileName(Entry entry) {
+        return entry.name.isEmpty() ? entry.id.toString()
+            .substring(0, 8) : entry.name;
+    }
+
+    @Override
+    public String status() {
+        return supported() ? status : tr("unsupported");
+    }
+
+    @Override
+    public DockTone statusTone() {
+        return supported() ? statusTone : DockTone.ERROR;
+    }
+
+    @Override
+    public String hint() {
+        return tr(webConfirmation == null ? "recoverCharging" : "webSetup");
+    }
+
+    @Override
+    public String notice(int line) {
+        if (selection() == null) return line == 0 ? tr("empty") : "";
+        return labelText((webConfirmation == null ? "recoverCharging" : "webSetup") + (line == 0 ? "Title" : "Detail"));
+    }
+
+    @Override
+    public String sources() {
+        Entry entry = selection();
+        return entry == null ? "–" : Integer.toString(entry.sources);
+    }
+
+    @Override
+    public String readers() {
+        Entry entry = selection();
+        return entry == null ? "–" : Integer.toString(entry.readers);
+    }
+
+    @Override
+    public String savedInterval() {
+        Entry entry = selection();
+        return entry == null ? "–" : Integer.toString(entry.interval);
+    }
+
+    @Override
+    public String savedFlag(boolean offline) {
+        Entry entry = selection();
+        return entry == null ? "–" : tr((offline ? entry.offline : entry.web) ? "on" : "off");
+    }
+
+    @Override
+    public String readerPreview() {
+        Entry entry = selection();
+        if (entry != null && !entry.editable) return labelText("ownerReaders");
+        if (entry == null || entry.readerIds.isEmpty()) return labelText("noReaders");
+        return entry.readerIds.get(Math.floorMod(readerIndex, entry.readerIds.size()))
+            .toString();
+    }
+
+    @Override
+    public boolean canCycleReader() {
+        Entry entry = selection();
+        return entry != null && !entry.readerIds.isEmpty();
+    }
+
+    @Override
+    public void cycleReader() {
+        Entry entry = selection();
+        if (entry == null || entry.readerIds.isEmpty()) return;
+        reader = entry.readerIds.get(Math.floorMod(readerIndex++, entry.readerIds.size()))
+            .toString();
+        status = tr("readerHint");
+        statusTone = DockTone.READY;
+    }
+
+    @Override
+    public String help(String key) {
+        return tr(key);
+    }
+
+    @Override
+    public String rowHint(int row) {
+        Entry entry = state.entries.get(row);
+        return profileName(entry) + " · " + tr("owner") + " " + entry.owner;
+    }
+
+    @Override
+    public String interval() {
+        return interval;
+    }
+
+    @Override
+    public void interval(String value) {
+        interval = value;
+    }
+
+    @Override
+    public String reader() {
+        return reader;
+    }
+
+    @Override
+    public void reader(String value) {
+        reader = value;
+    }
+
+    @Override
+    public int selected() {
+        for (int row = 0; row < state.entries.size(); row++) {
+            if (state.entries.get(row).id.equals(selected)) return row;
+        }
+        return -1;
+    }
+
+    @Override
+    public void select(int row) {
+        if (row < 0 || row >= state.entries.size()) return;
+        Entry entry = state.entries.get(row);
+        selected = entry.id;
+        webConfirmation = null;
+        readerIndex = 0;
+        interval = Integer.toString(entry.interval);
+    }
+
+    @Override
+    public String label(String action) {
+        if ("refresh".equals(action)) return tr(canRetry() ? "retry" : "refresh");
+        Entry entry = selection();
+        if ("web".equals(action) && entry != null && entry.id.equals(webConfirmation)) return tr("confirmWeb");
+        return tr(action) + " · " + savedFlag("offline".equals(action));
+    }
 }

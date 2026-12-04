@@ -5,6 +5,7 @@ package com.miaokatze.gtswn.client.gui;
 
 import static net.minecraft.client.gui.Gui.drawRect;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -31,11 +32,15 @@ import com.miaokatze.gtswn.client.PortableMonitorClientCache;
 import com.miaokatze.gtswn.client.PortableMonitorSelection;
 import com.miaokatze.gtswn.client.PortablePanelView;
 import com.miaokatze.gtswn.client.render.RenderNetworkInfoPanel;
-import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
+import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.common.hud.MonitorBindings;
 import com.miaokatze.gtswn.common.items.PortableWirelessNetworkMonitor;
+import com.miaokatze.gtswn.common.util.FormatUtil;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.network.PacketSyncPortableMonitor;
+import com.miaokatze.miaoui.widget.MiaoButton;
+
+import codegt.mui2.v7.modules.EmptyTelemetryState;
 
 /** Remote content viewer plus all client HUD preferences. Shared screen configuration stays on site. */
 public final class GuiPortableMonitor extends GtswnMuiScreen {
@@ -70,6 +75,7 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
 
     public GuiPortableMonitor(ItemStack stack, boolean settings) {
         super("portable_monitor", 640, 420);
+        useV9();
         this.stack = stack;
         this.settings = settings;
         getMainPanel().child(content);
@@ -82,18 +88,12 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
 
     private void add(int id, int x, int y, int w, String label) {
         final long revision = controlsRevision;
-        ButtonWidget<?> button = GtswnMuiWidgets.button(
-            buttonName(id),
-            () -> label,
-            x,
-            y,
-            w,
-            18,
-            () -> revision == controlsRevision && buttonAvailable(id),
-            controlAction(id));
-        if (id >= 6 && id <= 8 && buttonAvailable(id)) {
-            button.background(tab == id - 6 ? GtswnMuiTheme.TAB_ACTIVE : GtswnMuiTheme.TAB_INACTIVE);
-        }
+        MiaoButton button = GtswnV9.button(buttonName(id), () -> label, controlAction(id))
+            .availableIf(() -> revision == controlsRevision && buttonAvailable(id))
+            .pos(x, y)
+            .size(w, 18);
+        if (id >= 6 && id <= 8) button.selectedIf(() -> buttonAvailable(id) && tab == id - 6);
+        if (id == 30) button.variant(MiaoButton.Variant.PRIMARY);
         if (id == 4) button.tooltipBuilder(t -> t.addLine(tr("remove.current")));
         content.child(button);
     }
@@ -141,6 +141,12 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
         PacketSyncPortableMonitor.Panel presented = panel();
         presentedPanel = presented == null ? null : presented.binding.panelId;
         content.removeAll();
+        content.child(GtswnV9.band("portable.heading", 8, 5, panelWidth - 16, 24));
+        content.child(GtswnV9.band("portable.actions", 8, panelHeight - 30, panelWidth - 16, 24));
+        if (!settings) {
+            content.child(GtswnV9.band("portable.source", 8, 32, panelWidth - 16, 23));
+            content.child(GtswnV9.band("portable.tabs", 8, 57, panelWidth - 16, 22));
+        }
         content.child(
             GtswnMuiWidgets.canvas(
                 "portable.content",
@@ -150,14 +156,11 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
                 panelHeight,
                 (context, mouseX, mouseY, partialTicks) -> drawCanvas(mouseX, mouseY, partialTicks)));
         content.child(
-            new Widget<>().name("portable.status")
-                .pos(12, panelHeight - 44)
-                .size(panelWidth - 24, 12)
-                .background(IDrawable.EMPTY)
-                .tooltipBuilder(tooltip -> {
-                    String status = statusText();
-                    if (!status.isEmpty()) tooltip.addLine(status);
-                })
+            GtswnV9.status("portable.status", this::statusText)
+                .pos(12, panelHeight - 50)
+                .size(panelWidth - 24, 18)
+                .setEnabledIf(widget -> !statusText().isEmpty())
+                .tooltipBuilder(tooltip -> tooltip.addLine(statusText()))
                 .tooltipAutoUpdate(true));
         fields.clear();
         add(3, panelWidth - 58, 7, 50, tr("close"));
@@ -231,12 +234,46 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
             }
         }
         buildRows();
+        if (tab == 0 && !pinManager && panel() != null) {
+            content.child(
+                GtswnV9
+                    .readout(
+                        "portable.energy",
+                        this::portableEnergy,
+                        "EU",
+                        () -> tr("field.eu") + " " + portableEnergy(),
+                        142,
+                        28)
+                    .pos(panelWidth - 322, 3)
+                    .setEnabledIf(widget -> !portableEnergy().isEmpty()));
+        }
         if (!pinManager) content.child(
             new ChartWidget().name("portable.chart")
                 .pos(12, 107)
                 .size(panelWidth - 24, panelHeight - 156)
                 .background(IDrawable.EMPTY));
+        if (!pinManager && panel() == null) content.child(
+            new EmptyTelemetryState(GtswnV9.SKIN, "portable.bind-hint").title(() -> tr("empty"))
+                .subtitle(() -> tr("bind.hint"))
+                .pos(12, 107)
+                .size(panelWidth - 24, panelHeight - 160));
         if (content.isValid()) content.scheduleResize();
+    }
+
+    private String portableEnergy() {
+        PacketSyncPortableMonitor.Panel source = panel();
+        if (source == null || source.currentEnergy.isEmpty() || PortableMonitorClientCache.stale(stack)) return "";
+        BigInteger energy;
+        try {
+            energy = new BigInteger(source.currentEnergy);
+        } catch (NumberFormatException invalid) {
+            return "";
+        }
+        return switch (source.displayMode) {
+            case 1 -> FormatUtil.formatScientific(energy);
+            case 2 -> FormatUtil.formatMetric(energy, 2);
+            default -> FormatUtil.formatNormal(energy);
+        };
     }
 
     private int currentMode() {
@@ -283,7 +320,7 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
         PinList list = new PinList().name("portable.pin.entries")
             .pos(12, 137)
             .size(panelWidth - 24, panelHeight - 190)
-            .background(GtswnMuiTheme.LIST_PANEL);
+            .background(GtswnV9.LIST_PANEL);
         for (int i = page * visibleRows; i < Math.min(rows.size(), (page + 1) * visibleRows); i++) {
             PacketSyncPortableMonitor.Row entry = rows.get(i);
             shownRows.add(entry);
@@ -302,7 +339,7 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
                     + (count == 2 ? tr("pin.stock." + (field == 0 ? "instant" : "average")) + " | " + entry.name
                         : entry.kind == 3 ? entry.name
                             : PortableMonitorClientCache.viewerRowText(entry, current.displayMode));
-                ButtonWidget<?> button = GtswnMuiWidgets.button(
+                ButtonWidget<?> button = GtswnMuiWidgets.v9Button(
                     "portable.pin." + id,
                     fontRendererObj.trimStringToWidth(label, fieldWidth - 8),
                     field * (fieldWidth + 4),
@@ -691,17 +728,10 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
                 panelWidth / 2,
                 top + 104,
                 0xffaa55);
-            else drawCenteredString(fontRendererObj, tr("bind.hint"), panelWidth / 2, top + 102, 0xaaaaaa);
+
             if (pinManager) fontRendererObj
                 .drawString(tr("page") + " " + (page + 1), left + panelWidth - 155, top + panelHeight - 22, 0xaaaaaa);
         }
-        String status = statusText();
-        if (!status.isEmpty()) drawCenteredString(
-            fontRendererObj,
-            fontRendererObj.trimStringToWidth(status, panelWidth - 24),
-            panelWidth / 2,
-            top + panelHeight - 43,
-            GtswnGuiPalette.TEXT_ACCENT);
     }
 
     private String statusText() {

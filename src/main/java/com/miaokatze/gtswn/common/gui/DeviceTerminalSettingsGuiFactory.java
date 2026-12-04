@@ -107,9 +107,9 @@ public final class DeviceTerminalSettingsGuiFactory implements UIFactory<DeviceT
         data.container = container;
         settings.customContainer(() -> container);
         settings.canInteractWith(container::canInteractWith);
-        settings.useTheme(GtswnMuiTheme.THEME_ID);
+        settings.useTheme(GtswnV9.THEME_ID);
         sync.registerSlotGroup(new PlayerSlotGroup(PlayerSlotGroup.NAME));
-        ModularPanel panel = GtswnMuiTheme.panel("device_terminal_settings", WIDTH, HEIGHT);
+        ModularPanel panel = GtswnV9.panel("device_terminal_settings", WIDTH, HEIGHT);
         ParentWidget<?> supplies = new ParentWidget<>().size(WIDTH, HEIGHT)
             .name("device.settings.supplies");
         data.supplies = supplies;
@@ -148,7 +148,7 @@ public final class DeviceTerminalSettingsGuiFactory implements UIFactory<DeviceT
             int y = index == 0 ? 76 : index <= 27 ? 174 + ((index - 1) / 9) * 18 : 232;
             supplies.child(
                 new ItemSlot().syncHandler(handler)
-                    .background(GtswnMuiTheme.LIST_PANEL)
+                    .background(GtswnV9.LIST_PANEL)
                     .pos(x, y)
                     .name("device.settings.slot." + index));
         }

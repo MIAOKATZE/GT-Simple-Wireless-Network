@@ -808,7 +808,8 @@ public final class UiDebugSuite {
                     new String[] { "name:device.view.list", "assert:device-icon-mode=false", "name:device.view.icons",
                         "assert:device-icon-mode=true" });
                 paths.add(
-                    new String[] { "name:device.filter.power", "assert:device-dropdown-open=device.filter.power" });
+                    new String[] { "name:device.filters.expand", "name:device.filter.power",
+                        "assert:device-dropdown-open=device.filter.power" });
                 paths.add(deviceDropdownCase("device.filter.power", 1));
                 paths.add(new String[] { "name:device.row.0@right", "assert:device-editor-open=device.rename.name" });
                 paths.add(
@@ -964,8 +965,8 @@ public final class UiDebugSuite {
     }
 
     private static String[] deviceDropdownCase(String name, int value) {
-        return new String[] { "name:" + name, "device-contrast:" + name + "=" + value, "name:" + name,
-            "device-option:" + name + "=" + value, "assert:device-filter=" + name + ":" + value };
+        return new String[] { "name:device.filters.expand", "name:" + name, "device-contrast:" + name + "=" + value,
+            "name:" + name, "device-option:" + name + "=" + value, "assert:device-filter=" + name + ":" + value };
     }
 
     private boolean navigate(String control) throws Exception {

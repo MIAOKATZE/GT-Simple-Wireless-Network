@@ -217,9 +217,13 @@ public final class S2CPacketMonitorProfiles implements IMessage {
             Object connection = mc.getNetHandler();
             mc.func_152344_a(() -> {
                 if (connection == null || connection != mc.getNetHandler()) return;
-                if (packet.open) mc.displayGuiScreen(new com.miaokatze.gtswn.client.gui.GuiMonitorProfiles(packet));
-                else if (mc.currentScreen instanceof com.miaokatze.gtswn.client.gui.GuiMonitorProfiles)
-                    ((com.miaokatze.gtswn.client.gui.GuiMonitorProfiles) mc.currentScreen).receive(packet);
+                if (packet.open) {
+                    com.cleanroommc.modularui.factory.ClientGUI
+                        .open(new com.miaokatze.gtswn.client.gui.GuiMonitorProfiles(packet));
+                } else if (com.cleanroommc.modularui.screen.ModularScreen
+                    .getCurrent() instanceof com.miaokatze.gtswn.client.gui.GuiMonitorProfiles profiles) {
+                        profiles.receive(packet);
+                    }
             });
         }
     }

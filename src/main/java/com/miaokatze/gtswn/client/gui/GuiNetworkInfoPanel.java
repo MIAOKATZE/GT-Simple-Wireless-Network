@@ -28,7 +28,7 @@ import com.cleanroommc.modularui.value.StringValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
-import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
+import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.common.panel.NetworkChartStyle;
 import com.miaokatze.gtswn.common.panel.WindowLabel;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
@@ -124,6 +124,7 @@ public class GuiNetworkInfoPanel extends GtswnMuiScreen {
 
     public GuiNetworkInfoPanel(TileEntityNetworkInfoPanel panel) {
         super("network_info_panel", 430, 285);
+        useV9();
         this.panel = panel;
         getMainPanel().child(content);
         buildPanel();
@@ -134,6 +135,21 @@ public class GuiNetworkInfoPanel extends GtswnMuiScreen {
         buttons.clear();
         textFields.clear();
         left = top = 0;
+        content.child(GtswnV9.band("panel.heading", 8, 5, 414, 20));
+        content.child(GtswnV9.label("panel.title", () -> tr("gtswn.network_info.gui.title"), 12, 5, 392, 20));
+        content.child(GtswnV9.band("panel.tools", 8, 47, 414, 51));
+        content.child(GtswnV9.band("panel.body", 8, 100, 414, 174));
+        content.child(
+            GtswnV9
+                .readout(
+                    "panel.eu.reading",
+                    this::gridEnergy,
+                    "EU",
+                    () -> StatCollector.translateToLocalFormatted("gtswn.network_info.energy", gridEnergy()),
+                    196,
+                    30)
+                .pos(220, 107)
+                .setEnabledIf(widget -> currentTab() == 0 && !palettePage));
         content.child(
             GtswnMuiWidgets.canvas(
                 "panel.content",
@@ -144,7 +160,6 @@ public class GuiNetworkInfoPanel extends GtswnMuiScreen {
                 (context, mouseX, mouseY, partialTicks) -> drawCanvas(mouseX, mouseY, partialTicks)));
 
         int tabY = top + 28;
-        int initTab = lastKnownTab >= 0 ? lastKnownTab : panel.getCurrentTab();
         addButton(TAB_EU, left + 12, tabY, 130, 16, tr("gtswn.network_info.gui.tab.eu"));
         addButton(TAB_AE_CHART, left + 150, tabY, 130, 16, tr("gtswn.network_info.gui.tab.ae_chart"));
         addButton(TAB_AE_MONITOR, left + 288, tabY, 130, 16, tr("gtswn.network_info.gui.tab.ae_monitor"));
@@ -557,7 +572,7 @@ public class GuiNetworkInfoPanel extends GtswnMuiScreen {
             int id = entry.getKey();
             ButtonWidget<?> button = entry.getValue();
             if (id >= TAB_EU && id <= TAB_AE_MONITOR) {
-                button.background(id - TAB_EU == lastKnownTab ? GtswnMuiTheme.TAB_ACTIVE : GtswnMuiTheme.TAB_INACTIVE);
+                button.background(id - TAB_EU == lastKnownTab ? GtswnV9.TAB_ACTIVE : GtswnV9.TAB_INACTIVE);
             }
             switch (id) {
                 case TAB_EU:
@@ -636,11 +651,7 @@ public class GuiNetworkInfoPanel extends GtswnMuiScreen {
     }
 
     private void drawCanvas(int mouseX, int mouseY, float partialTicks) {
-        // 移除 drawDefaultBackground()，避免 AE 实时监控等标签页出现巨大 dirt 背景；
-        // 面板背景由 drawPanelBackground() 统一绘制。
-        drawTitleBar();
-        // 标签页按钮始终绘制（已由 super.drawScreen 处理）
-        int activeTab = lastKnownTab >= 0 ? lastKnownTab : panel.getCurrentTab();
+        int activeTab = currentTab();
         if (activeTab == 0) {
             drawEUTab();
         } else if (activeTab == 1) {
@@ -661,13 +672,6 @@ public class GuiNetworkInfoPanel extends GtswnMuiScreen {
             StatCollector.translateToLocalFormatted("gtswn.network_info.owner", safe(panel.getOwnerName())),
             left + 12,
             top + 108,
-            GtswnGuiPalette.TEXT_BODY);
-        fontRendererObj.drawString(
-            StatCollector.translateToLocalFormatted(
-                "gtswn.network_info.energy",
-                formatEU(panel.getCachedEu(), panel.getDisplayMode())),
-            left + 12,
-            top + 122,
             GtswnGuiPalette.TEXT_BODY);
         fontRendererObj.drawString(
             StatCollector.translateToLocalFormatted("gtswn.network_info.status", panel.getCachedStatus()),
@@ -802,18 +806,12 @@ public class GuiNetworkInfoPanel extends GtswnMuiScreen {
         }
     }
 
-    /** 在面板最左上角绘制统一的“网络信息屏”标题栏 */
-    private void drawTitleBar() {
-        String title = EnumChatFormatting.BOLD + tr("gtswn.network_info.gui.title");
-        int titleWidth = fontRendererObj.getStringWidth(title);
-        int boxPadding = 6;
-        int boxX = left + 8;
-        int boxY = top + 6;
-        int boxW = titleWidth + boxPadding * 2;
-        int boxH = 14;
-        // 标题栏 chip：9-slice 贴图（chip_active 32×16，切片 4px，boxH=14 纵向拉伸，契约 §3 #10）
-        GtswnGuiDrawing.drawNineSlice(GtswnGuiTextures.CHIP_ACTIVE, 4, boxX, boxY, boxW, boxH, 0);
-        fontRendererObj.drawString(title, boxX + boxPadding, boxY + 3, 0xFFFFFF);
+    private int currentTab() {
+        return lastKnownTab >= 0 ? lastKnownTab : panel.getCurrentTab();
+    }
+
+    private String gridEnergy() {
+        return formatEU(panel.getCachedEu(), panel.getDisplayMode());
     }
 
     private TextFieldWidget addField(int x, int y, int w, String value) {
@@ -828,7 +826,7 @@ public class GuiNetworkInfoPanel extends GtswnMuiScreen {
         ButtonWidget<?> button = GtswnMuiWidgets.button(buttonName(id), label, x, y, width, height, () -> action(id));
         if (id >= TAB_EU && id <= TAB_AE_MONITOR) {
             int currentTab = lastKnownTab < 0 ? panel.getCurrentTab() : lastKnownTab;
-            button.background(id - TAB_EU == currentTab ? GtswnMuiTheme.TAB_ACTIVE : GtswnMuiTheme.TAB_INACTIVE);
+            button.background(id - TAB_EU == currentTab ? GtswnV9.TAB_ACTIVE : GtswnV9.TAB_INACTIVE);
         }
         buttons.put(id, button);
         content.child(button);

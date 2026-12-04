@@ -11,17 +11,21 @@ import net.minecraft.client.gui.Gui;
 import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
+import com.miaokatze.gtswn.common.gui.GtswnV9;
+
+import codegt.mui2.v7.modules.V8ControlSurfaces;
+import codegt.mui2.v7.modules.V8ControlSurfaces.Surface;
 
 /** Opaque, bordered controls scoped to the device terminal and its own dialogs. */
 final class DeviceTerminalUi {
 
-    static final IDrawable NORMAL = box(0xFF71889A, 0xFF2B3A48);
-    static final IDrawable HOVER = box(0xFFE7BF74, 0xFF405B6C);
-    static final IDrawable SELECTED = box(0xFFF0B04C, 0xFF57452B);
-    static final IDrawable SELECTED_HOVER = box(0xFFFFD58C, 0xFF6D5733);
-    static final IDrawable DISABLED = box(0xFF57616A, 0xFF252C34);
-    static final IDrawable INPUT = box(0xFF71889A, 0xFF14212B);
-    static final IDrawable INPUT_HOVER = box(0xFFE7BF74, 0xFF1A2C39);
+    static final IDrawable NORMAL = GtswnV9.BUTTON;
+    static final IDrawable HOVER = GtswnV9.BUTTON_HOVER;
+    static final IDrawable SELECTED = V8ControlSurfaces.texture(GtswnV9.SKIN, Surface.BUTTON_SELECTED);
+    static final IDrawable SELECTED_HOVER = V8ControlSurfaces.texture(GtswnV9.SKIN, Surface.BUTTON_SELECTED_HOVER);
+    static final IDrawable DISABLED = GtswnV9.BUTTON_DISABLED;
+    static final IDrawable INPUT = V8ControlSurfaces.texture(GtswnV9.SKIN, Surface.INPUT);
+    static final IDrawable INPUT_HOVER = V8ControlSurfaces.texture(GtswnV9.SKIN, Surface.INPUT_FOCUS);
 
     private DeviceTerminalUi() {}
 

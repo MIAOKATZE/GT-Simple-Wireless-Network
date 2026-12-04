@@ -25,7 +25,7 @@ import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.ListWidget;
 import com.miaokatze.gtswn.client.DeviceTerminalClientCache.Snapshot;
 import com.miaokatze.gtswn.client.DeviceTerminalNames;
-import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
+import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalData.Entry;
 
 /** Both display modes use the same native scrolling, clipping, entry identity and action checks. */
@@ -41,7 +41,7 @@ class GuiDeviceEntryList extends ListWidget<IWidget, GuiDeviceEntryList> {
         name("device.entries");
         pos(10, 140).size(780, 264);
         crossAxisAlignment(Alignment.CrossAxis.START);
-        background(GtswnMuiTheme.LIST_PANEL);
+        background(GtswnV9.LIST_PANEL);
     }
 
     void invalidateLayout() {

@@ -21,9 +21,12 @@ import com.miaokatze.gtswn.client.DeviceTerminalVisualConfig;
 import com.miaokatze.gtswn.common.device.TerminalLinkSettings;
 import com.miaokatze.gtswn.common.gui.ContainerTerminal;
 import com.miaokatze.gtswn.common.gui.DeviceTerminalSettingsGuiFactory;
-import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
+import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.network.GTSWNPacketHandler;
 import com.miaokatze.gtswn.network.PacketDeviceTerminalAction;
+import com.miaokatze.miaoui.widget.MiaoButton;
+
+import codegt.mui2.v7.modules.V8ControlSurfaces;
 
 /** Terminal settings: local heat view preferences and OP-controlled server teleport fee. */
 public final class GuiDeviceTerminalSettings extends GtswnMuiScreen {
@@ -60,12 +63,13 @@ public final class GuiDeviceTerminalSettings extends GtswnMuiScreen {
     }
 
     public GuiDeviceTerminalSettings(ItemStack stack) {
-        this(stack, GtswnMuiTheme.panel("device_terminal_settings", WIDTH, HEIGHT), null, null);
+        this(stack, GtswnV9.panel("device_terminal_settings", WIDTH, HEIGHT), null, null);
     }
 
     public GuiDeviceTerminalSettings(ItemStack stack, ModularPanel panel, ContainerTerminal container,
         ParentWidget<?> supplies) {
         super(panel);
+        useV9();
         this.stack = stack;
         this.container = container;
         this.supplies = supplies;
@@ -155,25 +159,22 @@ public final class GuiDeviceTerminalSettings extends GtswnMuiScreen {
         }.name("device.settings." + name)
             .pos(x, y)
             .size(width, 18)
-            .background(GtswnMuiTheme.LIST_PANEL)
+            .background(GtswnV9.LIST_PANEL)
             .value(new StringValue(initial))
             .setMaxLength(limit)
             .autoUpdateOnChange(true)
             .setEnabledIf(widget -> tab == page && (page != 1 || DeviceTerminalClientCache.canConfigure()));
         field.setText(initial);
-        return field;
+        return V8ControlSurfaces.skinInput(GtswnV9.SKIN, field);
     }
 
     private void button(int id, int x, int y, int width, String text) {
-        buttons.child(
-            GtswnMuiWidgets.button(
-                "device.settings." + id,
-                text,
-                x,
-                y,
-                width,
-                Math.min(18, rowGap - 2),
-                () -> actionPerformed(id)));
+        MiaoButton button = GtswnV9.button("device.settings." + id, () -> text, () -> actionPerformed(id))
+            .pos(x, y)
+            .size(width, Math.min(18, rowGap - 2));
+        if (id == 0 || id == 1 || id == 4 || id == 5) button.selectedIf(() -> tab == id);
+        if (id == 3 || id == 30 || id == 47 || id == 49) button.variant(MiaoButton.Variant.PRIMARY);
+        buttons.child(button);
     }
 
     private void rebuild() {
@@ -271,7 +272,7 @@ public final class GuiDeviceTerminalSettings extends GtswnMuiScreen {
             if (DeviceTerminalClientCache.canConfigure()) button(30, panelWidth - 96, 84, 84, tr("apply"));
             buttons.child(
                 GtswnMuiWidgets
-                    .button(
+                    .v9Button(
                         "device.settings.31",
                         StatCollector.translateToLocal("gtswn.device.link.auto") + ": "
                             + StatCollector.translateToLocal(

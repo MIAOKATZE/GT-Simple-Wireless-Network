@@ -15,7 +15,7 @@ import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.ListWidget;
-import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
+import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.common.panel.AEMonitorSample;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.common.util.FormatUtil;
@@ -36,7 +36,7 @@ class GuiAEMonitorList extends ListWidget<IWidget, GuiAEMonitorList> {
         this.removeCallback = removeCallback;
         name("panel.monitor.entries");
         pos(left + 8, top + 163).size(width - 16, 107);
-        background(GtswnMuiTheme.LIST_PANEL);
+        background(GtswnV9.LIST_PANEL);
         rebuildRows();
     }
 
@@ -63,7 +63,7 @@ class GuiAEMonitorList extends ListWidget<IWidget, GuiAEMonitorList> {
                 .widthRel(1f)
                 .height(20)
                 .background(IDrawable.EMPTY)
-                .hoverBackground(GtswnMuiTheme.ROW_HOVER);
+                .hoverBackground(GtswnV9.ROW_HOVER);
             row.child(
                 GtswnMuiWidgets.canvas(
                     "panel.monitor.data." + index,
@@ -74,7 +74,7 @@ class GuiAEMonitorList extends ListWidget<IWidget, GuiAEMonitorList> {
                     (context, mouseX, mouseY, partialTicks) -> drawEntry(entry, 0, 0)));
             row.child(
                 GtswnMuiWidgets
-                    .button(
+                    .v9Button(
                         "panel.monitor.remove." + index,
                         tr("gtswn.network_info.gui.ae.remove"),
                         0,

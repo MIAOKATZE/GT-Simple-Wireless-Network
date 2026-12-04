@@ -7,6 +7,7 @@ import static gregtech.common.misc.WirelessNetworkManager.addEUToGlobalEnergyMap
 
 import java.io.EOFException;
 import java.util.UUID;
+import java.util.function.LongSupplier;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -14,6 +15,7 @@ import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.Fluid;
 
@@ -22,18 +24,17 @@ import com.cleanroommc.modularui.drawable.ItemDrawable;
 import com.cleanroommc.modularui.network.NetworkUtils;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.UISettings;
-import com.cleanroommc.modularui.utils.Alignment;
 import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
 import com.cleanroommc.modularui.value.sync.DoubleSyncValue;
 import com.cleanroommc.modularui.value.sync.LongSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
+import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.ToggleButton;
-import com.cleanroommc.modularui.widgets.layout.Flow;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.google.common.io.ByteArrayDataInput;
 import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
 import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics.Type;
-import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
+import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.common.util.CoverMaths;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.config.Config;
@@ -41,6 +42,7 @@ import com.miaokatze.gtswn.network.NodeRevealRequestQueue;
 import com.miaokatze.gtswn.network.PacketLinkNodeInstalled;
 import com.miaokatze.gtswn.register.TextureManager;
 
+import codegt.mui2.v7.modules.V8ControlSurfaces;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -350,131 +352,86 @@ public abstract class GTswnCoverWirelessBase extends Cover {
                         if (!NetworkUtils.isClient(player)) cover.getTile()
                             .markDirty();
                     });
-                ModularPanel panel = new ModularPanel(getGuiId() + "." + data.getSide()).background(GtswnMuiTheme.PANEL)
-                    .themeOverride(GtswnMuiTheme.THEME_ID);
-                Flow content = Flow.column()
-                    .width(332)
-                    .coverChildrenHeight()
-                    .margin(14)
-                    .crossAxisAlignment(Alignment.CrossAxis.START)
-                    .childPadding(8);
-                Flow title = Flow.row()
-                    .width(332)
-                    .height(20)
-                    .childPadding(6)
-                    .crossAxisAlignment(Alignment.CrossAxis.CENTER);
+                ModularPanel panel = GtswnV9.panel(getGuiId() + "." + data.getSide(), 360, 216);
                 ItemStack coverItem = GTUtility.intToStack(cover.getCoverID());
+                ParentWidget<?> heading = GtswnV9.band("wireless_cover.heading", 12, 8, 336, 24);
                 if (coverItem != null) {
-                    title.child(
+                    heading.child(
                         new ItemDrawable(coverItem).asWidget()
-                            .size(16));
-                    title.child(
-                        IKey.str(coverItem.getDisplayName())
-                            .color(GtswnMuiTheme.TEXT_TITLE)
-                            .asWidget()
-                            .size(data.isPopUp() ? 290 : 310, 20)
-                            .alignment(Alignment.CenterLeft));
+                            .name("wireless_cover.item")
+                            .pos(5, 3)
+                            .size(18));
+                    heading.child(GtswnV9.label("wireless_cover.title", coverItem::getDisplayName, 29, 2, 286, 20));
                 }
-                Flow widgets = Flow.column()
-                    .width(332)
-                    .coverChildrenHeight()
-                    .childPadding(6)
-                    .crossAxisAlignment(Alignment.CrossAxis.START);
-                addUIWidgets(syncManager, widgets, data);
-                content.child(title)
-                    .child(widgets);
-                panel.child(content);
-                return GtswnMuiTheme.fit(panel);
-            }
+                panel.child(heading);
 
-            @Override
-            public void addUIWidgets(PanelSyncManager syncManager, Flow column, CoverGuiData data) {
-                column.child(
-                    Flow.row()
-                        .width(332)
-                        .height(20)
-                        .crossAxisAlignment(Alignment.CrossAxis.CENTER)
-                        .childPadding(8)
-                        .child(
-                            IKey.lang("gtswn.gui.cover.current")
-                                .color(GtswnMuiTheme.TEXT_LABEL)
-                                .asWidget())
-                        .child(
-                            new TextFieldWidget().size(120, 20)
-                                .name("wireless_cover.amperage")
-                                .background(GtswnMuiTheme.LIST_PANEL)
-                                .numbersDouble(
-                                    value -> CoverMaths.validAmperage(value) ? value : CoverMaths.MIN_AMPERAGE)
-                                .value(new DoubleSyncValue(cover::getAmperage, cover::setAmperage).allowC2S())
-                                .setFocusOnGuiOpen(true)));
-                column.child(
-                    IKey.lang("gtswn.gui.cover.current_hint")
-                        .color(GtswnMuiTheme.TEXT_MUTED)
-                        .asWidget()
-                        .width(332)
-                        .height(28)
-                        .maxWidth(332));
+                ParentWidget<?> controls = GtswnV9.band("wireless_cover.controls", 12, 36, 336, 57);
+                controls
+                    .child(GtswnV9.label("wireless_cover.current-label", () -> coverText("current"), 7, 4, 100, 19));
+                controls.child(
+                    V8ControlSurfaces.skinInput(GtswnV9.SKIN, new TextFieldWidget())
+                        .name("wireless_cover.amperage")
+                        .pos(111, 4)
+                        .size(126, 19)
+                        .numbersDouble(value -> CoverMaths.validAmperage(value) ? value : CoverMaths.MIN_AMPERAGE)
+                        .value(new DoubleSyncValue(cover::getAmperage, cover::setAmperage).allowC2S())
+                        .setFocusOnGuiOpen(true));
+                controls.child(
+                    GtswnV9.label("wireless_cover.current-hint", () -> coverText("current_hint"), 7, 24, 322, 12));
+                controls.child(GtswnV9.label("wireless_cover.input-label", () -> coverText("input"), 7, 36, 210, 19));
                 BooleanSyncValue input = new BooleanSyncValue(
                     cover::isInputAllowed,
                     allowed -> {
                         if (!syncManager.isClient()) cover.setInputAllowed(syncManager.getPlayer(), allowed);
                     }).allowC2S();
                 syncManager.syncValue("allow_input", input);
-                column.child(
-                    Flow.row()
-                        .width(332)
-                        .height(20)
-                        .crossAxisAlignment(Alignment.CrossAxis.CENTER)
-                        .childPadding(8)
-                        .child(
-                            IKey.lang("gtswn.gui.cover.input")
-                                .color(GtswnMuiTheme.TEXT_LABEL)
-                                .asWidget()
-                                .size(210, 20)
-                                .alignment(Alignment.CenterLeft))
-                        .child(
-                            new ToggleButton().size(114, 20)
-                                .name("wireless_cover.allow_input")
-                                .value(input)
-                                .background(false, GtswnMuiTheme.BUTTON)
-                                .background(true, GtswnMuiTheme.TAB_ACTIVE)
-                                .hoverBackground(false, GtswnMuiTheme.BUTTON_HOVER)
-                                .hoverBackground(true, GtswnMuiTheme.BUTTON_HOVER)
-                                .overlay(false, IKey.lang("gtswn.gui.cover.input_blocked"))
-                                .overlay(true, IKey.lang("gtswn.gui.cover.input_allowed"))
-                                .tooltip(tooltip -> tooltip.addLine(IKey.lang("gtswn.gui.cover.input_hint")))));
-                addReadOnly(
-                    syncManager,
-                    column,
-                    "voltage",
-                    "gtswn.gui.cover.voltage",
-                    cover::getDisplayVoltage,
-                    " EU/t");
-                addReadOnly(
-                    syncManager,
-                    column,
-                    "capacity",
-                    "gtswn.gui.cover.capacity",
-                    cover::getDisplayCapacity,
-                    " EU");
-                addReadOnly(syncManager, column, "stored", "gtswn.gui.cover.stored", () -> cover.storedEU, " EU");
-                addReadOnly(syncManager, column, "next", "gtswn.gui.cover.next", cover::getRemainingTicks, " ticks");
+                controls.child(
+                    new ToggleButton().name("wireless_cover.allow_input")
+                        .pos(218, 36)
+                        .size(111, 18)
+                        .value(input)
+                        .overlay(false, IKey.lang("gtswn.gui.cover.input_blocked"))
+                        .overlay(true, IKey.lang("gtswn.gui.cover.input_allowed"))
+                        .tooltip(tooltip -> tooltip.addLine(IKey.lang("gtswn.gui.cover.input_hint"))));
+                panel.child(controls);
+
+                ParentWidget<?> readings = GtswnV9.band("wireless_cover.readings", 12, 97, 336, 88);
+                addReading(syncManager, readings, "voltage", cover::getDisplayVoltage, "EU/t", 2);
+                addReading(syncManager, readings, "capacity", cover::getDisplayCapacity, "EU", 31);
+                addReading(syncManager, readings, "stored", () -> cover.storedEU, "EU", 60);
+                panel.child(readings);
+
+                LongSyncValue next = new LongSyncValue(cover::getRemainingTicks);
+                syncManager.syncValue("next", next);
+                panel.child(
+                    GtswnV9
+                        .status(
+                            "wireless_cover.reading.3",
+                            () -> coverText("next") + " " + next.getLongValue() + " " + coverText("ticks"))
+                        .pos(12, 190)
+                        .size(336, 20));
+                return panel;
             }
 
-            private void addReadOnly(PanelSyncManager syncManager, Flow column, String id, String label,
-                java.util.function.LongSupplier getter, String unit) {
+            private void addReading(PanelSyncManager syncManager, ParentWidget<?> readings, String id,
+                LongSupplier getter, String unit, int y) {
                 LongSyncValue value = new LongSyncValue(getter);
                 syncManager.syncValue(id, value);
-                column.child(
-                    IKey.dynamic(
-                        () -> net.minecraft.util.StatCollector.translateToLocal(label) + " "
-                            + value.getLongValue()
-                            + unit)
-                        .color(GtswnMuiTheme.TEXT_BODY)
-                        .asWidget()
-                        .width(332)
-                        .height(14)
-                        .alignment(Alignment.CenterLeft));
+                readings.child(GtswnV9.label("wireless_cover.label." + id, () -> coverText(id), 7, y, 109, 28));
+                readings.child(
+                    GtswnV9
+                        .readout(
+                            "wireless_cover.reading." + id,
+                            () -> Long.toString(value.getLongValue()),
+                            unit,
+                            () -> coverText(id) + " " + value.getLongValue() + " " + unit,
+                            211,
+                            28)
+                        .pos(118, y));
+            }
+
+            private String coverText(String key) {
+                return StatCollector.translateToLocal("gtswn.gui.cover." + key);
             }
         };
     }

@@ -20,15 +20,21 @@ import com.miaokatze.gtswn.client.DeviceTerminalNames;
 import com.miaokatze.gtswn.common.device.DeviceTerminalNameRules;
 import com.miaokatze.gtswn.common.device.DeviceTerminalTagRules;
 import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
+import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.network.GTSWNPacketHandler;
 import com.miaokatze.gtswn.network.PacketDeviceTerminalVisualAction;
 import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalData.Entry;
+import com.miaokatze.miaoui.widget.MiaoButton;
+import com.miaokatze.miaoui.widget.MiaoDisplay.MiaoCard;
+
+import codegt.mui2.v7.modules.StatusFooterDock.DockTone;
+import codegt.mui2.v7.modules.V8ControlSurfaces;
 
 /** A native modal panel; focus, clipboard, key repeat and input routing belong to MUI2. */
 final class GuiDeviceNameEditor {
 
     private static final int WIDTH = 340;
-    private static final int HEIGHT = 262;
+    private static final int HEIGHT = 196;
     private static final int[] COLORS = { 0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00,
         0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF };
     private final GuiDeviceInfoTerminal host;
@@ -82,37 +88,13 @@ final class GuiDeviceNameEditor {
     }
 
     private ModularPanel buildPanel() {
-        ModularPanel panel = new Dialog<>("device_name_editor").size(WIDTH, HEIGHT)
-            .background(GtswnMuiTheme.PANEL)
-            .themeOverride(GtswnMuiTheme.THEME_ID);
-        // Escape/outside-click/native parent closure need not call this editor's close() method.
+        ModularPanel panel = GtswnMuiTheme.fit(GtswnV9.style(new Dialog<>("device_name_editor").size(WIDTH, HEIGHT)));
         panel.onCloseAction(this::clearSelection);
-        GtswnMuiTheme.fit(panel);
-        panel.child(
-            GtswnMuiWidgets
-                .canvas("device.rename.preview", 0, 0, WIDTH, HEIGHT, (context, mouseX, mouseY, partialTicks) -> {
-                    if (!host.entryCurrent(terminal, entry, authorizationEpoch)) return;
-                    host.font()
-                        .drawString(tr("title"), 12, 10, GtswnGuiPalette.TEXT_TITLE);
-                    String normalized = DeviceTerminalNameRules.normalize(name.getText());
-                    String preview = normalized == null ? tr("invalid")
-                        : normalized.isEmpty() ? defaultPlainName
-                            : DeviceTerminalNames.styledName(normalized, color, bold);
-                    host.font()
-                        .drawString(
-                            host.font()
-                                .trimStringToWidth(preview, WIDTH - 24),
-                            12,
-                            188,
-                            0xFFFFFF);
-                    boolean invalid = normalized == null || DeviceTerminalTagRules.normalize(tags.getText()) == null;
-                    host.font()
-                        .drawString(
-                            tr(invalid ? "invalid" : "hint"),
-                            12,
-                            241,
-                            invalid ? 0xFFFFB0B0 : GtswnGuiPalette.TEXT_BODY);
-                }));
+        MiaoCard card = GtswnV9.card("device.rename.title", () -> tr("title"), WIDTH, HEIGHT);
+        panel.child(card);
+        card.child(
+            GtswnV9.label("device.rename.preview", this::preview, 12, 77, WIDTH - 24, 18)
+                .background(GtswnV9.LIST_PANEL));
         name = new TextFieldWidget() {
 
             @Override
@@ -129,27 +111,16 @@ final class GuiDeviceNameEditor {
             }
         }.name("device.rename.name")
             .pos(12, 30)
-            .size(WIDTH - 24, 18)
-            .background(DeviceTerminalUi.INPUT)
-            .hoverBackground(DeviceTerminalUi.INPUT_HOVER)
-            .setTextColor(GtswnGuiPalette.TEXT_BODY)
+            .size(208, 18)
             .value(new StringValue(""))
             .setMaxLength(DeviceTerminalNameRules.MAX_NAME_LENGTH)
             .autoUpdateOnChange(true)
             .setFocusOnGuiOpen(true);
-        panel.child(name);
+        card.child(V8ControlSurfaces.skinInput(GtswnV9.SKIN, name));
         for (int i = 0; i < COLORS.length; i++) {
             final int selected = i;
-            panel.child(
-                DeviceTerminalUi
-                    .button(
-                        "device.rename.color." + i,
-                        "",
-                        12 + i % 8 * 40,
-                        60 + i / 8 * 23,
-                        22,
-                        18,
-                        () -> color = selected)
+            card.child(
+                DeviceTerminalUi.button("device.rename.color." + i, "", 14 + i * 19, 56, 16, 16, () -> color = selected)
                     .background(
                         (context, x, y, w, h, theme) -> DeviceTerminalUi.drawBox(
                             x,
@@ -163,42 +134,63 @@ final class GuiDeviceNameEditor {
                             .drawBox(x, y, w, h, 0xFFFFD58C, 0xFF000000 | COLORS[selected]))
                     .tooltip(tooltip -> tooltip.addLine(tr("color.hint"))));
         }
-        panel.child(
-            DeviceTerminalUi
-                .button(
-                    "device.rename.bold",
-                    () -> tr(bold ? "style.bold" : "style.normal"),
-                    12,
-                    110,
-                    WIDTH - 24,
-                    18,
-                    () -> bold = !bold)
-                .background(
-                    (context, x, y, w, h, theme) -> (bold ? DeviceTerminalUi.SELECTED : DeviceTerminalUi.NORMAL)
-                        .draw(context, x, y, w, h, theme))
-                .hoverBackground(
-                    (context, x, y, w, h, theme) -> (bold ? DeviceTerminalUi.SELECTED_HOVER : DeviceTerminalUi.HOVER)
-                        .draw(context, x, y, w, h, theme))
+        card.child(
+            GtswnV9.button("device.rename.bold", () -> tr(bold ? "style.bold" : "style.normal"), () -> bold = !bold)
+                .selectedIf(() -> bold)
+                .pos(227, 30)
+                .size(101, 18)
                 .tooltip(tooltip -> tooltip.addLine(tr("style.hint"))));
-        panel.child(
-            com.cleanroommc.modularui.api.drawable.IKey.lang("gtswn.device.tags.input")
-                .asWidget()
-                .color(GtswnGuiPalette.TEXT_BODY)
-                .pos(12, 138)
-                .size(WIDTH - 24, 14));
+        card.child(
+            GtswnV9.label(
+                "device.rename.tags.label",
+                () -> StatCollector.translateToLocal("gtswn.device.tags.input"),
+                12,
+                100,
+                WIDTH - 24,
+                14));
         tags = GtswnMuiWidgets
-            .textField("device.rename.tags", "", 12, 154, WIDTH - 24, 20, DeviceTerminalTagRules.MAX_INPUT_LENGTH)
-            .background(DeviceTerminalUi.INPUT)
-            .hoverBackground(DeviceTerminalUi.INPUT_HOVER)
-            .setTextColor(GtswnGuiPalette.TEXT_BODY)
-            .hintColor(GtswnGuiPalette.TEXT_MUTED)
+            .textField("device.rename.tags", "", 12, 116, WIDTH - 24, 18, DeviceTerminalTagRules.MAX_INPUT_LENGTH)
             .hintText(StatCollector.translateToLocal("gtswn.device.tags.input_hint"))
             .tooltip(t -> t.addLine(com.cleanroommc.modularui.api.drawable.IKey.lang("gtswn.device.tags.input_hint")));
-        panel.child(tags);
-        panel.child(DeviceTerminalUi.button("device.rename.save", tr("save"), 12, 210, 98, 20, () -> save(false)));
-        panel.child(DeviceTerminalUi.button("device.rename.reset", tr("reset"), 121, 210, 98, 20, () -> save(true)));
-        panel.child(DeviceTerminalUi.button("device.rename.cancel", tr("cancel"), 230, 210, 98, 20, this::close));
+        card.child(tags);
+        card.child(
+            GtswnV9.status("device.rename.status", () -> tr(hasInvalidDraft() ? "invalid" : "hint"))
+                .tone(() -> hasInvalidDraft() ? DockTone.ERROR : DockTone.READY)
+                .pos(12, 140)
+                .size(WIDTH - 24, 18));
+        card.child(
+            action("save", () -> save(false)).variant(MiaoButton.Variant.PRIMARY)
+                .pos(12, 168)
+                .size(98, 20));
+        card.child(
+            action("reset", () -> save(true)).pos(121, 168)
+                .size(98, 20));
+        card.child(
+            action("cancel", this::close).pos(230, 168)
+                .size(98, 20));
         return panel;
+    }
+
+    private MiaoButton action(String key, Runnable handler) {
+        return new MiaoButton(GtswnV9.SKIN).name("device.rename." + key)
+            .label(() -> tr(key))
+            .onMouseTapped(button -> {
+                if (button != 0) return false;
+                handler.run();
+                return true;
+            });
+    }
+
+    private String preview() {
+        if (!host.entryCurrent(terminal, entry, authorizationEpoch)) return "";
+        String value = DeviceTerminalNameRules.normalize(name.getText());
+        if (value == null) return tr("invalid");
+        return value.isEmpty() ? defaultPlainName : DeviceTerminalNames.styledName(value, color, bold);
+    }
+
+    private boolean hasInvalidDraft() {
+        return DeviceTerminalNameRules.normalize(name.getText()) == null
+            || DeviceTerminalTagRules.normalize(tags.getText()) == null;
     }
 
     private void save(boolean reset) {

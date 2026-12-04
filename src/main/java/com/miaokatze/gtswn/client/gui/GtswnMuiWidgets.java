@@ -18,7 +18,9 @@ import com.cleanroommc.modularui.widget.Widget;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
+import com.miaokatze.gtswn.common.gui.GtswnV9;
 
+import codegt.mui2.v7.modules.V8ControlSurfaces;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -54,17 +56,28 @@ public final class GtswnMuiWidgets {
             });
     }
 
+    static ButtonWidget<?> v9Button(String name, String label, int x, int y, int width, int height, Runnable action) {
+        return v9Button(name, () -> label, x, y, width, height, () -> true, action);
+    }
+
+    static ButtonWidget<?> v9Button(String name, Supplier<String> label, int x, int y, int width, int height,
+        BooleanSupplier actionable, Runnable action) {
+        return GtswnV9.button(name, label, action)
+            .availableIf(actionable)
+            .pos(x, y)
+            .size(width, height);
+    }
+
     public static TextFieldWidget textField(String name, String initial, int x, int y, int width, int height,
         int maxLength) {
         TextFieldWidget field = new TextFieldWidget().name(name)
             .pos(x, y)
             .size(width, height)
-            .background(GtswnMuiTheme.LIST_PANEL)
             .value(new StringValue(initial))
             .setMaxLength(maxLength)
             .autoUpdateOnChange(true);
         field.setText(initial);
-        return field;
+        return V8ControlSurfaces.skinInput(GtswnV9.SKIN, field);
     }
 
     public static Widget<?> canvas(String name, int x, int y, int width, int height, Painter painter) {
