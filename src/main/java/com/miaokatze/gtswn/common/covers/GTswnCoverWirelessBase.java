@@ -353,6 +353,10 @@ public abstract class GTswnCoverWirelessBase extends Cover {
                             .markDirty();
                     });
                 ModularPanel panel = GtswnV9.panel(getGuiId() + "." + data.getSide(), 360, 216);
+                // CoverBaseGui sizes the panel to its children, so keep the padding in that measured area.
+                ParentWidget<?> body = new ParentWidget<>().pos(0, 0)
+                    .size(360, 216);
+                panel.child(body);
                 ItemStack coverItem = GTUtility.intToStack(cover.getCoverID());
                 ParentWidget<?> heading = GtswnV9.band("wireless_cover.heading", 12, 8, 336, 24);
                 if (coverItem != null) {
@@ -363,7 +367,7 @@ public abstract class GTswnCoverWirelessBase extends Cover {
                             .size(18));
                     heading.child(GtswnV9.label("wireless_cover.title", coverItem::getDisplayName, 29, 2, 286, 20));
                 }
-                panel.child(heading);
+                body.child(heading);
 
                 ParentWidget<?> controls = GtswnV9.band("wireless_cover.controls", 12, 36, 336, 57);
                 controls
@@ -393,17 +397,17 @@ public abstract class GTswnCoverWirelessBase extends Cover {
                         .overlay(false, IKey.lang("gtswn.gui.cover.input_blocked"))
                         .overlay(true, IKey.lang("gtswn.gui.cover.input_allowed"))
                         .tooltip(tooltip -> tooltip.addLine(IKey.lang("gtswn.gui.cover.input_hint"))));
-                panel.child(controls);
+                body.child(controls);
 
                 ParentWidget<?> readings = GtswnV9.band("wireless_cover.readings", 12, 97, 336, 88);
                 addReading(syncManager, readings, "voltage", cover::getDisplayVoltage, "EU/t", 2);
                 addReading(syncManager, readings, "capacity", cover::getDisplayCapacity, "EU", 31);
                 addReading(syncManager, readings, "stored", () -> cover.storedEU, "EU", 60);
-                panel.child(readings);
+                body.child(readings);
 
                 LongSyncValue next = new LongSyncValue(cover::getRemainingTicks);
                 syncManager.syncValue("next", next);
-                panel.child(
+                body.child(
                     GtswnV9
                         .status(
                             "wireless_cover.reading.3",

@@ -2026,6 +2026,7 @@ gtswn.device.tags.title=Device tags
 gtswn.device.tags.filter_hint=Select multiple tags to match any selected tag. All tags clears the selection.
 gtswn.device.tags.input=Tags (comma-separated)
 gtswn.device.tags.input_hint=Up to 8 tags, 24 characters each. Leave empty to remove tags.
+gtswn.device.tags.input_placeholder=8 tags max, 24 chars each. Blank clears tags.
 gtswn.device.tags.empty=No tags · Right-click to edit
 gtswn.device.teleport.anchor_now=Travel now using 1 Network Teleport Anchor first.
 gtswn.device.teleport.xp_now=Travel now; without anchors, pay %s XP level(s).

@@ -823,7 +823,9 @@ public class GuiNetworkInfoPanel extends GtswnMuiScreen {
     }
 
     private void addButton(int id, int x, int y, int width, int height, String label) {
-        ButtonWidget<?> button = GtswnMuiWidgets.button(buttonName(id), label, x, y, width, height, () -> action(id));
+        ButtonWidget<?> button = GtswnMuiWidgets.button(buttonName(id), label, x, y, width, height, () -> action(id))
+            .background(GtswnV9.BUTTON)
+            .hoverBackground(GtswnV9.BUTTON_HOVER);
         if (id >= TAB_EU && id <= TAB_AE_MONITOR) {
             int currentTab = lastKnownTab < 0 ? panel.getCurrentTab() : lastKnownTab;
             button.background(id - TAB_EU == currentTab ? GtswnV9.TAB_ACTIVE : GtswnV9.TAB_INACTIVE);

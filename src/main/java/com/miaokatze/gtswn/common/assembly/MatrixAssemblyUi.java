@@ -99,7 +99,8 @@ public final class MatrixAssemblyUi extends MTEHatchBaseGui<MTEHatch> {
     @Override
     public ModularPanel build(PosGuiData data, PanelSyncManager sync, UISettings settings) {
         settings.useTheme(GtswnV9.THEME_ID);
-        return GtswnV9.style(super.build(data, sync, settings));
+        // GregTech places the title outside the hatch panel. Keep it within short viewports with the slot transform.
+        return GtswnMuiTheme.fit(GtswnV9.style(super.build(data, sync, settings)), 0, 26);
     }
 
     @Override

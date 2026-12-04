@@ -11,6 +11,7 @@ import net.minecraft.util.StatCollector;
 import org.lwjgl.input.Keyboard;
 
 import com.cleanroommc.modularui.api.IPanelHandler;
+import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.value.StringValue;
 import com.cleanroommc.modularui.widgets.Dialog;
@@ -122,16 +123,16 @@ final class GuiDeviceNameEditor {
             card.child(
                 DeviceTerminalUi.button("device.rename.color." + i, "", 14 + i * 19, 56, 16, 16, () -> color = selected)
                     .background(
-                        (context, x, y, w, h, theme) -> DeviceTerminalUi.drawBox(
-                            x,
-                            y,
-                            w,
-                            h,
-                            color == selected ? 0xFFF0B04C : 0xFF71889A,
-                            0xFF000000 | COLORS[selected]))
+                        (context, x, y, w, h,
+                            theme) -> (color == selected ? DeviceTerminalUi.SELECTED : DeviceTerminalUi.NORMAL)
+                                .draw(context, x, y, w, h, theme))
                     .hoverBackground(
-                        (context, x, y, w, h, theme) -> DeviceTerminalUi
-                            .drawBox(x, y, w, h, 0xFFFFD58C, 0xFF000000 | COLORS[selected]))
+                        (context, x, y, w, h,
+                            theme) -> (color == selected ? DeviceTerminalUi.SELECTED_HOVER : DeviceTerminalUi.HOVER)
+                                .draw(context, x, y, w, h, theme))
+                    .overlay(
+                        (context, x, y, w, h, theme) -> GuiDraw
+                            .drawRect(x + 4, y + 4, w - 8, h - 8, 0xFF000000 | COLORS[selected]))
                     .tooltip(tooltip -> tooltip.addLine(tr("color.hint"))));
         }
         card.child(
@@ -150,7 +151,7 @@ final class GuiDeviceNameEditor {
                 14));
         tags = GtswnMuiWidgets
             .textField("device.rename.tags", "", 12, 116, WIDTH - 24, 18, DeviceTerminalTagRules.MAX_INPUT_LENGTH)
-            .hintText(StatCollector.translateToLocal("gtswn.device.tags.input_hint"))
+            .hintText(StatCollector.translateToLocal("gtswn.device.tags.input_placeholder"))
             .tooltip(t -> t.addLine(com.cleanroommc.modularui.api.drawable.IKey.lang("gtswn.device.tags.input_hint")));
         card.child(tags);
         card.child(

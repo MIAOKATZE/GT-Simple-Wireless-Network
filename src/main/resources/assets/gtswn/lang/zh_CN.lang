@@ -2026,6 +2026,7 @@ gtswn.device.tags.title=设备标签
 gtswn.device.tags.filter_hint=可多选；显示含任一已选标签的设备。全部标签清除筛选。
 gtswn.device.tags.input=标签（用逗号分隔）
 gtswn.device.tags.input_hint=最多 8 个标签，每个最多 24 字符；留空移除标签。
+gtswn.device.tags.input_placeholder=最多 8 个标签，每个 24 字。留空可清除标签。
 gtswn.device.tags.empty=暂无标签 · 右键编辑
 gtswn.device.teleport.anchor_now=点击立即传送，优先消耗 1 个网络传送锚点。
 gtswn.device.teleport.xp_now=点击立即传送；无锚点时消耗 %s 级经验。

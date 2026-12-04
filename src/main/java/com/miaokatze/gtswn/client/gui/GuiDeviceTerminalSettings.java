@@ -122,6 +122,20 @@ public final class GuiDeviceTerminalSettings extends GtswnMuiScreen {
             .child(cost)
             .child(heatSize)
             .child(labelSize);
+        ParentWidget<?> readonly = new ParentWidget<>().name("device.settings.cost.readonly")
+            .pos(12, 84)
+            .size(panelWidth - 120, 18)
+            .background(V8ControlSurfaces.texture(GtswnV9.SKIN, V8ControlSurfaces.Surface.INPUT_READ_ONLY))
+            .setEnabledIf(widget -> tab == 1 && !DeviceTerminalClientCache.canConfigure());
+        readonly.child(
+            GtswnV9.label(
+                "device.settings.cost.value",
+                () -> Integer.toString(DeviceTerminalClientCache.teleportCost()),
+                4,
+                0,
+                panelWidth - 128,
+                18));
+        getMainPanel().child(readonly);
         shownCost = DeviceTerminalClientCache.teleportCost();
         shownPermission = DeviceTerminalClientCache.canConfigure();
         rebuild();
@@ -538,14 +552,6 @@ public final class GuiDeviceTerminalSettings extends GtswnMuiScreen {
                 .drawSplitString(tr("labels.hint"), left + 12, top + 238, panelWidth - 24, GtswnGuiPalette.TEXT_MUTED);
         } else if (tab == 1) {
             fontRendererObj.drawString(tr("cost"), left + 12, top + 62, GtswnGuiPalette.TEXT_BODY);
-            if (!DeviceTerminalClientCache.canConfigure()) {
-                GtswnGuiDrawing.drawNineSlice(GtswnGuiTextures.LIST_PANEL, 4, 12, 84, panelWidth - 120, 18, 0);
-                fontRendererObj.drawString(
-                    Integer.toString(DeviceTerminalClientCache.teleportCost()),
-                    16,
-                    89,
-                    GtswnGuiPalette.TEXT_MUTED);
-            }
 
             fontRendererObj
                 .drawSplitString(tr("server.scope"), left + 12, top + 114, panelWidth - 24, GtswnGuiPalette.TEXT_MUTED);

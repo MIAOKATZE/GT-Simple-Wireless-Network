@@ -16,6 +16,7 @@ import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.api.widget.Interactable;
+import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.drawable.ItemDrawable;
 import com.cleanroommc.modularui.screen.viewport.ModularGuiContext;
 import com.cleanroommc.modularui.theme.WidgetThemeEntry;
@@ -27,6 +28,11 @@ import com.miaokatze.gtswn.client.DeviceTerminalClientCache.Snapshot;
 import com.miaokatze.gtswn.client.DeviceTerminalNames;
 import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalData.Entry;
+
+import codegt.mui2.v7.modules.DomainIconButton.KeyTone;
+import codegt.mui2.v7.modules.V8ControlSurfaces;
+import codegt.mui2.v7.modules.V8ControlSurfaces.Surface;
+import codegt.mui2.v7.modules.V8HardwareShaders;
 
 /** Both display modes use the same native scrolling, clipping, entry identity and action checks. */
 class GuiDeviceEntryList extends ListWidget<IWidget, GuiDeviceEntryList> {
@@ -108,26 +114,25 @@ class GuiDeviceEntryList extends ListWidget<IWidget, GuiDeviceEntryList> {
             host::teleportAffordable,
             () -> host.sendTeleport(entry.key)) {
 
+            private final IDrawable key = V8ControlSurfaces
+                .buttonFace(GtswnV9.SKIN, this, host::teleportAffordable, host::teleportHasAnchor, KeyTone.PRIMARY);
+            private final IDrawable face = (context, x, y, width, height, theme) -> {
+                key.draw(context, x, y, width, height, theme);
+                int px = x + 7;
+                int py = y + (height - 4) / 2;
+                int color = host.teleportColor();
+                GuiDraw.drawRect(px, py, 4, 4, color);
+                V8HardwareShaders.drawLampBloom(px - 2, py - 2, 8, 8, color, 0.65f, 1.0f);
+            };
+
             @Override
             public IDrawable getBackground() {
-                return (context, x, y, w, h, theme) -> {
-                    boolean hovered = isHovering() && host.teleportAffordable();
-                    int color = host.teleportColor();
-                    if (hovered) color = host.teleportHasAnchor() ? 0xFFB2F0D0 : 0xFFFFDA9E;
-                    host.fillRect((int) x, (int) y, (int) (x + w), (int) (y + h), color);
-                    host.fillRect(
-                        (int) x + 1,
-                        (int) y + 1,
-                        (int) (x + w) - 1,
-                        (int) (y + h) - 1,
-                        host.teleportHasAnchor() ? hovered ? 0xFF2D6A51 : 0xFF224B3C
-                            : host.teleportAffordable() ? hovered ? 0xFF785A33 : 0xFF58412A : 0xFF502E32);
-                };
+                return face;
             }
 
             @Override
             public IDrawable getHoverBackground() {
-                return getBackground();
+                return face;
             }
         }.name(row.getName() + ".teleport")
             .pos(width - 86, teleportY)
@@ -248,9 +253,11 @@ class GuiDeviceEntryList extends ListWidget<IWidget, GuiDeviceEntryList> {
         @Override
         public void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
             if (!current()) return;
+            Surface surface = host.desktopEntrySelected(entry) ? Surface.ITEM_CELL_SELECTED
+                : isHovering() ? Surface.ITEM_CELL_HOVER : Surface.ITEM_CELL;
+            V8ControlSurfaces.texture(GtswnV9.SKIN, surface)
+                .draw(context, 0, 0, width, height, theme.getTheme());
             GtswnMuiWidgets.drawLegacy(() -> {
-                host.fillRect(0, 0, width, height, host.desktopEntrySelected(entry) ? 0xFFF0B04C : 0xFF536676);
-                host.fillRect(1, 1, width - 1, height - 1, isHovering() ? 0xFF2B3B49 : 0xFF1C2833);
                 if (card) drawCard();
                 else drawList();
             });
