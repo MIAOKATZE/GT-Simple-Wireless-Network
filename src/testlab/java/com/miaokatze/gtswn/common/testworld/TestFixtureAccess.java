@@ -14,14 +14,7 @@ import net.minecraft.world.World;
 
 import com.miaokatze.gtswn.common.device.DeviceTerminalDataStore;
 import com.miaokatze.gtswn.common.device.DeviceTerminalDataStore.TerminalData;
-import com.miaokatze.gtswn.common.quantum.QuantumConnectionMembership;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkSecurityRegistry;
-import com.miaokatze.gtswn.common.quantum.QuantumNodeBridgeRelay;
-import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
-import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
-
-import appeng.api.networking.IGridConnection;
-import appeng.api.networking.IGridNode;
 
 /** Exact fixture state access, absent from the production artifact. Never a gameplay permission hook. */
 final class TestFixtureAccess {
@@ -31,63 +24,6 @@ final class TestFixtureAccess {
     private static void requireRunning(World world) {
         if (!TestDimension.isTest(world) || !TestWorldManager.isRunning(world))
             throw new IllegalStateException("Fixture access requires a running isolated test scenario");
-    }
-
-    /** Exact native edges of one loaded wireless bridge, captured while it is online. */
-    static final class WirelessBridge {
-
-        final boolean shared;
-        final IGridConnection branch, uplink;
-
-        WirelessBridge(boolean shared, IGridConnection branch, IGridConnection uplink) {
-            this.shared = shared;
-            this.branch = branch;
-            this.uplink = uplink;
-        }
-
-        boolean detached() {
-            return absent(uplink) && (shared ? attached(branch) : absent(branch));
-        }
-
-        boolean recoveredWith(WirelessBridge current) {
-            return shared == current.shared && uplink != current.uplink
-                && (shared ? branch == current.branch : branch != current.branch);
-        }
-    }
-
-    static WirelessBridge wirelessBridge(TileEntityNetworkQuantumNode tile, IGridNode controller) {
-        IGridNode center = tile.getCoreGridNode();
-        IGridNode sharedRelay = QuantumSharedBridgeHub.relayFor(center);
-        if (sharedRelay != null) {
-            IGridConnection branch = QuantumSharedBridgeHub.branchFor(center);
-            IGridConnection uplink = QuantumSharedBridgeHub.uplinkFor(sharedRelay);
-            if (attached(branch) && attached(uplink) && uplink.getOtherSide(sharedRelay) == controller)
-                return new WirelessBridge(true, branch, uplink);
-        } else if (center != null) {
-            for (IGridConnection branch : center.getConnections()) {
-                IGridNode peer = branch.getOtherSide(center);
-                if (!attached(branch)) continue;
-                if (peer == controller) return new WirelessBridge(false, branch, branch);
-                if (peer.getMachine() instanceof QuantumNodeBridgeRelay relay && relay.owner() == tile
-                    && relay.isOwned()) {
-                    for (IGridConnection uplink : peer.getConnections()) {
-                        if (uplink.getOtherSide(peer) == controller && attached(uplink))
-                            return new WirelessBridge(false, branch, uplink);
-                    }
-                }
-            }
-        }
-        throw new IllegalStateException("Could not identify the reciprocal native wireless links of the fixture");
-    }
-
-    static boolean attached(IGridConnection edge) {
-        return edge != null && QuantumConnectionMembership.contains(edge.a(), edge)
-            && QuantumConnectionMembership.contains(edge.b(), edge);
-    }
-
-    static boolean absent(IGridConnection edge) {
-        return edge != null && !QuantumConnectionMembership.contains(edge.a(), edge)
-            && !QuantumConnectionMembership.contains(edge.b(), edge);
     }
 
     private static Object field(Object target, String name) {

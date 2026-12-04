@@ -6,14 +6,11 @@ package com.miaokatze.gtswn.common.tile;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.Iterator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.NetworkManager;
@@ -24,7 +21,6 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.StatCollector;
 import net.minecraft.util.Vec3;
-import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -37,27 +33,20 @@ import com.miaokatze.gtswn.common.quantum.AnchorReachability;
 import com.miaokatze.gtswn.common.quantum.QuantumConnectionMembership;
 import com.miaokatze.gtswn.common.quantum.QuantumConnectionSecurity;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
-import com.miaokatze.gtswn.common.quantum.QuantumLegacyNodeMigration;
 import com.miaokatze.gtswn.common.quantum.QuantumMigrationJournal;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkColor;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkColorSync;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkStatsCache;
 import com.miaokatze.gtswn.common.quantum.QuantumNodeBridgeRelay;
 import com.miaokatze.gtswn.common.quantum.QuantumNodeCablePart;
-import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.quantum.QuantumNodePartMigration;
 import com.miaokatze.gtswn.common.quantum.QuantumNodePartRules;
 import com.miaokatze.gtswn.common.quantum.QuantumNodeTypes;
 import com.miaokatze.gtswn.common.quantum.QuantumOverloadCountdown;
 import com.miaokatze.gtswn.common.quantum.QuantumSecurityFailure;
-import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
-import com.miaokatze.gtswn.common.quantum.QuantumSharedColdAdmission;
-import com.miaokatze.gtswn.common.quantum.QuantumSharedConflict;
-import com.miaokatze.gtswn.common.quantum.QuantumTileLifecycle;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
-import com.miaokatze.gtswn.mixins.ae2.GridPivotAccessor;
 import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.AEApi;
@@ -92,15 +81,12 @@ import appeng.api.util.AECableType;
 import appeng.api.util.AEColor;
 import appeng.api.util.DimensionalCoord;
 import appeng.core.worlddata.WorldData;
-import appeng.hooks.TickHandler;
 import appeng.me.GridAccessException;
 import appeng.me.GridConnection;
-import appeng.me.GridNode;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
 import appeng.parts.CableBusContainer;
 import appeng.parts.networking.PartQuartzFiber;
-import appeng.tile.networking.TileCableBus;
 import appeng.tile.networking.TileController;
 import appeng.util.Platform;
 import ic2.api.tile.IWrenchable;
@@ -134,7 +120,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         // O2-B08：向 quantum 侧注册节点类——grid.getMachines 需具体 Class（无法纯接口化），
         // 注册表回调替代 quantum→tile 直接类引用；本类经 BlockRegistrar.registerTileEntity
         // （preInit）加载，早于任何网格枚举
-        QuantumNodeTypes.register(QuantumNodePart.class);
+        QuantumNodeTypes.register(TileEntityNetworkQuantumNode.class);
     }
 
     // ==================== NBT 键名 ====================
@@ -157,9 +143,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private static final int MAX_CONNECTS_PER_TICK = 2;
     private static int connectsThisTick = 0;
     private static long connectBudgetTick = Long.MIN_VALUE;
-    /** Only native centers waiting for an available connection slot. Accessed on the server thread. */
-    private static final Set<TileEntityNetworkQuantumNode> DEFERRED_BRIDGES = new LinkedHashSet<>();
-    private static TileEntityNetworkQuantumNode servicingBridge;
 
     /** 本类异常日志的冷却窗口（JVM 单调纳秒，30 秒）：抑制刷屏同时保留「仍在复发」信号。 */
     private static final long LOG_COOLDOWN_NANOS = 30_000_000_000L;
@@ -207,12 +190,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     /** 区块加载时 worldObj 可能尚未设置，暂存 proxy NBT 父标签，待世界可用后再恢复 */
     private NBTTagCompound pendingProxyNBT = null;
-    private QuantumNodePart nativePart;
-    private TileEntity nativeHost;
-    private NBTTagCompound legacyLoadData;
-    private boolean legacyMigrationAttempted;
-    private boolean legacyMigrationInProgress;
-    private boolean legacyRemovalProcessed;
 
     // ==================== AE2 部件容器（v1.8.5，仿 TileCableBus.cb） ====================
 
@@ -223,9 +200,9 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
      * setCableBus(new CableBusContainer(this)) 与 fmp/CableBusPart.clearContainer）。
      * 客户端实例经 description packet 的 "cbParts" 流字节填充；服务端实例为权威。
      */
-    private CableBusContainer partContainer;
+    private CableBusContainer partContainer = new CableBusContainer(this);
 
-    private QuantumNodeCablePart cablePart;
+    private final QuantumNodeCablePart cablePart = new QuantumNodeCablePart(this);
 
     /** Durable until the loaded server tick can return old conflicting cable/fiber resources. */
     private final List<ItemStack> recoveredPartDrops = new ArrayList<>();
@@ -233,10 +210,10 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private boolean partMigrationPending = true;
 
     /** Per-face repair schedules are runtime facts, never cached native authorization decisions. */
-    private PartConnectionRetry[] partConnectionRetries;
+    private final PartConnectionRetry[] partConnectionRetries = new PartConnectionRetry[6];
     private int partConnectionCursor;
 
-    private AdjacentConnectionRetry[] adjacentConnectionRetries;
+    private final AdjacentConnectionRetry[] adjacentConnectionRetries = new AdjacentConnectionRetry[6];
     private long lastAdjacentMaintenanceTick = -1L;
     private int adjacentConnectionCursor;
 
@@ -249,11 +226,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private IGridConnection anchorConnection;
     private IGridNode bridgeRelayNode;
     private IGridNode bridgeTargetNode;
-    private QuantumSharedBridgeHub.Branch sharedBranch;
-    private long coldReceipt;
-    private boolean persistedColdBinding, coldPending;
-    private IGrid pendingColdGrid;
-    private boolean nativeHostUnloading;
 
     /** 建连成功时的锚点快照：锚点被改指（setAnchor 再次调用）后旧连接不再有效，需销毁重建 */
     private int connectedAnchorDim = Integer.MIN_VALUE;
@@ -325,216 +297,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private boolean colorTracked;
     private long lastAppliedMigration;
 
-    public void attachNativePart(QuantumNodePart part, TileEntity host) {
-        nativePart = part;
-        nativeHost = host;
-        gridProxy = part.getProxy();
-        refreshNativeLocation();
-    }
-
-    private void refreshNativeLocation() {
-        if (nativeHost == null || nativeHost.getWorldObj() == null) return;
-        worldObj = nativeHost.getWorldObj();
-        xCoord = nativeHost.xCoord;
-        yCoord = nativeHost.yCoord;
-        zCoord = nativeHost.zCoord;
-    }
-
-    @Override
-    public World getWorldObj() {
-        refreshNativeLocation();
-        return worldObj;
-    }
-
-    @Override
-    public boolean isInvalid() {
-        if (nativeHost == null) return super.isInvalid();
-        return nativeHost.isInvalid() || !(nativeHost instanceof IPartHost host)
-            || host.getPart(ForgeDirection.UNKNOWN) != nativePart;
-    }
-
-    @Override
-    public void markDirty() {
-        if (nativeHost == null) super.markDirty();
-        else if (nativeHost.getWorldObj() != null) nativeHost.markDirty();
-    }
-
-    /** Prepare the durable actor and binding before AE initializes this part's only GridNode. */
-    public void nativePartReady() {
-        refreshNativeLocation();
-        if (worldObj == null || worldObj.isRemote) return;
-        nativeHostLoaded();
-        if (hasAnchor()) {
-            applyPendingMigrations(QuantumMigrationJournal.get(worldObj));
-            normalizeCanonicalAnchor();
-            if (!colorTracked) {
-                QuantumNetworkColorSync.track(this);
-                colorTracked = true;
-            }
-            if (pendingProxyNBT != null) gridProxy.readFromNBT(pendingProxyNBT);
-        }
-        flushRecoveredPartDrops();
-    }
-
-    public void nativePartBound(boolean connectExistingSides) {
-        aeProxyReady = true;
-        lastMaintenanceTick = -1L;
-        pendingProxyNBT = null;
-        if (persistedColdBinding && worldObj != null && !worldObj.isRemote)
-            setSharedColdPending(QuantumSharedColdAdmission.waitForAnchor(this));
-        if (!connectExistingSides || !(nativeHost instanceof TileCableBus bus)
-            || bus.getPart(ForgeDirection.UNKNOWN) != nativePart) return;
-        IGridNode core = getCoreGridNode();
-        if (core == null) return;
-        // AE attaches side nodes during host insertion and load. A late-bound center has already missed that pass.
-        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
-            IPart part = bus.getPart(side);
-            IGridNode inner = part == null ? null : part.getGridNode();
-            if (inner == null || inner == core || findDirectConnection(core, inner) != null) continue;
-            try {
-                connectPartNodes(core, inner);
-            } catch (FailedConnection ignored) {
-                // Keep the part installed if AE refuses the edge, as on native container load.
-            }
-        }
-    }
-
-    public void nativePartRemoved() {
-        refreshNativeLocation();
-        if (worldObj != null && worldObj.isRemote) {
-            GTSimpleWirelessNetwork.proxy.handleRemoveQuantumNodeVisual(worldObj, this);
-            return;
-        }
-        DEFERRED_BRIDGES.remove(this);
-        setSharedColdPending(false);
-        if (worldObj == null) return;
-        NBTTagCompound saved = new NBTTagCompound();
-        gridProxy.writeToNBT(saved);
-        if (saved.hasKey("part", 10)) pendingProxyNBT = saved;
-        QuantumNetworkColorSync.untrack(this);
-        colorTracked = false;
-        destroyBridgeConnection();
-        aeProxyReady = false;
-        lastMaintenanceTick = -1L;
-    }
-
-    public void maintainNativePart() {
-        refreshNativeLocation();
-        if (!aeProxyReady || nativeHostUnloading
-            || worldObj == null
-            || worldObj.isRemote
-            || isInvalid()
-            || DEFERRED_BRIDGES.contains(this)) return;
-        maintainWireless(worldObj.getTotalWorldTime(), PerformanceAudit.start());
-    }
-
-    /** A policy change already withdrew the old edge. The new edge still goes through normal authorization. */
-    public void retryAfterNativeSecurityChange() {
-        if (nativePart != null && aeProxyReady && !nativeHostUnloading && hasAnchor() && !isInvalid() && !isLinked())
-            enqueueDeferredBridge();
-    }
-
-    public appeng.api.util.DimensionalCoord sharedHubLoadedCarrierLocation(IGridNode center, World excluded) {
-        TileEntity host = nativeHost;
-        if (!aeProxyReady || nativeHostUnloading
-            || nativePart == null
-            || host == null
-            || host.isInvalid()
-            || QuantumNodePart.centerOf(host) != nativePart
-            || center != getCoreGridNode()) return null;
-        World world = host.getWorldObj();
-        if (!(world instanceof net.minecraft.world.WorldServer) || world == excluded
-            || world.isRemote
-            || QuantumTileLifecycle.isWorldUnloading(world)
-            || DimensionManager.getWorld(world.provider.dimensionId) != world) return null;
-        net.minecraft.world.gen.ChunkProviderServer provider = ((net.minecraft.world.WorldServer) world).theChunkProviderServer;
-        if (provider == null) return null;
-        net.minecraft.world.chunk.Chunk chunk = (net.minecraft.world.chunk.Chunk) provider.loadedChunkHashMap
-            .getValueByKey(net.minecraft.world.ChunkCoordIntPair.chunkXZ2Int(host.xCoord >> 4, host.zCoord >> 4));
-        if (chunk == null || !chunk.isChunkLoaded
-            || chunk.chunkTileEntityMap
-                .get(new net.minecraft.world.ChunkPosition(host.xCoord & 15, host.yCoord, host.zCoord & 15)) != host)
-            return null;
-        return new appeng.api.util.DimensionalCoord(host);
-    }
-
-    public void nativeHostLoaded() {
-        nativeHostUnloading = false;
-    }
-
-    /** Chunk HEAD runs before vanilla invalidates nearby interfaces and the native multipart host. */
-    public void nativeHostUnloading() {
-        nativeHostUnloading = true;
-        DEFERRED_BRIDGES.remove(this);
-        if (sharedBranch == null) detachOwnedRelayForUnload();
-    }
-
-    public void detachUnloadingAnchor(TileEntity controller) {
-        if (bridgeTargetNode != null && bridgeTargetNode.getMachine() == controller) detachOwnedRelayForUnload();
-    }
-
-    private void detachOwnedRelayForUnload() {
-        if (sharedBranch != null) {
-            destroyBridgeConnection();
-            return;
-        }
-        if (bridgeRelayNode == null) return;
-        // AE regrids the component which loses the pivot. Keep the controller network while removing our own link.
-        if (bridgeTargetNode instanceof GridNode target && anchorConnection != null
-            && QuantumConnectionMembership.contains(target, anchorConnection)
-            && QuantumConnectionMembership.contains(bridgeRelayNode, anchorConnection)
-            && target.getGrid() == bridgeRelayNode.getGrid()
-            && target.getGrid() instanceof GridPivotAccessor grid) {
-            grid.gtswn$setPivot(target);
-            anchorConnection.destroy();
-        }
-        destroyBridgeConnection();
-    }
-
-    public static void retryDeferredBridges() {
-        if (DEFERRED_BRIDGES.isEmpty()) return;
-        int slots = Math.min(DEFERRED_BRIDGES.size(), remainingConnectionBudget());
-        for (int i = 0; i < slots && !DEFERRED_BRIDGES.isEmpty(); i++) {
-            Iterator<TileEntityNetworkQuantumNode> waiting = DEFERRED_BRIDGES.iterator();
-            TileEntityNetworkQuantumNode node = waiting.next();
-            waiting.remove();
-            // A detached dimension can still hold its original chunk and host objects.
-            World world = node.worldObj;
-            if (world == null || DimensionManager.getWorld(world.provider.dimensionId) != world
-                || !world.blockExists(node.xCoord, node.yCoord, node.zCoord)
-                || world.getTileEntity(node.xCoord, node.yCoord, node.zCoord) != node.nativeHost) continue;
-            servicingBridge = node;
-            try {
-                node.maintainNativePart();
-            } finally {
-                servicingBridge = null;
-            }
-        }
-    }
-
-    public static void clearDeferredBridges() {
-        QuantumSharedBridgeHub.clearRuntime();
-        DEFERRED_BRIDGES.clear();
-        servicingBridge = null;
-        connectBudgetTick = Long.MIN_VALUE;
-        connectsThisTick = 0;
-    }
-
-    public static void discardDeferredBridges(World world) {
-        DEFERRED_BRIDGES.removeIf(node -> node.worldObj == world);
-    }
-
-    public boolean readNativePartVisual(int color, boolean linked, int sides) {
-        refreshNativeLocation();
-        int normalized = QuantumNetworkColor.normalize(color);
-        int mask = sides & 63;
-        boolean changed = colorIndex != normalized || clientLinked != linked || clientConnectedSides != mask;
-        colorIndex = normalized;
-        clientLinked = linked;
-        clientConnectedSides = mask;
-        return changed;
-    }
-
     public int getColorIndex() {
         return colorIndex;
     }
@@ -543,7 +305,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         index = QuantumNetworkColor.normalize(index);
         if (colorIndex == index) return;
         colorIndex = index;
-        if (legacyLoadData != null) legacyLoadData.setInteger("color", colorIndex);
         markDirty();
         if (worldObj != null) worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
     }
@@ -561,29 +322,16 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     }
 
     public void setAnchor(int dim, int x, int y, int z, String generation) {
-        coldReceipt = 0;
-        persistedColdBinding = false;
-        setSharedColdPending(false);
         // Explicit bindings start after historical migrations of reused controller coordinates.
-        updateMigrationCursor(
-            worldObj != null && !worldObj.isRemote ? QuantumMigrationJournal.get(worldObj)
-                .currentSequence() : 0L);
+        lastAppliedMigration = worldObj != null && !worldObj.isRemote ? QuantumMigrationJournal.get(worldObj)
+            .currentSequence() : 0L;
         replaceAnchor(dim, x, y, z, generation == null ? "" : generation);
         normalizeCanonicalAnchor();
-        if (nativePart != null && !placerUUID.isEmpty()) nativePart.activateBoundGrid();
     }
 
     private void replaceAnchor(int dim, int x, int y, int z, String generation) {
-        replaceAnchor(dim, x, y, z, generation, false);
-    }
-
-    private void replaceAnchor(int dim, int x, int y, int z, String generation, boolean resolvedMove) {
-        DEFERRED_BRIDGES.remove(this);
         normalizedAnchorRegistry = null;
-        if (anchorDim != dim || anchorX != x || anchorY != y || anchorZ != z || !anchorGeneration.equals(generation))
-            coldReceipt = 0;
-        if (!resolvedMove || sharedBranch == null || !sharedBranch.move(new AnchorKey(dim, x, y, z), generation))
-            destroyBridgeConnection();
+        destroyBridgeConnection();
         QuantumNetworkColorSync.untrack(this);
         colorTracked = false;
         this.anchorDim = dim;
@@ -591,14 +339,11 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         this.anchorY = y;
         this.anchorZ = z;
         this.anchorGeneration = generation;
-        if (legacyLoadData != null) writeAnchorState(legacyLoadData);
         com.miaokatze.gtswn.common.quantum.QuantumSecurityScopeIndex.anchorChanged(this);
         if (DebugTestGate.probesActive())
             BusinessDiagnostics.at(this, Type.QUANTUM_NODE_ANCHOR, "anchor=" + dim + ":" + x + ":" + y + ":" + z);
-        if (nativePart == null || aeProxyReady) {
-            QuantumNetworkColorSync.track(this);
-            colorTracked = worldObj != null && !worldObj.isRemote;
-        }
+        QuantumNetworkColorSync.track(this);
+        colorTracked = worldObj != null && !worldObj.isRemote;
         // 标记 TE 数据已修改，确保锚点写入随区块保存落盘
         markDirty();
     }
@@ -617,18 +362,12 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
                 result.anchor.getX(),
                 result.anchor.getY(),
                 result.anchor.getZ(),
-                result.generation,
-                result.generation.equals(anchorGeneration));
+                result.generation);
             lastMaintenanceTick = -1L;
             reconnectBackoff = (int) MAINTENANCE_INTERVAL_TICKS;
         }
-        updateMigrationCursor(result.sequence);
+        lastAppliedMigration = result.sequence;
         markDirty();
-    }
-
-    private void updateMigrationCursor(long sequence) {
-        lastAppliedMigration = sequence;
-        if (legacyLoadData != null) legacyLoadData.setLong("lastAppliedMigration", sequence);
     }
 
     private boolean normalizeCanonicalAnchor() {
@@ -655,8 +394,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
                 QuantumControllerRegistry.unpackX(anchor.position),
                 QuantumControllerRegistry.unpackY(anchor.position),
                 QuantumControllerRegistry.unpackZ(anchor.position),
-                anchor.generation,
-                anchor.generation.equals(anchorGeneration));
+                anchor.generation);
         }
         normalizedAnchorRegistry = registry;
         normalizedAnchorRevision = registry.getRevision();
@@ -680,16 +418,11 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         if (player == null || worldObj == null || worldObj.isRemote) {
             return;
         }
-        if (!player.getUniqueID()
-            .toString()
-            .equals(placerUUID)) coldReceipt = 0;
         getProxy().setOwner(player);
         placerUUID = player.getUniqueID()
             .toString();
         placerName = player.getCommandSenderName();
-        if (legacyLoadData != null) writePlacerState(legacyLoadData);
         markDirty();
-        if (nativePart != null) nativePart.activateBoundGrid();
     }
 
     public String getPlacerUUID() {
@@ -703,7 +436,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     /** Native AE ID is retained for old saves whose placement metadata is absent. */
     public int getNativeOwnerID() {
         if (pendingProxyNBT != null) {
-            NBTTagCompound proxy = pendingProxyNBT.getCompoundTag(nativePart == null ? "proxy" : "part");
+            NBTTagCompound proxy = pendingProxyNBT.getCompoundTag("proxy");
             return proxy.hasKey("p") ? proxy.getInteger("p") : -1;
         }
         IGridNode node = gridProxy == null ? null : gridProxy.getNode();
@@ -722,112 +455,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             second,
             this::getNativeOwnerID);
         return checkedSecurityFailure == QuantumSecurityFailure.NONE;
-    }
-
-    public long sharedColdReceipt() {
-        return coldReceipt;
-    }
-
-    public boolean reserveSharedColdAttempt() {
-        return reserveConnectionAttempt();
-    }
-
-    public boolean sharedColdPending() {
-        return coldPending;
-    }
-
-    public void sharedColdGridChanged() {
-        if (!coldPending) return;
-        IGridNode center = getCoreGridNode();
-        syncSharedColdGrid(center == null ? null : center.getGrid());
-    }
-
-    private void syncSharedColdGrid(IGrid next) {
-        if (pendingColdGrid == next) return;
-        IGrid old = pendingColdGrid;
-        pendingColdGrid = next;
-        QuantumSharedConflict.moveColdPending(old, next);
-    }
-
-    private void setSharedColdPending(boolean pending) {
-        if (coldPending == pending) return;
-        coldPending = pending;
-        if (pending) sharedColdGridChanged();
-        else syncSharedColdGrid(null);
-    }
-
-    public void sharedColdWithdraw(boolean revoked) {
-        sharedBridgeWithdraw(revoked ? QuantumSecurityFailure.BUILD_REQUIRED : QuantumSecurityFailure.NONE);
-        setSharedColdPending(true);
-    }
-
-    private void rememberSharedColdAdmission(IGridNode center, IGridNode target) {
-        long receipt = QuantumSharedColdAdmission.onlineReceipt(this, center, target);
-        if (receipt != 0 && receipt != coldReceipt) {
-            coldReceipt = receipt;
-            markDirty();
-        }
-    }
-
-    private boolean maintainSharedCold() {
-        if (nativePart == null || !persistedColdBinding) return false;
-        if (sharedBranch != null && sharedBranch.live() && isLinked()) return false;
-        if (hasAnchor() && QuantumSharedColdAdmission.staleGeneration(this)) {
-            destroyBridgeConnection();
-            if (coldReceipt != 0) {
-                coldReceipt = 0;
-                markDirty();
-            }
-            setSharedColdPending(false);
-            return true;
-        }
-        if (!QuantumSharedColdAdmission.waitForAnchor(this)) {
-            // Allow the exact active original anchor's normal per-actor bridge attempt to close this wait.
-            return false;
-        }
-        if (sharedBranch != null && !sharedBranch.live()) destroyBridgeConnection();
-        if (sharedBranch != null) {
-            sharedBranch.dropUplink();
-            return true;
-        }
-        setSharedColdPending(true);
-        QuantumSharedColdAdmission.Anchor anchor = QuantumSharedColdAdmission.dormantAnchor(this);
-        if (anchor == null) return true;
-        try {
-            QuantumSharedBridgeHub.Branch branch = QuantumSharedBridgeHub.joinDormant(this, getCoreGridNode(), anchor);
-            if (branch != null) {
-                sharedBranch = branch;
-                connection = branch.edge();
-                setSharedColdPending(false);
-            }
-        } catch (FailedConnection ignored) {
-            // A native rejection leaves the independent local grid pending without touching neighboring branches.
-        }
-        return true;
-    }
-
-    public QuantumSharedBridgeHub.Branch sharedBridgeBranch() {
-        return sharedBranch;
-    }
-
-    public QuantumSecurityFailure sharedBridgeAuthorization(IGridNode center, IGridNode peer) {
-        return isNativeConnectionAuthorized(center, peer) ? QuantumSecurityFailure.NONE : checkedSecurityFailure;
-    }
-
-    public void sharedBridgeRecordDenial(QuantumSecurityFailure failure) {
-        checkedSecurityFailure = failure;
-    }
-
-    public void sharedBridgeWithdraw(QuantumSecurityFailure failure) {
-        destroyBridgeConnection();
-        securityFailure = failure;
-        if (failure == QuantumSecurityFailure.BUILD_REQUIRED || failure == QuantumSecurityFailure.ACTOR_UNKNOWN) {
-            if (coldReceipt != 0) {
-                coldReceipt = 0;
-                markDirty();
-            }
-        }
-        if (failure != QuantumSecurityFailure.NONE) failReconnect(OfflineReason.NO_PERMISSION);
     }
 
     public boolean ownsBridgeRelay(IGridNode candidate) {
@@ -886,7 +513,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         }
         IGridNode node = this.gridProxy.getNode();
         if (node == null || !QuantumConnectionMembership.contains(node, this.connection)) return false;
-        if (sharedBranch != null) return sharedBranch.linked();
         // A pre-existing direct native edge may be adopted without allocating a relay.
         if (bridgeRelayNode == null) return true;
         return anchorConnection != null && bridgeTargetNode != null
@@ -950,7 +576,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
      *
      * @return 6-bit 方向掩码（bit = direction ordinal；节点/代理不可用或客户端返回 0）
      */
-    public int computeConnectedSidesMask() {
+    private int computeConnectedSidesMask() {
         if (worldObj == null || worldObj.isRemote || this.gridProxy == null) {
             return 0;
         }
@@ -966,9 +592,8 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             }
         }
         // 宿主面部件并入位（中心虚拟线缆不占侧面方向）
-        IPartHost host = nativeHost instanceof IPartHost partHost ? partHost : getPartContainer();
         for (ForgeDirection d : ForgeDirection.VALID_DIRECTIONS) {
-            if (host.getPart(d) != null) {
+            if (this.partContainer.getPart(d) != null) {
                 mask |= 1 << d.ordinal();
             }
         }
@@ -1053,7 +678,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         if (worldObj == null || worldObj.isRemote) {
             return null;
         }
-        IGridNode exposed = legacyContainer().getGridNode(dir == null ? ForgeDirection.UNKNOWN : dir);
+        IGridNode exposed = this.partContainer.getGridNode(dir == null ? ForgeDirection.UNKNOWN : dir);
         // v1.6.19：量子节点之间互不连接——相邻为量子节点时该方向不暴露节点，
         // AE2 FindConnections 在两侧都会跳过该方向的建连尝试
         if (dir != null && dir != ForgeDirection.UNKNOWN
@@ -1085,14 +710,12 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     }
 
     public IPartCable getCablePart() {
-        if (cablePart == null) cablePart = new QuantumNodeCablePart(this);
         return cablePart;
     }
 
     /** Called immediately when the bound controller structure ceases to be quantum. */
     public void disconnectFromDequantizedAnchor() {
-        if (sharedBranch == null) destroyBridgeConnection();
-        else sharedBranch.dropUplink();
+        destroyBridgeConnection();
         offlineReason = OfflineReason.ANCHOR_NOT_QUANTIZED;
         reconnectBackoff = (int) MAINTENANCE_INTERVAL_TICKS;
         if (worldObj != null && !worldObj.isRemote) {
@@ -1103,7 +726,18 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     /** Loaded tiles only; this invalidation must also reach nodes in other dimensions. */
     public static void disconnectAnchoredNodes(int dimension, Set<Long> members) {
-        QuantumNetworkColorSync.disconnectNodes(dimension, members);
+        if (members == null || members.isEmpty()) return;
+        for (WorldServer world : DimensionManager.getWorlds()) {
+            for (Object candidate : new ArrayList<>(world.loadedTileEntityList)) {
+                if (candidate instanceof TileEntityNetworkQuantumNode) {
+                    TileEntityNetworkQuantumNode node = (TileEntityNetworkQuantumNode) candidate;
+                    if (!node.isInvalid() && node.anchorDim == dimension
+                        && members.contains(QuantumControllerRegistry.pack(node.anchorX, node.anchorY, node.anchorZ))) {
+                        node.disconnectFromDequantizedAnchor();
+                    }
+                }
+            }
+        }
     }
 
     @Override
@@ -1153,7 +787,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     /** 是否装有 AE2 部件/外观（双端可查：服务端为权威容器，客户端经 cbParts 流同步） */
     public boolean hasParts() {
-        if (partContainer == null) return false;
         for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
             if (partContainer.getPart(side) != null || partContainer.getFacadeContainer()
                 .getFacade(side) != null) {
@@ -1166,13 +799,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     /** 部件容器公开入口（方块碰撞/射线与 ISBRH 渲染消费，仿 TileCableBus.getCableBus） */
     public CableBusContainer getPartContainer() {
-        return nativeHost instanceof TileCableBus bus ? bus.getCableBus() : legacyContainer();
-    }
-
-    /** Old block hosts own a multipart container. Native centers already have their TileCableBus. */
-    private CableBusContainer legacyContainer() {
-        if (partContainer == null) partContainer = new CableBusContainer(this);
-        return partContainer;
+        return this.partContainer;
     }
 
     /** 接管原生 bus 的活容器；不拆部件、不重建库存或 GridNode。 */
@@ -1259,13 +886,13 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     @Override
     public IFacadeContainer getFacadeContainer() {
-        return legacyContainer().getFacadeContainer();
+        return this.partContainer.getFacadeContainer();
     }
 
     @Override
     public IPart getPart(ForgeDirection side) {
-        IPart part = legacyContainer().getPart(side);
-        return side == ForgeDirection.UNKNOWN && part == null ? getCablePart() : part;
+        IPart part = this.partContainer.getPart(side);
+        return side == ForgeDirection.UNKNOWN && part == null ? cablePart : part;
     }
 
     @Override
@@ -1273,12 +900,12 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         if (side == ForgeDirection.UNKNOWN && getPart(side) instanceof QuantumNodeCablePart) return;
         // 纯委托：part.removeFromWorld → 部件 GridNode.destroy 连带销毁其全部连接（含与宿主
         // proxy 节点的直连），零记账；容器内部再补 update/mark/partChanged
-        legacyContainer().removePart(side, suppressUpdate);
+        this.partContainer.removePart(side, suppressUpdate);
     }
 
     @Override
     public SelectedPart selectPart(Vec3 pos) {
-        return legacyContainer().selectPart(pos);
+        return this.partContainer.selectPart(pos);
     }
 
     @Override
@@ -1288,12 +915,12 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     @Override
     public Set<LayerFlags> getLayerFlags() {
-        return legacyContainer().getLayerFlags();
+        return this.partContainer.getLayerFlags();
     }
 
     @Override
     public boolean hasRedstone(ForgeDirection side) {
-        return legacyContainer().hasRedstone(side);
+        return this.partContainer.hasRedstone(side);
     }
 
     @Override
@@ -1303,7 +930,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     @Override
     public AEColor getColor() {
-        return legacyContainer().getColor();
+        return this.partContainer.getColor();
     }
 
     @Override
@@ -1314,22 +941,22 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     @Override
     public boolean canAddPart(ItemStack is, ForgeDirection side) {
-        if (legacyPartsFrozen() || is == null || QuantumNodePartRules.conflicts(is)) return false;
-        return legacyContainer().canAddPart(is, side);
+        if (is == null || QuantumNodePartRules.conflicts(is)) return false;
+        return this.partContainer.canAddPart(is, side);
     }
 
     @Override
     public ForgeDirection addPart(ItemStack is, ForgeDirection side, EntityPlayer player) {
         if (!canAddPart(is, side)) return null;
         // 原生容器将侧部件连接到复用宿主 proxy 的中心线缆。
-        ForgeDirection placed = legacyContainer().addPart(is, side, player);
+        ForgeDirection placed = this.partContainer.addPart(is, side, player);
         if (placed == null || placed == ForgeDirection.UNKNOWN) {
             return placed;
         }
         // 部件节点 ↔ 宿主 proxy 节点直连（与容器 :230-245 中心↔侧面建连逐行等价）；
         // appeng.me.GridConnection 公开构造器，与 tryConnect 桥接同一套安全/自重/重复校验
         if (worldObj != null && !worldObj.isRemote) {
-            IPart part = legacyContainer().getPart(placed);
+            IPart part = this.partContainer.getPart(placed);
             if (part != null) {
                 IGridNode proxyNode = getProxy().getNode();
                 IGridNode partNode = part.getGridNode();
@@ -1338,7 +965,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
                         connectPartNodes(proxyNode, partNode);
                     } catch (FailedConnection e) {
                         // 建连失败回滚（仿容器 :237-243）：拆掉装入的部件，防止其游离在宿主网络之外
-                        legacyContainer().removePart(placed, false);
+                        this.partContainer.removePart(placed, false);
                         return null;
                     }
                 }
@@ -1361,13 +988,12 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             return;
         }
         long now = worldObj.getTotalWorldTime();
-        if (partConnectionRetries == null) partConnectionRetries = new PartConnectionRetry[6];
         int firstSide = partConnectionCursor;
         partConnectionCursor = (partConnectionCursor + 1) % 6;
         for (int offset = 0; offset < 6; offset++) {
             ForgeDirection side = ForgeDirection.VALID_DIRECTIONS[(firstSide + offset) % 6];
             int index = side.ordinal();
-            IPart part = legacyContainer().getPart(side);
+            IPart part = this.partContainer.getPart(side);
             if (part == null) {
                 partConnectionRetries[index] = null;
                 continue;
@@ -1422,7 +1048,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             || !core.getGridBlock()
                 .isWorldAccessible())
             return;
-        if (adjacentConnectionRetries == null) adjacentConnectionRetries = new AdjacentConnectionRetry[6];
         int first = adjacentConnectionCursor;
         adjacentConnectionCursor = (first + 1) % 6;
         for (int offset = 0; offset < 6; offset++) {
@@ -1569,18 +1194,14 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         }
     }
 
-    private static int remainingConnectionBudget() {
+    private static boolean hasConnectionBudget() {
         long serverTick = MinecraftServer.getServer()
             .getTickCounter();
         if (serverTick != connectBudgetTick) {
             connectBudgetTick = serverTick;
             connectsThisTick = 0;
         }
-        return MAX_CONNECTS_PER_TICK - connectsThisTick;
-    }
-
-    private static boolean hasConnectionBudget() {
-        if (remainingConnectionBudget() == 0) {
+        if (connectsThisTick >= MAX_CONNECTS_PER_TICK) {
             PerformanceAudit.recordConnectBudgetDeferred();
             return false;
         }
@@ -1596,11 +1217,11 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private void migrateLivePartConflicts() {
         if (!partMigrationPending) return;
         for (ForgeDirection side : ForgeDirection.values()) {
-            IPart part = legacyContainer().getPart(side);
+            IPart part = partContainer.getPart(side);
             if (part == null || part instanceof QuantumNodeCablePart) continue;
             if (side == ForgeDirection.UNKNOWN || part instanceof PartQuartzFiber) {
                 QuantumNodePartMigration.collectDrops(part, recoveredPartDrops);
-                legacyContainer().removePart(side, false);
+                partContainer.removePart(side, false);
                 markDirty();
             }
         }
@@ -1616,10 +1237,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     /** Includes pending migration resources when destruction precedes the first server tick. */
     public void collectRecoveredPartDrops(List<ItemStack> drops) {
-        if (legacyLoadData != null && !legacyRemovalProcessed) {
-            legacyRemovalProcessed = true;
-            QuantumNodePartMigration.collectLegacyDrops(legacyLoadData.getCompoundTag(NBT_PART_CONTAINER), drops);
-        }
         for (ItemStack stack : recoveredPartDrops) drops.add(stack.copy());
         recoveredPartDrops.clear();
     }
@@ -1640,7 +1257,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         colorTracked = false;
         // 先隔离远端网络，再销毁本地部件，避免部件拆除反复扰动远端网格。
         destroyBridgeConnection();
-        if (partContainer != null) partContainer.removeFromWorld();
+        this.partContainer.removeFromWorld();
         super.invalidate();
         if (gridProxy != null) {
             gridProxy.invalidate();
@@ -1655,7 +1272,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         colorTracked = false;
         // 同 invalidate：先隔离远端，再拆部件，最后走 proxy 生命周期。
         destroyBridgeConnection();
-        if (partContainer != null) partContainer.removeFromWorld();
+        this.partContainer.removeFromWorld();
         super.onChunkUnload();
         if (gridProxy != null) {
             gridProxy.onChunkUnload();
@@ -1669,8 +1286,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         if (worldObj == null || worldObj.isRemote) {
             return;
         }
-        if (queueLegacyMigration()) return;
-        if (legacyLoadData == null) migrateLivePartConflicts();
+        migrateLivePartConflicts();
         flushRecoveredPartDrops();
         // v1.6.2 修复：无锚点节点（未经量子终端放置，如创造模式直接放置的空白节点）无效——
         // 不初始化 AE proxy（不创建 GridNode、不耗电、不接受邻居连接），恒离线 NO_ANCHOR。
@@ -1702,24 +1318,23 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         // v1.8.5：部件容器入世（仿 TileCableBus.onReady→cb.addToWorld）：为每个部件
         // setPartHostInfo + addToWorld（创建部件 GridNode）；幂等（inWorld 时早退）。
         // 空白节点（无锚点）在上方早退，部件保持惰性——锚点写入后自动激活。
-        CableBusContainer container = legacyContainer();
-        boolean partsReady = container.isInWorld();
-        container.addToWorld();
-        if (!partsReady || !proxyWasReady) container.updateConnections();
+        boolean partsReady = this.partContainer.isInWorld();
+        this.partContainer.addToWorld();
+        if (!partsReady || !proxyWasReady) this.partContainer.updateConnections();
         // 原位接管已入世的容器需要把现有侧部件接入新的中心代理。
         rewirePartConnections();
         repairAdjacentConnections();
-        maintainWireless(worldObj.getTotalWorldTime(), auditT0);
-    }
-
-    private void maintainWireless(long tick, long auditT0) {
+        // v1.6.4 任务4：每 tick 比对在线状态（不受下方 20t 维护窗口限制），
+        // 变化即 markBlockForUpdate 推送 S35，材质切换延迟 ≤1t
         boolean linkedNow = isLinked();
         syncLinkedStateIfChanged(linkedNow);
+        // ===== 桥接连接维护：每 20 tick 一次；首次到达时按坐标相位错峰 =====
+        long tick = worldObj.getTotalWorldTime();
         if (this.lastMaintenanceTick < 0L) {
             int phase = 1 + (int) (Math.abs(xCoord * 31L + yCoord * 7L + zCoord * 13L) % MAINTENANCE_INTERVAL_TICKS);
             this.lastMaintenanceTick = tick - MAINTENANCE_INTERVAL_TICKS + phase;
         }
-        if (this != servicingBridge && tick - this.lastMaintenanceTick < this.reconnectBackoff) {
+        if (tick - this.lastMaintenanceTick < this.reconnectBackoff) {
             // v1.6.19：性能审计——非维护窗口 tick 也结算本 tick 耗时（isLinked 判活等）
             PerformanceAudit.record(auditT0);
             return;
@@ -1727,13 +1342,8 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         this.lastMaintenanceTick = tick;
         // Explicit migrations push loaded nodes immediately; unloaded nodes replay on their ordinary maintenance.
         applyPendingMigrations(QuantumMigrationJournal.get(worldObj));
-        if (maintainSharedCold()) {
-            PerformanceAudit.record(auditT0);
-            return;
-        }
         if (!normalizeCanonicalAnchor()) {
-            if (sharedBranch == null) destroyBridgeConnection();
-            else sharedBranch.dropUplink();
+            destroyBridgeConnection();
             failReconnect(OfflineReason.ANCHOR_NOT_QUANTIZED);
             syncLinkedStateIfChanged(false);
             PerformanceAudit.record(auditT0);
@@ -1741,58 +1351,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         }
         maintainConnection();
         PerformanceAudit.record(auditT0);
-    }
-
-    private boolean queueLegacyMigration() {
-        if (legacyMigrationAttempted) return true;
-        if (BlockRegistrar.networkQuantumNode == null || !worldObj.blockExists(xCoord, yCoord, zCoord)
-            || worldObj.getBlock(xCoord, yCoord, zCoord) != BlockRegistrar.networkQuantumNode
-            || worldObj.getTileEntity(xCoord, yCoord, zCoord) != this) return false;
-        legacyMigrationAttempted = true;
-        // AE runs this one-shot callback at world tick START, outside Minecraft's tile update cycle.
-        TickHandler.INSTANCE.addCallable(worldObj, world -> {
-            if (isInvalid() || world != worldObj
-                || !world.blockExists(xCoord, yCoord, zCoord)
-                || world.getTileEntity(xCoord, yCoord, zCoord) != this) {
-                legacyMigrationAttempted = false;
-            } else {
-                migrateLegacyBlock();
-            }
-            return null;
-        });
-        return true;
-    }
-
-    private void migrateLegacyBlock() {
-        NBTTagCompound saved = legacyLoadData == null ? new NBTTagCompound() : (NBTTagCompound) legacyLoadData.copy();
-        if (legacyLoadData == null) writeToNBT(saved);
-        legacyMigrationInProgress = true;
-        try {
-            if (!QuantumLegacyNodeMigration.migrate(this, saved)) legacyMigrationAttempted = false;
-        } catch (RuntimeException | LinkageError failure) {
-            offlineReason = OfflineReason.NETWORK_NOT_READY;
-            GTSimpleWirelessNetwork.LOG.warn(
-                "Preserved legacy quantum node in dimension {} at {},{},{} after migration failed",
-                worldObj.provider.dimensionId,
-                xCoord,
-                yCoord,
-                zCoord,
-                failure);
-        } finally {
-            legacyMigrationInProgress = false;
-        }
-    }
-
-    public boolean isLegacyMigrationInProgress() {
-        return legacyMigrationInProgress;
-    }
-
-    public boolean canRemoveLegacyCore() {
-        return legacyLoadData == null || !legacyLoadData.hasKey(NBT_PART_CONTAINER);
-    }
-
-    public boolean legacyPartsFrozen() {
-        return legacyLoadData != null;
     }
 
     // ==================== 桥接逻辑（仅服务端） ====================
@@ -1812,39 +1370,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         // v1.6.24：每次维护窗口（20t，≤1s）重算并同步连接方向掩码（在过载检查/桥接分支之前执行，
         // 不受下方 bridge 早退分支影响；空白节点不执行维护，客户端掩码默认 0 不画臂）
         syncSidesIfChanged(computeConnectedSidesMask());
-        if (sharedBranch != null) {
-            if (!sharedBranch.live()) {
-                destroyBridgeConnection();
-            } else if (isLinked() && isAnchorStillQuantized()) {
-                IGridNode target = sharedBranch.target();
-                if (target == null) {
-                    sharedBranch.dropUplink();
-                    tryConnect();
-                    return;
-                }
-                QuantumSecurityFailure authorization = sharedBridgeAuthorization(getCoreGridNode(), target);
-                if (authorization == QuantumSecurityFailure.NONE) {
-                    if (coldReceipt == 0 && getCoreGridNode() instanceof GridNode
-                        && ((GridNode) getCoreGridNode()).getLastSecurityKey() != -1)
-                        rememberSharedColdAdmission(getCoreGridNode(), target);
-                    offlineReason = OfflineReason.NONE;
-                    securityFailure = QuantumSecurityFailure.NONE;
-                    reconnectBackoff = (int) MAINTENANCE_INTERVAL_TICKS;
-                    checkNetworkOverload();
-                } else if (authorization == QuantumSecurityFailure.BUILD_REQUIRED
-                    || authorization == QuantumSecurityFailure.ACTOR_UNKNOWN) sharedBridgeWithdraw(authorization);
-                else {
-                    sharedBranch.dropUplink();
-                    securityFailure = authorization;
-                    failReconnect(OfflineReason.NO_PERMISSION);
-                }
-                return;
-            } else if (!isAnchorStillQuantized()) {
-                sharedBranch.dropUplink();
-            }
-            tryConnect();
-            return;
-        }
         IGridConnection checkedConnection = null;
         IGridNode checkedCore = null, checkedPeer = null;
         IGrid checkedCoreGrid = null, checkedPeerGrid = null;
@@ -1945,10 +1470,9 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         if (anchorWorld == null) {
             return;
         }
-        // An outstanding maintenance callback must not load the controller's retiring chunk.
-        TileEntity anchorTE = QuantumSharedColdAdmission
-            .loadedTile(anchorWorld, this.anchorX, this.anchorY, this.anchorZ);
-        if (!(anchorTE instanceof TileController) || anchorTE.isInvalid()) {
+        // 1. 获取锚点控制器 TE
+        TileEntity anchorTE = anchorWorld.getTileEntity(this.anchorX, this.anchorY, this.anchorZ);
+        if (!(anchorTE instanceof TileController)) {
             return;
         }
         // 2. 经接口获取 grid（编译坑规避：源表达式静态类型为 TileEntity）
@@ -2169,31 +1693,23 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             return;
         }
         IGridNode myNode = getProxy().getNode();
-        if (myNode == null || myNode.getWorld() != worldObj || myNode.getMachine() != nativeMachine()) {
+        if (myNode == null || myNode.getWorld() != worldObj || myNode.getMachine() != this) {
             // 本节点 proxy 未 ready 时 getNode() 返回 null；首轮维护在 onReady 之后执行，此处仅防御
             failReconnect(OfflineReason.NETWORK_NOT_READY);
             return;
         }
         long nowTick = worldObj.getTotalWorldTime();
-        if ((nativePart != null && this != servicingBridge && !DEFERRED_BRIDGES.isEmpty()) || !hasConnectionBudget()) {
-            deferBridgeAttempt(nowTick);
+        if (!hasConnectionBudget()) {
+            this.lastMaintenanceTick = nowTick - this.reconnectBackoff + 1;
             return;
         }
         if (!isNativeConnectionAuthorized(myNode, anchorNode)) {
-            QuantumSecurityFailure denial = checkedSecurityFailure;
-            if (sharedBranch != null
-                && (denial == QuantumSecurityFailure.BUILD_REQUIRED || denial == QuantumSecurityFailure.ACTOR_UNKNOWN))
-                sharedBridgeWithdraw(denial);
-            securityFailure = denial;
+            securityFailure = checkedSecurityFailure;
             failReconnect(OfflineReason.NO_PERMISSION);
             return;
         }
         if (!reserveConnectionAttempt()) {
-            deferBridgeAttempt(nowTick);
-            return;
-        }
-        if (nativePart != null) {
-            connectShared(myNode, anchorNode);
+            this.lastMaintenanceTick = nowTick - this.reconnectBackoff + 1;
             return;
         }
         boolean connected = false;
@@ -2260,63 +1776,8 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             failReconnect(OfflineReason.NETWORK_NOT_READY);
         } finally {
             if (!connected) destroyBridgeConnection();
+            else if (DebugTestGate.probesActive()) BusinessDiagnostics.at(this, Type.QUANTUM_NODE_CONNECT, "");
         }
-        if (connected) {
-            if (nativePart != null) rediscoverNativeNeighbors(myNode, connection);
-            if (DebugTestGate.probesActive()) BusinessDiagnostics.at(this, Type.QUANTUM_NODE_CONNECT, "");
-        }
-    }
-
-    private void connectShared(IGridNode center, IGridNode target) {
-        long audit = PerformanceAudit.startSlice();
-        try {
-            // Existing physical edges remain vanilla connections. The owned branch is a different exact edge.
-            sharedBranch = QuantumSharedBridgeHub.join(this, center, target);
-            connection = sharedBranch.edge();
-            persistedColdBinding = true;
-            setSharedColdPending(false);
-            if (coldReceipt == 0 && center instanceof GridNode && ((GridNode) center).getLastSecurityKey() != -1)
-                rememberSharedColdAdmission(center, target);
-            snapshotAnchor();
-            offlineReason = OfflineReason.NONE;
-            securityFailure = QuantumSecurityFailure.NONE;
-            reconnectBackoff = (int) MAINTENANCE_INTERVAL_TICKS;
-            PerformanceAudit.recordQuantumBridgeSuccess();
-            rediscoverNativeNeighbors(center, connection);
-            if (DebugTestGate.probesActive()) BusinessDiagnostics.at(this, Type.QUANTUM_NODE_CONNECT, "");
-        } catch (SecurityConnectionException failure) {
-            securityFailure = checkedSecurityFailure == QuantumSecurityFailure.NONE
-                ? QuantumSecurityFailure.TOPOLOGY_DISCONNECTED
-                : checkedSecurityFailure;
-            failReconnect(OfflineReason.NO_PERMISSION);
-        } catch (FailedConnection failure) {
-            failReconnect(OfflineReason.NETWORK_NOT_READY);
-        } finally {
-            PerformanceAudit.endSlice(PerformanceAudit.SLICE_AE2_CONNECT, audit);
-        }
-    }
-
-    private void deferBridgeAttempt(long nowTick) {
-        if (nativePart != null) enqueueDeferredBridge();
-        else lastMaintenanceTick = nowTick - reconnectBackoff + 1;
-    }
-
-    private void enqueueDeferredBridge() {
-        if (worldObj != null && !QuantumTileLifecycle.isWorldUnloading(worldObj)) DEFERRED_BRIDGES.add(this);
-    }
-
-    private void rediscoverNativeNeighbors(IGridNode center, IGridConnection bridge) {
-        // During chunk load the secured anchor can be unavailable to AE's first discovery pass.
-        // After authorization and the grid merge, let AE retry once with its normal side and security rules.
-        TickHandler.INSTANCE.addCallable(worldObj, world -> {
-            if (world == worldObj && connection == bridge && !isInvalid() && center == getCoreGridNode() && isLinked())
-                center.updateState();
-            return null;
-        });
-    }
-
-    private IGridHost nativeMachine() {
-        return nativePart == null ? this : nativePart;
     }
 
     /**
@@ -2325,14 +1786,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
      * 活连接销毁异常保留引用并向上传递，避免把未拆完的连接误记为已移除。
      */
     private void destroyBridgeConnection() {
-        if (sharedBranch != null) {
-            sharedBranch.leave();
-            sharedBranch = null;
-            connection = null;
-            PerformanceAudit.recordBridgeDestroyed();
-            if (DebugTestGate.probesActive())
-                BusinessDiagnostics.at(this, Type.QUANTUM_NODE_DISCONNECT, "connection=shared_branch_released");
-        }
         if (bridgeRelayNode != null) {
             // Let native relay teardown choose retained-peer pivots before splitting the bridge.
             // Manually destroying the local edge first can regrid the remote machines and rebuild
@@ -2487,26 +1940,13 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     @Override
     public void readFromNBT(NBTTagCompound tag) {
-        super.readFromNBT(tag);
-        legacyLoadData = (NBTTagCompound) tag.copy();
-        readBindingState(tag);
-        clientLinked = tag.getBoolean(NBT_SYNC_LINKED);
-        pendingProxyNBT = deferredProxy(tag, "proxy");
-    }
-
-    public void readNativePartNBT(NBTTagCompound tag) {
-        readBindingState(tag);
-        pendingProxyNBT = deferredProxy(tag, "part");
-    }
-
-    private void readBindingState(NBTTagCompound tag) {
         normalizedAnchorRegistry = null;
+        super.readFromNBT(tag);
         lastAppliedMigration = tag.getLong("lastAppliedMigration");
         anchorGeneration = tag.getString("anchorGeneration");
-        coldReceipt = tag.getLong("qh");
-        persistedColdBinding = !anchorGeneration.isEmpty();
         placerUUID = tag.getString("placerUUID");
         placerName = tag.getString("placerName");
+        partMigrationPending = true;
         recoveredPartDrops.clear();
         NBTTagList recovered = tag.getTagList(NBT_RECOVERED_PART_DROPS, 10);
         for (int i = 0; i < recovered.tagCount(); i++) {
@@ -2514,61 +1954,46 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             if (stack != null) recoveredPartDrops.add(stack);
         }
         this.colorIndex = QuantumNetworkColor.normalize(tag.getInteger("color"));
-        this.anchorDim = tag.hasKey(NBT_ANCHOR_DIM) ? tag.getInteger(NBT_ANCHOR_DIM) : Integer.MIN_VALUE;
-        this.anchorX = tag.getInteger(NBT_ANCHOR_X);
-        this.anchorY = tag.getInteger(NBT_ANCHOR_Y);
-        this.anchorZ = tag.getInteger(NBT_ANCHOR_Z);
+        if (tag.hasKey(NBT_ANCHOR_DIM)) {
+            this.anchorDim = tag.getInteger(NBT_ANCHOR_DIM);
+            this.anchorX = tag.getInteger(NBT_ANCHOR_X);
+            this.anchorY = tag.getInteger(NBT_ANCHOR_Y);
+            this.anchorZ = tag.getInteger(NBT_ANCHOR_Z);
+        }
         com.miaokatze.gtswn.common.quantum.QuantumSecurityScopeIndex.anchorChanged(this);
-    }
-
-    private static NBTTagCompound deferredProxy(NBTTagCompound tag, String key) {
-        if (!tag.hasKey(key, 10)) return null;
-        NBTTagCompound pending = new NBTTagCompound();
-        pending.setTag(
-            key,
-            tag.getCompoundTag(key)
-                .copy());
-        return pending;
+        // v1.6.13 任务1：防御性读取同步在线状态，防止区块加载/磁盘读取后 clientLinked 缺失
+        if (tag.hasKey(NBT_SYNC_LINKED)) {
+            this.clientLinked = tag.getBoolean(NBT_SYNC_LINKED);
+        }
+        if (tag.hasKey("proxy")) {
+            if (worldObj != null && !worldObj.isRemote) {
+                getProxy().readFromNBT(tag);
+            } else {
+                // 区块从磁盘加载时 worldObj 尚未赋值，暂存待首个 updateEntity 重放。
+                // 注意暂存的是父标签而非 getCompoundTag("proxy")：
+                // AENetworkProxy.readFromNBT 内部按 nbtName="proxy" 自取子 compound
+                // （GridNode.loadFromNBT(name, nodeData) → nodeData.getCompoundTag(name)），
+                // 传子 compound 会导致 playerID/安全键/GridStorage ID 恢复为空，
+                // 重启后在带安全终端的网络上无法通过 securityCheck 重连
+                this.pendingProxyNBT = tag;
+            }
+        }
+        // v1.8.5：部件容器恢复（hasKey 门控，v1.8.3 旧 NBT 无该键时零影响）；
+        // 子标签隔离——容器键（def:N/extra:N/facade 键）不与现有键冲突；
+        // 容器内部 addPart 此时 inWorld=false 不触网，updateEntity 再统一 addToWorld
+        if (tag.hasKey(NBT_PART_CONTAINER)) {
+            this.partContainer.readFromNBT(
+                QuantumNodePartMigration.stripConflicts(tag.getCompoundTag(NBT_PART_CONTAINER), recoveredPartDrops));
+        }
     }
 
     @Override
     public void writeToNBT(NBTTagCompound tag) {
-        if (nativePart != null) {
-            writeNativePartNBT(tag);
-            return;
-        }
-        if (legacyLoadData != null) {
-            for (Object key : legacyLoadData.func_150296_c()) {
-                String name = (String) key;
-                NBTBase value = legacyLoadData.getTag(name);
-                if (value != null) tag.setTag(name, value.copy());
-            }
-            if (legacyRemovalProcessed) tag.removeTag(NBT_RECOVERED_PART_DROPS);
-        }
         super.writeToNBT(tag);
-        if (legacyLoadData != null) return;
-        writeBindingState(tag);
-        tag.setBoolean(NBT_SYNC_LINKED, isLinked());
-        writeProxyState(tag, "proxy");
-        if (hasParts()) {
-            NBTTagCompound cbTag = new NBTTagCompound();
-            legacyContainer().writeToNBT(cbTag);
-            tag.setTag(NBT_PART_CONTAINER, cbTag);
-        }
-    }
-
-    public void writeNativePartNBT(NBTTagCompound tag) {
-        writeBindingState(tag);
-        writeProxyState(tag, "part");
-    }
-
-    private void writeBindingState(NBTTagCompound tag) {
         tag.setLong("lastAppliedMigration", lastAppliedMigration);
-        if (coldReceipt != 0) tag.setLong("qh", coldReceipt);
-        else tag.removeTag("qh");
-        writeAnchorState(tag);
-        writePlacerState(tag);
-        tag.removeTag(NBT_RECOVERED_PART_DROPS);
+        tag.setString("anchorGeneration", anchorGeneration);
+        tag.setString("placerUUID", placerUUID);
+        tag.setString("placerName", placerName);
         if (!recoveredPartDrops.isEmpty()) {
             NBTTagList recovered = new NBTTagList();
             for (ItemStack stack : recoveredPartDrops) {
@@ -2577,36 +2002,30 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             tag.setTag(NBT_RECOVERED_PART_DROPS, recovered);
         }
         tag.setInteger("color", colorIndex);
-    }
-
-    private void writeAnchorState(NBTTagCompound tag) {
-        tag.setString("anchorGeneration", anchorGeneration);
         if (hasAnchor()) {
             tag.setInteger(NBT_ANCHOR_DIM, this.anchorDim);
             tag.setInteger(NBT_ANCHOR_X, this.anchorX);
             tag.setInteger(NBT_ANCHOR_Y, this.anchorY);
             tag.setInteger(NBT_ANCHOR_Z, this.anchorZ);
-        } else {
-            tag.removeTag(NBT_ANCHOR_DIM);
-            tag.removeTag(NBT_ANCHOR_X);
-            tag.removeTag(NBT_ANCHOR_Y);
-            tag.removeTag(NBT_ANCHOR_Z);
         }
-    }
-
-    private void writePlacerState(NBTTagCompound tag) {
-        tag.setString("placerUUID", placerUUID);
-        tag.setString("placerName", placerName);
-    }
-
-    private void writeProxyState(NBTTagCompound tag, String key) {
-        if (pendingProxyNBT != null && pendingProxyNBT.hasKey(key, 10)) {
+        // v1.6.13 任务1：持久化同步在线状态，用于区块加载/磁盘读取后恢复 clientLinked
+        tag.setBoolean(NBT_SYNC_LINKED, isLinked());
+        if (pendingProxyNBT != null && pendingProxyNBT.hasKey("proxy", 10)) {
+            // A save can precede the first loaded tick. Preserve the deferred native owner,
+            // security key and grid-storage identity rather than writing an uninitialized proxy.
             tag.setTag(
-                key,
-                pendingProxyNBT.getCompoundTag(key)
+                "proxy",
+                pendingProxyNBT.getCompoundTag("proxy")
                     .copy());
         } else if (gridProxy != null) {
             gridProxy.writeToNBT(tag);
+        }
+        // v1.8.5：部件容器持久化——子标签隔离；空容器不写任何键
+        // （= v1.8.3 字节一致不变式：无部件的存量节点 NBT 与旧版逐字节相同）
+        if (hasParts()) {
+            NBTTagCompound cbTag = new NBTTagCompound();
+            this.partContainer.writeToNBT(cbTag);
+            tag.setTag(NBT_PART_CONTAINER, cbTag);
         }
     }
 
@@ -2626,7 +2045,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         if (hasParts()) {
             ByteBuf stream = Unpooled.buffer();
             try {
-                legacyContainer().writeToStream(stream);
+                this.partContainer.writeToStream(stream);
                 byte[] bytes = new byte[stream.readableBytes()];
                 stream.readBytes(bytes);
                 tag.setByteArray(NBT_SYNC_CB_PARTS, bytes);
@@ -2661,7 +2080,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         // 容器内部按流差异增删部件——客户端容器不建网格节点，仅渲染/选框用）
         if (tag.hasKey(NBT_SYNC_CB_PARTS)) {
             try {
-                legacyContainer().readFromStream(Unpooled.wrappedBuffer(tag.getByteArray(NBT_SYNC_CB_PARTS)));
+                this.partContainer.readFromStream(Unpooled.wrappedBuffer(tag.getByteArray(NBT_SYNC_CB_PARTS)));
             } catch (IOException e) {
                 GTSimpleWirelessNetwork.LOG.warn("[量子节点] 部件容器流反序列化失败 @ ({},{},{})", xCoord, yCoord, zCoord, e);
             }

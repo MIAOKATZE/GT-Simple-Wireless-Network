@@ -23,7 +23,6 @@ import com.cleanroommc.modularui.screen.ModularScreen;
 import com.cleanroommc.modularui.screen.viewport.ModularGuiContext;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.PageButton;
-import com.cleanroommc.modularui.widgets.menu.Menu;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 
 import cpw.mods.fml.common.Loader;
@@ -39,16 +38,6 @@ final class UiModularInput {
     }
 
     static Map<String, Object> click(Minecraft mc, GuiScreen wrapper, String path, int mouseButton) {
-        return click(mc, wrapper, path, mouseButton, null, null);
-    }
-
-    static Map<String, Object> clickDropdownOption(Minecraft mc, GuiScreen wrapper, String path, Menu<?> menu,
-        IWidget option) {
-        return click(mc, wrapper, path, 0, menu, option);
-    }
-
-    private static Map<String, Object> click(Minecraft mc, GuiScreen wrapper, String path, int mouseButton,
-        Menu<?> expectedMenu, IWidget expectedOption) {
         Map<String, Object> result = UiDebugSnapshot.map(
             "path",
             path,
@@ -83,18 +72,10 @@ final class UiModularInput {
             String version = mod == null ? "UNKNOWN" : mod.getVersion();
             result.put("muiVersion", version);
             require(
-                "2.3.94".equals(version) || "2.3.94-1.7.10".equals(version)
-                    || "2.3.97".equals(version)
-                    || "2.3.97-1.7.10".equals(version),
-                "MUI2 mouse input requires an inspected 2.3.94 or 2.3.97 binary");
+                "2.3.94".equals(version) || "2.3.94-1.7.10".equals(version),
+                "MUI2 input is gated to version 2.3.94");
             screen = UiModularSnapshot.wrappedScreen(wrapper);
             api = new Api(); // Resolve every reflective method/field before coordinates or inputs change.
-            require(
-                api.press.getReturnType() == boolean.class && api.release.getReturnType() == boolean.class,
-                "The native ModularScreen mouse press/release contract changed");
-            result.put(
-                "nativeDispatchContract",
-                "ModularScreen.onMousePressed(int):boolean / onMouseRelease(int):boolean");
             require(screen.isActive() && !screen.isOverlay(), "Inactive or overlay screen");
             require(api.noOverlays(), "Global MUI2 overlays are unsupported");
             require(
@@ -111,13 +92,8 @@ final class UiModularInput {
                 "A keyboard modifier is held");
             List<ModularPanel> panels = screen.getPanelManager()
                 .getOpenPanels();
-            // 2.3.97's popup Menu wrapper remains dirty even when its actual panel and button are laid out.
-            // The specialized caller supplies the exact popup and option from the live production dropdown.
-            Menu<?> popup = ("2.3.97".equals(version) || "2.3.97-1.7.10".equals(version)) ? expectedMenu : null;
-            IWidget target = resolve(screen, path, popup);
-            require(
-                target != null && (expectedOption == null || target == expectedOption),
-                "No exact observed widget at the supplied path");
+            IWidget target = resolve(screen, path);
+            require(target != null, "No observed widget at the exact path");
             panel = target.getPanel();
             require(panel != null && panels.contains(panel), "Target panel is not open");
             for (ModularPanel above : panels) {
@@ -139,10 +115,8 @@ final class UiModularInput {
             require(!context.hasDraggable(), "Dragging is unsupported");
             require(api.ghost.invoke(null, context) == null, "NEI ghost drag is active");
             require(
-                target instanceof ButtonWidget<?> || target instanceof PageButton
-                    || target instanceof TextFieldWidget
-                    || UiDeviceDropdownProbe.allowed(target),
-                "Only a native button, text field or inspected device dropdown is supported");
+                target instanceof ButtonWidget<?> || target instanceof PageButton || target instanceof TextFieldWidget,
+                "Only a native ButtonWidget or TextFieldWidget is supported");
             require(
                 target.isValid() && target.isEnabled() && target.getPanel() == panel && !target.requiresResize(),
                 "Target is invalid, disabled, or awaiting layout");
@@ -161,17 +135,6 @@ final class UiModularInput {
             require(
                 mc.currentScreen == wrapper && panel.isValid() && target.isValid(),
                 "UI changed during hover refresh");
-            if (expectedOption != null) {
-                Map<String, Object> refreshed = UiModularSnapshot.actionTarget(mc, wrapper, path);
-                require(
-                    resolve(screen, path, popup) == target && refreshed != null
-                        && center.get("x")
-                            .equals(refreshed.get("x"))
-                        && center.get("y")
-                            .equals(refreshed.get("y")),
-                    "Native option moved or was replaced while preparing its hit test");
-                result.put("dropdownGeometryRechecked", true);
-            }
             require(
                 api.noOverlays() && !context.hasDraggable() && api.resize.get(panel) == null,
                 "Overlay or dragging appeared during hover refresh");
@@ -265,10 +228,6 @@ final class UiModularInput {
     }
 
     static IWidget resolve(ModularScreen screen, String path) {
-        return resolve(screen, path, null);
-    }
-
-    private static IWidget resolve(ModularScreen screen, String path, Menu<?> knownPopup) {
         if (path == null || path.length() > 1024) return null;
         String[] parts = path.split("/", -1);
         if (parts.length > 33 || !parts[0].matches("panel\\[[0-9]{1,3}\\]")) return null;
@@ -280,7 +239,7 @@ final class UiModularInput {
         for (int depth = 1; depth < parts.length; depth++) {
             if (!parts[depth].matches("child\\[[0-9]{1,3}\\]") || !widget.isValid()
                 || !widget.isEnabled()
-                || widget.requiresResize() && widget != knownPopup) return null;
+                || widget.requiresResize()) return null;
             index = Integer.parseInt(parts[depth].substring(6, parts[depth].length() - 1));
             List<IWidget> children = widget.getChildren();
             if (children == null || index >= children.size() || index >= 512) return null;
@@ -293,24 +252,6 @@ final class UiModularInput {
 
     /** Uses the production focus, key and text-event routes; never mutates a value/handler directly. */
     static Map<String, Object> type(Minecraft mc, GuiScreen wrapper, String path, String text) {
-        ModContainer lwjgl = Loader.instance()
-            .getIndexedModList()
-            .get("lwjgl3ify");
-        if (lwjgl == null || !UiTextInput.inspectedVersion(lwjgl.getVersion())) {
-            return UiDebugSnapshot.map(
-                "status",
-                "NOT_RUN",
-                "inputEvidence",
-                "NONE",
-                "functionalStatus",
-                "NOT_VERIFIED",
-                "pressAttempted",
-                false,
-                "releaseAttempted",
-                false,
-                "reason",
-                "Unsupported lwjgl3ify text event version");
-        }
         Map<String, Object> result = click(mc, wrapper, path);
         result.put("operation", "type");
         if (!"SENT".equals(result.get("status"))) return result;
@@ -323,9 +264,6 @@ final class UiModularInput {
             require(text.length() <= 256, "Text is limited to 256 characters");
             Class<?> event = Class.forName("me.eigenraven.lwjgl3ify.api.InputEvents$TextEvent");
             Method textEvent = ModularScreen.class.getMethod("onTextEvent", event);
-            require(textEvent.getReturnType() == void.class, "Native MUI2 text event contract changed");
-            Object nativeEvent = event.getConstructor(String.class)
-                .newInstance(text);
             // Home then Delete uses normal key handlers, with no modifier injection or clipboard changes.
             screen.onKeyPressed('\0', Keyboard.KEY_HOME);
             screen.onKeyRelease('\0', Keyboard.KEY_HOME);
@@ -340,7 +278,10 @@ final class UiModularInput {
                 field.getText()
                     .isEmpty(),
                 "Normal delete route did not clear target");
-            textEvent.invoke(screen, nativeEvent);
+            textEvent.invoke(
+                screen,
+                event.getConstructor(String.class)
+                    .newInstance(text));
             result.put("inputEvidence", "PRODUCTION_MUI2_FOCUS_KEY_AND_TEXT_EVENT");
             result.put("observedTextMatchesRequest", text.equals(field.getText()));
             result.put("observedText", field.getText());

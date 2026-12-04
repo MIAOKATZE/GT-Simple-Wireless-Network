@@ -1520,7 +1520,7 @@
           },
           {
             "type": "warning",
-            "text": "§eUse Quartz Fiber to power another ME network. Each network keeps its own channels and storage.§r"
+            "text": "§eThe node does not load the anchor chunk. An unavailable anchor takes the node offline.§r"
           },
           {
             "type": "divider"
@@ -1536,7 +1536,7 @@
               [
                 "Bound Quantum Terminal",
                 "[right:RMB] block",
-                "Place beside a block or in a bus with an empty center"
+                "Place a node against the clicked face"
               ],
               [
                 "Empty hand",
@@ -1550,8 +1550,8 @@
               ],
               [
                 "Wrench",
-                "[key-right:Shift+RMB]",
-                "Remove the core or the bus you aim at"
+                "[key-right:Shift+RMB] node",
+                "Remove and recover parts and contents"
               ],
               [
                 "Mining tool",
@@ -1562,7 +1562,7 @@
           },
           {
             "type": "line",
-            "text": "§7Removing the core drops its facades. The core has no drop.§r"
+            "text": "§7None of these removal methods drop the node core.§r"
           },
           {
             "type": "line",

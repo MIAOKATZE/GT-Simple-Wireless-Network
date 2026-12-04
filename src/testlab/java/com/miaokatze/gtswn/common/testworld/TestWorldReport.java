@@ -40,10 +40,10 @@ public final class TestWorldReport {
     public final String moduleId = "gtswn";
     public final Map<String, String> artifact = TestLabIdentity.ARTIFACT;
     public final Map<String, String> testlabArtifact = TestLabIdentity.TESTLAB_ARTIFACT;
-    public final String transport = "Each scenario result records its observed server callbacks or client connections and packets.";
+    public final String transport = "server callbacks; device.paged_client separately observes real decoded Netty pages";
     public final int dimension;
     public final String selection;
-    public final String coverage = "Results cover the recorded scenarios. Rendering, client input and world reloads have dedicated checks.";
+    public final String coverage = "server automation; client rendering/input, manual UI and full server restart require separate verification";
     public long startedAtMs = System.currentTimeMillis();
     public long endedAtMs;
     public long elapsedTicks;
@@ -94,16 +94,10 @@ public final class TestWorldReport {
 
         Result(String id) {
             this.id = id;
-            boolean clientServer = "device.paged_client".equals(id) || "quantum.safety_client".equals(id)
-                || QuantumNativePartsClientScenario.ID.equals(id)
-                || QuantumMultiplayerScenario.isClientCase(id);
+            boolean clientServer = "device.paged_client".equals(id) || "quantum.safety_client".equals(id);
             this.lane = clientServer ? "client-server" : "server";
-            this.requiredTransport = QuantumNativePartsClientScenario.ID.equals(id)
-                ? "actual client block ray, vanilla use input, decoded Netty placement and native wrench events"
-                : QuantumMultiplayerScenario.isClientCase(id)
-                    ? "two simultaneous TCP users, distinct real terminals and native AE transactions"
-                    : clientServer ? "actual client GUI and decoded Netty packets"
-                        : "direct server callbacks; no client/Netty assertion";
+            this.requiredTransport = clientServer ? "actual client GUI and decoded Netty packets"
+                : "direct server callbacks; no client/Netty assertion";
         }
     }
 

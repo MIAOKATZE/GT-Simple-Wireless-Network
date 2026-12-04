@@ -339,8 +339,7 @@ public class QuantumNetworkData {
             int total = 0;
             List<DeviceEntry> aggregated = new ArrayList<>();
             for (Class<? extends IGridHost> machineClass : grid.getMachinesClasses()) {
-                if (machineClass == QuantumNodeBridgeRelay.class || machineClass == QuantumSharedBridgeHub.class)
-                    continue;
+                if (machineClass == QuantumNodeBridgeRelay.class) continue;
                 IMachineSet machines = grid.getMachines(machineClass);
                 if (machines.isEmpty()) {
                     continue;

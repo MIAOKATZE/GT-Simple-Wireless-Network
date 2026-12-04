@@ -287,12 +287,9 @@ final class UiDebugSnapshot {
             java.util.UUID id = ItemDeviceInfoTerminal.readTerminalId(held);
             Object anchor = read(screen, "anchor");
             if (anchor instanceof java.util.UUID) id = (java.util.UUID) anchor;
-            DeviceTerminalClientCache.Snapshot received = id == null ? null : DeviceTerminalClientCache.getSnapshot(id);
-            if (received == null || !DeviceTerminalClientCache.isFresh(id, System.currentTimeMillis()))
-                return "Waiting for actual device server version/received snapshot; zero entries is valid";
-            return preset.equals("device") && read(screen, "displayedSnapshot") != received
-                ? "Waiting for the actual device GUI to apply the current received snapshot"
-                : null;
+            return id != null && DeviceTerminalClientCache.getSnapshot(id) != null
+                && DeviceTerminalClientCache.isFresh(id, System.currentTimeMillis()) ? null
+                    : "Waiting for actual device server version/received snapshot; zero entries is valid";
         }
         if (held.getItem() instanceof ItemNetworkQuantumTerminal
             && (UiModularSnapshot.supports(screen) || screen.getClass()
@@ -372,16 +369,13 @@ final class UiDebugSnapshot {
         if (held.getItem() instanceof ItemDeviceInfoTerminal) {
             DeviceTerminalClientCache.Snapshot snapshot = DeviceTerminalClientCache
                 .getSnapshot(ItemDeviceInfoTerminal.readTerminalId(held));
-            Object displayed = read(screen, "displayedSnapshot");
             return map(
                 "status",
                 snapshot == null ? "NO_SERVER_SNAPSHOT" : "SERVER_SNAPSHOT_OBSERVED",
                 "entries",
                 snapshot == null ? 0 : snapshot.entries.size(),
                 "version",
-                snapshot == null ? null : snapshot.version,
-                "currentSnapshotDisplayed",
-                snapshot != null && displayed == snapshot);
+                snapshot == null ? null : snapshot.version);
         }
         if (held.getItem() instanceof ItemNetworkQuantumTerminal
             && (UiModularSnapshot.supports(screen) || screen.getClass()

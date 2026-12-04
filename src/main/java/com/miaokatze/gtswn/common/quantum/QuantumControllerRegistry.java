@@ -416,19 +416,6 @@ public class QuantumControllerRegistry extends WorldSavedData {
         }
     }
 
-    public boolean isStoredCanonical(long member, String generation) {
-        CanonicalAnchor saved = canonicalAnchors.get(generation);
-        return !generation.isEmpty() && controllers.contains(member)
-            && generation.equals(memberGenerations.get(member))
-            && saved != null
-            && saved.position == member;
-    }
-
-    public boolean hasOtherStoredGeneration(long member, String expected) {
-        String current = memberGenerations.get(member);
-        return controllers.contains(member) && current != null && !expected.isEmpty() && !expected.equals(current);
-    }
-
     public CanonicalAnchor canonicalAnchor(long member) {
         String generation = memberGenerations.get(member);
         if (!controllers.contains(member) || suspendedGenerations.contains(generation)) return null;
@@ -743,18 +730,17 @@ public class QuantumControllerRegistry extends WorldSavedData {
 
     /** A missing identity in an old save is adopted once, without loading any chunks. */
     public boolean isCurrentController(World world, long position) {
-        Long key = Long.valueOf(position);
-        if (!controllers.contains(key)) return false;
+        if (!controllers.contains(position)) return false;
         int x = unpackX(position), y = unpackY(position), z = unpackZ(position);
         if (!world.blockExists(x, y, z)) {
-            loadedTiles.remove(key);
+            loadedTiles.remove(position);
             return true;
         }
         TileEntity tile = world.getTileEntity(x, y, z);
         if (!(tile instanceof TileController) || tile.isInvalid()) return false;
-        TileEntity previous = loadedTiles.get(key);
+        TileEntity previous = loadedTiles.get(position);
         if (previous != null && previous != tile) return false;
-        String expected = identities.get(key);
+        String expected = identities.get(position);
         if (expected == null) {
             this.world = world;
             rememberIdentity(position);
@@ -763,7 +749,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
         }
         if (!(tile instanceof QuantumControllerIdentity)
             || !expected.equals(((QuantumControllerIdentity) tile).gtswn$getControllerIdentity())) return false;
-        loadedTiles.put(key, tile);
+        loadedTiles.put(position, tile);
         return true;
     }
 

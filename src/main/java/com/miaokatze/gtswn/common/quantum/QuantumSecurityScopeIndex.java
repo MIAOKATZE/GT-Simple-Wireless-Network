@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -39,39 +38,27 @@ public final class QuantumSecurityScopeIndex {
 
     private final Map<IGridNode, AnchorKey> nodes = new IdentityHashMap<>();
     private final Map<AnchorKey, Integer> anchors = new HashMap<>();
-    private List<AnchorKey> anchorSnapshot = Collections.emptyList();
-    private final Map<IGridNode, ControllerMember> controllers = new IdentityHashMap<>();
-    private List<ControllerMember> controllerSnapshot = Collections.emptyList();
+    private final Set<IGridNode> controllers = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Map<TileEntityNetworkQuantumNode, Set<IGridNode>> owners = new IdentityHashMap<>();
-    private int boundQuantumNodes;
 
-    public static QuantumSecurityScopeIndex withMember(QuantumSecurityScopeIndex index, IGridNode node) {
+    public void add(IGridNode node) {
         IGridHost host = node.getMachine();
-        boolean controller = (Object) host instanceof TileController;
-        TileEntityNetworkQuantumNode owner = QuantumNodeTypes.owner(host);
-        AnchorKey billingAnchor = owner == null ? QuantumIncorporationRegistry.billingAnchor(host) : null;
-        if (!controller && owner == null && billingAnchor == null) return index;
-
-        if (index == null) index = new QuantumSecurityScopeIndex();
-        if (controller && !index.controllers.containsKey(node)) {
-            index.controllers.put(node, new ControllerMember(node));
-            index.controllerSnapshot = null;
-        }
+        if ((Object) host instanceof TileController) controllers.add(node);
+        TileEntityNetworkQuantumNode owner = owner(host);
         if (owner != null) {
-            index.owners.computeIfAbsent(owner, ignored -> Collections.newSetFromMap(new IdentityHashMap<>(2)))
+            owners.computeIfAbsent(owner, ignored -> Collections.newSetFromMap(new IdentityHashMap<>()))
                 .add(node);
             if (owner.getWorldObj() != null && !owner.getWorldObj().isRemote) LOADED_OWNERS
                 .put(owner, owner.getWorldObj().provider.dimensionId, owner.xCoord, owner.yCoord, owner.zCoord);
-            OWNERS.computeIfAbsent(owner, ignored -> new WeakHashMap<>(2))
-                .put(index, Boolean.TRUE);
+            OWNERS.computeIfAbsent(owner, ignored -> new WeakHashMap<>())
+                .put(this, Boolean.TRUE);
         }
-        index.replace(node, owner == null ? billingAnchor : anchor(owner), owner != null);
-        return index;
+        replace(node, anchor(host));
     }
 
     public void remove(IGridNode node) {
-        if (controllers.remove(node) != null) controllerSnapshot = null;
-        TileEntityNetworkQuantumNode owner = QuantumNodeTypes.owner(node.getMachine());
+        controllers.remove(node);
+        TileEntityNetworkQuantumNode owner = owner(node.getMachine());
         if (owner != null) {
             Set<IGridNode> entries = owners.get(owner);
             if (entries != null && entries.remove(node) && entries.isEmpty()) {
@@ -86,7 +73,7 @@ public final class QuantumSecurityScopeIndex {
                 }
             }
         }
-        replace(node, null, owner != null);
+        replace(node, null);
     }
 
     /** Binding edits also affect an owner's relay, even when its native grid differs from the core grid. */
@@ -96,76 +83,45 @@ public final class QuantumSecurityScopeIndex {
         if (indexes == null) return;
         for (QuantumSecurityScopeIndex index : new ArrayList<>(indexes.keySet())) {
             Set<IGridNode> entries = index.owners.get(owner);
-            if (entries != null) for (IGridNode node : entries) index.replace(node, anchor(owner), true);
+            if (entries != null) for (IGridNode node : entries) index.replace(node, anchor(owner));
         }
         QuantumSecurityTopology.changed();
     }
 
-    private void replace(IGridNode node, AnchorKey next, boolean quantumOwner) {
+    private void replace(IGridNode node, AnchorKey next) {
         AnchorKey previous = nodes.get(node);
         if (previous == null ? next == null : previous.equals(next)) return;
-        // Incorporated devices contribute billing anchors even when every quantum center on this grid is unbound.
-        if (quantumOwner) {
-            if (previous == null) boundQuantumNodes++;
-            else if (next == null) boundQuantumNodes--;
-        }
         if (previous != null) {
             int count = anchors.get(previous);
-            if (count == 1) {
-                anchors.remove(previous);
-                anchorSnapshot = null;
-            } else anchors.put(previous, count - 1);
+            if (count == 1) anchors.remove(previous);
+            else anchors.put(previous, count - 1);
         }
         if (next == null) nodes.remove(node);
         else {
             nodes.put(node, next);
-            if (anchors.merge(next, 1, Integer::sum) == 1) anchorSnapshot = null;
+            anchors.merge(next, 1, Integer::sum);
         }
     }
 
-    List<AnchorKey> anchors() {
-        if (anchorSnapshot == null) {
-            anchorSnapshot = anchors.isEmpty() ? Collections.emptyList()
-                : Collections.unmodifiableList(new ArrayList<>(anchors.keySet()));
-        }
-        return anchorSnapshot;
+    Iterable<AnchorKey> anchors() {
+        return new ArrayList<>(anchors.keySet());
     }
 
-    public boolean hasQuantumMembers() {
-        return !owners.isEmpty();
+    Iterable<IGridNode> controllers() {
+        return new ArrayList<>(controllers);
     }
 
-    public boolean hasBoundQuantumMembers() {
-        return boundQuantumNodes > 0;
+    private static TileEntityNetworkQuantumNode owner(IGridHost host) {
+        return host instanceof TileEntityNetworkQuantumNode ? (TileEntityNetworkQuantumNode) host
+            : host instanceof QuantumNodeBridgeRelay ? ((QuantumNodeBridgeRelay) host).owner() : null;
     }
 
-    List<ControllerMember> controllers() {
-        if (controllerSnapshot == null) {
-            controllerSnapshot = controllers.isEmpty() ? Collections.emptyList()
-                : Collections.unmodifiableList(new ArrayList<>(controllers.values()));
-        }
-        return controllerSnapshot;
-    }
-
-    /** Only the lookup key is reusable. The caller checks the current tile and its grid on every visit. */
-    static final class ControllerMember {
-
-        final IGridNode node;
-        private Long position;
-
-        private ControllerMember(IGridNode node) {
-            this.node = node;
-        }
-
-        Long positionKey(long packed) {
-            if (position == null || position.longValue() != packed) position = Long.valueOf(packed);
-            return position;
-        }
-    }
-
-    private static AnchorKey anchor(TileEntityNetworkQuantumNode owner) {
-        return owner.hasAnchor()
+    private static AnchorKey anchor(IGridHost host) {
+        TileEntityNetworkQuantumNode owner = owner(host);
+        if (owner != null) return owner.hasAnchor()
             ? new AnchorKey(owner.getAnchorDim(), owner.getAnchorX(), owner.getAnchorY(), owner.getAnchorZ())
             : null;
+        // Billing bindings are immutable while live; their existing rebind path destroys the native node first.
+        return QuantumIncorporationRegistry.billingAnchor(host);
     }
 }

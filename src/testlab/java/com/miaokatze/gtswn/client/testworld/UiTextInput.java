@@ -7,7 +7,6 @@ import java.lang.ref.Reference;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 
@@ -16,14 +15,10 @@ import net.minecraft.client.gui.GuiTextField;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.ModContainer;
 
-/** Uses the inspected lwjgl3ify text-event API without writing to its input buffer. */
+/** Optional bridge to the inspected lwjgl3ify 3.0.42 public text-event API. Never writes its input buffer. */
 final class UiTextInput {
 
     private UiTextInput() {}
-
-    static boolean inspectedVersion(String version) {
-        return "3.0.42".equals(version) || "3.1.0".equals(version);
-    }
 
     static Plan prepare() throws Refused {
         try {
@@ -40,22 +35,18 @@ final class UiTextInput {
                 .get("lwjgl3ify");
             String version = mod == null ? events.getPackage()
                 .getImplementationVersion() : mod.getVersion();
-            if (!inspectedVersion(version)) throw new Refused(
-                "Unsupported lwjgl3ify text-input version: " + version + "; inspected versions are 3.0.42 and 3.1.0");
+            if (!"3.0.42".equals(version)) throw new Refused(
+                "Unsupported lwjgl3ify text-input version: " + version + "; inspected version is 3.0.42");
             Class<?> event = Class.forName("me.eigenraven.lwjgl3ify.api.InputEvents$TextEvent");
             Class<?> handler = Class.forName("me.eigenraven.lwjgl3ify.client.TextFieldHandler");
             Plan plan = new Plan();
             plan.version = version;
             plan.eventConstructor = event.getConstructor(String.class);
             plan.publish = events.getMethod("injectTextEvent", event);
-            if (!Modifier.isStatic(plan.publish.getModifiers()) || plan.publish.getReturnType() != void.class)
-                throw new Refused("Unexpected lwjgl3ify text-event dispatch API");
             plan.buffer = handler.getField("textBuffer");
             if (plan.buffer.getType() != StringBuilder.class) throw new Refused("Unexpected lwjgl3ify text-buffer API");
             plan.focused = handler.getDeclaredField("focusedTextInput");
             plan.depth = handler.getDeclaredField("textInputDepth");
-            if (!Reference.class.isAssignableFrom(plan.focused.getType()) || plan.depth.getType() != int.class)
-                throw new Refused("Unexpected lwjgl3ify text-focus state API");
             plan.focused.setAccessible(true);
             plan.depth.setAccessible(true);
             plan.requireEmpty(); // Resolve and validate the whole adapter before deleting existing field text.

@@ -8,8 +8,7 @@ PROFILE = 'quantum.safety_client'
 
 
 def actor_ops(profile, actor, actor_uuid):
-    return [] if profile in (PROFILE, 'quantum.native_parts_client') else [
-        {'uuid': actor_uuid, 'name': actor, 'level': 2, 'bypassesPlayerLimit': False}]
+    return [] if profile == PROFILE else [{'uuid': actor_uuid, 'name': actor, 'level': 2, 'bypassesPlayerLimit': False}]
 
 
 class ConsoleDriver:

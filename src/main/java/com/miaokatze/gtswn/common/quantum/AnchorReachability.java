@@ -97,7 +97,6 @@ public final class AnchorReachability {
         if (!(te instanceof TileController)) {
             return new Result(Status.NOT_CONTROLLER, null);
         }
-        if (QuantumTileLifecycle.isUnloading(te)) return new Result(Status.CHUNK_UNLOADED, null);
         if (requireProxyReady) {
             // 经 IGridProxyable 接口调用 getProxy()：源表达式必须是 TileEntity 而非 TileController——
             // 后者 cast 会触发 javac 解析 AEPowerTile 上挂的 Mekanism/CoFH/RotaryCraft 可选接口

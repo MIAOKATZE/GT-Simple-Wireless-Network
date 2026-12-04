@@ -39,7 +39,7 @@ public final class MonitorIdentityGridCache implements IMonitorIdentityCache {
     private final IGrid grid;
     private final GridIdentityState state = new GridIdentityState();
     private boolean server;
-    private WeakReference<World> pendingWorld;
+    private World world;
     private AEGridIdentityData persistence;
     private Long nativeStorageId;
     private IGridStorage pendingStorage;
@@ -89,12 +89,9 @@ public final class MonitorIdentityGridCache implements IMonitorIdentityCache {
 
     @Override
     public void addNode(IGridNode node, IGridHost host) {
-        World world = node == null ? null : node.getWorld();
-        if (world != null && !world.isRemote) {
+        if (node != null && node.getWorld() != null && !node.getWorld().isRemote) {
             server = true;
-            if (persistence == null && (pendingWorld == null || pendingWorld.get() != world)) {
-                pendingWorld = new WeakReference<>(world);
-            }
+            world = node.getWorld();
             rememberNativeStorage();
         }
         observeGeneration();
@@ -163,7 +160,8 @@ public final class MonitorIdentityGridCache implements IMonitorIdentityCache {
     }
 
     private void restorePending() {
-        if (pendingStorage == null || !server || !resolvePersistence()) return;
+        if (pendingStorage == null || world == null || !server) return;
+        if (persistence == null) persistence = AEGridIdentityData.get(world);
         IGridStorage storage = pendingStorage;
         pendingStorage = null;
         GridIdentityState.Origin origin = persistence
@@ -179,24 +177,11 @@ public final class MonitorIdentityGridCache implements IMonitorIdentityCache {
     }
 
     private void commitIdentity() {
-        if (!server || state.current(booting()) == null) return;
+        if (world == null || !server || state.current(booting()) == null) return;
         rememberNativeStorage();
-        if (nativeStorageId == null || !resolvePersistence()) return;
+        if (nativeStorageId == null) return;
+        if (persistence == null) persistence = AEGridIdentityData.get(world);
         if (!persistence.commit(nativeStorageId, state.transfer())) state.invalidate();
-    }
-
-    private boolean resolvePersistence() {
-        if (persistence != null) return true;
-        World world = pendingWorld == null ? null : pendingWorld.get();
-        if (world == null) {
-            // A cross-dimensional grid can outlive the world of its last node addition.
-            IGridNode pivot = grid == null ? null : grid.getPivot();
-            if (pivot != null) world = pivot.getWorld();
-        }
-        if (world == null || world.isRemote) return false;
-        persistence = AEGridIdentityData.get(world);
-        pendingWorld = null;
-        return true;
     }
 
     private void transfer(IGridStorage storage) {

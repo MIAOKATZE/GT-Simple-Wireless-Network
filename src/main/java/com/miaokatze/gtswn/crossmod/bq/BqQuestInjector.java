@@ -25,7 +25,6 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.event.world.WorldEvent;
 
-import com.google.common.collect.ImmutableSet;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
@@ -41,8 +40,6 @@ import betterquesting.api.questing.IQuest;
 import betterquesting.api.questing.IQuestLine;
 import betterquesting.api.storage.BQ_Settings;
 import betterquesting.api.utils.NBTConverter;
-import betterquesting.api2.storage.INBTPartial;
-import betterquesting.api2.storage.IUuidDatabase;
 import betterquesting.handlers.SaveLoadHandler;
 import betterquesting.questing.QuestDatabase;
 import betterquesting.questing.QuestInstance;
@@ -228,24 +225,9 @@ public final class BqQuestInjector {
 
     private static JsonObject liveDefinitions() {
         NBTTagCompound database = new NBTTagCompound();
-        database.setTag("questDatabase", writeManagedEntries(QuestDatabase.INSTANCE));
-        database.setTag("questLines", writeManagedEntries(QuestLineDatabase.INSTANCE));
+        database.setTag("questDatabase", QuestDatabase.INSTANCE.writeToNBT(new NBTTagList(), null));
+        database.setTag("questLines", QuestLineDatabase.INSTANCE.writeToNBT(new NBTTagList(), null));
         return snapshot(database);
-    }
-
-    private static <T extends IUuidDatabase<?> & INBTPartial<NBTTagList, UUID>> NBTTagList writeManagedEntries(
-        T table) {
-        synchronized (table) {
-            // Include live entries left by older pack versions so the journal can reconcile edits and removals.
-            ImmutableSet.Builder<UUID> managed = ImmutableSet.builder();
-            for (UUID id : table.keySet()) {
-                if (id != null && id.getMostSignificantBits() == MANAGED_QUEST_HIGH) managed.add(id);
-            }
-            return table.writeToNBT(
-                new NBTTagList(),
-                managed.build()
-                    .asList());
-        }
     }
 
     private static JsonObject desiredDefinitions(JsonArray lines, Map<String, NBTTagCompound> resources,

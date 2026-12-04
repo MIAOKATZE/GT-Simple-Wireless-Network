@@ -90,7 +90,6 @@ public class GTSimpleWirelessNetwork {
 
     @Mod.EventHandler
     public void serverStopping(FMLServerStoppingEvent event) {
-        com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub.clearRuntime();
         com.miaokatze.gtswn.common.monitoring.ae.AEGridIdentityData.beginShutdown();
         if (com.miaokatze.gtswn.common.util.DebugTestGate.isEnabled())
             com.miaokatze.gtswn.common.util.DebugTestGate.harness()
@@ -122,7 +121,6 @@ public class GTSimpleWirelessNetwork {
         com.miaokatze.gtswn.network.PacketDeviceTeleportRequest.clearPending();
         com.miaokatze.gtswn.network.DeviceLinkActionQueue.clear();
         com.miaokatze.gtswn.common.quantum.QuantumConnectionSecurity.clearConnections();
-        com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode.clearDeferredBridges();
         com.miaokatze.gtswn.common.device.DeviceFlowMonitor.clear();
         com.miaokatze.gtswn.common.baubles.TerminalBaubles.clear();
         com.miaokatze.gtswn.common.device.DeviceTerminalSettings.clear();

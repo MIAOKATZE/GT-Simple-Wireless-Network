@@ -15,7 +15,6 @@ import net.minecraftforge.common.util.FakePlayer;
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkData;
-import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
@@ -123,9 +122,8 @@ final class QuantumNativeReloadScenario implements TestScenario {
                 .getTileEntity(AX, Y, AZ);
             station = ctx.world()
                 .getTileEntity(AX + 1, Y, AZ);
-            node = QuantumNodePart.find(
-                ctx.world()
-                    .getTileEntity(X, Y, Z));
+            node = (TileEntityNetworkQuantumNode) ctx.world()
+                .getTileEntity(X, Y, Z);
             direct = ctx.world()
                 .getTileEntity(X - 1, Y, Z);
             cable = ctx.world()
@@ -212,7 +210,9 @@ final class QuantumNativeReloadScenario implements TestScenario {
                 .getCache(ISecurityGrid.class);
             for (SecurityPermissions permission : SecurityPermissions.values())
                 if (!security.hasPermission(member, permission)) return;
-            node = TestWorldFixtures.placeQuantumNode(ctx.world(), X, Y, Z);
+            TestWorldFixtures.place(ctx.world(), X, Y, Z, BlockRegistrar.networkQuantumNode, 0);
+            node = (TileEntityNetworkQuantumNode) ctx.world()
+                .getTileEntity(X, Y, Z);
             ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, node, member);
             direct = place(
                 ctx,

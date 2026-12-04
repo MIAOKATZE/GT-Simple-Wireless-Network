@@ -15,10 +15,10 @@ import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumMigrationJournal;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkMigration;
-import com.miaokatze.gtswn.common.quantum.QuantumSecurityFailure;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
+import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
@@ -41,22 +41,19 @@ final class QuantumWorldScenario implements TestScenario {
     private final Mode mode;
     private FakePlayer player, outsider;
     private ItemStack terminal;
-    private TileEntity controller, target, incorporated, station;
-    private ItemStack unpairedOwner;
+    private TileEntity controller, target, incorporated;
     private TileEntityNetworkQuantumNode node;
     private int stage;
     private long stageTick;
     private String incorporationIdentity;
     private long incorporationRejectsBefore;
     private NBTTagCompound incorporationBindingBeforeReject, terminalBeforeReject;
-    private boolean fixtureSafetyRaised;
+    private boolean incorporationSafetyRaised;
     private ItemStack terminalBeforePause;
     private NBTTagCompound terminalBindingBeforePause, incorporationBindingBeforePause;
     private long canonicalBeforePause;
     private String generationBeforePause;
     private int nodeOwnerBeforePause;
-    private TestFixtureAccess.WirelessBridge bridgeBeforePause;
-    private long disconnectsBeforePause;
 
     QuantumWorldScenario(Mode mode) {
         this.mode = mode;
@@ -93,13 +90,10 @@ final class QuantumWorldScenario implements TestScenario {
         stageTick = 0;
         player = null;
         outsider = null;
-        fixtureSafetyRaised = false;
-        station = null;
-        unpairedOwner = null;
+        incorporationSafetyRaised = false;
         incorporationBindingBeforeReject = null;
         terminalBeforeReject = null;
         terminalBeforePause = null;
-        bridgeBeforePause = null;
         terminalBindingBeforePause = null;
         incorporationBindingBeforePause = null;
         if (mode == Mode.SAFETY && !Config.quantumSafetyEnabled) {
@@ -112,8 +106,15 @@ final class QuantumWorldScenario implements TestScenario {
         player.inventory.setInventorySlotContents(0, terminal);
         controller = controller(ctx, TestWorldFixtures.CONTROLLER_X);
         target = controller(ctx, TestWorldFixtures.TARGET_X);
-        node = TestWorldFixtures
-            .placeQuantumNode(ctx.world(), TestWorldFixtures.NODE_X, TestWorldFixtures.Y, TestWorldFixtures.NODE_Z);
+        TestWorldFixtures.place(
+            ctx.world(),
+            TestWorldFixtures.NODE_X,
+            TestWorldFixtures.Y,
+            TestWorldFixtures.NODE_Z,
+            BlockRegistrar.networkQuantumNode,
+            0);
+        node = (TileEntityNetworkQuantumNode) ctx.world()
+            .getTileEntity(TestWorldFixtures.NODE_X, TestWorldFixtures.Y, TestWorldFixtures.NODE_Z);
         incorporated = TestWorldFixtures.aeOwnedBlock(
             ctx.world(),
             TestWorldFixtures.INCORPORATION_X,
@@ -256,12 +257,33 @@ final class QuantumWorldScenario implements TestScenario {
                     ctx,
                     !QuantumTerminalAccess.canChangeNetworkSafety(outsider, terminal.copy()),
                     "Unrelated synthetic actor cannot manage controller safety");
-                assertNoStationDenial(ctx);
-                unpairedOwner = terminal.copy();
-                station = NativeSecurityStationSupport.placeOnController(ctx, controller, player, terminal);
-                next(ctx, 11);
+                TestWorldFixtures.require(
+                    ctx,
+                    QuantumTerminalAccess.setNetworkSafety(player, terminal, true),
+                    "Owner enables real controller safety policy");
+                TestWorldFixtures.require(
+                    ctx,
+                    QuantumTerminalAccess
+                        .isSecurityRequired(ctx.world(), controller.xCoord, controller.yCoord, controller.zCoord),
+                    "Controller safety policy is authoritative");
+                TestWorldFixtures.require(
+                    ctx,
+                    !QuantumTerminalAccess.validate(outsider, terminal.copy()),
+                    "Unpaired terminal is rejected by actual server authorization path");
+                TestWorldFixtures.require(
+                    ctx,
+                    !QuantumTerminalAccess.setNetworkSafety(outsider, terminal.copy(), false),
+                    "Unauthorized actor cannot disable safety");
+                TestWorldFixtures.require(
+                    ctx,
+                    QuantumTerminalAccess.setNetworkSafety(player, terminal, false),
+                    "Native owner can disable safety even with an unpaired terminal");
+                ctx.event(
+                    "coverage",
+                    "Native encoded security-station permissions require a separately provisioned station; this case verifies controller ownership and unpaired rejection");
+                ctx.pass("Real controller safety authority and unpaired terminal rejection passed");
             } else {
-                node = TestWorldFixtures.reloadQuantumNode(ctx.world(), node);
+                node = (TileEntityNetworkQuantumNode) TestWorldFixtures.reload(ctx.world(), node);
                 TestWorldFixtures.require(
                     ctx,
                     node.hasAnchor() && node.getAnchorX() == TestWorldFixtures.CONTROLLER_X,
@@ -272,8 +294,6 @@ final class QuantumWorldScenario implements TestScenario {
         }
         if (stage == 2 && node.isLinked()) {
             capturePause(ctx);
-            bridgeBeforePause = TestFixtureAccess.wirelessBridge(node, NativeSecurityStationSupport.node(controller));
-            disconnectsBeforePause = TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT);
             clickController(ctx, true);
             TestWorldFixtures.require(
                 ctx,
@@ -285,66 +305,33 @@ final class QuantumWorldScenario implements TestScenario {
             TestWorldFixtures.require(ctx, node.hasAnchor(), "Disconnect retains node anchor for recovery");
             TestWorldFixtures.require(
                 ctx,
-                bridgeBeforePause.detached()
+                TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT) > 0
                     && registry(ctx).isSuspendedAnchor(canonicalBeforePause, generationBeforePause),
-                "The actual upstream is absent during same-generation suspension, with the expected local edge state");
-            long disconnects = TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT)
-                - disconnectsBeforePause;
-            TestWorldFixtures.require(
-                ctx,
-                disconnects == (bridgeBeforePause.shared ? 0 : 1),
-                "Only a released center leg contributes to the node-disconnect probe during suspension");
-            ctx.event(
-                "bridge_pause",
-                "shared=" + bridgeBeforePause.shared + " uplinkAbsent=true nodeDisconnectEvents=" + disconnects);
+                "Production hooks observed actual bridge disconnection while the same generation is suspended");
             requirePausedBinding(ctx);
             clickController(ctx, false);
             next(ctx, 10);
         } else if (stage == 10 && node.isLinked()) {
             requireResumedBinding(ctx);
-            TestWorldFixtures.require(
-                ctx,
-                bridgeBeforePause.recoveredWith(
-                    TestFixtureAccess.wirelessBridge(node, NativeSecurityStationSupport.node(controller))),
-                "Natural recovery replaces the upstream and keeps the original shared center leg");
             ctx.pass(
                 "Real terminal quantization, node NBT reconnect, pause and same-generation natural bridge recovery passed");
-        } else if (stage == 11 && NativeSecurityStationSupport.ready(controller, station)) {
-            TestWorldFixtures.require(
-                ctx,
-                QuantumTerminalAccess.setNetworkSafety(player, terminal, true),
-                "Owner enables safety after the real adjacent station is ready");
-            fixtureSafetyRaised = true;
-            TestWorldFixtures.require(
-                ctx,
-                QuantumTerminalAccess
-                    .isSecurityRequired(ctx.world(), controller.xCoord, controller.yCoord, controller.zCoord),
-                "Controller safety policy is authoritative");
-            TestWorldFixtures.require(
-                ctx,
-                !QuantumTerminalAccess.validate(outsider, unpairedOwner.copy()),
-                "Unpaired terminal is rejected by actual server authorization path");
-            TestWorldFixtures.require(
-                ctx,
-                !QuantumTerminalAccess.setNetworkSafety(outsider, terminal.copy(), false),
-                "Unauthorized actor cannot disable safety");
-            TestWorldFixtures.require(
-                ctx,
-                QuantumTerminalAccess.setNetworkSafety(player, unpairedOwner, false),
-                "Native owner can disable safety even with an unpaired terminal");
-            fixtureSafetyRaised = false;
-            ctx.pass("Real controller safety authority and unpaired terminal rejection passed");
         } else if (stage == 4 && entry(ctx) != null && entry(ctx).isConnected()) {
             TestWorldFixtures.require(
                 ctx,
                 incorporationIdentity.equals(entry(ctx).identity()),
                 "Real incorporation identity is stable");
             if (Config.quantumSafetyEnabled) {
-                assertNoStationDenial(ctx);
+                incorporationRejectsBefore = TestWorldProbes.count(TestWorldProbes.Type.INCORPORATION_REJECT);
                 incorporationBindingBeforeReject = incorporations(ctx)
                     .copyBinding(ctx.world(), incorporated.xCoord, incorporated.yCoord, incorporated.zCoord);
-                station = NativeSecurityStationSupport.placeOnController(ctx, controller, player, terminal);
-                next(ctx, 12);
+                TestWorldFixtures.require(
+                    ctx,
+                    QuantumTerminalAccess.setNetworkSafety(player, terminal, true),
+                    "Native owner enables actual local safety before the unpaired incorporation retry");
+                incorporationSafetyRaised = true;
+                terminalBeforeReject = (NBTTagCompound) terminal.getTagCompound()
+                    .copy();
+                next(ctx, 8);
             } else {
                 ctx.event(
                     "SKIP",
@@ -352,22 +339,6 @@ final class QuantumWorldScenario implements TestScenario {
                 incorporated = TestWorldFixtures.reload(ctx.world(), incorporated);
                 next(ctx, 5);
             }
-        } else if (stage == 12 && NativeSecurityStationSupport.ready(controller, station)) {
-            TestWorldFixtures.require(
-                ctx,
-                QuantumTerminalAccess.setNetworkSafety(player, terminal, true),
-                "Native owner enables local safety with a live adjacent station");
-            fixtureSafetyRaised = true;
-            terminalBeforeReject = (NBTTagCompound) terminal.getTagCompound()
-                .copy();
-            incorporationRejectsBefore = TestWorldProbes.count(TestWorldProbes.Type.INCORPORATION_REJECT);
-            removeFixtureStation(ctx);
-            TestWorldFixtures.require(
-                ctx,
-                QuantumTerminalAccess
-                    .isNetworkSafetyEnabled(ctx.world(), controller.xCoord, controller.yCoord, controller.zCoord),
-                "Native station removal preserves the enabled local policy");
-            next(ctx, 8);
         } else if (stage == 5 && entry(ctx) != null && entry(ctx).isConnected()) {
             TestWorldFixtures.require(
                 ctx,
@@ -429,7 +400,7 @@ final class QuantumWorldScenario implements TestScenario {
             ctx.pass(
                 "Actual incorporation recovered after NBT reload and same-generation pause/resume, then enforced removal ownership");
         } else if (stage == 6 && node.getAnchorX() == TestWorldFixtures.TARGET_X && node.isLinked()) {
-            node = TestWorldFixtures.reloadQuantumNode(ctx.world(), node);
+            node = (TileEntityNetworkQuantumNode) TestWorldFixtures.reload(ctx.world(), node);
             TestWorldFixtures
                 .require(ctx, node.getAnchorX() == TestWorldFixtures.TARGET_X, "Node NBT persists migrated anchor");
             next(ctx, 7);
@@ -467,7 +438,7 @@ final class QuantumWorldScenario implements TestScenario {
                     ctx,
                     QuantumTerminalAccess.setNetworkSafety(player, terminal, false),
                     "Native owner restores local policy after actual incorporation authorization rejection");
-                fixtureSafetyRaised = false;
+                incorporationSafetyRaised = false;
                 next(ctx, 9);
             } else if (stage == 9 && entry(ctx) != null && entry(ctx).isConnected()) {
                 TestWorldFixtures.require(
@@ -510,30 +481,6 @@ final class QuantumWorldScenario implements TestScenario {
                 && node.getAnchorY() == controller.yCoord
                 && node.getAnchorZ() == controller.zCoord,
             "Rejected migration preserves terminal NBT, controller registrations, journal and live node anchor");
-    }
-
-    private void assertNoStationDenial(TestContext ctx) {
-        NBTTagCompound before = terminal.writeToNBT(new NBTTagCompound());
-        TestWorldFixtures.require(
-            ctx,
-            QuantumSecurityFailure.NO_PROVIDER.key()
-                .equals(QuantumTerminalAccess.changeNetworkSafety(player, terminal, true))
-                && before.equals(terminal.writeToNBT(new NBTTagCompound()))
-                && !QuantumTerminalAccess
-                    .isNetworkSafetyEnabled(ctx.world(), controller.xCoord, controller.yCoord, controller.zCoord),
-            "Real no-station ON request fails without changing OFF or held terminal NBT");
-    }
-
-    private void removeFixtureStation(TestContext ctx) {
-        if (station == null) return;
-        TestWorldFixtures.require(
-            ctx,
-            ctx.world()
-                .getTileEntity(station.xCoord, station.yCoord, station.zCoord) == station,
-            "Only the exact current fixture station can be removed");
-        ctx.world()
-            .setBlockToAir(station.xCoord, station.yCoord, station.zCoord);
-        station = null;
     }
 
     private static void power(TileEntity tile) {
@@ -636,19 +583,18 @@ final class QuantumWorldScenario implements TestScenario {
     @Override
     public void cleanup(TestContext ctx) {
         if (player == null) return;
-        if (fixtureSafetyRaised) {
+        if (incorporationSafetyRaised) {
             TestWorldFixtures.require(
                 ctx,
                 QuantumTerminalAccess.setNetworkSafety(player, terminal, false),
                 "Cleanup restores only this fixture's local safety policy after interrupted negative test");
-            fixtureSafetyRaised = false;
+            incorporationSafetyRaised = false;
         }
         if (incorporated != null) incorporations(ctx)
             .remove(ctx.world(), incorporated.xCoord, incorporated.yCoord, incorporated.zCoord, player);
-        if (node != null && !node.isInvalid()) node.sharedBridgeWithdraw(QuantumSecurityFailure.NONE);
+        if (node != null && !node.isInvalid()) node.disconnectFromDequantizedAnchor();
         registry(ctx).dequantize(TestWorldFixtures.CONTROLLER_X, TestWorldFixtures.Y, TestWorldFixtures.CONTROLLER_Z);
         registry(ctx).dequantize(TestWorldFixtures.TARGET_X, TestWorldFixtures.Y, TestWorldFixtures.CONTROLLER_Z);
-        removeFixtureStation(ctx);
         player.inventory.clearInventory(null, -1);
         if (outsider != null) outsider.inventory.clearInventory(null, -1);
         player = null;

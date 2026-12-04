@@ -22,7 +22,6 @@ import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumIncorporationIdentity;
 import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkSecurityRegistry;
-import com.miaokatze.gtswn.common.quantum.QuantumSecurityFailure;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.testworld.NativeSecurityStationSupport.RecordingActor;
 import com.miaokatze.gtswn.common.util.PlayerRequestQueue;
@@ -241,28 +240,18 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
                 stage = 32;
             }
             if (stage == 32 && allNativePermissions()) {
-                require(
-                    ctx,
-                    NativeSecurityStationSupport.ready(controller, station)
-                        && QuantumTerminalAccess.isPairedToNativeGrid(outsider.getHeldItem(), ctx.world(), X, Y, Z)
-                        && !security().hasPermission(outsider, SecurityPermissions.BUILD),
-                    "C is paired to the live native station but has no native BUILD");
                 enqueue(ctx, outsider, Z, true, true, 3);
                 stage = 5;
                 return;
             }
             if (stage == 5 && finished(ctx)) {
                 assertUnchanged(ctx, "C no-card removal");
-                for (String message : outsider.messages()) ctx.event("native_incorporation_no_card_message", message);
                 require(
                     ctx,
                     outsider.messages()
-                        .stream()
-                        .anyMatch(message -> message.contains(QuantumSecurityFailure.BUILD_REQUIRED.key()))
-                        && outsider.messages()
-                            .stream()
-                            .noneMatch(message -> message.contains("gtswn.chat.quantum.incorporation_removed")),
-                    "C no-card actual packet reports precise native BUILD denial before entry ownership");
+                        .toString()
+                        .contains("gtswn.chat.quantum.no_permission"),
+                    "C no-card actual packet fails native access before entry ownership");
                 closeSession();
                 enqueue(ctx, member, Z, true, false, 8);
                 stage = 4;

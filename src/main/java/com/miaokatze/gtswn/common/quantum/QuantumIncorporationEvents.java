@@ -11,8 +11,6 @@ import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.event.world.ExplosionEvent;
 import net.minecraftforge.event.world.WorldEvent;
 
-import appeng.util.InventoryAdaptor;
-import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
@@ -44,12 +42,6 @@ public class QuantumIncorporationEvents {
             QuantumIncorporationRegistry.get(event.world)
                 .unload();
         }
-    }
-
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public void releaseInventoryAdaptors(WorldEvent.Unload event) {
-        // AE expires its one-tick cache on the next lookup, which may never occur on an idle server.
-        if (!event.world.isRemote) InventoryAdaptor.clearCache();
     }
 
     @SubscribeEvent

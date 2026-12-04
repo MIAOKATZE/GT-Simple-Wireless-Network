@@ -11,12 +11,9 @@ import net.minecraft.tileentity.TileEntity;
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry;
-import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 import com.recursive_pineapple.matter_manipulator.common.building.BlockAnalyzer.IBlockApplyContext;
-
-import appeng.tile.networking.TileCableBus;
 
 /** Only binding settings travel in blueprints; owner, identity, AE proxy and inventories never do. */
 public final class QuantumCopy {
@@ -25,8 +22,7 @@ public final class QuantumCopy {
 
     public static NBTTagCompound capture(TileEntity tile) {
         if (tile == null || tile.getWorldObj() == null || tile.getWorldObj().isRemote) return null;
-        TileEntityNetworkQuantumNode node = QuantumNodePart.find(tile);
-        if (node != null) {
+        if (tile instanceof TileEntityNetworkQuantumNode node) {
             NBTTagCompound tag = new NBTTagCompound();
             tag.setBoolean("node", true);
             tag.setInteger("dim", node.getAnchorDim());
@@ -116,15 +112,6 @@ public final class QuantumCopy {
         return result.successful();
     }
 
-    private static void bindCopy(TileEntityNetworkQuantumNode node, NBTTagCompound binding, EntityPlayer placer) {
-        node.setPlacer(placer);
-        node.setAnchor(
-            binding.getInteger("dim"),
-            binding.getInteger("x"),
-            binding.getInteger("y"),
-            binding.getInteger("z"));
-    }
-
     /** Compatibility entry point: creating a new incorporation requires the MM inventory context. */
     public static void restore(TileEntity tile, NBTTagCompound data, EntityPlayer placer) {
         restoreLegacy(tile, data, placer);
@@ -133,25 +120,9 @@ public final class QuantumCopy {
     private static boolean restoreLegacy(TileEntity tile, NBTTagCompound data, EntityPlayer placer) {
         if (data == null) return true;
         if (tile == null || placer == null || tile.getWorldObj() == null || tile.getWorldObj().isRemote) return false;
-        if (data.getBoolean("node")) {
-            TileEntityNetworkQuantumNode node = QuantumNodePart.find(tile);
-            if (node != null) {
-                bindCopy(node, data, placer);
-            } else if (tile instanceof TileCableBus bus) {
-                try {
-                    if (!QuantumNodePart.installConfigured(bus, placer, placed -> bindCopy(placed, data, placer)))
-                        return false;
-                } catch (RuntimeException failure) {
-                    GTSimpleWirelessNetwork.LOG.warn(
-                        "MM failed to install quantum node at {},{},{}",
-                        tile.xCoord,
-                        tile.yCoord,
-                        tile.zCoord,
-                        failure);
-                    return false;
-                }
-            } else return false;
-            tile.markDirty();
+        if (data.getBoolean("node") && tile instanceof TileEntityNetworkQuantumNode node) {
+            node.setAnchor(data.getInteger("dim"), data.getInteger("x"), data.getInteger("y"), data.getInteger("z"));
+            node.setPlacer(placer);
             tile.getWorldObj()
                 .markBlockForUpdate(tile.xCoord, tile.yCoord, tile.zCoord);
             CopySummary.quantumNodeRestored(placer, tile);

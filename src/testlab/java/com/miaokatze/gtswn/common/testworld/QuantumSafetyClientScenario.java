@@ -44,7 +44,6 @@ import com.miaokatze.gtswn.common.quantum.QuantumConnectionMembership;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkData;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkSecurityRegistry;
-import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalRequestQueue;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
@@ -90,7 +89,6 @@ public final class QuantumSafetyClientScenario implements TestScenario {
     private static final int X = 8, Y = TestWorldFixtures.Y, Z = 12;
     private static final int NODE_X = 10, NODE_Y = 65, NODE_Z = 14;
     private static final int ALL_NODE_Z = 16;
-    private static final int OUTAGE_REAUTH = 9, OUTAGE_READY = 10, OUTAGE_DONE = 11;
     private static QuantumSafetyClientScenario active;
     private final ArrayBlockingQueue<Wire> observed = new ArrayBlockingQueue<>(256);
     private TestContext context;
@@ -111,9 +109,8 @@ public final class QuantumSafetyClientScenario implements TestScenario {
     private NBTTagCompound original, terminalAtRevoke, controllersAtRevoke, securityAtRevoke, providersAtRevoke;
     private String identity, key;
     private volatile int stage;
-    private volatile Wire pendingStale, pendingOutage;
+    private volatile Wire pendingStale;
     private Wire witnessedStale;
-    private ProviderOutage outage;
     private int requests, intents;
     private long stationKey, introducedKey, retainedToken, contextDeadline, staleArrived, witnessedTick;
     private boolean introducedProvider, controllerPlaced, stationPlaced, backupWritten, granted, staleObserved,
@@ -132,7 +129,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
     }
 
     public String description() {
-        return "Real non-OP terminal authorization, card revocation and a queued write during loss of a native provider";
+        return "Real non-OP BUILD teammate: encoded terminal, C08 binding/node/native link, full GUI data and revocation; then SECURITY toggle/stale-intent chain";
     }
 
     public void start(TestContext ctx) {
@@ -155,8 +152,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         identity = key = null;
         stage = requests = intents = 0;
         stationKey = introducedKey = retainedToken = contextDeadline = staleArrived = 0;
-        pendingStale = pendingOutage = witnessedStale = null;
-        outage = null;
+        pendingStale = witnessedStale = null;
         witnessedTick = -1;
         introducedProvider = controllerPlaced = stationPlaced = backupWritten = granted = staleObserved = false;
         airWitness = guiWitness = false;
@@ -261,13 +257,6 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                             (int[]) field(message, "anchor"));
                         if (wire != null) {
                             if (wire.discriminator == 29 && stage == 7 && pendingStale == null) pendingStale = wire;
-                            if (wire.discriminator == 29 && stage == OUTAGE_READY && pendingOutage == null) {
-                                pendingOutage = wire;
-                                ctx.fireChannelRead(message);
-                                if (!observed.offer(wire))
-                                    throw new IllegalStateException("Safety observer capacity exceeded");
-                                return;
-                            }
                             if (!observed.offer(wire))
                                 throw new IllegalStateException("Safety observer capacity exceeded");
                         }
@@ -284,16 +273,14 @@ public final class QuantumSafetyClientScenario implements TestScenario {
             "Actual server FML decoded observer after=" + codec.name() + " actor=" + actor.getUniqueID());
     }
 
-    /** Observe the real jobs before the production NORMAL-priority safety drain. */
+    /** Read-only witness before the untouched production NORMAL-priority safety drain runs. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void beforeSafetyDrain(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || active != this) return;
+        if (event.phase != TickEvent.Phase.END || active != this
+            || stage != 7
+            || pendingStale == null
+            || witnessedStale != null) return;
         try {
-            if (stage == OUTAGE_READY && outage == null && pendingOutage != null) {
-                if (isPendingInProduction(pendingOutage)) removeProviderBeforeDrain(pendingOutage);
-                return;
-            }
-            if (stage != 7 || pendingStale == null || witnessedStale != null) return;
             Wire wire = pendingStale;
             // The production Handler must already have enqueued this exact decoded object. Never enqueue it here.
             if (!isPendingInProduction(wire)) return;
@@ -310,14 +297,19 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                     && identity.equals(wire.identity)
                     && Arrays.equals(wire.anchor, ItemNetworkQuantumTerminal.getAnchor(terminal)),
                 "Pre-drain actual decoded stale packet is valid and all outer context guards match");
-            Object capability = requireLiveContext(retainedToken);
+            requireLiveContext();
+            Object capability = ((Map<?, ?>) field(null, PacketSetQuantumNetworkSafety.class, "CONTEXTS"))
+                .get(actor.getUniqueID());
+            Method matches = capability.getClass()
+                .getDeclaredMethod("matches", EntityPlayerMP.class, ItemStack.class, String.class);
+            matches.setAccessible(true);
             require(
                 identity.equals(QuantumTerminalAccess.networkSafetyIdentity(context.world(), X, Y, Z)) && policy()
                     && !security().hasPermission(actor, SecurityPermissions.SECURITY)
                     && !QuantumTerminalAccess.canChangeNetworkSafety(actor, terminal),
                 "Pre-drain controller generation is unchanged and native SECURITY is actually revoked");
             require(
-                matchesContext(capability, wire),
+                Boolean.TRUE.equals(matches.invoke(capability, actor, terminal, wire.identity)),
                 "Pre-drain real production Context.matches is true, including TTL/key/anchor/stack");
             witnessedStale = wire;
             witnessedTick = context.tick();
@@ -327,132 +319,6 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         } catch (Exception | LinkageError failure) {
             context.callbackFailure("pre-drain safety witness", failure);
         }
-    }
-
-    private void removeProviderBeforeDrain(Wire wire) throws Exception {
-        ordinary();
-        require(
-            (Boolean) field(wire.message, "valid") && wire.slot == 0
-                && wire.token != retainedToken
-                && !wire.enabled
-                && actor.getHeldItem() == terminal
-                && actor.inventory.currentItem == 0
-                && Arrays.equals(wire.anchor, ItemNetworkQuantumTerminal.getAnchor(terminal))
-                && identity.equals(wire.identity)
-                && identity.equals(QuantumTerminalAccess.networkSafetyIdentity(context.world(), X, Y, Z)),
-            "Provider outage has a valid newly authorized C2S29 for the same actor, stack and controller");
-        require(
-            matchesContext(requireLiveContext(wire.token), wire) && ready()
-                && policy()
-                && security().hasPermission(actor, SecurityPermissions.SECURITY)
-                && QuantumTerminalAccess.canChangeNetworkSafety(actor, terminal.copy()),
-            "The exact production job is pending and the actor can write while the native provider is live");
-        IGridConnection centerEdge = (IGridConnection) field(allGrantsNode, "connection");
-        IGridConnection anchorEdge = (IGridConnection) field(allGrantsNode, "anchorConnection");
-        require(
-            allGrantsNode.isLinked() && memberCount(centerEdge) == 2 && memberCount(anchorEdge) == 2,
-            "The actor's actual bridge has both reciprocal native edges before station removal");
-        require(
-            context.world()
-                .getTileEntity(X + 1, Y, Z) == station && station instanceof AEBaseTile
-                && !station.isInvalid(),
-            "Only the active run-owned native station is removed");
-        ProviderOutage check = new ProviderOutage(
-            wire,
-            centerEdge,
-            anchorEdge,
-            context.tick(),
-            context.world()
-                .getTotalWorldTime(),
-            businessTerminalNbt(terminal),
-            controllerPolicyNbt());
-        ((AEBaseTile) station).disableDrops();
-        require(
-            context.world()
-                .setBlockToAir(X + 1, Y, Z) && station.isInvalid(),
-            "Normal native station removal completes before the safety drain");
-        outage = check;
-        require(
-            isPendingInProduction(wire) && matchesContext(requireLiveContext(wire.token), wire)
-                && identity.equals(QuantumTerminalAccess.networkSafetyIdentity(context.world(), X, Y, Z))
-                && !security().isAvailable()
-                && !QuantumTerminalAccess.isPairedToNativeGrid(terminal, context.world(), X, Y, Z)
-                && !QuantumTerminalAccess.canChangeNetworkSafety(actor, terminal.copy())
-                && !QuantumTerminalAccess.validate(actor, terminal.copy())
-                && policy()
-                && memberCount(centerEdge) == 2
-                && memberCount(anchorEdge) == 2,
-            "The pending request loses live provider authority while both native bridge edges still exist");
-        context.event(
-            "outage_pre_drain",
-            "worldTick=" + check.worldTick
-                + "; token="
-                + wire.token
-                + "; job=pending; contextMatches=true; writeBefore=true; writeAfter=false; readAfter=false; centerEnds=2; anchorEnds=2");
-    }
-
-    private void observeProviderOutage(TestContext ctx) throws Exception {
-        int centerEnds = memberCount(outage.centerEdge), anchorEnds = memberCount(outage.anchorEdge);
-        long worldTick = ctx.world()
-            .getTotalWorldTime();
-        boolean canWrite = QuantumTerminalAccess.canChangeNetworkSafety(actor, terminal.copy());
-        boolean canRead = QuantumTerminalAccess.validate(actor, terminal.copy());
-        boolean staysOn = policy();
-        ctx.event(
-            "outage_native_edges",
-            "worldTick=" + worldTick
-                + "; elapsed="
-                + (worldTick - outage.worldTick)
-                + "; centerEnds="
-                + centerEnds
-                + "; anchorEnds="
-                + anchorEnds
-                + "; canWrite="
-                + canWrite
-                + "; canRead="
-                + canRead
-                + "; policyOn="
-                + staysOn);
-        guard(staysOn && !canWrite && !canRead, "Provider outage never restores the non-owner's read or write access");
-        if (!outage.drained) {
-            require(
-                ctx.tick() == outage.testTick + 1 && worldTick == outage.worldTick
-                    && !isPendingInProduction(outage.wire)
-                    && centerEnds == 2
-                    && anchorEnds == 2
-                    && outage.terminal.equals(businessTerminalNbt(terminal))
-                    && outage.controllerPolicy.equals(controllerPolicyNbt()),
-                "The actual job drained without changing held NBT or saved policy while the same bridge still exists");
-            outage.drained = true;
-            ctx.event(
-                "outage_write_denied",
-                "worldTick=" + worldTick
-                    + "; actual C2S29 drained; bound terminal and saved policy unchanged; centerEnds=2; anchorEnds=2");
-        }
-        if (centerEnds != 0 || anchorEnds != 0) return;
-        require(!allGrantsNode.isLinked(), "Native maintenance removes the exact sampled center and anchor edge");
-        terminal.getTagCompound()
-            .setString(PHASE, "outage_done");
-        sync();
-        stage = OUTAGE_DONE;
-        ctx.event("outage_bridge_withdrawn", "worldTick=" + worldTick + "; elapsed=" + (worldTick - outage.worldTick));
-    }
-
-    private NBTTagCompound controllerPolicyNbt() {
-        NBTTagCompound tag = new NBTTagCompound(), controllers = new NBTTagCompound(), policy = new NBTTagCompound();
-        QuantumControllerRegistry.get(context.world())
-            .writeToNBT(controllers);
-        QuantumNetworkSecurityRegistry.get(context.world())
-            .writeToNBT(policy);
-        tag.setTag("controllers", controllers);
-        tag.setTag("policy", policy);
-        return tag;
-    }
-
-    private static int memberCount(IGridConnection edge) {
-        return edge == null ? 0
-            : (QuantumConnectionMembership.contains(edge.a(), edge) ? 1 : 0)
-                + (QuantumConnectionMembership.contains(edge.b(), edge) ? 1 : 0);
     }
 
     /** Read only under the production pending lock; never invokes queue methods or changes jobs. */
@@ -598,7 +464,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         if (stage == -9) {
             TileEntity candidate = ctx.world()
                 .getTileEntity(NODE_X, NODE_Y, NODE_Z);
-            buildNode = QuantumNodePart.find(candidate);
+            if (candidate instanceof TileEntityNetworkQuantumNode) buildNode = (TileEntityNetworkQuantumNode) candidate;
             if (buildNode != null && buildNode.isLinked()) {
                 IGridConnection connection = (IGridConnection) field(buildNode, "connection");
                 require(
@@ -676,7 +542,8 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         if (stage == -4 && allGrantsReadRequest) {
             TileEntity candidate = ctx.world()
                 .getTileEntity(NODE_X, NODE_Y, ALL_NODE_Z);
-            allGrantsNode = QuantumNodePart.find(candidate);
+            if (candidate instanceof TileEntityNetworkQuantumNode)
+                allGrantsNode = (TileEntityNetworkQuantumNode) candidate;
             if (allGrantsNode != null && allGrantsNode.isLinked()) {
                 IGridConnection edge = (IGridConnection) field(allGrantsNode, "connection");
                 require(
@@ -759,11 +626,6 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         }
         Wire wire;
         while ((wire = observed.poll()) != null) {
-            if (wire == pendingOutage && outage == null && isPendingInProduction(wire)) {
-                // Arrived after this tick's witness and after its drain, so the ordinary next drain can witness it.
-                if (!observed.offer(wire)) throw new IllegalStateException("Safety observer capacity exceeded");
-                break;
-            }
             if (wire.discriminator == 5) {
                 require(
                     stage < 6 || staleObserved,
@@ -805,17 +667,6 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                         "Actual post-BUILD-revocation request is denied while original network safety stays ON");
                     buildDeniedRequest = true;
                 }
-                if (stage == 8) {
-                    // This actual request follows the client's two independent denials and rejected receipt.
-                    unchanged();
-                    card = NativeSecurityStationSupport.card(actor, SecurityPermissions.SECURITY);
-                    for (SecurityPermissions permission : SecurityPermissions.values())
-                        ((IBiometricCard) card.getItem()).addPermission(card, permission);
-                    require(
-                        NativeSecurityStationSupport.insertCard(ctx, station, owner, card) == null,
-                        "Owner reauthorizes the same real actor for the provider outage phase");
-                    stage = OUTAGE_REAUTH;
-                }
                 if (!guiWitness) {
                     require(
                         airWitness && actor.openContainer instanceof ContainerTerminal
@@ -846,7 +697,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                 ctx.event(
                     "native_c2s29",
                     "button intent=" + intents + " enabled=" + wire.enabled + " token=" + wire.token);
-            } else if (intents == 4) {
+            } else {
                 require(
                     intents == 4 && stage == 7
                         && !wire.enabled
@@ -862,25 +713,8 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                 ctx.event(
                     "stale_c2s29",
                     "Real decoded stale intent received before native context TTL; policy target=OFF");
-            } else {
-                require(
-                    intents == 5 && stage == OUTAGE_READY && outage != null && outage.wire == wire,
-                    "The fifth real intent drained outside the pre-drain sampling window; fixture station was not removed");
             }
         }
-        if (stage == OUTAGE_REAUTH && allGrantsNode.isLinked()
-            && ready()
-            && allNativePermissions()
-            && QuantumTerminalAccess.canChangeNetworkSafety(actor, terminal.copy())) {
-            terminal.getTagCompound()
-                .setString(PHASE, "outage_ready");
-            sync();
-            stage = OUTAGE_READY;
-            ctx.event(
-                "outage_ready",
-                "Same actual actor reacquired native authority and its bridge naturally relinked");
-        }
-        if (stage == OUTAGE_READY && outage != null) observeProviderOutage(ctx);
         if (stage == 2 && intents == 1 && policy()) {
             stage = 3;
             ctx.event("policy", "Actual server ON after first GUI intent");
@@ -979,21 +813,20 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                 extracted != null && extracted.getStackSize() == 1,
                 "Owner removes actual actor SECURITY card through native inventory");
             run.stage = 6;
-        } else if ("complete".equals(action) && run.stage == OUTAGE_DONE) {
+        } else if ("complete".equals(action) && run.stage == 8) {
+            run.unchanged();
             run.require(
-                run.requests > 0 && run.intents == 5
+                run.requests > 0 && run.intents == 4
                     && run.staleObserved
                     && run.witnessedStale != null
-                    && run.outage != null
-                    && run.outage.drained
                     && run.guiWitness
                     && run.buildPositive
                     && run.buildDeniedRequest
                     && run.allGrantsPositive,
-                "Actual server decoder received all five safety intents, including both pre-drain authorization witnesses");
+                "Actual server decoder received native requests and all four safety intents with native ACL pre-drain witness");
             run.context.result.transport = "real actor TCP -> native FML decoded C2S5/29 -> untouched production handler -> server ticks; independent client observed Lite7 denial";
             run.context.pass(
-                "Actual BUILD-only teammate reads, SECURITY GUI writes, card revocation and queued writes during native station removal passed");
+                "Actual BUILD-only teammate C08 bind/node/native link and full data passed, revoked same-key read denied; SECURITY GUI/stale-intent chain passed; require client report PASS");
             run.context.event(
                 "real_actor_complete",
                 "run=" + run.context.runId()
@@ -1079,14 +912,10 @@ public final class QuantumSafetyClientScenario implements TestScenario {
     }
 
     private void requireLiveContext() throws Exception {
-        requireLiveContext(retainedToken);
-    }
-
-    private Object requireLiveContext(long token) throws Exception {
         Object value = ((Map<?, ?>) field(null, PacketSetQuantumNetworkSafety.class, "CONTEXTS"))
             .get(actor.getUniqueID());
         require(
-            value != null && ((Number) field(value, "token")).longValue() == token
+            value != null && ((Number) field(value, "token")).longValue() == retainedToken
                 && field(value, "player") == actor
                 && field(value, "stack") == terminal
                 && ((Number) field(value, "slot")).intValue() == 0
@@ -1095,14 +924,6 @@ public final class QuantumSafetyClientScenario implements TestScenario {
             "Original production token context is live and bound to exact actor/stack/slot/key/identity");
         contextDeadline = ((Number) field(value, "lastSeenNanos")).longValue() + 30_000_000_000L;
         require(System.nanoTime() < contextDeadline, "Original production token has not expired");
-        return value;
-    }
-
-    private boolean matchesContext(Object capability, Wire wire) throws Exception {
-        Method matches = capability.getClass()
-            .getDeclaredMethod("matches", EntityPlayerMP.class, ItemStack.class, String.class);
-        matches.setAccessible(true);
-        return Boolean.TRUE.equals(matches.invoke(capability, actor, terminal, wire.identity));
     }
 
     private void unchanged() {
@@ -1354,7 +1175,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         return f.get(target);
     }
 
-    static NBTTagCompound persisted(EntityPlayer player) {
+    private static NBTTagCompound persisted(EntityPlayer player) {
         if (!player.getEntityData()
             .hasKey(EntityPlayer.PERSISTED_NBT_TAG, 10))
             player.getEntityData()
@@ -1363,7 +1184,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
             .getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG);
     }
 
-    static void save(EntityPlayerMP player) {
+    private static void save(EntityPlayerMP player) {
         player.worldObj.getSaveHandler()
             .getSaveHandler()
             .writePlayerData(player);
@@ -1486,7 +1307,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         }
     }
 
-    static void transfer(EntityPlayerMP player, WorldServer world, double x, double y, double z, float yaw,
+    private static void transfer(EntityPlayerMP player, WorldServer world, double x, double y, double z, float yaw,
         float pitch) {
         if (world == null)
             throw new IllegalStateException("Original actor world unavailable; recovery backup retained");
@@ -1511,26 +1332,6 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                 }
             });
         player.playerNetServerHandler.setPlayerLocation(x, y, z, yaw, pitch);
-    }
-
-    private static final class ProviderOutage {
-
-        final Wire wire;
-        final IGridConnection centerEdge, anchorEdge;
-        final long testTick, worldTick;
-        final NBTTagCompound terminal, controllerPolicy;
-        boolean drained;
-
-        ProviderOutage(Wire wire, IGridConnection centerEdge, IGridConnection anchorEdge, long testTick, long worldTick,
-            NBTTagCompound terminal, NBTTagCompound controllerPolicy) {
-            this.wire = wire;
-            this.centerEdge = centerEdge;
-            this.anchorEdge = anchorEdge;
-            this.testTick = testTick;
-            this.worldTick = worldTick;
-            this.terminal = terminal;
-            this.controllerPolicy = controllerPolicy;
-        }
     }
 
     private static final class Wire {

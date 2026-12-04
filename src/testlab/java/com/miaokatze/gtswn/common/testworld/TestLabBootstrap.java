@@ -124,9 +124,7 @@ public final class TestLabBootstrap implements DebugTestGate.Harness, LabModule 
         List<LabCase> result = new ArrayList<>();
         for (TestScenario scenario : TestWorldManager.scenarios()) {
             boolean client = "device.paged_client".equals(scenario.id())
-                || "quantum.safety_client".equals(scenario.id())
-                || QuantumNativePartsClientScenario.ID.equals(scenario.id())
-                || QuantumMultiplayerScenario.isClientCase(scenario.id());
+                || "quantum.safety_client".equals(scenario.id());
             result.add(
                 new LabCase(
                     scenario.id(),

@@ -10,44 +10,15 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
-import net.minecraft.world.World;
-import net.minecraftforge.common.util.ForgeDirection;
 
-import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.util.DeviceTooltip;
 import com.miaokatze.gtswn.config.Config;
 
-import appeng.api.parts.IPart;
-import appeng.api.parts.IPartItem;
-import appeng.parts.PartPlacement;
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
-
-/** Retains the original item identity and places the node in the native cable bus. */
-public class ItemBlockNetworkQuantumNode extends ItemBlock implements IPartItem {
+/** Tooltip only; placement keeps the standard ItemBlock behavior. */
+public class ItemBlockNetworkQuantumNode extends ItemBlock {
 
     public ItemBlockNetworkQuantumNode(Block block) {
         super(block);
-    }
-
-    @Override
-    public IPart createPartFromItemStack(ItemStack stack) {
-        return stack != null && stack.getItem() == this ? new QuantumNodePart(this) : null;
-    }
-
-    @Override
-    public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
-        float hitX, float hitY, float hitZ) {
-        ForgeDirection direction = ForgeDirection.getOrientation(side);
-        return stack.stackSize > 0 && direction != ForgeDirection.UNKNOWN
-            && PartPlacement.placeItemPart(stack, player, world, x, y, z, direction);
-    }
-
-    @Override
-    @SideOnly(Side.CLIENT)
-    public boolean func_150936_a(World world, int x, int y, int z, int side, EntityPlayer player, ItemStack stack) {
-        // The ordinary ItemBlock preview rejects a multipart host when only its center is free.
-        return stack.stackSize > 0 && ForgeDirection.getOrientation(side) != ForgeDirection.UNKNOWN;
     }
 
     @Override

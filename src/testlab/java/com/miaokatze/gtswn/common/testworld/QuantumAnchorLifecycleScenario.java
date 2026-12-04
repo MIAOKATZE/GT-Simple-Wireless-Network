@@ -31,6 +31,7 @@ import com.miaokatze.gtswn.common.quantum.QuantumNetworkStatsCache;
 import com.miaokatze.gtswn.common.quantum.QuantumPolicyEpoch;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
+import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
@@ -126,7 +127,9 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
                     terminal.getTagCompound()
                         .getString(ItemNetworkQuantumTerminal.NBT_ANCHOR_GENERATION)),
                 "New terminal carries generation");
-            recoveryNode = TestWorldFixtures.placeQuantumNode(ctx.world(), X + 5, Y, Z);
+            TestWorldFixtures.place(ctx.world(), X + 5, Y, Z, BlockRegistrar.networkQuantumNode, 0);
+            recoveryNode = (TileEntityNetworkQuantumNode) ctx.world()
+                .getTileEntity(X + 5, Y, Z);
             ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, recoveryNode, owner);
             next(ctx, 1);
         } else if (stage == 1) {

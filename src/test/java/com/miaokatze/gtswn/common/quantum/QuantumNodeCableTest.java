@@ -9,13 +9,11 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.ObjectIntIdentityMap;
 import net.minecraft.util.RegistryNamespaced;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -234,8 +232,13 @@ public class QuantumNodeCableTest {
         node.readFromNBT(old);
         NBTTagCompound persisted = new NBTTagCompound();
         node.writeToNBT(persisted);
-        assertEquals(parts, persisted.getCompoundTag("partContainer"));
-        assertFalse(persisted.hasKey("recoveredPartDrops"));
+        assertEquals(
+            1,
+            persisted.getTagList("recoveredPartDrops", 10)
+                .tagCount());
+        assertFalse(
+            persisted.getCompoundTag("partContainer")
+                .hasKey("def:6"));
         TileEntityNetworkQuantumNode reloaded = new TileEntityNetworkQuantumNode();
         reloaded.readFromNBT(persisted);
         List<ItemStack> drops = new ArrayList<>();
@@ -247,118 +250,6 @@ public class QuantumNodeCableTest {
                 .getItem());
         reloaded.collectRecoveredPartDrops(drops);
         assertEquals(1, drops.size());
-    }
-
-    @Test
-    public void nativeMigrationKeepsFiberInventoryFacadeAndPendingActor() {
-        NBTTagCompound parts = new NBTTagCompound();
-        parts.setTag("def:0", new ItemStack(FIBER).writeToNBT(new NBTTagCompound()));
-        parts.setTag("extra:0", new NBTTagCompound());
-        parts.setTag("def:2", new ItemStack(BUS).writeToNBT(new NBTTagCompound()));
-        NBTTagCompound inventory = new NBTTagCompound();
-        inventory.setInteger("contents", 7);
-        parts.setTag("extra:2", inventory);
-        parts.setTag("facade:4", new ItemStack(RETAINED_SIDE).writeToNBT(new NBTTagCompound()));
-        parts.setTag("def:6", new ItemStack(CABLE).writeToNBT(new NBTTagCompound()));
-        NBTTagCompound centerState = new NBTTagCompound();
-        centerState.setInteger("contents", 3);
-        parts.setTag("extra:6", centerState);
-        NBTTagCompound old = new NBTTagCompound();
-        old.setTag("partContainer", parts);
-        NBTTagList priorDrops = new NBTTagList();
-        priorDrops.appendTag(new ItemStack(RETURNED_CONTENT, 2).writeToNBT(new NBTTagCompound()));
-        old.setTag("recoveredPartDrops", priorDrops);
-        NBTTagCompound proxy = new NBTTagCompound();
-        proxy.setInteger("p", 43);
-        proxy.setLong("g", 77L);
-        proxy.setLong("k", 99L);
-        old.setTag("proxy", proxy);
-        old.setInteger("anchorDim", -1);
-        old.setInteger("anchorX", 47);
-        old.setInteger("anchorY", 65);
-        old.setInteger("anchorZ", -121);
-        old.setString("anchorGeneration", "generation");
-        old.setString("placerUUID", "owner-id");
-        old.setString("placerName", "owner-name");
-        old.setInteger("color", 3);
-        old.setLong("lastAppliedMigration", 17L);
-        old.setBoolean("linked", true);
-        NBTTagCompound source = (NBTTagCompound) old.copy();
-
-        NBTTagCompound nativeData = QuantumLegacyNodeMigration.buildNativeData(old, new ItemStack(RETAINED_SIDE));
-        assertEquals(source, old);
-        for (String key : new String[] { "def:0", "extra:0", "def:2", "extra:2", "facade:4" }) {
-            assertEquals(parts.getTag(key), nativeData.getTag(key));
-        }
-        assertSame(
-            RETAINED_SIDE,
-            ItemStack.loadItemStackFromNBT(nativeData.getCompoundTag("def:6"))
-                .getItem());
-        NBTTagCompound nativePart = nativeData.getCompoundTag("extra:6");
-        assertEquals(proxy, nativePart.getCompoundTag("part"));
-        assertFalse(nativePart.hasKey("proxy"));
-        assertFalse(nativePart.hasKey("linked"));
-        NBTTagList recovery = nativePart.getTagList("recoveredPartDrops", 10);
-        assertEquals(3, recovery.tagCount());
-        assertSame(
-            CABLE,
-            ItemStack.loadItemStackFromNBT(recovery.getCompoundTagAt(1))
-                .getItem());
-        assertEquals(3, ItemStack.loadItemStackFromNBT(recovery.getCompoundTagAt(2)).stackSize);
-
-        TileEntityNetworkQuantumNode business = new TileEntityNetworkQuantumNode();
-        business.readNativePartNBT(nativePart);
-        NBTTagCompound savedBeforeReady = new NBTTagCompound();
-        business.writeNativePartNBT(savedBeforeReady);
-        assertEquals(nativePart, savedBeforeReady);
-        assertFalse(savedBeforeReady.hasKey("id"));
-        assertFalse(savedBeforeReady.hasKey("partContainer"));
-        List<ItemStack> removedBeforeReady = new ArrayList<>();
-        business.collectRecoveredPartDrops(removedBeforeReady);
-        business.collectRecoveredPartDrops(removedBeforeReady);
-        assertEquals(3, removedBeforeReady.size());
-    }
-
-    @Test
-    public void unknownLegacyPartIsRejectedWithoutChangingTheOldCompound() {
-        NBTTagCompound old = new NBTTagCompound();
-        NBTTagCompound parts = new NBTTagCompound();
-        parts.setTag("def:1", new ItemStack(RETAINED_SIDE).writeToNBT(new NBTTagCompound()));
-        parts.setTag("extra:1", new NBTTagCompound());
-        old.setTag("partContainer", parts);
-        NBTTagCompound original = (NBTTagCompound) old.copy();
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> QuantumLegacyNodeMigration.buildNativeData(old, new ItemStack(RETAINED_SIDE)));
-        assertEquals(original, old);
-    }
-
-    @Test
-    public void preparedHostFailureAlwaysRestoresOnce() {
-        for (int result = 0; result < 3; result++) {
-            int phase = result;
-            AtomicInteger installed = new AtomicInteger();
-            AtomicInteger restored = new AtomicInteger();
-            QuantumBusReplacement.Placement placement = new QuantumBusReplacement.Placement() {
-
-                @Override
-                public boolean install() {
-                    installed.incrementAndGet();
-                    if (phase == 2) throw new IllegalStateException("injected failure");
-                    return phase == 1;
-                }
-
-                @Override
-                public void restore() {
-                    assertEquals(1, installed.get());
-                    restored.incrementAndGet();
-                }
-            };
-            if (phase == 2)
-                assertThrows(IllegalStateException.class, () -> QuantumBusReplacement.installPrepared(placement));
-            else assertEquals(phase == 1, QuantumBusReplacement.installPrepared(placement));
-            assertEquals(phase == 1 ? 0 : 1, restored.get());
-        }
     }
 
     @Test

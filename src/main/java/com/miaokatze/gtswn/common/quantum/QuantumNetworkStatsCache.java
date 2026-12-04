@@ -3,7 +3,6 @@
 
 package com.miaokatze.gtswn.common.quantum;
 
-import java.lang.ref.WeakReference;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -63,7 +62,7 @@ public final class QuantumNetworkStatsCache {
         key = registry.canonicalKey(key);
         long revision = registry.getRevision();
         CacheEntry cached = CACHE.get(key);
-        if (cached != null && cached.bucket == bucket && cached.revision == revision && cached.get() == grid) {
+        if (cached != null && cached.bucket == bucket && cached.revision == revision && cached.grid == grid) {
             // v1.6.19：性能审计——缓存命中计数
             PerformanceAudit.recordStatsHit();
             cached.lastAccessBucket = bucket;
@@ -133,7 +132,7 @@ public final class QuantumNetworkStatsCache {
         if (key == null || world == null || grid == null) return null;
         QuantumControllerRegistry registry = QuantumControllerRegistry.get(world);
         CacheEntry entry = CACHE.get(registry.canonicalKey(key));
-        return entry != null && entry.get() == grid && entry.revision == registry.getRevision() ? entry.snapshot : null;
+        return entry != null && entry.grid == grid && entry.revision == registry.getRevision() ? entry.snapshot : null;
     }
 
     /** 清理服务器切换或测试之间的运行时缓存。 */
@@ -152,7 +151,7 @@ public final class QuantumNetworkStatsCache {
         while (iterator.hasNext()) {
             CacheEntry entry = iterator.next()
                 .getValue();
-            if (entry.lastAccessBucket < currentBucket - RETAIN_BUCKETS || entry.get() == null) {
+            if (entry.lastAccessBucket < currentBucket - RETAIN_BUCKETS) {
                 iterator.remove();
             }
         }
@@ -187,16 +186,16 @@ public final class QuantumNetworkStatsCache {
         }
     }
 
-    // A grid can retain its worlds through AE grid caches. Only its identity is needed on a cache hit.
-    private static final class CacheEntry extends WeakReference<IGrid> {
+    private static final class CacheEntry {
 
+        private final IGrid grid;
         private final long bucket;
         private final long revision;
         private final Snapshot snapshot;
         private long lastAccessBucket;
 
         private CacheEntry(IGrid grid, long bucket, long revision, Snapshot snapshot) {
-            super(grid);
+            this.grid = grid;
             this.bucket = bucket;
             this.revision = revision;
             this.snapshot = snapshot;

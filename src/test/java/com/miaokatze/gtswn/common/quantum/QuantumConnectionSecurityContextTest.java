@@ -10,7 +10,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -47,7 +46,6 @@ import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.IMachineSet;
 import appeng.api.networking.security.ISecurityProvider;
-import appeng.api.util.DimensionalCoord;
 import appeng.tile.networking.TileController;
 import appeng.util.ReadOnlyCollection;
 
@@ -149,52 +147,6 @@ public class QuantumConnectionSecurityContextTest {
                 tile.node,
                 () -> { throw new AssertionError("OFF own domain must not resolve an actor"); }));
         assertEquals("OFF own domain does not read its provider ACL", aclReads, provider.aclReads);
-    }
-
-    @Test
-    public void expandedProviderSetsKeepIdentityAndObserveGridMovesAndRevocation() throws Exception {
-        FixtureWorld world = world();
-        Grid primary = new Grid(true, true), secondary = new Grid(true, true), unrelated = new Grid(true, true);
-        Controller own = controller(world, 0, primary);
-        Controller peer = controller(world, 32, secondary);
-        List<IGridNode> localStations = new ArrayList<>();
-        for (int slot = 0; slot < 6; slot++) {
-            localStations.add(primary.add(new Provider(true).host));
-        }
-        Provider movable = new Provider(true);
-        assertEquals(
-            localStations.get(0)
-                .getMachine(),
-            movable.host);
-        assertNotSame(
-            localStations.get(0)
-                .getMachine(),
-            movable.host);
-        assertTrue(QuantumConnectionSecurity.bypassesNetworkSafety(world, 0, 64, 0, own.node, peer.node));
-
-        IGridNode foreignStation = secondary.add(movable.host);
-        assertFalse(QuantumConnectionSecurity.bypassesNetworkSafety(world, 0, 64, 0, own.node, peer.node));
-        assertEquals(
-            QuantumSecurityFailure.MULTIPLE_PROVIDERS,
-            QuantumConnectionSecurity.bridgeFailure(world, 0, 64, 0, own.node, peer.node, () -> 7));
-        secondary.remove(foreignStation);
-        IGridNode ownStation = primary.add(movable.host);
-        assertTrue(QuantumConnectionSecurity.bypassesNetworkSafety(world, 0, 64, 0, own.node, peer.node));
-
-        for (IGridNode station : localStations) primary.remove(station);
-        QuantumNetworkSecurityRegistry.get(world)
-            .setSafety(world, component(world, 0), true);
-        assertTrue(QuantumConnectionSecurity.mayBridge(world, 0, 64, 0, own.node, peer.node, () -> 7));
-        movable.granted = false;
-        assertEquals(
-            QuantumSecurityFailure.BUILD_REQUIRED,
-            QuantumConnectionSecurity.bridgeFailure(world, 0, 64, 0, own.node, peer.node, () -> 7));
-        movable.granted = true;
-        primary.remove(ownStation);
-        unrelated.add(movable.host);
-        assertEquals(
-            QuantumSecurityFailure.NO_PROVIDER,
-            QuantumConnectionSecurity.bridgeFailure(world, 0, 64, 0, own.node, peer.node, () -> 7));
     }
 
     @Test
@@ -655,71 +607,6 @@ public class QuantumConnectionSecurityContextTest {
     }
 
     @Test
-    public void trackedOrdinaryGridKeepsAnEmptyScopeWithoutFallingBackToMachines() throws Exception {
-        Grid indexed = new Grid(true, true), revisionOnly = new Grid(true, false);
-        IGridHost ordinary = (IGridHost) Proxy.newProxyInstance(
-            IGridHost.class.getClassLoader(),
-            new Class<?>[] { IGridHost.class },
-            (proxy, method, args) -> null);
-        long revision = QuantumSecurityTopology.current();
-        indexed.add(ordinary);
-        revisionOnly.add(ordinary);
-        assertNull(indexed.index);
-        assertEquals(revision, QuantumSecurityTopology.current());
-
-        Class<?> contextType = Class.forName(QuantumConnectionSecurity.class.getName() + "$Context");
-        Constructor<?> constructor = contextType.getDeclaredConstructor();
-        constructor.setAccessible(true);
-        Object context = constructor.newInstance();
-        Method scopes = contextType.getDeclaredMethod("scopes", java.util.Set.class);
-        scopes.setAccessible(true);
-        assertEquals(0, size((Iterable<?>) scopes.invoke(context, Collections.singleton(indexed.grid))));
-        assertEquals(0, indexed.machineReads);
-        assertEquals(0, size((Iterable<?>) scopes.invoke(context, Collections.singleton(revisionOnly.grid))));
-        assertEquals(1, revisionOnly.machineReads);
-
-        Controller controller = controller(world(), 0, indexed);
-        assertNotNull(indexed.index);
-        assertEquals(1, size(indexed.index.controllers()));
-        assertEquals(1, size((Iterable<?>) scopes.invoke(context, Collections.singleton(indexed.grid))));
-        indexed.remove(controller.node);
-        assertEquals(0, size((Iterable<?>) scopes.invoke(context, Collections.singleton(indexed.grid))));
-        assertEquals(0, indexed.machineReads);
-    }
-
-    @Test
-    public void controllerIterationPreservesOpenMembershipAndRefreshesMovedKeys() throws Exception {
-        Grid grid = new Grid(true, true);
-        FixtureWorld world = world();
-        Controller first = controller(world, 15, grid);
-        Iterable<QuantumSecurityScopeIndex.ControllerMember> original = grid.index.controllers();
-        QuantumSecurityScopeIndex.ControllerMember member = original.iterator()
-            .next();
-        assertSame(first.node, member.node);
-        long before = QuantumControllerRegistry.pack(15, 64, 0);
-        long after = QuantumControllerRegistry.pack(48, 64, -16);
-        Long key = member.positionKey(before);
-        assertSame(key, member.positionKey(before));
-        assertEquals(
-            after,
-            member.positionKey(after)
-                .longValue());
-        assertEquals(
-            before,
-            member.positionKey(before)
-                .longValue());
-
-        controller(world, 16, grid);
-        Iterable<QuantumSecurityScopeIndex.ControllerMember> both = grid.index.controllers();
-        assertSame(both, grid.index.controllers());
-        assertEquals(1, size(original));
-        assertEquals(2, size(both));
-        grid.remove(first.node);
-        assertEquals(2, size(both));
-        assertEquals(1, size(grid.index.controllers()));
-    }
-
-    @Test
     public void indexedSourcesObservePolicyAclAndProviderChangesImmediately() throws Exception {
         try (MaintenanceFixture fixture = new MaintenanceFixture(true, 1, 0, true)) {
             Grid foreignGrid = new Grid(true, true);
@@ -758,35 +645,6 @@ public class QuantumConnectionSecurityContextTest {
                 "OFF cannot exempt a separate protected native grid",
                 QuantumConnectionSecurity.bypassesNativeCheck(node.nativeNode, station));
             external.remove(station);
-        }
-    }
-
-    @Test
-    public void anIncorporatedDevicesBillingAnchorCannotBindAnotherUnboundCenter() throws Exception {
-        try (MaintenanceFixture fixture = new MaintenanceFixture(true, 1, 0, true)) {
-            Constructor<?> constructor = Class.forName(QuantumIncorporationRegistry.class.getName() + "$BillingLeaf")
-                .getDeclaredConstructor(QuantumIncorporationRegistry.Entry.class, DimensionalCoord.class);
-            constructor.setAccessible(true);
-            IGridHost billingHost = (IGridHost) constructor
-                .newInstance(new QuantumIncorporationRegistry.Entry(), new DimensionalCoord(fixture.own));
-            IGridNode billing = fixture.grid.add(billingHost);
-            MaintenanceNode center = quantum(fixture, 0);
-            try {
-                assertTrue(QuantumNativeCellFilter.isBoundQuantumGrid(fixture.grid.grid));
-                center.readNativePartNBT(new NBTTagCompound());
-                assertTrue(fixture.grid.index.hasQuantumMembers());
-                assertEquals(
-                    "The incorporated device retains its billing anchor",
-                    1,
-                    size(fixture.grid.index.anchors()));
-                assertFalse(QuantumNativeCellFilter.isBoundQuantumGrid(fixture.grid.grid));
-                center.setAnchor(37175, 0, 64, 0);
-                assertTrue(QuantumNativeCellFilter.isBoundQuantumGrid(fixture.grid.grid));
-            } finally {
-                QuantumNetworkColorSync.untrack(center);
-                fixture.grid.remove(center.nativeNode);
-                fixture.grid.remove(billing);
-            }
         }
     }
 
@@ -845,17 +703,13 @@ public class QuantumConnectionSecurityContextTest {
                     "A split/removal must remove the old grid's only raw scope",
                     0,
                     size(relayGrid.index.anchors()));
-                List<AnchorKey> beforeMerge = fixture.grid.index.anchors();
                 IGridNode merged = fixture.grid.add(new QuantumNodeBridgeRelay(node, null));
-                assertSame(beforeMerge, fixture.grid.index.anchors());
                 fixture.grid.remove(node.nativeNode);
-                assertSame(beforeMerge, fixture.grid.index.anchors());
                 assertEquals(
                     "The surviving relay keeps the shared anchor reference alive",
                     1,
                     size(fixture.grid.index.anchors()));
                 fixture.grid.remove(merged);
-                assertEquals(new AnchorKey(37175, 32, 64, 0), beforeMerge.get(0));
                 assertEquals("The final unload releases the raw anchor", 0, size(fixture.grid.index.anchors()));
             } finally {
                 QuantumNetworkColorSync.untrack(node);
@@ -951,10 +805,7 @@ public class QuantumConnectionSecurityContextTest {
         }
 
         void addEdge(IGridNode a) {
-            addEdge(a, grid, own.node);
-        }
-
-        IGridConnection addEdge(IGridNode a, Grid peer, IGridNode b) {
+            IGridNode b = own.node;
             IGridConnection edge = (IGridConnection) Proxy.newProxyInstance(
                 IGridConnection.class.getClassLoader(),
                 new Class<?>[] { IGridConnection.class },
@@ -972,7 +823,7 @@ public class QuantumConnectionSecurityContextTest {
                         destroyed++;
                         grid.connections.get(a)
                             .removeIf(value -> value == proxy);
-                        peer.connections.get(b)
+                        grid.connections.get(b)
                             .removeIf(value -> value == proxy);
                         if (grid.tracked) QuantumSecurityTopology.membershipChanged(a);
                     }
@@ -980,11 +831,10 @@ public class QuantumConnectionSecurityContextTest {
                 });
             grid.connections.get(a)
                 .add(edge);
-            peer.connections.get(b)
+            grid.connections.get(b)
                 .add(edge);
             edges.add(edge);
             QuantumConnectionSecurity.recordActual(edge, true);
-            return edge;
         }
 
         @Override
@@ -1056,39 +906,27 @@ public class QuantumConnectionSecurityContextTest {
             .invoke(field(unsafe, "theUnsafe").get(null), type);
     }
 
-    static final class Provider {
+    private static final class Provider {
 
         int owner = 1, ownerReads, aclReads;
         boolean granted = true;
-        final IGridHost host;
-
-        Provider() {
-            this(false);
-        }
-
-        Provider(boolean equalProviders) {
-            host = (IGridHost) Proxy.newProxyInstance(
-                IGridHost.class.getClassLoader(),
-                new Class<?>[] { IGridHost.class, ISecurityProvider.class },
-                (proxy, method, args) -> {
-                    if (equalProviders && method.getName()
-                        .equals("equals")) return args[0] instanceof ISecurityProvider;
-                    if (equalProviders && method.getName()
-                        .equals("hashCode")) return 0;
-                    if (method.getName()
-                        .equals("getOwner")) {
-                        ownerReads++;
-                        return owner;
-                    }
-                    if (method.getName()
-                        .equals("readPermissions")) {
-                        aclReads++;
-                        if (granted) ((HashMap<Integer, EnumSet<SecurityPermissions>>) args[0])
-                            .put(7, EnumSet.of(SecurityPermissions.BUILD));
-                    }
-                    return null;
-                });
-        }
+        final IGridHost host = (IGridHost) Proxy.newProxyInstance(
+            IGridHost.class.getClassLoader(),
+            new Class<?>[] { IGridHost.class, ISecurityProvider.class },
+            (proxy, method, args) -> {
+                if (method.getName()
+                    .equals("getOwner")) {
+                    ownerReads++;
+                    return owner;
+                }
+                if (method.getName()
+                    .equals("readPermissions")) {
+                    aclReads++;
+                    if (granted) ((HashMap<Integer, EnumSet<SecurityPermissions>>) args[0])
+                        .put(7, EnumSet.of(SecurityPermissions.BUILD));
+                }
+                return null;
+            });
     }
 
     static final class Controller extends TileController
@@ -1149,9 +987,8 @@ public class QuantumConnectionSecurityContextTest {
         final Map<IGridNode, List<IGridConnection>> connections = new IdentityHashMap<>();
         final IGrid grid;
         final boolean tracked;
-        final boolean indexed;
         int machineReads, hostReads;
-        QuantumSecurityScopeIndex index;
+        final QuantumSecurityScopeIndex index;
 
         Grid() {
             this(false);
@@ -1163,14 +1000,12 @@ public class QuantumConnectionSecurityContextTest {
 
         Grid(boolean tracked, boolean indexed) {
             this.tracked = tracked;
-            this.indexed = indexed;
+            index = indexed ? new QuantumSecurityScopeIndex() : null;
             grid = (IGrid) Proxy.newProxyInstance(
                 IGrid.class.getClassLoader(),
                 tracked ? new Class<?>[] { IGrid.class, QuantumSecurityTopology.TrackedGrid.class }
                     : new Class<?>[] { IGrid.class },
                 (proxy, method, args) -> {
-                    if (method.getName()
-                        .equals("tracksQuantumSecurityScopes")) return indexed;
                     if (method.getName()
                         .equals("quantumSecurityScopes")) return index;
                     if (method.getName()
@@ -1213,7 +1048,7 @@ public class QuantumConnectionSecurityContextTest {
                         .equals("hashCode")) return System.identityHashCode(proxy);
                     return null;
                 });
-            if (indexed) index = QuantumSecurityScopeIndex.withMember(index, node);
+            if (index != null) index.add(node);
             if (tracked) QuantumSecurityTopology.membershipChanged(node);
             connections.put(node, edges);
             machines.computeIfAbsent(host.getClass(), ignored -> new ArrayList<>())

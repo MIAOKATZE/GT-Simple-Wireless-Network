@@ -4,14 +4,9 @@
 package com.miaokatze.gtswn.client.render;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import net.minecraftforge.common.util.ForgeDirection;
-
 import org.junit.Test;
-
-import com.miaokatze.gtswn.common.quantum.QuantumNodeGeometry;
 
 public class QuantumNodeGeometryTest {
 
@@ -30,19 +25,6 @@ public class QuantumNodeGeometryTest {
                     assertEquals(4 / 16D, bounds[coordinate + 3] - bounds[coordinate], 0);
                 }
             }
-        }
-    }
-
-    @Test
-    public void attachmentBoundsShortenBothArmsAndOmitAnArmThatWouldReachInsideTheCore() {
-        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
-            int axis = axis(side.ordinal());
-            boolean positive = (side.ordinal() & 1) != 0;
-            double[] bounds = QuantumNodeGeometry.armBounds(side, 3);
-            assertEquals(positive ? 13 / 16D : 3 / 16D, bounds[axis + (positive ? 3 : 0)], 0);
-            assertTrue(bounds[axis] < bounds[axis + 3]);
-            assertNull(QuantumNodeGeometry.armBounds(side, 5));
-            assertNull(QuantumNodeGeometry.armBounds(side, 16));
         }
     }
 

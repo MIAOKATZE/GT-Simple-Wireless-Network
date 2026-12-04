@@ -3,8 +3,6 @@
 
 package com.miaokatze.gtswn.network;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 
 import net.minecraft.block.Block;
@@ -13,19 +11,12 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
-import net.minecraftforge.common.DimensionManager;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.common.util.BlockSnapshot;
 import net.minecraftforge.common.util.ForgeDirection;
-import net.minecraftforge.event.world.BlockEvent;
 
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
-import com.miaokatze.gtswn.common.monitoring.QuantumProfileAdapter;
 import com.miaokatze.gtswn.common.quantum.QuantumBusReplacement;
 import com.miaokatze.gtswn.common.quantum.QuantumBusTarget;
 import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry;
-import com.miaokatze.gtswn.common.quantum.QuantumMigrationJournal;
-import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.common.util.AnimationQualityHints;
@@ -36,8 +27,8 @@ import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.AEApi;
+import appeng.api.util.DimensionalCoord;
 import appeng.tile.networking.TileCableBus;
-import appeng.tile.networking.TileController;
 import appeng.util.Platform;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -49,8 +40,24 @@ import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 
 /**
- * Request 13 carries the clicked position, face and explicit removal intent.
- * The client intercepts native AE interaction; the main-thread job resolves and validates the current host.
+ * 客户端→服务端 请求包：量子终端「裸部件 cable-bus 原位替换为量子节点」（discriminator = 13，v1.8.5）。
+ * <p>
+ * 字段：x/y/z（原始点击坐标）+ side（有效点击面）+ removeCore（显式移除意图）。
+ * 客户端 {@code QuantumTerminalBusSwapHandler} 以 HIGHEST 优先级先于 AE2 PartPlacement 拦截并取消
+ * 原版交互后发送本包；AE2 对部件的原生交互/放置因事件被取消而完全不触发。
+ * <p>
+ * 线程模式与包 5/8/10/11 一致：Handler 运行在 Netty 网络线程，不得触世界；此处仅入队
+ * {@link PacketQuantumTerminalSwapBus.SwapJob}，由本类内聚的 {@code ServerTickEvent(END)} 排水器
+ * 在主线程执行全部校验与迁移（注册入口 {@link #register()} 由 {@code GTSWNPacketHandler.register()}
+ * 双端调用；客户端永不收到本包，队列恒空零开销）。
+ * <p>
+ * 服务端迁移语义（镜像 {@code ItemNetworkQuantumTerminal.onItemUseFirst} 绑定校验 + 手势 4 锚点写入）：
+ * <ol>
+ * <li>复验：手持已绑定量子终端、目标仍为无中心线缆（getPart(UNKNOWN)==null）的 {@link TileCableBus}；</li>
+ * <li>整体接管原生 CableBusContainer，保留每个 IPart、库存和 GridNode；</li>
+ * <li>先隔离旧宿主的生命周期，再原位放置带锚点/owner 的量子节点；</li>
+ * <li>安装失败时回挂同一个容器和原 TileCableBus，不产生拆卸掉落物。</li>
+ * </ol>
  */
 public class PacketQuantumTerminalSwapBus implements IMessage {
 
@@ -156,7 +163,7 @@ public class PacketQuantumTerminalSwapBus implements IMessage {
                 try {
                     handleSwap(job);
                 } catch (Throwable t) {
-                    GTSimpleWirelessNetwork.LOG.error("Quantum terminal center interaction failed", t);
+                    GTSimpleWirelessNetwork.LOG.error("[量子终端替换] 裸 bus 原位替换异常（作业丢弃）", t);
                 }
             }
         }
@@ -176,82 +183,145 @@ public class PacketQuantumTerminalSwapBus implements IMessage {
         }
     }
 
+    // ==================== 服务端迁移主体（主线程） ====================
+
+    /**
+     * 执行原位替换。安装失败即恢复原方块、宿主及活容器；成功后才通知邻居。
+     */
     private static void handleSwap(SwapJob job) {
         EntityPlayerMP player = job.player;
         if (!PlayerRequestQueue.isOnline(player) || !job.receipt.matches(player)) return;
-        handleInteraction(player, job.x, job.y, job.z, job.side, job.removeCore, false);
+        handleInteraction(player, job.x, job.y, job.z, job.side, job.removeCore);
     }
 
-    /** Main-thread entry shared by packet requests and normal item use. */
+    /** Main-thread entry shared by the packet and the ordinary item/block interaction path. */
     public static boolean handleInteraction(EntityPlayer player, int clickX, int clickY, int clickZ, int side) {
-        return handleInteraction(player, clickX, clickY, clickZ, side, player.isSneaking(), true);
+        return handleInteraction(player, clickX, clickY, clickZ, side, player.isSneaking());
     }
 
     private static boolean handleInteraction(EntityPlayer player, int clickX, int clickY, int clickZ, int side,
-        boolean removeCore, boolean allowNewHost) {
+        boolean removeCore) {
         World world = player.worldObj;
-        if (world.isRemote || side < 0
-            || side >= ForgeDirection.VALID_DIRECTIONS.length
-            || removeCore != player.isSneaking()
-            || !world.blockExists(clickX, clickY, clickZ)
-            || !inReach(player, clickX, clickY, clickZ)) return false;
-        ItemStack held = player.getHeldItem();
-        if (held == null || held.stackSize <= 0 || !(held.getItem() instanceof ItemNetworkQuantumTerminal)) {
+        if (removeCore != player.isSneaking()) return false;
+        if (world.isRemote || side < 0 || side >= 6) return false;
+        int x = clickX;
+        int y = clickY;
+        int z = clickZ;
+        // 距离守卫：防伪造包隔空拆机器（客户端真实命中 ≤ 手长 + 部件外扩，8 格上限极宽裕）
+        if (player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > MAX_INTERACT_DISTANCE_SQ) {
             return false;
         }
-        if (!canUseTerminal(player, held)) return true;
-        if (QuantumIncorporationRegistry.isIncorporated(world, clickX, clickY, clickZ)) return false;
-        TileEntity clicked = world.getTileEntity(clickX, clickY, clickZ);
+        // 手持复验（镜像 ItemNetworkQuantumTerminal.onItemUseFirst：仅服务端权威、非潜行、已绑定）
+        ItemStack held = player.getHeldItem();
+        if (held == null || !(held.getItem() instanceof ItemNetworkQuantumTerminal)) {
+            return false;
+        }
+        if (!QuantumTerminalAccess.validate(player, held)
+            || !com.miaokatze.gtswn.common.monitoring.QuantumProfileAdapter.profilePermits(player, held, true))
+            return true;
+        if (QuantumIncorporationRegistry.isIncorporated(world, x, y, z)) return false;
+        TileEntity clickedTile = world.getTileEntity(x, y, z);
         if (removeCore) {
-            TileEntityNetworkQuantumNode node = QuantumNodePart.find(clicked);
-            if (node == null) return false;
-            removeCore(player, held, side, clicked, node);
+            if (clickedTile instanceof TileEntityNetworkQuantumNode) {
+                TileEntityNetworkQuantumNode node = (TileEntityNetworkQuantumNode) clickedTile;
+                node.applyPendingMigrations(com.miaokatze.gtswn.common.quantum.QuantumMigrationJournal.get(world));
+                if (node.hasAnchor() && !QuantumTerminalAccess.canAccessAnchor(
+                    player,
+                    held,
+                    net.minecraftforge.common.DimensionManager.getWorld(node.getAnchorDim()),
+                    node.getAnchorX(),
+                    node.getAnchorY(),
+                    node.getAnchorZ())) {
+                    ItemNetworkQuantumTerminal.sendMessage(player, "gtswn.chat.quantum.no_permission");
+                    return true;
+                }
+                removeCore(player, (TileEntityNetworkQuantumNode) clickedTile);
+                return true;
+            }
+            return false;
+        }
+        if (!ItemNetworkQuantumTerminal.isBound(held)) return false;
+        QuantumBusTarget target = QuantumBusTarget.resolve(world, x, y, z, side);
+        if (target == null) return false;
+        if (QuantumIncorporationRegistry.isIncorporated(world, target.x, target.y, target.z)) return true;
+        x = target.x;
+        y = target.y;
+        z = target.z;
+        if (player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) > MAX_INTERACT_DISTANCE_SQ) return true;
+        return replaceBus(player, held, world, target.bus, x, y, z);
+    }
+
+    private static boolean replaceBus(EntityPlayer player, ItemStack held, World world, TileCableBus bus, int x, int y,
+        int z) {
+        if (!Platform.hasPermissions(new DimensionalCoord(world, x, y, z), player)) {
+            ItemNetworkQuantumTerminal.sendMessage(player, "gtswn.chat.quantum.no_permission");
             return true;
         }
-        if (!ItemNetworkQuantumTerminal.isBound(held) || clicked instanceof TileController) return false;
-        QuantumBusTarget target = allowNewHost ? QuantumBusTarget.resolvePlacement(world, clickX, clickY, clickZ, side)
-            : QuantumBusTarget.resolve(world, clickX, clickY, clickZ, side);
-        if (target == null || !inReach(player, target.x, target.y, target.z)
-            || QuantumIncorporationRegistry.isIncorporated(world, target.x, target.y, target.z)) return true;
-        placeCore(player, held, side, world.getBlock(clickX, clickY, clickZ), target);
-        return true;
-    }
-
-    private static boolean inReach(EntityPlayer player, int x, int y, int z) {
-        return player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) <= MAX_INTERACT_DISTANCE_SQ;
-    }
-
-    private static boolean canUseTerminal(EntityPlayer player, ItemStack held) {
-        return QuantumTerminalAccess.validate(player, held) && QuantumProfileAdapter.profilePermits(player, held, true);
-    }
-
-    private static void placeCore(EntityPlayer player, ItemStack held, int side, Block clickedBlock,
-        QuantumBusTarget target) {
-        World world = player.worldObj;
-        int x = target.x, y = target.y, z = target.z;
-        if (!target.canEdit(player, side, held)) {
-            ItemNetworkQuantumTerminal.sendMessage(player, "gtswn.chat.quantum.no_permission");
-            return;
+        int partCount = 0;
+        for (ForgeDirection d : ForgeDirection.VALID_DIRECTIONS) {
+            if (bus.getPart(d) != null) {
+                partCount++;
+            }
         }
-        BlockSnapshot previous = BlockSnapshot.getBlockSnapshot(world, x, y, z);
-        if (MinecraftForge.EVENT_BUS.post(new BlockEvent.PlaceEvent(previous, clickedBlock, player))) {
-            ItemNetworkQuantumTerminal.sendMessage(player, "gtswn.chat.quantum.no_permission");
-            return;
+        if (partCount == 0) {
+            return false;
         }
-        if (player.worldObj != world || player.getHeldItem() != held
-            || held.stackSize <= 0
-            || player.isSneaking()
-            || !target.canEdit(player, side, held)
-            || QuantumIncorporationRegistry.isIncorporated(world, x, y, z)
-            || world.getTileEntity(x, y, z) != target.bus
-            || world.getBlock(x, y, z) != previous.getReplacedBlock()
-            || world.getBlockMetadata(x, y, z) != previous.meta) return;
         boolean wasOpen = QuantumTerminalSecurityHints.isOpen(held);
-        if (!installCenter(world, target, previous, held, player)) {
-            ItemNetworkQuantumTerminal.sendMessage(player, "gtswn.chat.quantum.swap_failed");
-            return;
-        }
+        Block originalBlock = world.getBlock(x, y, z);
+        int originalMetadata = world.getBlockMetadata(x, y, z);
         Block nodeBlock = BlockRegistrar.networkQuantumNode;
+        TileEntityNetworkQuantumNode node = new TileEntityNetworkQuantumNode();
+        node.setWorldObj(world);
+        node.xCoord = x;
+        node.yCoord = y;
+        node.zCoord = z;
+        ItemNetworkQuantumTerminal.applyAnchorToNode(held, node, player);
+        boolean replaced;
+        try {
+            replaced = QuantumBusReplacement.replace(bus, node, new QuantumBusReplacement.Placement() {
+
+                @Override
+                public boolean install() {
+                    // 不先通知邻居：旧 bus 已隔离，默认新节点为空，不会在换 TE 时销毁原部件。
+                    if (!world.setBlock(x, y, z, nodeBlock, 0, 2)
+                        || !(world.getTileEntity(x, y, z) instanceof TileEntityNetworkQuantumNode)) {
+                        return false;
+                    }
+                    world.setTileEntity(x, y, z, node);
+                    return world.getBlock(x, y, z) == nodeBlock && world.getTileEntity(x, y, z) == node;
+                }
+
+                @Override
+                public void restore() {
+                    if (world.getBlock(x, y, z) != originalBlock
+                        || world.getBlockMetadata(x, y, z) != originalMetadata) {
+                        if (!world.setBlock(x, y, z, originalBlock, originalMetadata, 2)) {
+                            throw new IllegalStateException("Cannot restore original cable bus block");
+                        }
+                    }
+                    // World.setTileEntity rejects invalid tiles; setBlock invalidated the original host.
+                    bus.validate();
+                    world.setTileEntity(x, y, z, bus);
+                    if (world.getTileEntity(x, y, z) != bus) {
+                        throw new IllegalStateException("Cannot restore original cable bus tile");
+                    }
+                    bus.markForSave();
+                    bus.markForUpdate();
+                    bus.notifyNeighbors();
+                }
+            });
+        } catch (Throwable t) {
+            GTSimpleWirelessNetwork.LOG.error("[量子终端替换] 整容器迁移失败，尝试恢复原宿主", t);
+            replaced = false;
+        }
+        if (!replaced) {
+            ItemNetworkQuantumTerminal.sendMessage(player, "gtswn.chat.quantum.swap_failed");
+            return true;
+        }
+        node.markForSave();
+        node.markForUpdate();
+        node.notifyNeighbors();
+        // 与手势 4 一致的放置音效
         world.playSoundEffect(
             x + 0.5D,
             y + 0.5D,
@@ -260,113 +330,84 @@ public class PacketQuantumTerminalSwapBus implements IMessage {
             (nodeBlock.stepSound.getVolume() + 1.0F) / 2.0F,
             nodeBlock.stepSound.getPitch() * 0.8F);
         AnimationQualityHints.show(player, QualityHintCounter.Kind.NODE);
-        ItemNetworkQuantumTerminal.sendMessage(
-            player,
-            target.bus == null ? "gtswn.chat.quantum.node_placed" : "gtswn.chat.quantum.swap_done");
+        ItemNetworkQuantumTerminal.sendMessage(player, "gtswn.chat.quantum.swap_done", partCount);
         QuantumTerminalSecurityHints.show(player, wasOpen);
+        return true;
     }
 
-    private static boolean installCenter(World world, QuantumBusTarget target, BlockSnapshot previous, ItemStack held,
-        EntityPlayer player) {
-        int x = target.x, y = target.y, z = target.z;
-        TileCableBus host = target.bus;
-        Block createdBlock = null;
-        boolean installed = false;
-        try {
-            if (host == null) {
-                Block multipart = multipartBlock();
-                if (multipart == null || !multipart.canPlaceBlockAt(world, x, y, z)) return false;
-                createdBlock = multipart;
-                if (!world.setBlock(x, y, z, multipart, 0, 2)) return false;
-                if (!(world.getTileEntity(x, y, z) instanceof TileCableBus createdHost)) return false;
-                host = createdHost;
-            }
-            installed = QuantumNodePart.installConfigured(host, player, node -> {
-                ItemNetworkQuantumTerminal.applyAnchorToNode(held, node, player);
-                if (!node.hasAnchor())
-                    throw new IllegalStateException("Quantum terminal binding changed during placement");
-            });
-            return installed;
-        } catch (RuntimeException e) {
-            GTSimpleWirelessNetwork.LOG.error("Could not install the quantum center", e);
-            return false;
-        } finally {
-            if (!installed) {
-                if (createdBlock != null && previous.getReplacedBlock() != createdBlock
-                    && world.getBlock(x, y, z) == createdBlock) {
-                    TileEntity currentTile = world.getTileEntity(x, y, z);
-                    if ((host == null && currentTile == null)
-                        || (currentTile instanceof TileCableBus bus && (host == null || host == bus) && bus.isEmpty()))
-                        previous.restore(true, false);
-                }
-            }
-        }
-    }
-
-    private static Block multipartBlock() {
-        return AEApi.instance()
-            .definitions()
-            .blocks()
-            .multiPart()
-            .maybeBlock()
-            .orNull();
-    }
-
-    private static void removeCore(EntityPlayer player, ItemStack held, int side, TileEntity host,
-        TileEntityNetworkQuantumNode node) {
+    private static void removeCore(EntityPlayer player, TileEntityNetworkQuantumNode node) {
         World world = player.worldObj;
-        int x = host.xCoord, y = host.yCoord, z = host.zCoord;
-        node.applyPendingMigrations(QuantumMigrationJournal.get(world));
-        if (!world.canMineBlock(player, x, y, z) || !player.canPlayerEdit(x, y, z, side, held)
-            || !canAccessNodeAnchor(player, held, node)) {
+        int x = node.xCoord;
+        int y = node.yCoord;
+        int z = node.zCoord;
+        if (!Platform.hasPermissions(new DimensionalCoord(world, x, y, z), player)) {
             ItemNetworkQuantumTerminal.sendMessage(player, "gtswn.chat.quantum.no_permission");
             return;
         }
-        if (MinecraftForge.EVENT_BUS.post(
-            new BlockEvent.BreakEvent(
-                x,
-                y,
-                z,
-                world,
-                world.getBlock(x, y, z),
-                world.getBlockMetadata(x, y, z),
-                player))) {
-            ItemNetworkQuantumTerminal.sendMessage(player, "gtswn.chat.quantum.no_permission");
-            return;
-        }
-        if (player.worldObj != world || player.getHeldItem() != held
-            || held.stackSize <= 0
-            || !player.isSneaking()
-            || !world.canMineBlock(player, x, y, z)
-            || !player.canPlayerEdit(x, y, z, side, held)
-            || QuantumIncorporationRegistry.isIncorporated(world, x, y, z)
-            || world.getTileEntity(x, y, z) != host
-            || QuantumNodePart.find(host) != node
-            || !canUseTerminal(player, held)
-            || !canAccessNodeAnchor(player, held, node)) return;
+        boolean removed = false;
         boolean wasOpen = node.hasAnchor() && QuantumTerminalSecurityHints.isOpen(
-            DimensionManager.getWorld(node.getAnchorDim()),
+            net.minecraftforge.common.DimensionManager.getWorld(node.getAnchorDim()),
             node.getAnchorX(),
             node.getAnchorY(),
             node.getAnchorZ());
-        boolean removed;
         try {
-            if (host instanceof TileCableBus bus) {
-                QuantumNodePart part = QuantumNodePart.centerOf(host);
-                bus.removePart(ForgeDirection.UNKNOWN, false);
-                if (bus.isEmpty() && world.getTileEntity(x, y, z) == bus) bus.cleanup();
-                removed = bus.getPart(ForgeDirection.UNKNOWN) == null;
-                if (removed) {
-                    List<ItemStack> recovered = new ArrayList<>();
-                    part.getDrops(recovered, true);
-                    Platform.spawnDrops(world, x, y, z, recovered);
-                }
+            if (!node.hasParts()) {
+                removed = world.setBlockToAir(x, y, z);
             } else {
-                removed = removeLegacyCore(world, node);
+                Block nativeBlock = AEApi.instance()
+                    .definitions()
+                    .blocks()
+                    .multiPart()
+                    .maybeBlock()
+                    .get();
+                // AE2's factory supplies the combined tile class, including its integration layers.
+                TileEntity nativeTile = nativeBlock.createTileEntity(world, 0);
+                if (!(nativeTile instanceof TileCableBus)) {
+                    throw new IllegalStateException("AE2 multipart factory did not create a cable bus");
+                }
+                TileCableBus bus = (TileCableBus) nativeTile;
+                bus.setWorldObj(world);
+                bus.xCoord = x;
+                bus.yCoord = y;
+                bus.zCoord = z;
+                Block originalBlock = world.getBlock(x, y, z);
+                int originalMetadata = world.getBlockMetadata(x, y, z);
+                removed = QuantumBusReplacement.removeCore(node, bus, new QuantumBusReplacement.Placement() {
+
+                    @Override
+                    public boolean install() {
+                        if (!world.setBlock(x, y, z, nativeBlock, 0, 2)
+                            || !(world.getTileEntity(x, y, z) instanceof TileCableBus)) return false;
+                        world.setTileEntity(x, y, z, bus);
+                        return world.getBlock(x, y, z) == nativeBlock && world.getTileEntity(x, y, z) == bus;
+                    }
+
+                    @Override
+                    public void restore() {
+                        if (world.getBlock(x, y, z) != originalBlock
+                            || world.getBlockMetadata(x, y, z) != originalMetadata) {
+                            if (!world.setBlock(x, y, z, originalBlock, originalMetadata, 2)) {
+                                throw new IllegalStateException("Cannot restore original quantum node block");
+                            }
+                        }
+                        node.validate();
+                        world.setTileEntity(x, y, z, node);
+                        if (world.getTileEntity(x, y, z) != node) {
+                            throw new IllegalStateException("Cannot restore original quantum node tile");
+                        }
+                        node.markForSave();
+                        node.markForUpdate();
+                        node.notifyNeighbors();
+                    }
+                });
+                if (removed) {
+                    bus.markForSave();
+                    bus.markForUpdate();
+                    bus.notifyNeighbors();
+                }
             }
-        } catch (RuntimeException e) {
-            GTSimpleWirelessNetwork.LOG.error("Could not remove the quantum center", e);
-            removed = false;
+        } catch (Throwable t) {
+            GTSimpleWirelessNetwork.LOG.error("[量子终端移除] 核心移除失败，尝试恢复原宿主", t);
         }
         if (!removed) {
             ItemNetworkQuantumTerminal.sendMessage(player, "gtswn.chat.quantum.swap_failed");
@@ -381,68 +422,5 @@ public class PacketQuantumTerminalSwapBus implements IMessage {
             ((world.rand.nextFloat() - world.rand.nextFloat()) * 0.7F + 1.0F) * 2.0F);
         ItemNetworkQuantumTerminal.sendMessage(player, "gtswn.chat.quantum.node_destroyed");
         QuantumTerminalSecurityHints.show(player, wasOpen);
-    }
-
-    private static boolean canAccessNodeAnchor(EntityPlayer player, ItemStack held, TileEntityNetworkQuantumNode node) {
-        return !node.hasAnchor() || QuantumTerminalAccess.canAccessAnchor(
-            player,
-            held,
-            DimensionManager.getWorld(node.getAnchorDim()),
-            node.getAnchorX(),
-            node.getAnchorY(),
-            node.getAnchorZ());
-    }
-
-    private static boolean removeLegacyCore(World world, TileEntityNetworkQuantumNode node) {
-        if (!node.canRemoveLegacyCore()) return false;
-        int x = node.xCoord, y = node.yCoord, z = node.zCoord;
-        if (!node.hasParts()) return world.setBlockToAir(x, y, z);
-        Block nativeBlock = multipartBlock();
-        if (nativeBlock == null) return false;
-        // AE2's factory supplies the combined tile class, including its integration layers.
-        TileEntity nativeTile = nativeBlock.createTileEntity(world, 0);
-        if (!(nativeTile instanceof TileCableBus)) {
-            throw new IllegalStateException("AE2 multipart factory did not create a cable bus");
-        }
-        TileCableBus bus = (TileCableBus) nativeTile;
-        bus.setWorldObj(world);
-        bus.xCoord = x;
-        bus.yCoord = y;
-        bus.zCoord = z;
-        Block originalBlock = world.getBlock(x, y, z);
-        int originalMetadata = world.getBlockMetadata(x, y, z);
-        boolean removed = QuantumBusReplacement.removeCore(node, bus, new QuantumBusReplacement.Placement() {
-
-            @Override
-            public boolean install() {
-                if (!world.setBlock(x, y, z, nativeBlock, 0, 2)
-                    || !(world.getTileEntity(x, y, z) instanceof TileCableBus)) return false;
-                world.setTileEntity(x, y, z, bus);
-                return world.getBlock(x, y, z) == nativeBlock && world.getTileEntity(x, y, z) == bus;
-            }
-
-            @Override
-            public void restore() {
-                if (world.getBlock(x, y, z) != originalBlock || world.getBlockMetadata(x, y, z) != originalMetadata) {
-                    if (!world.setBlock(x, y, z, originalBlock, originalMetadata, 2)) {
-                        throw new IllegalStateException("Cannot restore original quantum node block");
-                    }
-                }
-                node.validate();
-                world.setTileEntity(x, y, z, node);
-                if (world.getTileEntity(x, y, z) != node) {
-                    throw new IllegalStateException("Cannot restore original quantum node tile");
-                }
-                node.markForSave();
-                node.markForUpdate();
-                node.notifyNeighbors();
-            }
-        });
-        if (removed) {
-            bus.markForSave();
-            bus.markForUpdate();
-            bus.notifyNeighbors();
-        }
-        return removed;
     }
 }

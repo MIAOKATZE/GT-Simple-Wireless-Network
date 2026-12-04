@@ -15,21 +15,33 @@ import net.minecraftforge.common.util.ForgeDirection;
 import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtswn.common.block.BlockNetworkQuantumNode;
-import com.miaokatze.gtswn.common.quantum.QuantumNodeGeometry;
-import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
-import com.miaokatze.gtswn.mixins.ae2.QuantumBusRenderHelperAccessor;
-import com.miaokatze.gtswn.register.BlockRegistrar;
 
-import appeng.api.parts.IPartHost;
-import appeng.api.parts.IPartRenderHelper;
+import appeng.api.parts.IPart;
 import appeng.client.render.BusRenderHelper;
 import appeng.client.render.BusRenderer;
 import appeng.client.render.RenderBlocksWorkaround;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 
-/** Shared quantum geometry for the legacy block and the center in an AE cable bus. */
+/**
+ * 量子节点 ISBRH 渲染器（v1.6.1 问题 1）：小核心 + 朝真实连接的 AE 网格方向渲染连接臂，
+ * 视觉仿 AE 线缆，使节点能自然贴在 AE 面板/线缆/机器旁。
+ * <p>
+ * 【连接判定（v1.6.24）】服务端把 GridNode 真实连接映射为每方向位掩码，经 S35
+ * （getDescriptionPacket NBT 键 "sides"，复刻 AE2 原生 PartCable writeToStream 策略）
+ * 同步到客户端；渲染器只对置位方向画臂。已核实 AE2 原生线缆 PartCable：服务端
+ * {@code for (IGridConnection gc : n.getConnections()) { ... cs |= 1 << side.ordinal(); }}
+ * 仅对 getDirection 确定且非 UNKNOWN 的方向置位，客户端按位重建方向并只对连接方向渲染
+ * （E:\...\Applied-Energistics-2-Unofficial-rv3-beta-1000-GTNH\
+ * src\main\java\appeng\parts\networking\PartCable.java:357-372、388-421、301-303）。
+ * v1.6.24 起删除原「邻居为 IGridHost 即画臂」判定：GT 普通机器/裸线缆锚宿主
+ * 虽实现 IGridHost 但无真实网格连接，不再画臂；量子节点到锚点控制器的桥接连接方向无关
+ * （getDirection 返回 UNKNOWN），天然不进掩码，也不会画出向控制器的臂。
+ * <p>
+ * 【双端安全】renderId 静态字段由 {@code ClientProxy.init()} 调 {@link #register()} 时赋值，
+ * Block.getRenderType 只读 Block 类上的 int 字段，不直接引用本客户端类。
+ */
 public class RenderNetworkQuantumNode implements ISimpleBlockRenderingHandler {
 
     /** 单例（无状态渲染器） */
@@ -44,7 +56,22 @@ public class RenderNetworkQuantumNode implements ISimpleBlockRenderingHandler {
     private static final double C1 = QuantumNodeGeometry.CORE_MAX;
 
     /** 与选定05预览一致的微倒角，仅改变静态视觉网格，碰撞与射线仍为原核心盒。 */
-    private static final double[][] CORE_RING = QuantumNodeGeometry.coreRing();
+    private static final double[][] CORE_RING = QuantumNodeGeometry.CORE_RING;
+
+    /**
+     * 六向连接臂包围盒 {minX,minY,minZ,maxX,maxY,maxZ}，按 {@link ForgeDirection} ordinal 排列
+     * （DOWN/UP/NORTH/SOUTH/WEST/EAST），臂从核心延伸至对应方块面。
+     */
+    private static final double[][] ARM_BOUNDS = {
+        // spotless:off
+        QuantumNodeGeometry.armBounds(0), // DOWN
+        QuantumNodeGeometry.armBounds(1), // UP
+        QuantumNodeGeometry.armBounds(2), // NORTH
+        QuantumNodeGeometry.armBounds(3), // SOUTH
+        QuantumNodeGeometry.armBounds(4), // WEST
+        QuantumNodeGeometry.armBounds(5), // EAST
+        // spotless:on
+    };
 
     /** Immutable joint meshes shared by both render layers, generated once. */
     private static final double[][][][] CONNECTION_RINGS = { QuantumNodeGeometry.connectionRing(0),
@@ -78,72 +105,66 @@ public class RenderNetworkQuantumNode implements ISimpleBlockRenderingHandler {
         if (pass != 0 && pass != 1) {
             return false;
         }
-        TileEntity self = world.getTileEntity(x, y, z);
-        TileEntityNetworkQuantumNode node = self instanceof TileEntityNetworkQuantumNode legacy ? legacy : null;
-        renderNode(world, x, y, z, block, node, node, renderer, pass);
-        if (node != null && node.hasParts()) {
-            renderParts(world, x, y, z, node, renderer, pass);
-        }
-        return true;
-    }
-
-    public static void renderPart(int x, int y, int z, QuantumNodePart part, IPartRenderHelper helper,
-        RenderBlocks renderer) {
-        IBlockAccess world = renderer.blockAccess;
-        if (world == null) return;
-        int pass = ForgeHooksClient.getWorldRenderPass() == 1 ? 1 : 0;
-        if (renderer.overrideBlockTexture != null && pass != 0) return;
-        helper.renderForPass(pass);
-        try {
-            // AE's block renderer uses this count to tell whether the chunk pass produced any geometry.
-            if (helper instanceof BusRenderHelper && !((QuantumBusRenderHelperAccessor) helper).gtswn$renderThis())
-                return;
-            renderNode(world, x, y, z, world.getBlock(x, y, z), part.quantumNode(), part.getHost(), renderer, pass);
-        } finally {
-            helper.renderForPass(0);
-        }
-    }
-
-    private static void renderNode(IBlockAccess world, int x, int y, int z, Block block,
-        TileEntityNetworkQuantumNode node, IPartHost host, RenderBlocks renderer, int pass) {
-        IIcon override = renderer.overrideBlockTexture;
-        if (override != null && pass != 0) return;
+        IIcon originalOverride = renderer.overrideBlockTexture;
         double[] originalBounds = { renderer.renderMinX, renderer.renderMinY, renderer.renderMinZ, renderer.renderMaxX,
             renderer.renderMaxY, renderer.renderMaxZ };
+        // 六向：v1.6.24 起不再判邻居是否为 IGridHost 宿主，改为读本 TE 经 S35 同步的连接方向位掩码，
+        // 只对置位方向画臂（self 为 null 或非本 TE 类型时 mask=0 不画臂，安全降级）
+        TileEntity self = world.getTileEntity(x, y, z);
+        TileEntityNetworkQuantumNode node = (self instanceof TileEntityNetworkQuantumNode)
+            ? (TileEntityNetworkQuantumNode) self
+            : null;
+        int mask = (node != null) ? node.getConnectedSidesMask() : 0;
         try {
-            BlockNetworkQuantumNode materials = (BlockNetworkQuantumNode) BlockRegistrar.networkQuantumNode;
-            boolean linked = node != null && node.isLinkedClient();
-            int color = node == null ? 0 : node.getColorIndex();
-            int mask = node == null ? 0 : node.getConnectedSidesMask();
-            double[][] arms = new double[6][];
-            int visibleArms = 0;
-            for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
-                if ((mask & 1 << side.ordinal()) == 0) continue;
-                double[] bounds = QuantumNodeGeometry.armBounds(side, host == null ? null : host.getPart(side));
-                if (bounds == null) continue;
-                arms[side.ordinal()] = bounds;
-                visibleArms |= 1 << side.ordinal();
+            // 裂纹覆盖纹理只画一次；一般路径显式选层，不让 common 方块引用客户端 pass 状态。
+            if (originalOverride == null || pass == 0) {
+                IIcon icon = originalOverride != null ? originalOverride
+                    : ((BlockNetworkQuantumNode) block).getLayerIcon(
+                        node != null && node.isLinkedClient(),
+                        pass,
+                        node == null ? 0 : node.getColorIndex());
+                renderer.overrideBlockTexture = icon;
+                double[][] arms = new double[6][];
+                int visibleArms = 0;
+                for (ForgeDirection d : ForgeDirection.VALID_DIRECTIONS) {
+                    if (((mask >> d.ordinal()) & 1) != 0) {
+                        // v1.8.22：clone 后按部件让位钳制——ARM_BOUNDS 是共享静态表，不得原地改写
+                        double[] b = ARM_BOUNDS[d.ordinal()].clone();
+                        if (!clampArmToPart(node, d, b)) {
+                            continue; // 该向部件占满半边（len>=8）：臂完全让位不画
+                        }
+                        arms[d.ordinal()] = b;
+                        visibleArms |= 1 << d.ordinal();
+                    }
+                }
+                int brightness = block.getMixedBrightnessForBlock(world, x, y, z);
+                renderCore(icon, x, y, z, brightness, false, visibleArms);
+                IIcon connectionIcon = originalOverride != null ? originalOverride
+                    : ((BlockNetworkQuantumNode) block).getConnectionLayerIcon(
+                        node != null && node.isLinkedClient(),
+                        pass,
+                        node == null ? 0 : node.getColorIndex());
+                // RenderBlocks face methods prefer the override over the supplied icon.
+                renderer.overrideBlockTexture = connectionIcon;
+                for (ForgeDirection d : ForgeDirection.VALID_DIRECTIONS) {
+                    double[] b = arms[d.ordinal()];
+                    if (b != null) {
+                        renderer.setRenderBounds(b[0], b[1], b[2], b[3], b[4], b[5]);
+                        renderArm(block, renderer, connectionIcon, x, y, z, brightness, d.getOpposite());
+                    }
+                }
             }
-            int brightness = block.getMixedBrightnessForBlock(world, x, y, z);
-            renderCore(
-                override != null ? override : materials.getLayerIcon(linked, pass, color),
-                x,
-                y,
-                z,
-                brightness,
-                false,
-                visibleArms);
-
-            IIcon armIcon = override != null ? override : materials.getConnectionLayerIcon(linked, pass, color);
-            renderer.overrideBlockTexture = armIcon;
-            for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
-                double[] bounds = arms[side.ordinal()];
-                if (bounds == null) continue;
-                renderer.setRenderBounds(bounds[0], bounds[1], bounds[2], bounds[3], bounds[4], bounds[5]);
-                renderArm(block, renderer, armIcon, x, y, z, brightness, side.getOpposite());
+            // AE 容器只能接收调用方原覆盖纹理，不能继承节点私有分层图标。
+            renderer.overrideBlockTexture = originalOverride;
+            // v1.8.5：AE2 部件原生渲染（镜像 RendererCableBus.renderInWorld :40-53）——
+            // 换 BusRenderer 的 RenderBlocksWorkaround 驱动 CableRenderHelper 渲染容器内全部部件；
+            // hasParts()=false 时零开销，行为与 v1.8.3 完全一致。
+            if (self instanceof TileEntityNetworkQuantumNode && ((TileEntityNetworkQuantumNode) self).hasParts()) {
+                renderParts(world, x, y, z, (TileEntityNetworkQuantumNode) self, renderer, pass);
             }
+            return true;
         } finally {
-            renderer.overrideBlockTexture = override;
+            renderer.overrideBlockTexture = originalOverride;
             renderer.setRenderBounds(
                 originalBounds[0],
                 originalBounds[1],
@@ -152,6 +173,60 @@ public class RenderNetworkQuantumNode implements ISimpleBlockRenderingHandler {
                 originalBounds[4],
                 originalBounds[5]);
         }
+    }
+
+    /**
+     * v1.8.22：按该面部件的 {@code cableConnectionRenderTo()} 钳制连接臂外端
+     * （镜像 AE2 原生 PartCable.java:295-316 的「长度半边」让位规则）。
+     * <p>
+     * 量子节点的连接臂原先固定画满整格（0.0/1.0），与同面部件（面板/接口/总线/锚）自绘的
+     * plate/plug 共面重叠——双绘导致贴图闪烁与 z-fighting。本方法按部件申报的线缆连接
+     * 长度收缩臂外端：正向侧（max 边 1.0）→ {@code (16-len)/16}，负向侧（min 边 0.0）→
+     * {@code len/16}，臂截面（C0~C1）不变。
+     * <ul>
+     * <li>面板 len=3 → 臂外端 13/16；ME 接口 len=4 → 12/16；总线 len=5 → 11/16</li>
+     * <li>纯贴面锚 len=0 → 钳制值恰为 1.0/0.0，与原生满格臂（同款 tie）逐值相等</li>
+     * <li>len &gt;= 8：部件已占满半边，臂完全让位（返回 false，调用侧不画）</li>
+     * </ul>
+     * 方向上同时有网格连接与部件时按部件钳制（部件优先，AE2 原生语义：部件 plate 的
+     * 渲染不可被总线臂穿透）。无部件方向返回 true 且 bounds 原样（满格臂不变）。
+     *
+     * @param node   本量子节点 TE（客户端容器已经 S35 同步，可为 null——null 时不钳制）
+     * @param d      臂方向
+     * @param bounds 待钳制的 {minX,minY,minZ,maxX,maxY,maxZ}（调用侧传入 clone 副本）
+     * @return true = 按（可能钳制后的）bounds 画臂；false = 该向不画臂
+     */
+    private static boolean clampArmToPart(TileEntityNetworkQuantumNode node, ForgeDirection d, double[] bounds) {
+        if (node == null) {
+            return true;
+        }
+        IPart part = node.getPart(d);
+        if (part == null) {
+            return true;
+        }
+        int len = part.cableConnectionRenderTo();
+        if (len >= 8) {
+            return false;
+        }
+        int axis;
+        boolean positive;
+        if (d.offsetX != 0) {
+            axis = 0;
+            positive = d.offsetX > 0;
+        } else if (d.offsetY != 0) {
+            axis = 1;
+            positive = d.offsetY > 0;
+        } else {
+            axis = 2;
+            positive = d.offsetZ > 0;
+        }
+        // bounds 布局 {minX,minY,minZ,maxX,maxY,maxZ}：min 边索引 = axis，max 边索引 = axis+3
+        if (positive) {
+            bounds[axis + 3] = (16 - len) / 16.0D;
+        } else {
+            bounds[axis] = len / 16.0D;
+        }
+        return true;
     }
 
     /**
