@@ -29,7 +29,7 @@ import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumConnectionMembership;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
-import com.miaokatze.gtswn.common.quantum.QuantumNodeBridgeRelay;
+import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
 import com.miaokatze.gtswn.common.quantum.QuantumTileLifecycle;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
@@ -78,6 +78,9 @@ final class NativeCraftingUnloadScenario implements TestScenario {
     private TileInterface secondProvider;
     private Pattern extra;
     private Network quantum, wired;
+    private IGrid originalQuantumGrid;
+    private IGridNode sharedRelay;
+    private IGridConnection originalUplink, firstBranch, secondBranch;
     private int phase;
 
     @Override
@@ -87,7 +90,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
 
     @Override
     public String description() {
-        return "Two native quantum bridges, coalesced pattern rebuilds, real CPU outputs and a separate wired AE control";
+        return "Shared native quantum relay, real CPU outputs and an independent wired AE control across reload";
     }
 
     @Override
@@ -233,10 +236,22 @@ final class NativeCraftingUnloadScenario implements TestScenario {
             if (!ready(ctx) || !quantum.publishes(ctx.world(), quantum.pattern)
                 || !quantum.publishes(ctx.world(), extra)
                 || !wired.publishes(ctx.world(), wired.pattern)) return;
-            if (phase == 5) require(
-                ctx,
-                wired.crafting() == wired.originalCache,
-                "Unrelated wired network retains the same native crafting cache after reload");
+            if (phase == 5) {
+                IGridNode restoredAnchor = nativeNode(quantum.controller);
+                IGridConnection restoredUplink = QuantumSharedBridgeHub.uplinkFor(sharedRelay);
+                require(
+                    ctx,
+                    sharesBranches() && restoredUplink != originalUplink
+                        && connected(restoredUplink, sharedRelay, restoredAnchor)
+                        && restoredAnchor.getGrid() == sharedRelay.getGrid()
+                        && sharedRelay.getConnections()
+                            .size() == 3,
+                    "Reload connects one new uplink to the original relay and both retained branches");
+                require(
+                    ctx,
+                    wired.crafting() == wired.originalCache,
+                    "Unrelated wired network retains the same native crafting cache after reload");
+            }
             quantum.submitPlan(ctx);
             wired.submitPlan(ctx);
             ++phase;
@@ -252,7 +267,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
             if (phase == 6) {
                 require(ctx, acceptedLinks.size() == 4, "Four distinct native standalone CPU links retired");
                 ctx.pass(
-                    "Both native grids finish real CPU jobs before and after two-bridge controller unload and reload");
+                    "Both native grids finish real CPU jobs before and after the shared controller unload and reload");
                 return;
             }
             phase = 4;
@@ -276,25 +291,18 @@ final class NativeCraftingUnloadScenario implements TestScenario {
 
     private void unloadAndReload(TestContext ctx) throws Exception {
         IGridNode anchor = nativeNode(quantum.controller);
-        IGridConnection[] bridges = new IGridConnection[2];
-        for (IGridConnection edge : anchor.getConnections()) {
-            IGridHost machine = edge.getOtherSide(anchor)
-                .getMachine();
-            if (!(machine instanceof QuantumNodeBridgeRelay)) continue;
-            TileEntityNetworkQuantumNode node = ((QuantumNodeBridgeRelay) machine).owner();
-            int index = node == first ? 0 : node == second ? 1 : -1;
-            if (index >= 0) {
-                require(
-                    ctx,
-                    bridges[index] == null && endpoints(edge) == 2,
-                    "Original bridge edge is reciprocal and unique");
-                bridges[index] = edge;
-            }
-        }
+        originalQuantumGrid = anchor.getGrid();
+        sharedRelay = QuantumSharedBridgeHub.relayFor(first.getCoreGridNode());
+        firstBranch = QuantumSharedBridgeHub.branchFor(first.getCoreGridNode());
+        secondBranch = QuantumSharedBridgeHub.branchFor(second.getCoreGridNode());
+        originalUplink = QuantumSharedBridgeHub.uplinkFor(sharedRelay);
         require(
             ctx,
-            bridges[0] != null && bridges[1] != null,
-            "Two actual native relay edges are on the old controller");
+            sharesBranches() && sharedRelay.getGrid() == originalQuantumGrid
+                && connected(originalUplink, sharedRelay, anchor)
+                && sharedRelay.getConnections()
+                    .size() == 3,
+            "The old controller has a single reciprocal uplink to the relay with two retained branches");
         CraftingGridCache old = quantum.crafting();
         wired.originalCache = wired.crafting();
         int[] rebuilds = new int[2];
@@ -313,19 +321,27 @@ final class NativeCraftingUnloadScenario implements TestScenario {
             require(
                 ctx,
                 before == 0 && before == after
-                    && endpoints(bridges[0]) == 0
-                    && endpoints(bridges[1]) == 0
+                    && endpoints(originalUplink) == 0
+                    && QuantumSharedBridgeHub.uplinkFor(sharedRelay) == null
+                    && sharedRelay.getConnections()
+                        .size() == 2
+                    && sharesBranches()
+                    && sharedRelay.getGrid() == originalQuantumGrid
+                    && anchor.getGrid() != originalQuantumGrid
                     && !first.isLinked()
                     && !second.isLinked(),
-                "Native unload detached both exact relay edges and balanced the inherited pause depth");
+                "Native unload cuts the controller uplink and keeps both branches on the original grid");
             ctx.event(
                 "crafting_preunload_rebuilds",
                 "quantum=" + rebuilds[0] + " wired=" + rebuilds[1] + " depthBefore=" + before + " depthAfter=" + after);
-            // Both splits change the same controller-side cache before AE drains its pending set once.
+            // Both crafting providers stay on the surviving grid when the controller uplink goes away.
             require(
                 ctx,
-                rebuilds[0] == 1 && rebuilds[1] == 0 && wired.publishes(ctx.world(), wired.pattern),
-                "Both native bridge splits rebuild the old quantum cache once and leave the wired provider live");
+                sharedRelay.getGrid()
+                    .getCache(ICraftingGrid.class) == old && rebuilds[0] == 0
+                    && rebuilds[1] == 0
+                    && wired.publishes(ctx.world(), wired.pattern),
+                "The original quantum cache and the independent wired cache keep their providers during uplink loss");
             quantum.controller = TestWorldFixtures.reload(ctx.world(), quantum.controller);
             ctx.event("crafting_tile_reload_rebuilds", "quantumOldCache=" + rebuilds[0] + " wired=" + rebuilds[1]);
             require(
@@ -336,6 +352,31 @@ final class NativeCraftingUnloadScenario implements TestScenario {
             old.removePostPatternChangeListeners(quantumListener);
             wired.originalCache.removePostPatternChangeListeners(wiredListener);
         }
+    }
+
+    private boolean sharesBranches() {
+        if (!QuantumSharedBridgeHub.isRelay(sharedRelay)) return false;
+        IGrid grid = sharedRelay.getGrid();
+        IGridNode firstCenter = first.getCoreGridNode(), secondCenter = second.getCoreGridNode();
+        return grid != null && firstCenter != null
+            && firstCenter.getGrid() == grid
+            && secondCenter != null
+            && secondCenter.getGrid() == grid
+            && QuantumSharedBridgeHub.relayFor(firstCenter) == sharedRelay
+            && QuantumSharedBridgeHub.relayFor(secondCenter) == sharedRelay
+            && QuantumSharedBridgeHub.branchFor(firstCenter) == firstBranch
+            && QuantumSharedBridgeHub.branchFor(secondCenter) == secondBranch
+            && firstBranch != secondBranch
+            && connected(firstBranch, sharedRelay, firstCenter)
+            && connected(secondBranch, sharedRelay, secondCenter);
+    }
+
+    private static boolean connected(IGridConnection edge, IGridNode first, IGridNode second) {
+        return edge != null && first != null
+            && second != null
+            && (edge.a() == first && edge.b() == second || edge.a() == second && edge.b() == first)
+            && edge.getDirection(first) == ForgeDirection.UNKNOWN
+            && endpoints(edge) == 2;
     }
 
     private static int endpoints(IGridConnection edge) {
