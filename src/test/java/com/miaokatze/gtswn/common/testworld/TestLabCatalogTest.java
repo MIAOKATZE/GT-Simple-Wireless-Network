@@ -35,8 +35,8 @@ public class TestLabCatalogTest {
             scenarios.clear();
             ScenarioRegistry.register();
             List<LabCase> cases = new TestLabBootstrap().cases();
-            assertEquals(57, scenarios.size());
-            assertEquals(69, cases.size());
+            assertEquals(58, scenarios.size());
+            assertEquals(70, cases.size());
             LabCase safetyClient = cases.stream()
                 .filter(entry -> "quantum.safety_client".equals(entry.id()))
                 .findFirst()
@@ -68,9 +68,9 @@ public class TestLabCatalogTest {
                 "quantum.native_enderio_item", "quantum.native_enderio_fluid", "quantum.native_storage_bus",
                 "quantum.native_storage_target", NativeSideOrderScenario.ID, NativeRouteIsolationScenario.ID,
                 NativeRouteIsolationScenario.RETIREMENT_ID, NativeCraftingUnloadScenario.ID,
-                NativeDimensionReloadScenario.ID, NativeHeldTerminalScenario.ID, QuantumMultiplayerScenario.TOPOLOGY_ID,
-                "quantum.native_fiber_isolation", "ordered_assembly.independent_distribution",
-                "matrix_research.native_manufacture" }) {
+                NativeDimensionReloadScenario.ID, NativeCrossDimensionSidesScenario.ID, NativeHeldTerminalScenario.ID,
+                QuantumMultiplayerScenario.TOPOLOGY_ID, "quantum.native_fiber_isolation",
+                "ordered_assembly.independent_distribution", "matrix_research.native_manufacture" }) {
                 LabCase item = cases.stream()
                     .filter(entry -> explicit.equals(entry.id()))
                     .findFirst()

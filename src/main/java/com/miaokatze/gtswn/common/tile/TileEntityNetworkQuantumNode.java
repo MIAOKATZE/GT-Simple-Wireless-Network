@@ -211,6 +211,8 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private NBTTagCompound pendingProxyNBT = null;
     private QuantumNodePart nativePart;
     private TileEntity nativeHost;
+    private PendingNativeSide[] pendingNativeSides;
+    private int pendingNativeSideMask;
     private NBTTagCompound legacyLoadData;
     private boolean legacyMigrationAttempted;
     private boolean legacyMigrationInProgress;
@@ -331,6 +333,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private long lastAppliedMigration;
 
     public void attachNativePart(QuantumNodePart part, TileEntity host) {
+        if (nativeHost != host || nativePart != part) clearPendingNativeSides();
         nativePart = part;
         nativeHost = host;
         gridProxy = part.getProxy();
@@ -411,14 +414,90 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             if (inner == null || inner == core || findDirectConnection(core, inner) != null) continue;
             try {
                 connectPartNodes(core, inner);
+            } catch (SecurityConnectionException denied) {
+                rememberNativeSideConnection(bus.getCableBus(), side, core, inner);
             } catch (FailedConnection ignored) {
                 // Keep the part installed if AE refuses the edge, as on native container load.
             }
         }
     }
 
+    private static final class PendingNativeSide {
+
+        final IPart part;
+        final IGridNode inner;
+
+        PendingNativeSide(IPart part, IGridNode inner) {
+            this.part = part;
+            this.inner = inner;
+        }
+    }
+
+    /** The native container kept this part installed after its internal connection was denied. */
+    public void rememberNativeSideConnection(CableBusContainer container, ForgeDirection side, IGridNode center,
+        IGridNode inner) {
+        if (side == null || side == ForgeDirection.UNKNOWN
+            || !canMaintainNativePart()
+            || !(nativeHost instanceof TileCableBus bus)
+            || bus.getCableBus() != container
+            || center == null
+            || inner == null
+            || center == inner
+            || center != getCoreGridNode()) return;
+        IPart part = container.getPart(side);
+        if (part == null || part.getGridNode() != inner) return;
+        if (pendingNativeSides == null)
+            pendingNativeSides = new PendingNativeSide[ForgeDirection.VALID_DIRECTIONS.length];
+        int face = side.ordinal();
+        pendingNativeSides[face] = new PendingNativeSide(part, inner);
+        pendingNativeSideMask |= 1 << face;
+    }
+
+    public boolean hasPendingNativeSides() {
+        return pendingNativeSideMask != 0;
+    }
+
+    public void forgetPendingNativeSide(ForgeDirection side) {
+        if (pendingNativeSides == null || side == null || side == ForgeDirection.UNKNOWN) return;
+        int face = side.ordinal();
+        pendingNativeSides[face] = null;
+        pendingNativeSideMask &= ~(1 << face);
+        if (pendingNativeSideMask == 0) pendingNativeSides = null;
+    }
+
+    private void clearPendingNativeSides() {
+        pendingNativeSides = null;
+        pendingNativeSideMask = 0;
+    }
+
+    protected void restorePendingNativeSides(IGridNode center) {
+        if (pendingNativeSideMask == 0 || !(nativeHost instanceof TileCableBus bus)) return;
+        int remaining = pendingNativeSideMask;
+        while (remaining != 0 && canMaintainNativePart() && isLinked() && getCoreGridNode() == center) {
+            int face = Integer.numberOfTrailingZeros(remaining);
+            remaining &= ~(1 << face);
+            PendingNativeSide saved = pendingNativeSides == null ? null : pendingNativeSides[face];
+            if (saved == null) continue;
+            ForgeDirection side = ForgeDirection.getOrientation(face);
+            forgetPendingNativeSide(side);
+            if (bus != nativeHost || bus.getPart(side) != saved.part
+                || saved.part.getGridNode() != saved.inner
+                || findDirectConnection(center, saved.inner) != null) continue;
+            try {
+                connectPartNodes(center, saved.inner);
+            } catch (SecurityConnectionException denied) {
+                // A later authorized uplink can retry this face again. There is no periodic side repair.
+                if (bus.getPart(side) == saved.part)
+                    rememberNativeSideConnection(bus.getCableBus(), side, center, saved.inner);
+            } catch (FailedConnection ignored) {
+                // Native placement, removal, and other connection failures retain their normal behavior.
+            }
+        }
+    }
+
     public QuantumSharedBridgeHub.Branch nativePartRemoved() {
         refreshNativeLocation();
+        clearPendingNativeSides();
         firstNativeJoinPending = false;
         if (worldObj != null && worldObj.isRemote) {
             GTSimpleWirelessNetwork.proxy.handleRemoveQuantumNodeVisual(worldObj, this);
@@ -501,6 +580,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     /** Chunk HEAD runs before vanilla invalidates nearby interfaces and the native multipart host. */
     public void nativeHostUnloading() {
         nativeHostUnloading = true;
+        clearPendingNativeSides();
         cancelDeferredBridge();
         if (sharedBranch == null) detachOwnedRelayForUnload();
     }
@@ -2375,11 +2455,32 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private void rediscoverNativeNeighbors(IGridNode center, IGridConnection bridge) {
         // During chunk load the secured anchor can be unavailable to AE's first discovery pass.
         // After authorization and the grid merge, let AE retry once with its normal side and security rules.
-        TickHandler.INSTANCE.addCallable(worldObj, world -> {
-            if (world == worldObj && connection == bridge && !isInvalid() && center == getCoreGridNode() && isLinked())
-                center.updateState();
+        queueNativeConnectionRecovery(center, bridge, true);
+    }
+
+    public void restoreSidesAfterSharedUplink(IGridNode center, IGridConnection bridge) {
+        if (hasPendingNativeSides()) queueNativeConnectionRecovery(center, bridge, false);
+    }
+
+    private void queueNativeConnectionRecovery(IGridNode center, IGridConnection bridge, boolean discoverNeighbors) {
+        World scheduledWorld = worldObj;
+        if (scheduledWorld == null || QuantumTileLifecycle.isWorldUnloading(scheduledWorld)) return;
+        TickHandler.INSTANCE.addCallable(scheduledWorld, world -> {
+            if (canRecoverNativeConnections(world, center, bridge)) {
+                restorePendingNativeSides(center);
+                if (discoverNeighbors && canRecoverNativeConnections(world, center, bridge)) center.updateState();
+            }
             return null;
         });
+    }
+
+    private boolean canRecoverNativeConnections(World world, IGridNode center, IGridConnection bridge) {
+        return world == worldObj && connection == bridge
+            && canMaintainNativePart()
+            && center == getCoreGridNode()
+            && isLinked()
+            && world.blockExists(xCoord, yCoord, zCoord)
+            && world.getTileEntity(xCoord, yCoord, zCoord) == nativeHost;
     }
 
     private IGridHost nativeMachine() {

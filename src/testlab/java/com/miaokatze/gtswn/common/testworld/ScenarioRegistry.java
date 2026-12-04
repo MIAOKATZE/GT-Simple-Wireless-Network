@@ -52,6 +52,7 @@ public final class ScenarioRegistry {
         TestWorldManager.register(new NativeCraftingUnloadScenario());
         TestWorldManager.register(new NativeHeldTerminalScenario());
         TestWorldManager.register(new NativeDimensionReloadScenario());
+        TestWorldManager.register(new NativeCrossDimensionSidesScenario());
         TestWorldManager.register(new QuantumNativeFiberScenario());
         TestWorldManager.register(new QuantumNativeReloadScenario(false));
         TestWorldManager.register(new QuantumNativeReloadScenario(true));

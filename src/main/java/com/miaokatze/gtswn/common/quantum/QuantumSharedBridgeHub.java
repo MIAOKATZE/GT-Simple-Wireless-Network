@@ -478,6 +478,7 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
         // Authorization of each previously admitted center is fresh and independent of the uplink actor.
         boolean wasOccupied = !members.isEmpty();
         Branch existingStarter = members.get(starter);
+        ArrayList<Branch> sideRecovery = null;
         for (Branch branch : new ArrayList<>(members.values())) {
             if (!branch.live()) {
                 remove(branch);
@@ -496,6 +497,10 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
             if (failure != QuantumSecurityFailure.NONE) {
                 denied(starter, failure);
                 throw new SecurityConnectionException();
+            }
+            if (branch != existingStarter && branch.owner.hasPendingNativeSides()) {
+                if (sideRecovery == null) sideRecovery = new ArrayList<>();
+                sideRecovery.add(branch);
             }
         }
         if (existingStarter != null && members.get(starter) != existingStarter || wasOccupied && members.isEmpty()) {
@@ -519,6 +524,11 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
             finishColdGrafts();
             lastDenial = null;
             signalConflict(before, node.getGrid());
+            if (sideRecovery != null) {
+                for (Branch branch : sideRecovery) {
+                    if (branch.linked()) branch.owner.restoreSidesAfterSharedUplink(branch.center, branch.edge);
+                }
+            }
         } catch (SecurityConnectionException failureAtUplink) {
             denied(starter, QuantumSecurityFailure.TOPOLOGY_DISCONNECTED);
             throw failureAtUplink;

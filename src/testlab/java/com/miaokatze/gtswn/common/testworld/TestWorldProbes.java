@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChunkCoordinates;
@@ -84,6 +85,7 @@ public final class TestWorldProbes {
         final ChunkCoordinates lookup = new ChunkCoordinates();
         final Set<UUID> owners = new HashSet<>();
         final long[] counts = new long[Type.values().length];
+        BiConsumer<IGridNode, IGridNode> nativeConnectionWitness;
 
         Session(Sink sink, int dimension, long token) {
             this.sink = sink;
@@ -160,6 +162,13 @@ public final class TestWorldProbes {
         }
     }
 
+    /** A scenario may witness exact endpoints outside the runner dimension until the probe session ends. */
+    static void watchNativeConnections(BiConsumer<IGridNode, IGridNode> witness) {
+        synchronized (LOCK) {
+            if (session != null) session.nativeConnectionWitness = witness;
+        }
+    }
+
     /**
      * One GridConnection construction reaching its native security gate, before its verdict is known.
      * Constructors failing validation before that gate are not observed. Either endpoint may establish
@@ -169,6 +178,8 @@ public final class TestWorldProbes {
         if (!active) return;
         synchronized (LOCK) {
             Session scope = session;
+            if (scope != null && scope.nativeConnectionWitness != null)
+                scope.nativeConnectionWitness.accept(first, second);
             TileEntity tile = acceptedEndpoint(scope, first);
             if (tile == null) tile = acceptedEndpoint(scope, second);
             if (tile == null) return;
