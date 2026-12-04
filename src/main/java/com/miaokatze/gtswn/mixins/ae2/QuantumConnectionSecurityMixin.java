@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.mixins.ae2;
 
+import net.minecraftforge.common.util.ForgeDirection;
+
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -13,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
 import com.miaokatze.gtswn.common.quantum.QuantumConnectionMembership;
 import com.miaokatze.gtswn.common.quantum.QuantumConnectionSecurity;
+import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 
 import appeng.api.networking.IGridConnection;
@@ -64,10 +67,31 @@ public abstract class QuantumConnectionSecurityMixin implements QuantumConnectio
             value = "INVOKE",
             target = "Lappeng/util/Platform;securityCheck(Lappeng/me/GridNode;Lappeng/me/GridNode;)Z"),
         require = 1)
-    private boolean gtswn$checkQuantumConnection(GridNode first, GridNode second) {
+    private boolean gtswn$checkQuantumConnection(GridNode first, GridNode second, IGridNode aNode, IGridNode bNode,
+        ForgeDirection fromAtoB) {
         if (DebugTestGate.probesActive()) BusinessDiagnostics.aeConnectionAttempt(first, second);
-        // Native true means rejection. No keys, cache entries, player IDs or providers are rewritten.
+        // Native true means rejection. An already authorized physical connection survives a local policy change.
+        if (!QuantumSharedBridgeHub.permitsColdNativeMerge(first, second)) return true;
+        if (QuantumSharedBridgeHub.isJoiningDormant(first, second)) {
+            return !QuantumSharedBridgeHub.permitsDormantConstruction(first, second)
+                || Platform.securityCheck(first, second)
+                || !QuantumSharedBridgeHub.isJoiningDormant(first, second);
+        }
+        if (QuantumSharedBridgeHub.isJoiningBranch(first, second)) {
+            boolean nativeAllowed = QuantumSharedBridgeHub.permitsBranchWithoutOverride(first, second)
+                && !Platform.securityCheck(first, second);
+            if (!QuantumSharedBridgeHub.isJoiningBranch(first, second)) return true;
+            if (nativeAllowed) return false;
+
+            boolean permittedOverride = QuantumConnectionSecurity.bypassesNativeCheck(first, second);
+            if (!QuantumSharedBridgeHub.isJoiningBranch(first, second)) return true;
+            gtswn$overrodeSafety = permittedOverride;
+            return !permittedOverride;
+        }
         if (QuantumConnectionSecurity.bypassesNativeCheck(first, second)) {
+            if (first == aNode && second == bNode
+                && QuantumConnectionSecurity.permitsPhysicalSideWithoutOverride(first, second, fromAtoB)
+                && !Platform.securityCheck(first, second)) return false;
             gtswn$overrodeSafety = true;
             return false;
         }

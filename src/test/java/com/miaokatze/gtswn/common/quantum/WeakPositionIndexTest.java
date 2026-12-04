@@ -5,9 +5,11 @@ package com.miaokatze.gtswn.common.quantum;
 
 import static org.junit.Assert.*;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.Test;
 
@@ -52,6 +54,32 @@ public class WeakPositionIndexTest {
         assertEquals(Arrays.asList(newTile), prefix(index, 10));
         index.remove(newTile);
         assertTrue(prefix(index, 10).isEmpty());
+    }
+
+    @Test
+    public void repeatedRegistrationReusesReferenceAndStaleCoordinateCanBeClaimedAgain() throws Exception {
+        Object first = new Object(), replacement = new Object();
+        WeakPositionIndex<Object> index = new WeakPositionIndex<>();
+        Field positionsField = WeakPositionIndex.class.getDeclaredField("positions");
+        positionsField.setAccessible(true);
+        Map<?, ?> positions = (Map<?, ?>) positionsField.get(index);
+
+        index.put(first, 0, 1, 2, 3);
+        Object firstReference = positions.values()
+            .iterator()
+            .next();
+        index.put(first, 0, 1, 2, 3);
+        assertSame(
+            firstReference,
+            positions.values()
+                .iterator()
+                .next());
+
+        index.put(replacement, 0, 1, 2, 3);
+        assertEquals(Arrays.asList(replacement), prefix(index, 10));
+        index.put(first, 0, 1, 2, 3);
+        index.remove(replacement);
+        assertEquals(Arrays.asList(first), prefix(index, 10));
     }
 
     @Test

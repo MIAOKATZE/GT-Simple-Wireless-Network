@@ -20,6 +20,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -30,9 +31,11 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ScreenShotHelper;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.Teleporter;
+import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
@@ -54,18 +57,19 @@ import com.miaokatze.gtswn.client.QuantumVoxelParticleHandler;
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry;
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.testworld.TestDimension;
 import com.miaokatze.gtswn.common.testworld.TestWorldFixtures;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
-import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.me.GridAccessException;
 import appeng.me.helpers.IGridProxyable;
+import appeng.tile.networking.TileCableBus;
 import appeng.tile.networking.TileController;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.EventPriority;
@@ -79,6 +83,8 @@ import gregtech.api.metatileentity.BaseMetaTileEntity;
 public final class EffectsBenchmark {
 
     private static final String[] SCENES = { "empty", "heavy_dynamic", "heavy_fixed" };
+    private static final int QUANTUM_FIXTURES = 64;
+    private static final int QUANTUM_FIXTURE_Z = 5;
     private final Minecraft mc = Minecraft.getMinecraft();
     private final String label = System.getProperty("gtswn.effectsBenchmark");
     private final ThreadMXBean cpu = ManagementFactory.getThreadMXBean();
@@ -174,7 +180,6 @@ public final class EffectsBenchmark {
             mc.thePlayer.rotationPitch = mc.thePlayer.prevRotationPitch = 0;
             mc.gameSettings.pauseOnLostFocus = false;
             mc.inGameHasFocus = false;
-            mc.mouseHelper.ungrabMouseCursor();
             if (!wrappersInstalled) {
                 FMLCommonHandler.instance()
                     .bus()
@@ -293,9 +298,22 @@ public final class EffectsBenchmark {
         quantumAllocated = difference(allocatedBytes(), allocationStart);
         if (captureRequested) {
             GL15.glEndQuery(0x8C87);
-            windows.get(windows.size() - 1)
-                .put("quantumSubmittedPrimitives", GL15.glGetQueryObjecti(primitiveQuery, GL15.GL_QUERY_RESULT));
+            Map<String, Object> result = windows.get(windows.size() - 1);
+            result.put("quantumSubmittedPrimitives", GL15.glGetQueryObjecti(primitiveQuery, GL15.GL_QUERY_RESULT));
             GL15.glDeleteQueries(primitiveQuery);
+            try {
+                recordQuantumSubmission(result, sample.partialTicks);
+                if ("heavy_dynamic".equals(result.get("scene"))
+                    && (((Number) result.get("discoveredFixtureQuantumNodes")).intValue() != QUANTUM_FIXTURES
+                        || ((Number) result.get("nodeBodySubmittedCubes")).intValue() == 0
+                        || ((Number) result.get("nodeGlowSubmittedCubes")).intValue() == 0)) {
+                    throw new IllegalStateException("Native quantum centers did not emit visible particles: " + result);
+                }
+            } catch (Exception error) {
+                failure = error.toString();
+                GTSimpleWirelessNetwork.LOG.error("Cannot attribute actual quantum render submissions", error);
+                finish();
+            }
         }
     }
 
@@ -463,10 +481,10 @@ public final class EffectsBenchmark {
                         CoverRegistry
                             .buildCover(GTSWNItemList.GTswn_Cover_Energy_Wireless.get(1), ForgeDirection.NORTH, tile));
                 } else if (index < 192) {
-                    int local = index - 128, x = -14 + local % 8 * 4, y = 65 + local / 8 * 2;
+                    int local = index - 128, x = quantumFixtureX(local), y = quantumFixtureY(local);
                     world.theChunkProviderServer.loadChunk(x >> 4, 0);
-                    TestWorldFixtures.place(world, x, y, 5, BlockRegistrar.networkQuantumNode, 0);
-                    TileEntityNetworkQuantumNode node = (TileEntityNetworkQuantumNode) world.getTileEntity(x, y, 5);
+                    TileEntityNetworkQuantumNode node = TestWorldFixtures
+                        .placeQuantumNode(world, x, y, QUANTUM_FIXTURE_Z);
                     ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, node, owner);
                     nodes.add(node);
                 } else {
@@ -572,7 +590,7 @@ public final class EffectsBenchmark {
 
     private void requireClientScene() throws Exception {
         Map<String, Object> counts = sceneMetadata();
-        if (((Number) counts.get("linkedClientNodes")).intValue() != 64
+        if (((Number) counts.get("linkedClientNodes")).intValue() != QUANTUM_FIXTURES
             || ((Number) counts.get("incorporatedClientTiles")).intValue() != 64
             || size(LinkNodeVisualHandler.INSTANCE, "visible") != 128)
             throw new IllegalStateException("Client scene not fully synchronized: " + counts);
@@ -635,8 +653,10 @@ public final class EffectsBenchmark {
             linkParticles.add(particle);
         }
         List<TileEntity> sources = new ArrayList<>();
-        for (Object object : mc.theWorld.loadedTileEntityList) {
-            if (object instanceof TileEntityNetworkQuantumNode) sources.add((TileEntity) object);
+        for (int index = 0; index < QUANTUM_FIXTURES; index++) {
+            QuantumNodePart center = QuantumNodePart.centerOf(clientQuantumHost(index));
+            if (center != null && center.quantumNode()
+                .isLinkedClient()) sources.add(center.quantumNode());
         }
         for (TileEntity tile : QuantumIncorporationClientState.tiles(mc.theWorld)) sources.add(tile);
         sources.sort(Comparator.comparingInt(tile -> tile.zCoord * 65536 + tile.yCoord * 128 + tile.xCoord));
@@ -672,13 +692,103 @@ public final class EffectsBenchmark {
         tickQuantumParticles = 512;
     }
 
+    private void recordQuantumSubmission(Map<String, Object> result, float partialTicks) throws Exception {
+        // Capture only: read the production renderer's actual classification and clipping results.
+        List<?> live = (List<?>) field(QuantumVoxelParticleHandler.INSTANCE, "particles");
+        int nodeLive = 0, incorporationLive = 0, nodeBody = 0, nodeGlow = 0, incorporationBody = 0,
+            incorporationGlow = 0;
+        for (Object particle : live) {
+            boolean node = (Boolean) field(particle, "node");
+            boolean body = (Boolean) field(particle, "bodyVisible");
+            boolean glow = (Boolean) field(particle, "glowVisible");
+            if (node) {
+                nodeLive++;
+                if (body) nodeBody++;
+                if (glow) nodeGlow++;
+            } else {
+                incorporationLive++;
+                if (body) incorporationBody++;
+                if (glow) incorporationGlow++;
+            }
+        }
+        result.put("nodeLiveParticles", nodeLive);
+        result.put("incorporationLiveParticles", incorporationLive);
+        result.put("nodeBodySubmittedCubes", nodeBody);
+        result.put("nodeGlowSubmittedCubes", nodeGlow);
+        result.put("incorporationBodySubmittedCubes", incorporationBody);
+        result.put("incorporationGlowSubmittedCubes", incorporationGlow);
+        Entity camera = mc.renderViewEntity;
+        if (camera == null) return;
+        Frustrum frustum = new Frustrum();
+        frustum.setPosition(
+            camera.lastTickPosX + (camera.posX - camera.lastTickPosX) * partialTicks,
+            camera.lastTickPosY + (camera.posY - camera.lastTickPosY) * partialTicks,
+            camera.lastTickPosZ + (camera.posZ - camera.lastTickPosZ) * partialTicks);
+        int nodesInFrustum = 0;
+        for (int index = 0; index < QUANTUM_FIXTURES; index++) {
+            QuantumNodePart center = QuantumNodePart.centerOf(clientQuantumHost(index));
+            if (center == null || !center.quantumNode()
+                .isLinkedClient()) continue;
+            int x = quantumFixtureX(index), y = quantumFixtureY(index), z = QUANTUM_FIXTURE_Z;
+            if (frustum.isBoundingBoxInFrustum(AxisAlignedBB.getBoundingBox(x, y, z, x + 1, y + 1, z + 1))) {
+                nodesInFrustum++;
+            }
+        }
+        result.put("linkedNativeNodeBlocksInFrustum", nodesInFrustum);
+    }
+
+    private static int quantumFixtureX(int index) {
+        return -14 + index % 8 * 4;
+    }
+
+    private static int quantumFixtureY(int index) {
+        return 65 + index / 8 * 2;
+    }
+
+    private TileCableBus clientQuantumHost(int index) {
+        World world = mc.theWorld;
+        int x = quantumFixtureX(index);
+        // A real AE cable bus does not tick and is absent from World's loadedTileEntityList.
+        if (world == null || !world.getChunkProvider()
+            .chunkExists(x >> 4, QUANTUM_FIXTURE_Z >> 4)) return null;
+        TileEntity host = world.getTileEntity(x, quantumFixtureY(index), QUANTUM_FIXTURE_Z);
+        return host instanceof TileCableBus bus && !bus.isInvalid() ? bus : null;
+    }
+
     private Map<String, Object> sceneMetadata() throws Exception {
         Map<String, Object> map = new LinkedHashMap<>();
-        int linked = 0, incorporatedCount = 0;
-        for (Object object : mc.theWorld.loadedTileEntityList) {
-            if (object instanceof TileEntityNetworkQuantumNode
-                && ((TileEntityNetworkQuantumNode) object).isLinkedClient()) linked++;
+        int nativeHosts = 0, nativeCenters = 0, linked = 0, linkedWithinDistance = 0, incorporatedCount = 0;
+        int discoveredFixtures = 0;
+        Set<?> discovered = (Set<?>) field(QuantumVoxelParticleHandler.INSTANCE, "nodes");
+        Entity camera = mc.renderViewEntity;
+        for (int index = 0; index < QUANTUM_FIXTURES; index++) {
+            TileCableBus host = clientQuantumHost(index);
+            if (host == null) continue;
+            nativeHosts++;
+            QuantumNodePart center = QuantumNodePart.centerOf(host);
+            if (center == null) continue;
+            nativeCenters++;
+            TileEntityNetworkQuantumNode node = center.quantumNode();
+            if (!node.isLinkedClient() || node.getWorldObj() != mc.theWorld || node.isInvalid()) continue;
+            linked++;
+            if (discovered.contains(node)) discoveredFixtures++;
+            if (camera != null && QuantumVoxelParticleHandler.withinRenderDistance(
+                node.xCoord + .5,
+                node.yCoord + .5,
+                node.zCoord + .5,
+                camera.posX,
+                camera.posY,
+                camera.posZ,
+                Config.quantumRenderDistance)) linkedWithinDistance++;
         }
+        map.put("actualClientNativeQuantumHosts", nativeHosts);
+        map.put("actualClientNativeQuantumCenters", nativeCenters);
+        map.put("linkedClientNodesWithinRenderDistance", linkedWithinDistance);
+        map.put("quantumRenderDistance", Config.quantumRenderDistance);
+        map.put("quantumParticleSetting", mc.gameSettings.particleSetting);
+        map.put("quantumParticleDensity", Config.quantumParticleDensity());
+        map.put("productionDiscoveredQuantumNodes", discovered.size());
+        map.put("discoveredFixtureQuantumNodes", discoveredFixtures);
         for (TileEntity ignored : QuantumIncorporationClientState.tiles(mc.theWorld)) incorporatedCount++;
         map.put("loadedClientTileEntities", mc.theWorld.loadedTileEntityList.size());
         map.put("linkedClientNodes", linked);

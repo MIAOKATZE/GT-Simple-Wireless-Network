@@ -12,9 +12,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.miaokatze.gtswn.common.quantum.QuantumSecurityScopeIndex;
 import com.miaokatze.gtswn.common.quantum.QuantumSecurityTopology;
+import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
 
 import appeng.api.networking.events.MENetworkEvent;
 import appeng.api.networking.events.MENetworkSecurityChange;
+import appeng.api.networking.security.ISecurityProvider;
 import appeng.me.Grid;
 import appeng.me.GridNode;
 
@@ -26,20 +28,32 @@ public abstract class QuantumSecurityGridMixin implements QuantumSecurityTopolog
     private QuantumSecurityScopeIndex gtswn$scopeIndex;
 
     @Override
+    public boolean tracksQuantumSecurityScopes() {
+        return true;
+    }
+
+    @Override
     public QuantumSecurityScopeIndex quantumSecurityScopes() {
-        if (gtswn$scopeIndex == null) gtswn$scopeIndex = new QuantumSecurityScopeIndex();
         return gtswn$scopeIndex;
     }
 
     @Inject(method = "add", at = @At("HEAD"), remap = false, require = 1)
     private void gtswn$scopeAdded(GridNode node, CallbackInfo callback) {
-        quantumSecurityScopes().add(node);
+        gtswn$scopeIndex = QuantumSecurityScopeIndex.withMember(gtswn$scopeIndex, node);
+    }
+
+    @Inject(method = "add", at = @At("RETURN"), remap = false, require = 1)
+    private void gtswn$coldProviderAdded(GridNode node, CallbackInfo callback) {
+        if (node.getMachine() instanceof ISecurityProvider)
+            QuantumSharedBridgeHub.coldSecurityChanged((Grid) (Object) this);
     }
 
     @Inject(method = "remove", at = @At("RETURN"), remap = false, require = 1)
     private void gtswn$scopeRemoved(GridNode node, CallbackInfo callback) {
-        quantumSecurityScopes().remove(node);
+        if (gtswn$scopeIndex != null) gtswn$scopeIndex.remove(node);
         QuantumSecurityTopology.membershipChanged(node);
+        if (node.getMachine() instanceof ISecurityProvider)
+            QuantumSharedBridgeHub.coldSecurityChanged((Grid) (Object) this);
     }
 
     @Inject(method = { "add", "remove" }, at = @At("HEAD"), remap = false, require = 2)
@@ -49,6 +63,9 @@ public abstract class QuantumSecurityGridMixin implements QuantumSecurityTopolog
 
     @Inject(method = "postEvent", at = @At("HEAD"), remap = false, require = 1)
     private void gtswn$securityChanged(MENetworkEvent event, CallbackInfoReturnable<MENetworkEvent> callback) {
-        if (event instanceof MENetworkSecurityChange) QuantumSecurityTopology.changed();
+        if (event instanceof MENetworkSecurityChange) {
+            QuantumSecurityTopology.changed();
+            QuantumSharedBridgeHub.coldSecurityChanged((Grid) (Object) this);
+        }
     }
 }

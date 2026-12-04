@@ -121,6 +121,7 @@ public class GTSimpleWirelessNetwork {
         com.miaokatze.gtswn.network.PacketDeviceTeleportRequest.clearPending();
         com.miaokatze.gtswn.network.DeviceLinkActionQueue.clear();
         com.miaokatze.gtswn.common.quantum.QuantumConnectionSecurity.clearConnections();
+        com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode.clearDeferredBridges();
         com.miaokatze.gtswn.common.device.DeviceFlowMonitor.clear();
         com.miaokatze.gtswn.common.baubles.TerminalBaubles.clear();
         com.miaokatze.gtswn.common.device.DeviceTerminalSettings.clear();

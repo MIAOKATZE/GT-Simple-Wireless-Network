@@ -9,19 +9,21 @@ import java.util.List;
 import java.util.Set;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.FakePlayer;
 
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityFailure;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
-import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
+import appeng.api.networking.IGridNode;
 import appeng.me.GridAccessException;
 import appeng.me.helpers.IGridProxyable;
 import appeng.tile.networking.TileController;
@@ -31,6 +33,14 @@ final class QuantumStressScenario implements TestScenario {
 
     private static final int X = 8, Y = TestWorldFixtures.Y, Z = 8, NODE_Z = 16;
     private static final int NODES = 8, WARMUPS = 2, SAMPLES = 5, CALLS = 4;
+    private TileEntity station;
+    private int transitionalMissing;
+    private long connectsAtOn, disconnectsBeforeOutage;
+    private boolean sharedBeforeOn;
+    private final TestFixtureAccess.WirelessBridge[] bridgesBeforeOutage = new TestFixtureAccess.WirelessBridge[NODES];
+    private int lastActiveMask;
+    private String lastObservedPhase;
+
     private final List<TileEntityNetworkQuantumNode> nodes = new ArrayList<>();
     private final Set<Long> positions = new HashSet<>();
     private final long[] aliases = new long[4];
@@ -70,6 +80,9 @@ final class QuantumStressScenario implements TestScenario {
         owner = null;
         terminal = null;
         controller = second = null;
+        station = null;
+        lastActiveMask = -1;
+        lastObservedPhase = null;
         isolated = null;
         stage = sizeIndex = prepareCursor = section = sample = placedNodes = 0;
         stageTick = ctx.tick();
@@ -123,16 +136,109 @@ final class QuantumStressScenario implements TestScenario {
                     "Explicit registry stress and eight real alias-node OFF steady-state passed; ON subsection skipped");
                 return;
             }
+            NBTTagCompound before = terminal.writeToNBT(new NBTTagCompound());
+            TestWorldFixtures.require(
+                ctx,
+                QuantumSecurityFailure.NO_PROVIDER.key()
+                    .equals(QuantumTerminalAccess.changeNetworkSafety(owner, terminal, true))
+                    && before.equals(terminal.writeToNBT(new NBTTagCompound()))
+                    && !QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), X, Y, Z),
+                "Owner's providerless ON is rejected with local OFF and exact terminal NBT preserved");
+            station = NativeSecurityStationSupport.placeOnController(ctx, controller, owner, terminal);
+            next(ctx, 9);
+        } else if (stage == 9 && NativeSecurityStationSupport.ready(controller, station)) {
+            if (linked() != NODES) return;
+            IGridNode target = NativeSecurityStationSupport.node(controller);
+            sharedBeforeOn = TestFixtureAccess.wirelessBridge(nodes.get(0), target).shared;
             long started = ctx.operationStart();
+            connectsAtOn = TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_CONNECT);
+            transitionalMissing = 0;
             safetyRaised = QuantumTerminalAccess.setNetworkSafety(owner, terminal, true);
             ctx.operationEnd("stress.native_policy_on", started);
-            TestWorldFixtures.require(ctx, safetyRaised, "Native owner enables local ON for all stress aliases");
+            TestWorldFixtures
+                .require(ctx, safetyRaised, "Native owner enables local ON after the same-grid station is ready");
+            next(ctx, 11);
+        } else if (stage == 11) {
+            int mask = observeConnectivity(ctx, "authorize_on");
+            transitionalMissing |= ((1 << NODES) - 1) ^ mask;
+            long recovered = TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_CONNECT) - connectsAtOn;
+            if (mask != (1 << NODES) - 1 || !sharedBeforeOn && recovered < NODES) return;
+            IGridNode target = NativeSecurityStationSupport.node(controller);
+            for (TileEntityNetworkQuantumNode tile : nodes) {
+                TestWorldFixtures.require(
+                    ctx,
+                    tile.sharedBridgeAuthorization(tile.getCoreGridNode(), target) == QuantumSecurityFailure.NONE,
+                    "Each real placed actor is authorized by the active native provider under ON");
+            }
+            TestWorldFixtures
+                .require(ctx, ctx.tick() - stageTick <= 40, "All eight bridges reauthorized within 40 ticks");
+            TestWorldFixtures.require(
+                ctx,
+                NativeSecurityStationSupport.ready(controller, station)
+                    && QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), X, Y, Z),
+                "All eight bridges naturally settled with the real powered provider still enforcing ON");
+            ctx.event(
+                "reauthorization",
+                "online=8/8 ticks=" + (ctx.tick() - stageTick)
+                    + " distinctMissing="
+                    + Integer.bitCount(transitionalMissing)
+                    + " liveReconnectEvents="
+                    + recovered
+                    + " sharedTopology="
+                    + sharedBeforeOn);
+            next(ctx, 10);
+        } else if (stage == 10) {
+            if (observeConnectivity(ctx, "steady_on") != (1 << NODES) - 1
+                || !NativeSecurityStationSupport.ready(controller, station)
+                || !QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), X, Y, Z)) {
+                ctx.fail("An authorized bridge or its live provider was lost during the 40-tick ON window");
+                return;
+            }
+            if (ctx.tick() - stageTick < 40) return;
+            ctx.event("stress_state", "All eight authorized bridges remained active for 40 ticks");
+            IGridNode target = NativeSecurityStationSupport.node(controller);
+            for (int i = 0; i < nodes.size(); i++)
+                bridgesBeforeOutage[i] = TestFixtureAccess.wirelessBridge(nodes.get(i), target);
+            disconnectsBeforeOutage = TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT);
+            removeFixtureStation(ctx);
+            TestWorldFixtures.require(
+                ctx,
+                QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), X, Y, Z),
+                "Removing the fixture station preserves the enabled local policy");
             next(ctx, 7);
         } else if (stage == 7) {
+            observeConnectivity(ctx, "provider_outage");
             if (linked() != 0) return;
+            for (TestFixtureAccess.WirelessBridge bridge : bridgesBeforeOutage) if (!bridge.detached()) return;
+            long disconnects = TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT)
+                - disconnectsBeforeOutage;
+            if (!sharedBeforeOn && disconnects < NODES) return;
+            IGridNode target = NativeSecurityStationSupport.node(controller);
+            TestWorldFixtures.require(
+                ctx,
+                QuantumControllerRegistry.get(ctx.world())
+                    .isQuantized(X, Y, Z) && QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), X, Y, Z),
+                "Provider loss leaves the original controller quantized with its local ON policy");
+            for (int i = 0; i < nodes.size(); i++) {
+                TileEntityNetworkQuantumNode tile = nodes.get(i);
+                TestWorldFixtures.require(
+                    ctx,
+                    tile.sharedBridgeAuthorization(tile.getCoreGridNode(), target) == QuantumSecurityFailure.NO_PROVIDER
+                        && (sharedBeforeOn ? bridgesBeforeOutage[i].uplink == bridgesBeforeOutage[0].uplink
+                            : !bridgesBeforeOutage[i].shared),
+                    "The missing native provider denies each original center on the observed topology");
+            }
+            TestWorldFixtures.require(
+                ctx,
+                disconnects == (sharedBeforeOn ? 0 : NODES),
+                "Outage probe counts describe the removed native center legs");
             ctx.event(
-                "stress_state",
-                "Local ON withdrew providerless OFF admission for all eight actual nodes; this is policy revocation, not biometric BUILD revocation");
+                "stress_provider_outage",
+                "online=0/8 sharedTopology=" + sharedBeforeOn
+                    + " detachedUplinks="
+                    + (sharedBeforeOn ? 1 : NODES)
+                    + " nodeDisconnectEvents="
+                    + disconnects);
             long started = ctx.operationStart();
             TestWorldFixtures.require(
                 ctx,
@@ -141,17 +247,25 @@ final class QuantumStressScenario implements TestScenario {
             safetyRaised = false;
             ctx.operationEnd("stress.native_policy_off", started);
             next(ctx, 8);
-        } else if (stage == 8 && linked() == NODES) {
+        } else if (stage == 8) {
+            if (observeConnectivity(ctx, "recover_off") != (1 << NODES) - 1) return;
+            TestWorldFixtures.require(
+                ctx,
+                ctx.tick() - stageTick <= 40,
+                "All eight bridges recover within the native permission retry window");
             TestWorldFixtures.require(
                 ctx,
                 TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_CONNECT) >= NODES,
                 "Production probes observed real native stress node connections");
-            TestWorldFixtures.require(
-                ctx,
-                TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT) >= NODES,
-                "Production probes observed local ON revoking every stress node bridge");
+            IGridNode target = NativeSecurityStationSupport.node(controller);
+            for (int i = 0; i < nodes.size(); i++) {
+                TestWorldFixtures.require(
+                    ctx,
+                    bridgesBeforeOutage[i].recoveredWith(TestFixtureAccess.wirelessBridge(nodes.get(i), target)),
+                    "Each native center recovers on a replacement upstream with its expected local leg");
+            }
             ctx.pass(
-                "Explicit 343/4096 graph samples and eight real alias-node OFF steady state, ON revocation and natural recovery passed");
+                "343/4096 graph samples, eight real alias bridges with OFF and live-provider ON, outage and natural recovery passed");
         }
     }
 
@@ -230,9 +344,7 @@ final class QuantumStressScenario implements TestScenario {
     private void placeNode(TestContext ctx) {
         long started = ctx.operationStart();
         int x = -8 + placedNodes * 3;
-        TestWorldFixtures.place(ctx.world(), x, Y, NODE_Z, BlockRegistrar.networkQuantumNode, 0);
-        TileEntityNetworkQuantumNode node = (TileEntityNetworkQuantumNode) ctx.world()
-            .getTileEntity(x, Y, NODE_Z);
+        TileEntityNetworkQuantumNode node = TestWorldFixtures.placeQuantumNode(ctx.world(), x, Y, NODE_Z);
         // Public legacy binding entrypoint deliberately alternates member aliases; production canonicalizes it.
         node.setAnchor(ctx.world().provider.dimensionId, X + placedNodes % 2, Y, Z);
         node.setPlacer(owner);
@@ -262,6 +374,37 @@ final class QuantumStressScenario implements TestScenario {
         } catch (GridAccessException ignored) { /* Natural AE startup is observed on the next server tick. */ }
     }
 
+    private int observeConnectivity(TestContext ctx, String phase) {
+        IGridNode control = NativeSecurityStationSupport.node(controller);
+        int mask = 0;
+        for (int i = 0; i < nodes.size(); i++) {
+            TileEntityNetworkQuantumNode owner = nodes.get(i);
+            IGridNode center = owner.getCoreGridNode();
+            if (owner.isLinked() && center != null
+                && center.isActive()
+                && control != null
+                && center.getGrid() == control.getGrid()) mask |= 1 << i;
+        }
+        if (mask != lastActiveMask || !phase.equals(lastObservedPhase)) {
+            ctx.event("bridge_state", phase + " activeMask=" + mask + " elapsed=" + (ctx.tick() - stageTick));
+            lastActiveMask = mask;
+            lastObservedPhase = phase;
+        }
+        return mask;
+    }
+
+    private void removeFixtureStation(TestContext ctx) {
+        if (station == null) return;
+        TestWorldFixtures.require(
+            ctx,
+            ctx.world()
+                .getTileEntity(station.xCoord, station.yCoord, station.zCoord) == station,
+            "Only the current owned station can be removed");
+        ctx.world()
+            .setBlockToAir(station.xCoord, station.yCoord, station.zCoord);
+        station = null;
+    }
+
     private void next(TestContext ctx, int value) {
         stage = value;
         stageTick = ctx.tick();
@@ -277,8 +420,9 @@ final class QuantumStressScenario implements TestScenario {
                 "Stress cleanup restores its local OFF policy");
             safetyRaised = false;
         }
+        removeFixtureStation(ctx);
         for (TileEntityNetworkQuantumNode node : nodes) if (!node.isInvalid()) {
-            node.disconnectFromDequantizedAnchor();
+            node.sharedBridgeWithdraw(QuantumSecurityFailure.NONE);
             ctx.world()
                 .setBlockToAir(node.xCoord, node.yCoord, node.zCoord);
         }

@@ -9,15 +9,26 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
 
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
+import appeng.me.cache.CraftingGridCache;
+
 /** Event-driven source updates; carried terminals pull only after their source epoch changes. */
 public final class QuantumNetworkColorSync {
 
     private static final Map<AnchorKey, Set<TileEntityNetworkQuantumNode>> NODES = new HashMap<>();
+
+    @FunctionalInterface
+    private interface CraftingBatch extends AutoCloseable {
+
+        @Override
+        void close();
+    }
 
     /** Read the existing loaded-device index, never world tiles or offline chunk NBT. */
     static Map<Long, Integer> bindingVotes(int dimension, Set<Long> members) {
@@ -39,7 +50,9 @@ public final class QuantumNetworkColorSync {
     }
 
     public static void track(TileEntityNetworkQuantumNode node) {
-        if (node.getWorldObj() == null || node.getWorldObj().isRemote || !node.hasAnchor()) return;
+        World world = node.getWorldObj();
+        if (world == null || world.isRemote || !node.hasAnchor() || QuantumTileLifecycle.isWorldUnloading(world))
+            return;
         untrack(node);
         AnchorKey key = new AnchorKey(node.getAnchorDim(), node.getAnchorX(), node.getAnchorY(), node.getAnchorZ());
         NODES.computeIfAbsent(key, ignored -> new HashSet<>())
@@ -49,6 +62,14 @@ public final class QuantumNetworkColorSync {
                 QuantumNetworkColor
                     .resolve(node.getAnchorDim(), node.getAnchorX(), node.getAnchorY(), node.getAnchorZ()));
         }
+    }
+
+    static void worldUnloading(World world) {
+        NODES.values()
+            .removeIf(nodes -> {
+                nodes.removeIf(node -> node.getWorldObj() == world);
+                return nodes.isEmpty();
+            });
     }
 
     public static void untrack(TileEntityNetworkQuantumNode node) {
@@ -62,6 +83,43 @@ public final class QuantumNetworkColorSync {
 
     /** Snapshot before rebinding: replaceAnchor mutates the same source index. */
     public static void migrateNodes(QuantumMigrationJournal journal, int dimension, Set<Long> members) {
+        for (TileEntityNetworkQuantumNode node : boundNodes(dimension, members)) {
+            if (!node.isInvalid()) QuantumNetworkMigration.finishStep(
+                "quantum node at " + node.xCoord + "," + node.yCoord + "," + node.zCoord,
+                () -> node.applyPendingMigrations(journal));
+        }
+    }
+
+    public static void disconnectNodes(int dimension, Set<Long> members) {
+        if (members == null || members.isEmpty()) return;
+        for (TileEntityNetworkQuantumNode node : boundNodes(dimension, members)) {
+            if (!node.isInvalid()) node.disconnectFromDequantizedAnchor();
+        }
+    }
+
+    static void controllerUnloading(TileEntity controller) {
+        QuantumSharedBridgeHub.controllerUnloading(controller);
+        AnchorKey key = new AnchorKey(
+            controller.getWorldObj().provider.dimensionId,
+            controller.xCoord,
+            controller.yCoord,
+            controller.zCoord);
+        Set<TileEntityNetworkQuantumNode> bound = NODES.get(key);
+        if (bound == null || bound.isEmpty()) return;
+        if (bound.size() == 1) {
+            bound.iterator()
+                .next()
+                .detachUnloadingAnchor(controller);
+            return;
+        }
+        // AE already batches pattern rebuilds within each split. Finish this controller's splits as one batch.
+        CraftingGridCache.pauseRebuilds();
+        try (CraftingBatch batch = CraftingGridCache::unpauseRebuilds) {
+            for (TileEntityNetworkQuantumNode node : new ArrayList<>(bound)) node.detachUnloadingAnchor(controller);
+        }
+    }
+
+    private static Set<TileEntityNetworkQuantumNode> boundNodes(int dimension, Set<Long> members) {
         Set<TileEntityNetworkQuantumNode> affected = new HashSet<>();
         for (long position : members) {
             Set<TileEntityNetworkQuantumNode> indexed = NODES.get(
@@ -72,9 +130,7 @@ public final class QuantumNetworkColorSync {
                     QuantumControllerRegistry.unpackZ(position)));
             if (indexed != null) affected.addAll(indexed);
         }
-        for (TileEntityNetworkQuantumNode node : affected) if (!node.isInvalid()) QuantumNetworkMigration.finishStep(
-            "quantum node at " + node.xCoord + "," + node.yCoord + "," + node.zCoord,
-            () -> node.applyPendingMigrations(journal));
+        return affected;
     }
 
     public static void changed(int dimension, Set<Long> members, int index) {

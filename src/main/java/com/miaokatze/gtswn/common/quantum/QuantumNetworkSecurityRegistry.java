@@ -157,7 +157,7 @@ public final class QuantumNetworkSecurityRegistry extends WorldSavedData {
             if (cached != null) return cached;
         }
         boolean enabled = false;
-        for (long member : members) {
+        for (Long member : members) {
             int x = QuantumControllerRegistry.unpackX(member), y = QuantumControllerRegistry.unpackY(member),
                 z = QuantumControllerRegistry.unpackZ(member);
             if (!world.blockExists(x, y, z)) {
@@ -213,7 +213,7 @@ public final class QuantumNetworkSecurityRegistry extends WorldSavedData {
     }
 
     private void synchronizeSafety(World world, Set<Long> members, boolean enabled) {
-        for (long member : members) {
+        for (Long member : members) {
             int x = QuantumControllerRegistry.unpackX(member), y = QuantumControllerRegistry.unpackY(member),
                 z = QuantumControllerRegistry.unpackZ(member);
             if (world.blockExists(x, y, z)) {

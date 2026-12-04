@@ -98,6 +98,7 @@ public final class UiDebugSuite {
         ClientTestPermission.register();
         // Explicit JVM benchmark activation is owned by the testlab bootstrap.
         DevicePagedClientCheck.register();
+        QuantumNativePartsClientCheck.register();
     }
 
     public boolean running() {
@@ -300,7 +301,8 @@ public final class UiDebugSuite {
                         target = mc.currentScreen;
                         captureAt = ticks + 8;
                         actionIndex = 0;
-                        phase = "ACTIONS";
+                        if (preset.equals("device")) beginDataWait("ACTIONS");
+                        else phase = "ACTIONS";
                     } else if (ticks >= deadline) {
                         record("NOT_RUN", "Production GUI did not reopen for isolated case");
                         phase = "NEXT_CASE";
@@ -801,15 +803,18 @@ public final class UiDebugSuite {
             } else if (preset.startsWith("cover-")) {
                 paths.add(new String[] { "type:wireless_cover.amperage=2.5", "key:enter" });
             } else if (preset.equals("device")) {
-                paths.add(new String[] { "name:device.count" });
-                paths.add(new String[] { "name:device.recipe" });
-                paths.add(new String[] { "name:device.power" });
-                paths.add(new String[] { "name:device.power", "name:device.power.option.0" });
-                paths.add(new String[] { "name:device.row.0.name@right" });
+                paths.add(deviceDropdownCase("device.filter.count", 1));
                 paths.add(
-                    new String[] { "name:device.row.0.name@right", "type:device.rename.name=GTSWN_UI_Device",
+                    new String[] { "name:device.view.list", "assert:device-icon-mode=false", "name:device.view.icons",
+                        "assert:device-icon-mode=true" });
+                paths.add(
+                    new String[] { "name:device.filter.power", "assert:device-dropdown-open=device.filter.power" });
+                paths.add(deviceDropdownCase("device.filter.power", 1));
+                paths.add(new String[] { "name:device.row.0@right", "assert:device-editor-open=device.rename.name" });
+                paths.add(
+                    new String[] { "name:device.row.0@right", "type:device.rename.name=GTSWN_UI_Device",
                         "name:device.rename.save", "assert:device-name=GTSWN_UI_Device" });
-                for (int i = 0; i < 5; i++) paths.add(new String[] { "name:device.sort." + i });
+                for (int column = 0; column < 5; column++) paths.add(deviceDropdownCase("device.filter.sort", column));
             }
             for (String language : languages) for (int scale : scales) for (int i = 0; i < paths.size(); i++) cases.add(
                 new Case(preset + "-" + language + "-scale" + scale + "-state" + i, language, scale, paths.get(i)));
@@ -958,8 +963,25 @@ public final class UiDebugSuite {
         return changed;
     }
 
+    private static String[] deviceDropdownCase(String name, int value) {
+        return new String[] { "name:" + name, "device-contrast:" + name + "=" + value, "name:" + name,
+            "device-option:" + name + "=" + value, "assert:device-filter=" + name + ":" + value };
+    }
+
     private boolean navigate(String control) throws Exception {
         if (!UiModularSnapshot.supports(target)) return click(Integer.parseInt(control));
+        boolean contrasting = control.startsWith("device-contrast:");
+        if (contrasting || control.startsWith("device-option:")) {
+            int separator = control.indexOf('=');
+            explicitInput = UiDeviceDropdownProbe.select(
+                mc,
+                target,
+                control.substring(control.indexOf(':') + 1, separator),
+                Integer.parseInt(control.substring(separator + 1)),
+                contrasting);
+            current.inputs.add(explicitInput);
+            return "SENT".equals(explicitInput.get("status"));
+        }
         if (control.startsWith("type:")) {
             int split = control.indexOf('=');
             String name = control.substring(5, split);
@@ -997,7 +1019,32 @@ public final class UiDebugSuite {
         int split = assertion.indexOf('=');
         String kind = assertion.substring(0, split), expected = assertion.substring(split + 1);
         ItemStack held = mc.thePlayer.getHeldItem();
-        if (kind.equals("held-name")) observed = held == null ? null : held.getDisplayName();
+        String evidence = "SERVER_SYNCHRONIZED_RESPONSE";
+        switch (kind) {
+            case "device-filter":
+                int colon = expected.lastIndexOf(':');
+                String name = expected.substring(0, colon);
+                observed = name + ":" + UiDeviceDropdownProbe.value(mc, target, name);
+                evidence = "ACTUAL_MUI2_DROPDOWN_VALUE";
+                break;
+            case "device-dropdown-open":
+                if (UiDeviceDropdownProbe.open(mc, target, expected)) observed = expected;
+                evidence = "ACTUAL_MUI2_DROPDOWN_OPEN";
+                break;
+            case "device-icon-mode":
+                observed = String.valueOf(UiDebugSnapshot.read(target, "iconMode"));
+                evidence = "ACTUAL_DEVICE_VIEW_MODE";
+                break;
+            case "device-editor-open":
+                if (UiModularSnapshot.namedPath(mc, target, expected) != null) observed = expected;
+                evidence = "ACTUAL_MUI2_NAME_EDITOR_OPEN";
+                break;
+            case "held-name":
+                observed = held == null ? null : held.getDisplayName();
+                break;
+            default:
+                break;
+        }
         if (kind.equals("device-name") && held != null) {
             com.miaokatze.gtswn.client.DeviceTerminalClientCache.Snapshot state = com.miaokatze.gtswn.client.DeviceTerminalClientCache
                 .getSnapshot(com.miaokatze.gtswn.common.items.ItemDeviceInfoTerminal.readTerminalId(held));
@@ -1008,7 +1055,7 @@ public final class UiDebugSuite {
             "status",
             "OBSERVED",
             "inputEvidence",
-            "SERVER_SYNCHRONIZED_RESPONSE",
+            evidence,
             "assertion",
             kind,
             "expected",

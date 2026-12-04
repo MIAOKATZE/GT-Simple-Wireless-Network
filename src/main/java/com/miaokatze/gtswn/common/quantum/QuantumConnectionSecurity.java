@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -31,6 +32,8 @@ import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.security.ISecurityProvider;
+import appeng.api.parts.IPartHost;
+import appeng.parts.AEBasePart;
 import appeng.tile.networking.TileController;
 
 /** Limits the administrator's safety override to connections owned by actual GTSWN quantum hosts. */
@@ -81,7 +84,7 @@ public final class QuantumConnectionSecurity {
     private static boolean isQuantumHost(IGridNode node) {
         if (node == null) return false;
         IGridHost host = node.getMachine();
-        return host instanceof TileEntityNetworkQuantumNode
+        return QuantumNodeTypes.core(host) != null
             || host instanceof QuantumNodeBridgeRelay && ((QuantumNodeBridgeRelay) host).isOwned()
             || QuantumIncorporationRegistry.isBillingHost(host);
     }
@@ -96,8 +99,8 @@ public final class QuantumConnectionSecurity {
         for (IGridNode endpoint : new IGridNode[] { first, second }) {
             if (endpoint == null) continue;
             IGridHost host = endpoint.getMachine();
-            if (host instanceof TileEntityNetworkQuantumNode
-                && !((TileEntityNetworkQuantumNode) host).isNativeConnectionAuthorized(first, second)) return false;
+            TileEntityNetworkQuantumNode core = QuantumNodeTypes.core(host);
+            if (core != null && !core.isNativeConnectionAuthorized(first, second)) return false;
             if (host instanceof QuantumNodeBridgeRelay) {
                 QuantumNodeBridgeRelay relay = (QuantumNodeBridgeRelay) host;
                 if (!relay.isOwned() || !relay.owner()
@@ -120,50 +123,123 @@ public final class QuantumConnectionSecurity {
 
     public static QuantumSecurityFailure bridgeFailure(World anchorWorld, int x, int y, int z, IGridNode first,
         IGridNode second, IntSupplier actor) {
+        return bridgeFailure(anchorWorld, x, y, z, first, second, actor, true);
+    }
+
+    static boolean permitsSharedBranchWithoutOverride(TileEntityNetworkQuantumNode owner, IGridNode center,
+        IGridNode hub) {
+        return permitsConnectionWithoutOverride(owner, center, hub);
+    }
+
+    /**
+     * An ordinary lower-level permission remains authoritative for the two parts physically mounted in one bus.
+     * In particular a quartz fiber's remote node does not own the mounted side's grid-node slot.
+     */
+    public static boolean permitsMountedSideWithoutOverride(IGridNode first, IGridNode second) {
+        if (first.getMachine() instanceof QuantumNodePart) return permitsMountedSide(first, second);
+        return second.getMachine() instanceof QuantumNodePart && permitsMountedSide(second, first);
+    }
+
+    private static boolean permitsMountedSide(IGridNode centerNode, IGridNode sideNode) {
+        QuantumNodePart center = (QuantumNodePart) centerNode.getMachine();
+        if (!(sideNode.getMachine() instanceof AEBasePart side) || side.getSide() == null
+            || side.getSide() == ForgeDirection.UNKNOWN) return false;
+        IPartHost host = center.getHost();
+        if (host == null || side.getHost() != host
+            || host.getPart(ForgeDirection.UNKNOWN) != center
+            || host.getPart(side.getSide()) != side
+            || center.getGridNode() != centerNode
+            || side.getGridNode() != sideNode) return false;
+        TileEntityNetworkQuantumNode owner = center.quantumNode();
+        return owner.hasAnchor() && permitsConnectionWithoutOverride(owner, centerNode, sideNode);
+    }
+
+    /** Recognize the actual ports before AE merges the grids and their security providers. */
+    public static boolean permitsPhysicalSideWithoutOverride(IGridNode first, IGridNode second,
+        ForgeDirection fromFirst) {
+        if (permitsMountedSideWithoutOverride(first, second)) return true;
+        if (fromFirst == null || fromFirst == ForgeDirection.UNKNOWN) return false;
+        if (first.getMachine() instanceof QuantumNodePart center)
+            return permitsAdjacentHost(center, first, second, fromFirst);
+        return second.getMachine() instanceof QuantumNodePart center
+            && permitsAdjacentHost(center, second, first, fromFirst.getOpposite());
+    }
+
+    private static boolean permitsAdjacentHost(QuantumNodePart center, IGridNode centerNode, IGridNode peer,
+        ForgeDirection direction) {
+        IPartHost bus = center.getHost();
+        if (bus == null || bus.getPart(ForgeDirection.UNKNOWN) != center
+            || center.getGridNode() != centerNode
+            || isQuantumHost(peer)) return false;
+        TileEntity tile = bus.getTile();
+        if (!(tile instanceof IGridHost local) || tile.isInvalid()) return false;
+        World world = tile.getWorldObj();
+        if (QuantumSharedColdAdmission.loadedTile(world, tile.xCoord, tile.yCoord, tile.zCoord) != tile
+            || local.getGridNode(direction) != centerNode) return false;
+        TileEntity adjacent = QuantumSharedColdAdmission.loadedTile(
+            world,
+            tile.xCoord + direction.offsetX,
+            tile.yCoord + direction.offsetY,
+            tile.zCoord + direction.offsetZ);
+        if (!(adjacent instanceof IGridHost other) || adjacent.isInvalid()
+            || other.getGridNode(direction.getOpposite()) != peer) return false;
+        TileEntityNetworkQuantumNode owner = center.quantumNode();
+        return owner.hasAnchor() && permitsConnectionWithoutOverride(owner, centerNode, peer);
+    }
+
+    private static boolean permitsConnectionWithoutOverride(TileEntityNetworkQuantumNode owner, IGridNode first,
+        IGridNode second) {
+        return bridgeFailure(
+            DimensionManager.getWorld(owner.getAnchorDim()),
+            owner.getAnchorX(),
+            owner.getAnchorY(),
+            owner.getAnchorZ(),
+            first,
+            second,
+            owner::getNativeOwnerID,
+            false) == QuantumSecurityFailure.NONE;
+    }
+
+    private static QuantumSecurityFailure bridgeFailure(World anchorWorld, int x, int y, int z, IGridNode first,
+        IGridNode second, IntSupplier actor, boolean allowOverride) {
         Context context = new Context();
-        if (localOverride(first, second, context)) return QuantumSecurityFailure.NONE;
-        Set<ISecurityProvider> providers = Collections.newSetFromMap(new IdentityHashMap<>());
-        Set<IGrid> grids = Collections.newSetFromMap(new IdentityHashMap<>());
-        collectProviders(first, grids, providers, context);
-        collectProviders(second, grids, providers, context);
+        if (allowOverride && localOverride(first, second, context)) return QuantumSecurityFailure.NONE;
+        Inventory inventory = new Inventory();
+        context.collect(first, inventory);
+        context.collect(second, inventory);
         Scope anchor = new Scope(anchorWorld, anchorWorld == null ? 0 : anchorWorld.provider.dimensionId, x, y, z);
-        if (allowsLocalScope(anchor, first, second, context)) return QuantumSecurityFailure.NONE;
-        collectAnchorProviders(anchor, grids, providers, context);
+        if (allowOverride && allowsLocalScope(anchor, first, second, context)) return QuantumSecurityFailure.NONE;
+        context.collectAnchor(anchor, inventory);
         boolean required;
         long checkedRevision;
         int checkedGridCount;
         do {
             checkedRevision = context.nativeRevision;
-            checkedGridCount = grids.size();
+            checkedGridCount = inventory.grids.size();
             required = anchorWorld == null || Config.quantumSafetyEnabled && context.safetyEnabled(anchor)
-                || !providers.isEmpty();
-            for (Scope scope : context.scopes(grids)) {
+                || !inventory.providers.isEmpty();
+            for (Scope scope : context.scopes(inventory.grids)) {
                 if (scope.world == null) return QuantumSecurityFailure.UNLOADED;
                 if (!Config.quantumSafetyEnabled || !context.safetyEnabled(scope)) continue;
                 required = true;
-                Set<ISecurityProvider> known = Collections.newSetFromMap(new IdentityHashMap<>());
-                collectAnchorProviders(scope, Collections.newSetFromMap(new IdentityHashMap<>()), known, context);
-                if (known.isEmpty() && !sameAnchor(scope, anchorWorld, x, y, z))
+                Inventory known = new Inventory();
+                context.collectAnchor(scope, known);
+                if (known.providers.isEmpty() && !sameAnchor(scope, anchorWorld, x, y, z))
                     return QuantumSecurityFailure.NO_PROVIDER;
-                collectAnchorProviders(scope, grids, providers, context);
+                context.collectAnchor(scope, inventory);
             }
             // A normal anchor lookup can merge/split grids or replace a provider while checking a scope.
             // Revisit the current scopes as well as rebuilding the provider inventory before authorizing.
-        } while (checkedRevision != context.nativeRevision || checkedGridCount != grids.size());
+        } while (checkedRevision != context.nativeRevision || checkedGridCount != inventory.grids.size());
         if (!required) return QuantumSecurityFailure.NONE;
-        if (providers.isEmpty()) return QuantumSecurityFailure.NO_PROVIDER;
-        if (providers.size() != 1) return QuantumSecurityFailure.MULTIPLE_PROVIDERS;
+        if (inventory.providers.isEmpty()) return QuantumSecurityFailure.NO_PROVIDER;
+        if (inventory.providers.size() != 1) return QuantumSecurityFailure.MULTIPLE_PROVIDERS;
         int id = actor.getAsInt();
         if (id < 0) return QuantumSecurityFailure.ACTOR_UNKNOWN;
         return permitsProvider(
-            providers.iterator()
+            inventory.providers.iterator()
                 .next(),
             id) ? QuantumSecurityFailure.NONE : QuantumSecurityFailure.BUILD_REQUIRED;
-    }
-
-    private static void collectProviders(IGridNode node, Set<IGrid> grids, Set<ISecurityProvider> providers,
-        Context context) {
-        context.collect(node, grids, providers);
     }
 
     static boolean permitsProvider(ISecurityProvider provider, int actor) {
@@ -185,7 +261,7 @@ public final class QuantumConnectionSecurity {
         // types here: grid membership and security enrollment can change during mergeGrids.
         for (IGridNode endpoint : new IGridNode[] { connection.a(), connection.b() }) {
             IGridHost host = endpoint.getMachine();
-            if (host instanceof TileEntityNetworkQuantumNode || host instanceof QuantumNodeBridgeRelay
+            if (QuantumNodeTypes.core(host) != null || host instanceof QuantumNodeBridgeRelay
                 || QuantumIncorporationRegistry.isBillingHost(host)) {
                 if (BYPASSED.add(connection)) bypassRevision++;
                 return;
@@ -205,7 +281,7 @@ public final class QuantumConnectionSecurity {
             && restoredPolicyEpoch == policyEpoch
             && restoredStructureEpoch == structureEpoch
             && restoredBypassRevision == edgesRevision) return;
-        Context context = new Context();
+        Context context = new Context(true);
         Set<TileEntityNetworkQuantumNode> refresh = Collections.newSetFromMap(new IdentityHashMap<>());
         ArrayList<IGridConnection> previous = new ArrayList<>();
         for (IGridConnection edge : new ArrayList<>(BYPASSED)) {
@@ -221,18 +297,18 @@ public final class QuantumConnectionSecurity {
         }
         for (IGridConnection edge : previous) {
             for (IGridNode endpoint : new IGridNode[] { edge.a(), edge.b() }) {
-                if (endpoint != null && endpoint.getMachine() instanceof TileEntityNetworkQuantumNode) {
-                    TileEntityNetworkQuantumNode node = (TileEntityNetworkQuantumNode) endpoint.getMachine();
-                    if (node.isNativeConnectionAuthorized(edge.a(), edge.b())) refresh.add(node);
-                }
+                TileEntityNetworkQuantumNode node = endpoint == null ? null
+                    : QuantumNodeTypes.core(endpoint.getMachine());
+                if (node != null && node.isNativeConnectionAuthorized(edge.a(), edge.b())) refresh.add(node);
             }
         }
         for (IGridConnection edge : previous) {
-            if (isLive(edge)) edge.destroy();
+            if (isLive(edge) && !QuantumSharedBridgeHub.removeOverriddenBranch(edge)) edge.destroy();
         }
         for (TileEntityNetworkQuantumNode node : refresh) {
             IGridNode core = node.getCoreGridNode();
             if (core != null) core.updateState();
+            node.retryAfterNativeSecurityChange();
         }
         // Capture the versions from BEFORE the work. Getter/destroy callbacks and newly recorded
         // edges may have emitted another change, which must remain pending for the next tick.
@@ -272,16 +348,16 @@ public final class QuantumConnectionSecurity {
     private static boolean allowsLocalScope(Scope own, IGridNode first, IGridNode second, Context context) {
         if (own.world == null || QuantumTerminalAccess.networkSafetyIdentity(own.world, own.x, own.y, own.z)
             .isEmpty() || Config.quantumSafetyEnabled && context.safetyEnabled(own)) return false;
-        Set<IGrid> grids = Collections.newSetFromMap(new IdentityHashMap<>());
-        Set<ISecurityProvider> providers = Collections.newSetFromMap(new IdentityHashMap<>());
-        collectProviders(first, grids, providers, context);
-        collectProviders(second, grids, providers, context);
-        collectAnchorProviders(own, grids, providers, context);
-        Set<ISecurityProvider> ownProviders = Collections.newSetFromMap(new IdentityHashMap<>());
-        collectAnchorProviders(own, Collections.newSetFromMap(new IdentityHashMap<>()), ownProviders, context);
+        // A local connection starts with two endpoints and one anchor. Provider sets grow for larger networks.
+        Inventory local = context.localInventory(3);
+        context.collect(first, local);
+        context.collect(second, local);
+        context.collectAnchor(own, local);
+        Inventory anchor = context.localInventory(1);
+        context.collectAnchor(own, anchor);
         // OFF exempts this anchor's providers; it cannot grant entry into a separate protected AE grid.
-        if (!ownProviders.containsAll(providers)) return false;
-        for (Scope other : context.scopes(grids)) {
+        if (!anchor.providers.containsAll(local.providers)) return false;
+        for (Scope other : context.scopes(local.grids)) {
             if (own.sameNetwork(other)) continue;
             if (other.world == null || Config.quantumSafetyEnabled && context.safetyEnabled(other)) return false;
         }
@@ -289,15 +365,8 @@ public final class QuantumConnectionSecurity {
             .isEmpty() && (!Config.quantumSafetyEnabled || !context.safetyEnabled(own));
     }
 
-    private static void collectAnchorProviders(Scope scope, Set<IGrid> grids, Set<ISecurityProvider> providers,
-        Context context) {
-        context.collectAnchor(scope, grids, providers);
-    }
-
     private static Scope scope(IGridHost host) {
-        TileEntityNetworkQuantumNode node = host instanceof TileEntityNetworkQuantumNode
-            ? (TileEntityNetworkQuantumNode) host
-            : host instanceof QuantumNodeBridgeRelay ? ((QuantumNodeBridgeRelay) host).owner() : null;
+        TileEntityNetworkQuantumNode node = QuantumNodeTypes.owner(host);
         if (node != null && node.hasAnchor()) return new Scope(
             DimensionManager.getWorld(node.getAnchorDim()),
             node.getAnchorDim(),
@@ -332,9 +401,15 @@ public final class QuantumConnectionSecurity {
 
         private final Map<IGrid, Set<ISecurityProvider>> providersByGrid = new IdentityHashMap<>();
         private final Map<IGrid, Map<ScopeKey, Scope>> scopesByGrid = new IdentityHashMap<>();
-        private final Map<World, Map<Set<Long>, Boolean>> policies = new IdentityHashMap<>();
+        // One authorization usually checks a single world/component identity.
+        private World firstPolicyWorld;
+        private Set<Long> firstPolicyMembers;
+        private boolean firstPolicyEnabled;
+        private Map<World, Map<Set<Long>, Boolean>> policies;
         private final Map<ScopeKey, AnchorObservation> anchors = new HashMap<>();
-        private final Map<Set<ISecurityProvider>, Inventory> inventories = new IdentityHashMap<>();
+        private final ArrayList<Inventory> inventories = new ArrayList<>();
+        private final Inventory[] reusableLocalInventories;
+        private int usedLocalInventories;
         private long policyEpoch = Long.MIN_VALUE;
         private long nativeRevision;
         private long observedNativeRevision = QuantumSecurityTopology.current();
@@ -342,8 +417,21 @@ public final class QuantumConnectionSecurity {
         private long observedStructureEpoch = QuantumTerminalSyncEpoch.current();
         private boolean allTracked = true;
 
+        Context() {
+            this(false);
+        }
+
+        Context(boolean restoreBatch) {
+            // localOverride can inspect either endpoint. Each side uses one combined and one anchor inventory.
+            reusableLocalInventories = restoreBatch ? new Inventory[4] : null;
+        }
+
         void beginAuthorization() {
             inventories.clear();
+            for (int slot = 0; slot < usedLocalInventories; slot++) {
+                reusableLocalInventories[slot].resetLocal();
+            }
+            usedLocalInventories = 0;
             if (!allTracked) {
                 anchors.clear();
                 discardSnapshots();
@@ -368,15 +456,34 @@ public final class QuantumConnectionSecurity {
             clearSnapshots();
         }
 
-        void collect(IGridNode node, Set<IGrid> grids, Set<ISecurityProvider> providers) {
-            Inventory inventory = inventories.computeIfAbsent(providers, ignored -> new Inventory(grids, providers));
+        Inventory localInventory(int expectedGrids) {
+            if (reusableLocalInventories == null || usedLocalInventories == reusableLocalInventories.length) {
+                return new Inventory(expectedGrids);
+            }
+            int slot = usedLocalInventories++;
+            Inventory inventory = reusableLocalInventories[slot];
+            if (inventory == null) {
+                inventory = new Inventory(expectedGrids);
+                reusableLocalInventories[slot] = inventory;
+            }
+            return inventory;
+        }
+
+        private void register(Inventory inventory) {
+            if (inventory.registered) return;
+            inventory.registered = true;
+            inventories.add(inventory);
+        }
+
+        void collect(IGridNode node, Inventory inventory) {
+            register(inventory);
             if (node != null && inventory.sources.add(node)) collectSource(node, inventory);
         }
 
-        void collectAnchor(Scope scope, Set<IGrid> grids, Set<ISecurityProvider> providers) {
+        void collectAnchor(Scope scope, Inventory inventory) {
             anchorNode(scope);
+            register(inventory);
             ScopeKey key = new ScopeKey(scope, null);
-            Inventory inventory = inventories.computeIfAbsent(providers, ignored -> new Inventory(grids, providers));
             inventory.anchors.add(key);
             collectSource(anchorSource(key), inventory);
         }
@@ -400,7 +507,10 @@ public final class QuantumConnectionSecurity {
                 inventory.providers.add((ISecurityProvider) node.getMachine());
             IGrid grid = node.getGrid();
             observe(grid);
-            if (grid != null && inventory.grids.add(grid)) inventory.providers.addAll(providers(grid));
+            if (grid != null && inventory.grids.add(grid)) {
+                Set<ISecurityProvider> current = providers(grid);
+                if (!current.isEmpty()) inventory.providers.addAll(current);
+            }
         }
 
         boolean safetyEnabled(Scope scope) {
@@ -408,22 +518,34 @@ public final class QuantumConnectionSecurity {
             if (scope.world == null) return false;
             long currentEpoch = QuantumPolicyEpoch.current();
             if (policyEpoch != currentEpoch) {
-                policies.clear();
+                clearPolicies();
                 policyEpoch = currentEpoch;
             }
             Set<Long> members = QuantumTerminalAccess.networkMembers(scope.world, scope.x, scope.y, scope.z);
-            Map<Set<Long>, Boolean> worldPolicies = policies
-                .computeIfAbsent(scope.world, ignored -> new IdentityHashMap<>());
-            Boolean enabled = worldPolicies.get(members);
-            if (enabled == null) {
-                enabled = QuantumNetworkSecurityRegistry.get(scope.world)
-                    .isSafetyEnabled(scope.world, members);
-                // Cold synchronization may assign identities or propagate the component's explicit policy.
-                long synchronizedEpoch = QuantumPolicyEpoch.current();
-                if (policyEpoch != synchronizedEpoch) {
-                    policies.clear();
-                    policyEpoch = synchronizedEpoch;
-                    worldPolicies = policies.computeIfAbsent(scope.world, ignored -> new IdentityHashMap<>());
+            if (firstPolicyWorld == scope.world && firstPolicyMembers == members) return firstPolicyEnabled;
+            Map<Set<Long>, Boolean> worldPolicies = policies == null ? null : policies.get(scope.world);
+            if (worldPolicies != null) {
+                Boolean cached = worldPolicies.get(members);
+                if (cached != null) return cached;
+            }
+            boolean enabled = QuantumNetworkSecurityRegistry.get(scope.world)
+                .isSafetyEnabled(scope.world, members);
+            // Cold synchronization may assign identities or propagate the component's explicit policy.
+            long synchronizedEpoch = QuantumPolicyEpoch.current();
+            if (policyEpoch != synchronizedEpoch) {
+                clearPolicies();
+                policyEpoch = synchronizedEpoch;
+                worldPolicies = null;
+            }
+            if (firstPolicyWorld == null) {
+                firstPolicyWorld = scope.world;
+                firstPolicyMembers = members;
+                firstPolicyEnabled = enabled;
+            } else {
+                if (worldPolicies == null) {
+                    if (policies == null) policies = new IdentityHashMap<>();
+                    worldPolicies = new IdentityHashMap<>();
+                    policies.put(scope.world, worldPolicies);
                 }
                 worldPolicies.put(members, enabled);
             }
@@ -435,14 +557,17 @@ public final class QuantumConnectionSecurity {
             observe(grid);
             Set<ISecurityProvider> found = providersByGrid.get(grid);
             if (found != null) return found;
-            found = Collections.newSetFromMap(new IdentityHashMap<>());
             for (Class<? extends IGridHost> type : grid.getMachinesClasses()) {
                 if (!ISecurityProvider.class.isAssignableFrom(type)) continue;
                 for (IGridNode node : grid.getMachines(type)) {
                     IGridHost machine = node.getMachine();
-                    if (machine instanceof ISecurityProvider) found.add((ISecurityProvider) machine);
+                    if (machine instanceof ISecurityProvider) {
+                        if (found == null) found = Collections.newSetFromMap(new IdentityHashMap<>(2));
+                        found.add((ISecurityProvider) machine);
+                    }
                 }
             }
+            if (found == null) found = Collections.emptySet();
             providersByGrid.put(grid, found);
             return found;
         }
@@ -455,13 +580,16 @@ public final class QuantumConnectionSecurity {
                 Map<ScopeKey, Scope> cached = scopesByGrid.get(grid);
                 if (cached == null) {
                     cached = new LinkedHashMap<>();
-                    QuantumSecurityScopeIndex index = grid instanceof QuantumSecurityTopology.TrackedGrid
-                        ? ((QuantumSecurityTopology.TrackedGrid) grid).quantumSecurityScopes()
+                    QuantumSecurityTopology.TrackedGrid tracked = grid instanceof QuantumSecurityTopology.TrackedGrid
+                        ? (QuantumSecurityTopology.TrackedGrid) grid
                         : null;
+                    QuantumSecurityScopeIndex index = tracked == null ? null : tracked.quantumSecurityScopes();
                     if (index != null) {
                         // The native membership index groups source coordinates before resolving worlds/components.
                         // Policy and component membership are deliberately resolved again for this authorization.
-                        for (AnchorKey anchor : index.anchors()) {
+                        List<AnchorKey> anchors = index.anchors();
+                        for (int i = 0; i < anchors.size(); i++) {
+                            AnchorKey anchor = anchors.get(i);
                             Scope scope = new Scope(
                                 DimensionManager.getWorld(anchor.getDimension()),
                                 anchor.getDimension(),
@@ -470,31 +598,37 @@ public final class QuantumConnectionSecurity {
                                 anchor.getZ());
                             cached.putIfAbsent(new ScopeKey(scope, null), scope);
                         }
-                        Map<World, Set<Long>> coveredControllers = new IdentityHashMap<>();
-                        for (IGridNode node : index.controllers()) {
+                        Map<World, CoveredControllers> coveredControllers = new IdentityHashMap<>();
+                        List<QuantumSecurityScopeIndex.ControllerMember> controllers = index.controllers();
+                        for (int i = 0; i < controllers.size(); i++) {
+                            QuantumSecurityScopeIndex.ControllerMember member = controllers.get(i);
+                            IGridNode node = member.node;
                             IGridHost host = node.getMachine();
                             Object machine = host;
                             TileEntity tile = (TileEntity) machine;
                             if (!(host instanceof QuantumPolicyEpoch.TrackedController)) allTracked = false;
                             World world = tile.getWorldObj();
                             if (world == null) continue;
-                            Set<Long> covered = coveredControllers.computeIfAbsent(world, ignored -> new HashSet<>());
+                            CoveredControllers covered = coveredControllers
+                                .computeIfAbsent(world, ignored -> new CoveredControllers());
                             long position = QuantumControllerRegistry.pack(tile.xCoord, tile.yCoord, tile.zCoord);
                             boolean loaded = world.blockExists(tile.xCoord, tile.yCoord, tile.zCoord)
                                 && world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) == tile;
-                            if (loaded && node.getGrid() == grid && covered.contains(position)) continue;
+                            if (loaded && node.getGrid() == grid && covered.contains(member.positionKey(position)))
+                                continue;
                             Scope scope = scope(host);
                             if (scope == null) continue;
                             IGrid actual = loaded ? node.getGrid() : null;
                             cached.putIfAbsent(new ScopeKey(scope, actual), scope);
                             if (actual == grid) {
                                 // Every peer still checks its loaded identity/native membership before skipping.
-                                covered.addAll(scope.members);
+                                covered.include(scope.members);
                             }
                         }
-                    } else {
+                    } else if (tracked == null || !tracked.tracksQuantumSecurityScopes()) {
                         for (Class<? extends IGridHost> type : grid.getMachinesClasses()) {
                             if (!TileController.class.isAssignableFrom(type)
+                                && !QuantumNodePart.class.isAssignableFrom(type)
                                 && !TileEntityNetworkQuantumNode.class.isAssignableFrom(type)
                                 && !QuantumNodeBridgeRelay.class.isAssignableFrom(type)
                                 && !QuantumIncorporationRegistry.isBillingClass(type)) continue;
@@ -569,9 +703,9 @@ public final class QuantumConnectionSecurity {
         private void clearSnapshots() {
             discardSnapshots();
             // Every accumulator must reflect the same current inventories. A union would retain revoked providers.
-            for (Inventory inventory : inventories.values()) {
-                inventory.grids.clear();
-                inventory.providers.clear();
+            for (int index = 0; index < inventories.size(); index++) {
+                Inventory inventory = inventories.get(index);
+                inventory.clearResult(reusableLocalInventories != null);
                 for (IGridNode source : inventory.sources) collectSource(source, inventory);
                 for (ScopeKey anchor : inventory.anchors) collectSource(anchorSource(anchor), inventory);
             }
@@ -581,20 +715,78 @@ public final class QuantumConnectionSecurity {
             nativeRevision++;
             providersByGrid.clear();
             scopesByGrid.clear();
-            policies.clear();
+            clearPolicies();
+        }
+
+        private void clearPolicies() {
+            firstPolicyWorld = null;
+            firstPolicyMembers = null;
+            if (policies != null) policies.clear();
+        }
+    }
+
+    /** Component membership snapshots are immutable until the registry replaces them. */
+    private static final class CoveredControllers {
+
+        private Set<Long> positions;
+        private boolean ownsUnion;
+
+        boolean contains(Long position) {
+            return positions != null && positions.contains(position);
+        }
+
+        void include(Set<Long> component) {
+            if (positions == null) {
+                positions = component;
+            } else if (positions != component) {
+                if (!ownsUnion) {
+                    positions = new HashSet<>(positions);
+                    ownsUnion = true;
+                }
+                positions.addAll(component);
+            }
         }
     }
 
     private static final class Inventory {
 
+        private static final int LOCAL_PROVIDERS = 2;
         final Set<IGrid> grids;
-        final Set<ISecurityProvider> providers;
-        final Set<IGridNode> sources = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<ISecurityProvider> providers;
+        final Set<IGridNode> sources = Collections.newSetFromMap(new IdentityHashMap<>(2));
         final Set<ScopeKey> anchors = new HashSet<>();
+        boolean registered;
+        private boolean exceededLocalProviderCount;
 
-        Inventory(Set<IGrid> grids, Set<ISecurityProvider> providers) {
-            this.grids = grids;
-            this.providers = providers;
+        Inventory() {
+            grids = Collections.newSetFromMap(new IdentityHashMap<>());
+            providers = Collections.newSetFromMap(new IdentityHashMap<>());
+        }
+
+        Inventory(int expectedGrids) {
+            grids = Collections.newSetFromMap(new IdentityHashMap<>(expectedGrids));
+            providers = localProviders();
+        }
+
+        private static Set<ISecurityProvider> localProviders() {
+            return Collections.newSetFromMap(new IdentityHashMap<>(LOCAL_PROVIDERS));
+        }
+
+        void clearResult(boolean restoreBatch) {
+            if (restoreBatch && providers.size() > LOCAL_PROVIDERS) exceededLocalProviderCount = true;
+            grids.clear();
+            providers.clear();
+        }
+
+        void resetLocal() {
+            grids.clear();
+            // A wide provider set must not retain or clear its expanded table on ordinary edges.
+            if (exceededLocalProviderCount || providers.size() > LOCAL_PROVIDERS) providers = localProviders();
+            else providers.clear();
+            sources.clear();
+            anchors.clear();
+            registered = false;
+            exceededLocalProviderCount = false;
         }
     }
 

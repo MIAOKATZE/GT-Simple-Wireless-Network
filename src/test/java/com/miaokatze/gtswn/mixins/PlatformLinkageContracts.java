@@ -28,12 +28,22 @@ import org.objectweb.asm.tree.MethodNode;
 /** Checks actual modern GTSWN bytecode against each original dev API; never initializes game classes. */
 public final class PlatformLinkageContracts {
 
+    private static final String QUANTUM_SWAP_METHOD = "swapCable";
+    private static final String QUANTUM_SWAP_DESC = "(Lnet/minecraftforge/event/entity/player/PlayerInteractEvent;)V";
+    private static final String PART_CABLE = "appeng/parts/networking/PartCable";
+    private static final String PART_STACK_DESC = "(Lappeng/api/parts/PartItemStack;)Lnet/minecraft/item/ItemStack;";
+
+    private final String release;
     private final Map<String, ClassNode> platform = new HashMap<>();
     private final List<String> failures = new ArrayList<>();
     private int references, selectors;
 
+    private PlatformLinkageContracts(String release) {
+        this.release = release;
+    }
+
     public static void main(String[] args) throws Exception {
-        PlatformLinkageContracts contract = new PlatformLinkageContracts();
+        PlatformLinkageContracts contract = new PlatformLinkageContracts(args[0]);
         for (String path : args[2].split(File.pathSeparator)) {
             try (JarFile jar = new JarFile(path)) {
                 java.util.Enumeration<java.util.jar.JarEntry> entries = jar.entries();
@@ -211,10 +221,65 @@ public final class PlatformLinkageContracts {
                     String name = descriptor < 0 ? selector : selector.substring(0, descriptor);
                     String desc = descriptor < 0 ? null : selector.substring(descriptor);
                     selectors++;
-                    if (member(owner, name, desc, false, new HashSet<>()) == null)
-                        failures.add(source + " Mixin selector missing: " + owner + "." + selector);
+                    Integer access = member(owner, name, desc, false, new HashSet<>());
+                    if (quantumCableSwap(source, owner, selector, annotation)) {
+                        verifyQuantumCableSwap(owner, access, annotation);
+                        // AE2 1095 is the only supported release without the native cable swap.
+                        if (access == null && "2.9.0".equals(release)) continue;
+                    }
+                    if (access == null) failures.add(source + " Mixin selector missing: " + owner + "." + selector);
                 }
             }
         }
+    }
+
+    private static boolean quantumCableSwap(String source, String owner, String selector, AnnotationNode annotation) {
+        return "com/miaokatze/gtswn/mixins/ae2/QuantumNativePartPlacementMixin".equals(source)
+            && "appeng/parts/PartPlacement".equals(owner)
+            && (QUANTUM_SWAP_METHOD + QUANTUM_SWAP_DESC).equals(selector)
+            && "Lorg/spongepowered/asm/mixin/injection/Inject;".equals(annotation.desc);
+    }
+
+    private void verifyQuantumCableSwap(String owner, Integer access, AnnotationNode annotation) {
+        Object atSites = annotationValue(annotation, "at");
+        if (!(atSites instanceof List<?>sites) || sites.size() != 1
+            || !(sites.get(0) instanceof AnnotationNode site)
+            || !"INVOKE".equals(annotationValue(site, "value"))
+            || !("L" + PART_CABLE + ";getItemStack" + PART_STACK_DESC).equals(annotationValue(site, "target"))
+            || !Integer.valueOf(0)
+                .equals(annotationValue(annotation, "require"))
+            || !Boolean.TRUE.equals(annotationValue(annotation, "cancellable"))) {
+            failures.add("Quantum cable swap must be cancellable and hook the post-selection stack read");
+        }
+        if (access == null) return;
+        ClassNode nativePlacement = type(owner);
+        for (MethodNode swap : nativePlacement.methods) {
+            if (!QUANTUM_SWAP_METHOD.equals(swap.name) || !QUANTUM_SWAP_DESC.equals(swap.desc)) continue;
+            boolean selected = false;
+            int stackReads = 0;
+            for (AbstractInsnNode instruction = swap.instructions.getFirst(); instruction
+                != null; instruction = instruction.getNext()) {
+                if (!(instruction instanceof MethodInsnNode call)) continue;
+                if (owner.equals(call.owner) && "selectPart".equals(call.name)) selected = true;
+                if (!PART_CABLE.equals(call.owner) || !"getItemStack".equals(call.name)
+                    || !PART_STACK_DESC.equals(call.desc)) continue;
+                stackReads++;
+                if (!selected || !(instruction.getPrevious() instanceof FieldInsnNode type)
+                    || !"appeng/api/parts/PartItemStack".equals(type.owner)
+                    || !"Wrench".equals(type.name)) {
+                    failures.add("Native cable swap stack read no longer follows the aimed-part selection");
+                }
+            }
+            if ((access & Opcodes.ACC_STATIC) != 0 || stackReads != 1) {
+                failures.add("Native cable swap no longer has exactly one instance hook");
+            }
+        }
+    }
+
+    private static Object annotationValue(AnnotationNode annotation, String key) {
+        for (int i = 0; i < annotation.values.size(); i += 2) {
+            if (key.equals(annotation.values.get(i))) return annotation.values.get(i + 1);
+        }
+        return null;
     }
 }

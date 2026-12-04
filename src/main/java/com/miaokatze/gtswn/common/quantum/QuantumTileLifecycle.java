@@ -10,6 +10,8 @@ import java.util.WeakHashMap;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
+import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
+
 import appeng.tile.networking.TileController;
 
 /** Real removal and chunk unloading have deliberately separate registration lifecycles. */
@@ -23,6 +25,8 @@ public final class QuantumTileLifecycle {
 
     public static void worldUnloading(World world) {
         UNLOADING.add(world);
+        TileEntityNetworkQuantumNode.discardDeferredBridges(world);
+        QuantumNetworkColorSync.worldUnloading(world);
         QuantumSecurityScopeIndex.worldUnloading(world);
         QuantumPolicyEpoch.changed();
         QuantumNetworkSecurityRegistry.get(world)
@@ -34,6 +38,10 @@ public final class QuantumTileLifecycle {
     public static void worldLoaded(World world) {
         UNLOADING.remove(world);
         QuantumTerminalSyncEpoch.changed();
+    }
+
+    public static boolean isWorldUnloading(World world) {
+        return UNLOADING.contains(world);
     }
 
     public static void removed(TileEntity tile) {
@@ -60,25 +68,43 @@ public final class QuantumTileLifecycle {
         QuantumPolicyEpoch.controllerChanged(tile);
         World world = tile.getWorldObj();
         if (world == null || world.isRemote) return;
+        QuantumNodePart center = QuantumNodePart.centerOf(tile);
+        if (center != null) center.quantumNode()
+            .nativeHostUnloading();
         if (!(tile instanceof TileController) && (!(tile instanceof QuantumIncorporationIdentity)
             || ((QuantumIncorporationIdentity) tile).gtswn$getIncorporationIdentity()
                 .isEmpty()))
             return;
-        UNLOADED_TILES.add(tile);
-        if (tile instanceof QuantumIncorporationIdentity
-            && !((QuantumIncorporationIdentity) tile).gtswn$getIncorporationIdentity()
-                .isEmpty()) {
-            QuantumIncorporationRegistry.get(world)
-                .unloadTile(tile);
+        if (!UNLOADED_TILES.add(tile)) return;
+        try {
+            if (tile instanceof QuantumIncorporationIdentity
+                && !((QuantumIncorporationIdentity) tile).gtswn$getIncorporationIdentity()
+                    .isEmpty()) {
+                QuantumIncorporationRegistry.get(world)
+                    .unloadTile(tile);
+            }
+            if (tile instanceof TileController) {
+                QuantumNetworkColorSync.controllerUnloading(tile);
+                QuantumControllerRegistry.get(world)
+                    .unloadTile(tile);
+            }
+        } catch (RuntimeException | Error failure) {
+            UNLOADED_TILES.remove(tile);
+            throw failure;
         }
-        if (tile instanceof TileController) QuantumControllerRegistry.get(world)
-            .unloadTile(tile);
+    }
+
+    static boolean isUnloading(TileEntity tile) {
+        return UNLOADED_TILES.contains(tile);
     }
 
     public static void validated(TileEntity tile) {
         QuantumPolicyEpoch.controllerChanged(tile);
         UNLOADED_TILES.remove(tile);
         REINSERTED_TILES.remove(tile);
+        QuantumNodePart center = QuantumNodePart.centerOf(tile);
+        if (center != null) center.quantumNode()
+            .nativeHostLoaded();
     }
 
     public static void reinserted(TileEntity tile) {

@@ -27,6 +27,7 @@ import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtswn.client.QuantumParticleDirections.Direction;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkColor;
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
 
@@ -46,15 +47,36 @@ public final class QuantumVoxelParticleHandler {
 
     private final List<Particle> particles = new ArrayList<>();
     private final Set<TileEntityNetworkQuantumNode> nodes = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final ArrayList<TileEntity> sources = new ArrayList<>();
     private World currentWorld;
     private int discoveryCursor;
     private int sourceCursor;
 
     private QuantumVoxelParticleHandler() {}
 
+    // Native AE cable buses do not participate in the ticking tile list used for legacy nodes.
+    public void updateNativeNode(World world, TileEntityNetworkQuantumNode node) {
+        if (!present(world, node)) return;
+        bindWorld(world);
+        if (node.isLinkedClient()) nodes.add(node);
+        else nodes.remove(node);
+    }
+
+    public void removeNativeNode(World world, TileEntityNetworkQuantumNode node) {
+        if (currentWorld == world) nodes.remove(node);
+    }
+
+    private void bindWorld(World world) {
+        if (currentWorld == world) return;
+        clear();
+        currentWorld = world;
+    }
+
     private void clear() {
         particles.clear();
         nodes.clear();
+        sources.clear();
+        sources.trimToSize();
         discoveryCursor = 0;
         sourceCursor = 0;
         currentWorld = null;
@@ -65,10 +87,7 @@ public final class QuantumVoxelParticleHandler {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft minecraft = Minecraft.getMinecraft();
         World world = minecraft.theWorld;
-        if (currentWorld != world) {
-            clear();
-            currentWorld = world;
-        }
+        bindWorld(world);
         if (world == null || minecraft.thePlayer == null) return;
         if (minecraft.gameSettings.particleSetting >= 2 || Config.quantumParticleDensity() == 0) {
             particles.clear();
@@ -92,9 +111,34 @@ public final class QuantumVoxelParticleHandler {
             }
         }
         discover(world);
-        nodes.removeIf(node -> !present(world, node));
-        List<TileEntity> sources = new ArrayList<>(nodes);
+        try {
+            collectSources(world);
+            emit(world, minecraft, viewer);
+        } finally {
+            sources.clear();
+        }
+    }
+
+    private void collectSources(World world) {
+        boolean removed = false;
+        Iterator<TileEntityNetworkQuantumNode> known = nodes.iterator();
+        while (known.hasNext()) {
+            TileEntityNetworkQuantumNode node = known.next();
+            if (present(world, node)) sources.add(node);
+            else {
+                known.remove();
+                removed = true;
+            }
+        }
+        if (removed) {
+            // Deletions can move entries in IdentityHashMap. Keep the previous post-prune iteration order.
+            sources.clear();
+            for (TileEntityNetworkQuantumNode node : nodes) sources.add(node);
+        }
         for (TileEntity tile : QuantumIncorporationClientState.tiles(world)) sources.add(tile);
+    }
+
+    private void emit(World world, Minecraft minecraft, Entity viewer) {
         if (sources.isEmpty()) return;
         int remaining = EMISSION_BUDGET;
         int count = Math.min(SOURCE_BUDGET, sources.size());
@@ -140,15 +184,20 @@ public final class QuantumVoxelParticleHandler {
         int count = Math.min(DISCOVERY_BUDGET, loaded.size());
         for (int i = 0; i < count; i++) {
             Object tile = loaded.get(Math.floorMod(discoveryCursor++, loaded.size()));
-            if (tile instanceof TileEntityNetworkQuantumNode) nodes.add((TileEntityNetworkQuantumNode) tile);
+            if (tile instanceof TileEntity host) {
+                TileEntityNetworkQuantumNode node = QuantumNodePart.find(host);
+                if (node != null) nodes.add(node);
+            }
         }
     }
 
     private static boolean present(World world, TileEntity tile) {
-        return !tile.isInvalid() && tile.getWorldObj() == world
-            && world.getChunkProvider()
-                .chunkExists(tile.xCoord >> 4, tile.zCoord >> 4)
-            && world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) == tile;
+        if (tile.isInvalid() || tile.getWorldObj() != world
+            || !world.getChunkProvider()
+                .chunkExists(tile.xCoord >> 4, tile.zCoord >> 4))
+            return false;
+        TileEntity host = world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord);
+        return host == tile || tile instanceof TileEntityNetworkQuantumNode && QuantumNodePart.find(host) == tile;
     }
 
     private static int airMask(World world, TileEntity tile) {

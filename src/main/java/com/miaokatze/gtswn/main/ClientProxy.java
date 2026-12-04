@@ -37,6 +37,7 @@ import com.miaokatze.gtswn.common.hud.WirelessMonitorHUD;
 import com.miaokatze.gtswn.common.items.ItemDeviceInfoTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkData;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
+import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.crossmod.nei.NEIGTSWNConfig;
 import com.miaokatze.gtswn.network.PacketSyncAEMonitorData;
 import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalData;
@@ -94,6 +95,18 @@ public class ClientProxy extends CommonProxy {
             });
     }
 
+    @Override
+    public void handleSyncQuantumNodeVisual(World syncedWorld, TileEntityNetworkQuantumNode node) {
+        inReceivedWorld(
+            world -> { if (world == syncedWorld) QuantumVoxelParticleHandler.INSTANCE.updateNativeNode(world, node); });
+    }
+
+    @Override
+    public void handleRemoveQuantumNodeVisual(World syncedWorld, TileEntityNetworkQuantumNode node) {
+        inReceivedWorld(
+            world -> { if (world == syncedWorld) QuantumVoxelParticleHandler.INSTANCE.removeNativeNode(world, node); });
+    }
+
     /**
      * 初始化阶段 (Init)
      * 在此阶段注册客户端特定的事件处理器，如 HUD 渲染器。
@@ -139,7 +152,11 @@ public class ClientProxy extends CommonProxy {
         // v1.6.1 问题 2：注册量子节点放置预览框渲染器（手持已绑定量子终端瞄准可放置位置时画青色预览盒）
         MinecraftForge.EVENT_BUS.register(new QuantumNodeHighlightRenderer());
         // HIGHEST 先于 AE2 部件交互；客户端预览与点击拦截器不注册到专用服务器。
-        MinecraftForge.EVENT_BUS.register(new QuantumTerminalBusSwapHandler());
+        QuantumTerminalBusSwapHandler terminalBus = new QuantumTerminalBusSwapHandler();
+        MinecraftForge.EVENT_BUS.register(terminalBus);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(terminalBus);
         // 节点显形渲染器（RenderWorldLastEvent 穿墙线框 + WorldEvent.Unload 清缓存）：
         // 包 12 显形回包经 handleSyncNodeReveal 切主线程写缓存后由此绘制
         MinecraftForge.EVENT_BUS.register(new WirelessNodeRevealRenderer());

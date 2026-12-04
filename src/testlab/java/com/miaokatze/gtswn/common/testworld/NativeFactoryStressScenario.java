@@ -31,10 +31,10 @@ import com.miaokatze.gtswn.common.device.DeviceTerminalDataStore;
 import com.miaokatze.gtswn.common.items.ItemDeviceInfoTerminal;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.items.WirelessEnergyTap;
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
-import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.AEApi;
 import appeng.api.config.SchedulingMode;
@@ -345,9 +345,8 @@ final class NativeFactoryStressScenario implements TestScenario, StressSupplyTil
             int x = tile.xCoord + side.offsetX, y = tile.yCoord + side.offsetY, z = tile.zCoord + side.offsetZ;
             TileEntity existing = ctx.world()
                 .getTileEntity(x, y, z);
-            TileEntityNetworkQuantumNode node;
-            if (existing instanceof TileEntityNetworkQuantumNode) node = (TileEntityNetworkQuantumNode) existing;
-            else {
+            TileEntityNetworkQuantumNode node = QuantumNodePart.find(existing);
+            if (node == null) {
                 demand(
                     ctx.world()
                         .isAirBlock(x, y, z),
@@ -368,8 +367,12 @@ final class NativeFactoryStressScenario implements TestScenario, StressSupplyTil
                         .importBus()).maybeStack(1)
                             .get();
             ForgeDirection toward = side.getOpposite();
-            demand(node.addPart(bus, toward, owner) == toward, "Native AE bus placement failed: " + cursor);
-            IPart part = node.getPart(toward);
+            demand(
+                node.getPartContainer()
+                    .addPart(bus, toward, owner) == toward,
+                "Native AE bus placement failed: " + cursor);
+            IPart part = node.getPartContainer()
+                .getPart(toward);
             demand(part instanceof PartSharedItemBus, "Unexpected native AE bus type: " + cursor);
             endpoint.part = part;
             sources.put(part, endpoint);
@@ -423,9 +426,7 @@ final class NativeFactoryStressScenario implements TestScenario, StressSupplyTil
     }
 
     private TileEntityNetworkQuantumNode placeNode(TestContext ctx, int x, int y, int z) {
-        TestWorldFixtures.place(ctx.world(), x, y, z, BlockRegistrar.networkQuantumNode, 0);
-        TileEntityNetworkQuantumNode node = (TileEntityNetworkQuantumNode) ctx.world()
-            .getTileEntity(x, y, z);
+        TileEntityNetworkQuantumNode node = TestWorldFixtures.placeQuantumNode(ctx.world(), x, y, z);
         node.setPlacer(owner);
         return node;
     }

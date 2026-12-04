@@ -123,13 +123,18 @@ final class UiModularSnapshot {
     }
 
     static String namedPath(Minecraft mc, GuiScreen screen, String name) {
+        return namedPath(mc, screen, name, null);
+    }
+
+    static String namedPath(Minecraft mc, GuiScreen screen, String name, String widgetClass) {
         Object rows = capture(mc, screen).get("widgets");
         String path = null;
         if (rows instanceof List<?>) for (Object row : (List<?>) rows) {
             if (!(row instanceof Map<?, ?>)) continue;
             Map<?, ?> widget = (Map<?, ?>) row;
             if (!name.equals(widget.get("name")) || !Boolean.TRUE.equals(widget.get("enabled"))
-                || !Boolean.TRUE.equals(widget.get("visible"))) continue;
+                || !Boolean.TRUE.equals(widget.get("visible"))
+                || widgetClass != null && !widgetClass.equals(widget.get("class"))) continue;
             if (path != null) throw new IllegalStateException("Ambiguous visible MUI2 control name: " + name);
             path = (String) widget.get("path");
         }

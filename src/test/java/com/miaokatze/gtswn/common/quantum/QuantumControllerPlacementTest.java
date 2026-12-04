@@ -5,6 +5,7 @@ package com.miaokatze.gtswn.common.quantum;
 
 import static org.junit.Assert.*;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.Arrays;
@@ -243,6 +244,57 @@ public class QuantumControllerPlacementTest {
             assertNotSame(first, renewed);
             assertEquals(240, renewed.sampleTick);
             assertNull(QuantumNetworkStatsCache.getCached(key, world, grid()));
+        } finally {
+            QuantumNetworkStatsCache.clear();
+        }
+    }
+
+    @Test
+    public void channelStatsReleaseDiscardedGridsWhileLiveDimensionsKeepTheirSnapshots() throws Exception {
+        FixtureWorld world = world(), otherWorld = world();
+        otherWorld.provider.dimensionId = 7;
+        controller(world, 0);
+        controller(otherWorld, 0);
+        QuantumControllerRegistry.get(world)
+            .quantize(0, 64, 0);
+        QuantumControllerRegistry.get(otherWorld)
+            .quantize(0, 64, 0);
+        IGrid original = grid(), replacement = grid(), otherGrid = grid();
+        AnchorKey anchor = new AnchorKey(0, 0, 64, 0), otherAnchor = new AnchorKey(7, 0, 64, 0);
+        try {
+            QuantumNetworkStatsCache.clear();
+            world.time = otherWorld.time = 120;
+            QuantumNetworkStatsCache.Snapshot first = QuantumNetworkStatsCache.getOrCompute(anchor, world, original);
+            QuantumNetworkStatsCache.Snapshot other = QuantumNetworkStatsCache
+                .getOrCompute(otherAnchor, otherWorld, otherGrid);
+            assertNotNull(first);
+            assertNotNull(other);
+            assertSame(first, QuantumNetworkStatsCache.getOrCompute(anchor, world, original));
+            assertNull(QuantumNetworkStatsCache.getCached(anchor, world, replacement));
+
+            Field field = QuantumNetworkStatsCache.class.getDeclaredField("CACHE");
+            field.setAccessible(true);
+            Map<?, ?> entries = (Map<?, ?>) field.get(null);
+            Object entry = entries.get(anchor);
+            assertTrue(
+                "The static statistics entry must only weakly hold the native grid",
+                entry instanceof WeakReference<?>);
+            WeakReference<?> reference = (WeakReference<?>) entry;
+            assertSame(original, reference.get());
+            reference.clear();
+            assertNull(QuantumNetworkStatsCache.getCached(anchor, world, original));
+            assertSame(other, QuantumNetworkStatsCache.getOrCompute(otherAnchor, otherWorld, otherGrid));
+
+            world.time = otherWorld.time = 220;
+            QuantumNetworkStatsCache.Snapshot nextOther = QuantumNetworkStatsCache
+                .getOrCompute(otherAnchor, otherWorld, otherGrid);
+            assertFalse(entries.containsKey(anchor));
+            QuantumNetworkStatsCache.Snapshot next = QuantumNetworkStatsCache.getOrCompute(anchor, world, replacement);
+            assertNotNull(next);
+            assertNotSame(first, next);
+            assertSame(next, QuantumNetworkStatsCache.getCached(anchor, world, replacement));
+            assertNull(QuantumNetworkStatsCache.getCached(anchor, world, original));
+            assertSame(nextOther, QuantumNetworkStatsCache.getOrCompute(otherAnchor, otherWorld, otherGrid));
         } finally {
             QuantumNetworkStatsCache.clear();
         }

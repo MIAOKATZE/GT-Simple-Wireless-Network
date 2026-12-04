@@ -22,6 +22,7 @@ import com.miaokatze.gtswn.common.quantum.QuantumMigrationJournal;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkData;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkMigration;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkSecurityRegistry;
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
@@ -663,9 +664,9 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
             .getTileEntity(NODE_X, Y, NODE_Z);
         require(
             ctx,
-            placed instanceof TileEntityNetworkQuantumNode,
+            QuantumNodePart.find(placed) != null,
             "Re-paired teammate actually places node via production item interaction");
-        node = (TileEntityNetworkQuantumNode) placed;
+        node = QuantumNodePart.find(placed);
     }
 
     private static void click(TestContext ctx, FakePlayer actor, ItemStack stack, int x, int y, int z) {

@@ -165,7 +165,8 @@ Quantum Rename accepts **40 characters**, including Chinese; blank restores defa
 |---|---|
 | 连接 / Connection | 致密容量 **32 频道/连接**，节点本身不占频道 / Dense capacity: **32 channels/connection**; node uses none |
 | 跨维度 / Cross-dimension | 支持；锚点维度和区块须已加载，节点不主动加载 / Supported; anchor dimension/chunk must already be loaded; no force-loading |
-| 节点拆除 / Node removal | 普通机器硬度；可挖掘、AE/GT 扳手 Shift+右击、IC2 原生扳手。核心不掉落，部件及库存回收；不显示 GT 九宫格，保留正常核心/侧部件选框 / Normal hardness; mine or use AE/GT sneak-wrench or native IC2 wrench. No core drop; parts/inventories recovered. Normal core/part outlines, no GT rotation grid |
+| 节点拆除 / Node removal | 扳手 Shift + 右击瞄准的核心或总线即可单独拆除。用量子终端 Shift + 右击可直接撤核心，侧面总线及库存留在原位。核心不掉落，失去支撑的装饰面板会掉落。 / Sneak-right-click the core or a bus with a wrench to remove that part. Sneak-right-click with the Quantum Terminal to remove the core and leave buses and their contents in place. Unsupported facades drop. The core has no drop. |
+| 石英纤维 / Quartz Fiber | 把石英纤维装在节点与另一张 ME 网之间即可共用 AE 电力，两张网各用各的频道和存储。 / Place Quartz Fiber between the node and a second ME network to share AE power. Each network keeps its own channels and storage. |
 | 并入对象 / Incorporation targets | 完整 AE 方块、支持 ME 的 GT 仓室；排除线缆/总线等部件及控制器。保留原方块、功能、库存 / Full AE blocks and ME-capable GT hatches; excludes cable/bus parts and controllers. Original block/functions/inventory retained |
 | 并入隔离 / Isolation | 阻断物理 AE 连接防串网，保留防爆；原设备挖掘/扳手/掉落不变，拆除自动清理连接 / Blocks physical AE links to prevent merging; retains explosion protection. Native mining/wrench/drops preserved; removal clears connection |
 | 节点耗电 / Node power | 默认实际 **10 AE/t**，`quantumNodeIdlePowerUsage` 可配 / Default actual **10 AE/t**, configurable |

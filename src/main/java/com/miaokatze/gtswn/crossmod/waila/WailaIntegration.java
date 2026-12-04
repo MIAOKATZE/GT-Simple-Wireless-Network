@@ -5,6 +5,7 @@ package com.miaokatze.gtswn.crossmod.waila;
 
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
+import appeng.tile.networking.TileCableBus;
 import cpw.mods.fml.common.event.FMLInterModComms;
 import mcp.mobius.waila.api.IWailaDataProvider;
 import mcp.mobius.waila.api.IWailaRegistrar;
@@ -28,6 +29,8 @@ public final class WailaIntegration {
         final IWailaDataProvider provider = new QuantumNodeWailaDataProvider();
         registrar.registerBodyProvider(provider, TileEntityNetworkQuantumNode.class);
         registrar.registerNBTProvider(provider, TileEntityNetworkQuantumNode.class);
+        registrar.registerBodyProvider(provider, TileCableBus.class);
+        registrar.registerNBTProvider(provider, TileCableBus.class);
     }
 
     /** 发送 IMC 注册消息（仅在 Loader.isModLoaded("Waila") 为真时调用） */

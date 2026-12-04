@@ -43,9 +43,43 @@ import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.config.Config;
 
 import appeng.api.networking.IGridNode;
+import appeng.api.util.DimensionalCoord;
 
 /** Coordinate recovery is separate from the native authorization applied when devices reconnect. */
 public class QuantumControllerSuspensionTest {
+
+    @Test
+    public void sharedCarrierFollowsTheActualWorldAcrossSameDimensionReplacement() throws Exception {
+        World before = world();
+        World replacement = world();
+        var originalLocation = new DimensionalCoord(before, 4, 64, 2);
+        var newLocation = new DimensionalCoord(replacement, 4, 64, 2);
+        assertEquals(originalLocation.getDimension(), newLocation.getDimension());
+        IGridNode oldCarrier = ownerNode(5);
+        IGridNode newCarrier = ownerNode(5);
+        var residency = new QuantumSharedHubResidency(originalLocation);
+        residency.moveTo(oldCarrier, originalLocation);
+        assertTrue(residency.uses(oldCarrier));
+        assertTrue(residency.livesIn(before));
+        assertFalse(residency.livesIn(replacement));
+
+        residency.moveTo(newCarrier, newLocation);
+        assertFalse(residency.uses(oldCarrier));
+        assertFalse(residency.livesIn(before));
+        assertTrue(residency.uses(newCarrier));
+        assertTrue(residency.livesIn(replacement));
+        assertSame(newLocation, residency.location());
+
+        var unloaded = new DimensionalCoord(4, 64, 2, newLocation.getDimension());
+        assertThrows(IllegalArgumentException.class, () -> residency.moveTo(oldCarrier, unloaded));
+        assertTrue(residency.uses(newCarrier));
+        assertSame(newLocation, residency.location());
+
+        residency.clear();
+        assertFalse(residency.hasCarrier());
+        assertFalse(residency.livesIn(replacement));
+        assertNull(residency.location());
+    }
 
     @Test
     public void disableIsOfflineAndResumeFromAnotherMemberKeepsOriginalRootAndTypedReferences() throws Exception {
@@ -505,7 +539,7 @@ public class QuantumControllerSuspensionTest {
             .invoke(field(unsafe, "theUnsafe").get(null), type);
     }
 
-    private static void initializeHeadlessPlatform() throws Exception {
+    static void initializeHeadlessPlatform() throws Exception {
         // Platform only queries optional-mod presence while initializing. Supply the same minimal
         // headless Loader precondition as FluidRegistryTestBootstrap, without any native mod lifecycle.
         Class<?> type = cpw.mods.fml.common.Loader.class;

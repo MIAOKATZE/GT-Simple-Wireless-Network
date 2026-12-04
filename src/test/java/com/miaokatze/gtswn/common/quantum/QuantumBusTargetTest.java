@@ -15,6 +15,8 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import org.junit.Test;
 
+import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
+
 import appeng.api.parts.IPart;
 import appeng.tile.networking.TileCableBus;
 
@@ -23,7 +25,6 @@ public class QuantumBusTargetTest {
     private static class Bus extends TileCableBus {
 
         boolean center;
-        boolean empty;
         IPart part = (IPart) Proxy.newProxyInstance(
             IPart.class.getClassLoader(),
             new Class<?>[] { IPart.class },
@@ -34,10 +35,6 @@ public class QuantumBusTargetTest {
             return side == ForgeDirection.UNKNOWN && center ? part : null;
         }
 
-        @Override
-        public boolean isEmpty() {
-            return empty;
-        }
     }
 
     private static IBlockAccess world(Map<String, TileEntity> tiles) {
@@ -80,17 +77,22 @@ public class QuantumBusTargetTest {
     }
 
     @Test
-    public void rejectsCenterEmptyAndInvalidFaces() {
+    public void rejectsOccupiedCenterAndInvalidFaces() {
         Map<String, TileEntity> tiles = new HashMap<>();
         Bus bus = new Bus();
         tiles.put("0,0,0", bus);
         bus.center = true;
         assertNull(QuantumBusTarget.resolve(world(tiles), 0, 0, 0, 1));
-        bus.center = false;
-        bus.empty = true;
-        assertNull(QuantumBusTarget.resolve(world(tiles), 0, 0, 0, 1));
         for (int invalid : new int[] { -1, 6, 47 }) {
             assertNull(QuantumBusTarget.resolve(world(tiles), 0, 0, 0, invalid));
         }
+    }
+
+    @Test
+    public void doesNotRedirectAnExistingQuantumNodeToAnAdjacentBus() {
+        Map<String, TileEntity> tiles = new HashMap<>();
+        tiles.put("0,0,0", new TileEntityNetworkQuantumNode());
+        tiles.put("1,0,0", new Bus());
+        assertNull(QuantumBusTarget.resolve(world(tiles), 0, 0, 0, ForgeDirection.EAST.ordinal()));
     }
 }

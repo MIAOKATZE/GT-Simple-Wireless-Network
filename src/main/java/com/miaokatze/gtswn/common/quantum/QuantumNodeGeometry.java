@@ -1,25 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 
-package com.miaokatze.gtswn.client.render;
+package com.miaokatze.gtswn.common.quantum;
+
+import net.minecraftforge.common.util.ForgeDirection;
+
+import appeng.api.parts.IPart;
 
 /** Pure geometry for the beveled core and the AE glass cable sized visual arms. */
-final class QuantumNodeGeometry {
+public final class QuantumNodeGeometry {
 
-    static final double CORE_MIN = 5 / 16D;
-    static final double CORE_MAX = 11 / 16D;
-    static final double BEVEL = .012D;
+    public static final double CORE_MIN = 5 / 16D;
+    public static final double CORE_MAX = 11 / 16D;
+    public static final double BEVEL = .012D;
     static final double ARM_MIN = 6 / 16D;
     static final double ARM_MAX = 10 / 16D;
 
-    static final double[][] CORE_RING = { { CORE_MIN + BEVEL, CORE_MIN }, { CORE_MAX - BEVEL, CORE_MIN },
+    private static final double[][] CORE_RING = { { CORE_MIN + BEVEL, CORE_MIN }, { CORE_MAX - BEVEL, CORE_MIN },
         { CORE_MAX, CORE_MIN + BEVEL }, { CORE_MAX, CORE_MAX - BEVEL }, { CORE_MAX - BEVEL, CORE_MAX },
         { CORE_MIN + BEVEL, CORE_MAX }, { CORE_MIN, CORE_MAX - BEVEL }, { CORE_MIN, CORE_MIN + BEVEL } };
 
     private QuantumNodeGeometry() {}
 
     /** ForgeDirection ordinal order: DOWN, UP, NORTH, SOUTH, WEST, EAST. */
-    static double[] armBounds(int side) {
+    public static double[] armBounds(int side) {
         switch (side) {
             case 0:
                 return new double[] { ARM_MIN, 0, ARM_MIN, ARM_MAX, CORE_MIN, ARM_MAX };
@@ -38,8 +42,32 @@ final class QuantumNodeGeometry {
         }
     }
 
+    /** Gives the side part the space it requests beyond the outer end of this arm. */
+    public static double[] armBounds(ForgeDirection side, IPart attachment) {
+        return armBounds(side, attachment == null ? 0 : attachment.cableConnectionRenderTo());
+    }
+
+    public static double[] armBounds(ForgeDirection side, int inset) {
+        inset = Math.max(0, inset);
+        if (inset >= CORE_MIN * 16) return null;
+        double[] bounds = armBounds(side.ordinal());
+        int axis = side.offsetX != 0 ? 0 : side.offsetY != 0 ? 1 : 2;
+        if (side.offsetX + side.offsetY + side.offsetZ > 0) {
+            bounds[axis + 3] = (16 - inset) / 16D;
+        } else {
+            bounds[axis] = inset / 16D;
+        }
+        return bounds;
+    }
+
+    public static double[][] coreRing() {
+        double[][] ring = CORE_RING.clone();
+        for (int i = 0; i < ring.length; i++) ring[i] = ring[i].clone();
+        return ring;
+    }
+
     /** Face ring leaves exactly the arm cross section open; winding faces outwards. */
-    static double[][][] connectionRing(int side) {
+    public static double[][][] connectionRing(int side) {
         double[][] outer;
         if (side < 2) {
             outer = new double[8][3];

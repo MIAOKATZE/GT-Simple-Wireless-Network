@@ -3,15 +3,12 @@
 
 package com.miaokatze.gtswn.client;
 
-import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MovingObjectPosition;
-import net.minecraft.world.World;
 import net.minecraftforge.client.event.DrawBlockHighlightEvent;
-import net.minecraftforge.common.util.ForgeDirection;
 
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
@@ -21,37 +18,9 @@ import com.miaokatze.gtswn.common.quantum.QuantumBusTarget;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkColor;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
-import appeng.tile.networking.TileController;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
-/**
- * 量子节点放置预览框渲染器（v1.6.1 问题 2，规划 plan_20260723125054.md 任务 D）。
- * <p>
- * 监听 {@link DrawBlockHighlightEvent}，当玩家手持<b>已绑定</b>的
- * {@link ItemNetworkQuantumTerminal} 且准星指向可放置位置时，在放置目标点绘制
- * 量子节点小核心（5/16~11/16）的网络颜色预览盒（线框 + 半透明填充），效果仿 AE 放置线缆的预览。
- * <p>
- * 【条件一致性】预览条件逐项对齐服务端
- * {@code ItemNetworkQuantumTerminal.onItemUseFirst / handleBlockClick} 的真实放置条件，
- * 保证「显示预览 ⇔ 右击能放上」，不出现两者不一致的情况：
- * <ol>
- * <li>手持 ME 网络量子终端（onItemUseFirst 仅对本物品触发）</li>
- * <li>终端已绑定（未绑定 handleBlockClick 直接 return false）</li>
- * <li>非潜行（潜行走收回节点/开 GUI/取消量子化等其他手势）</li>
- * <li>命中类型为 BLOCK</li>
- * <li>命中方块不是 ME 控制器（命中控制器时服务端分发到 handleControllerClick，
- * 执行量子化/绑定/取消手势，不会放置节点）</li>
- * <li>命中面外移一格的位置 isReplaceable（服务端唯一硬性位置校验；
- * 服务端<b>无</b>附着面/支撑方块校验，预览同样不加）</li>
- * </ol>
- * <p>
- * 【事件取消费略】<b>不</b>取消事件：与 WirelessTapHighlightRenderer 不同，本渲染器是
- * 「附加预览」而非「替代高亮」——保留原版指向方块黑色轮廓，玩家仍能看清自己在点哪个方块，
- * 预览盒叠加绘制在相邻放置位上，两者互不冲突（均有深度测试）。
- * <p>
- * 渲染手法复用 {@link WirelessTapHighlightRenderer} 的 GL 状态管理惯例：
- * pushMatrix → 混合/关纹理/暂停 shader/自适应线宽 → 摄像机插值相对坐标 → 绘制 → 恢复。
- */
+/** Draws the bound terminal's network color at the target from the shared placement resolver. */
 public class QuantumNodeHighlightRenderer {
 
     // ==================== 预览盒外观 ====================
@@ -74,11 +43,6 @@ public class QuantumNodeHighlightRenderer {
     private static final float BASE_LINE_WIDTH = 2.0F;
     private static final float BASE_HEIGHT = 1080F;
 
-    /**
-     * 准星指向方块时触发。
-     * <p>
-     * 六个条件全部满足才绘制预览盒，条件逐项对齐服务端放置判定（见类 javadoc）。
-     */
     @SubscribeEvent
     public void onDrawBlockHighlight(DrawBlockHighlightEvent event) {
         if (GTSimpleWirelessNetwork.proxy.isQuantumIncorporationMode()) return;
@@ -86,7 +50,7 @@ public class QuantumNodeHighlightRenderer {
         if (event.currentItem == null || !(event.currentItem.getItem() instanceof ItemNetworkQuantumTerminal)) {
             return;
         }
-        // 条件 2：终端必须已绑定锚点控制器（未绑定则服务端 handleBlockClick 放行，不会放置）
+        // An unbound terminal has no network color or placement action.
         if (!ItemNetworkQuantumTerminal.isBound(event.currentItem)) {
             return;
         }
@@ -99,31 +63,14 @@ public class QuantumNodeHighlightRenderer {
         if (target == null || target.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) {
             return;
         }
-        final EntityPlayer player = event.player;
-        final World world = player.worldObj;
-        // 条件 5：命中 ME 控制器时服务端走 handleControllerClick（量子化/绑定/取消手势），
-        // 不会放置节点，不显示预览
-        if (world.getTileEntity(target.blockX, target.blockY, target.blockZ) instanceof TileController) {
-            return;
-        }
-        QuantumBusTarget swap = QuantumTerminalBusSwapHandler
-            .findSwapTarget(player, target.blockX, target.blockY, target.blockZ, target.sideHit);
-        if (swap != null) {
-            drawPreviewBox(event, swap.x, swap.y, swap.z);
-            return;
-        }
-        if (target.sideHit < 0 || target.sideHit >= 6) return;
-        // 条件 6：放置目标点 = 命中方块沿命中面外移一格，且该位置可替换
-        final ForgeDirection face = ForgeDirection.getOrientation(target.sideHit);
-        final int px = target.blockX + face.offsetX;
-        final int py = target.blockY + face.offsetY;
-        final int pz = target.blockZ + face.offsetZ;
-        final Block blockAtPos = world.getBlock(px, py, pz);
-        if (!blockAtPos.isReplaceable(world, px, py, pz)) {
-            return;
-        }
-
-        drawPreviewBox(event, px, py, pz);
+        QuantumBusTarget swap = QuantumTerminalBusSwapHandler.previewTarget(
+            event.player,
+            event.currentItem,
+            target.blockX,
+            target.blockY,
+            target.blockZ,
+            target.sideHit);
+        if (swap != null) drawPreviewBox(event, swap.x, swap.y, swap.z);
     }
 
     /**

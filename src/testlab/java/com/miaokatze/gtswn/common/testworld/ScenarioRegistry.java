@@ -20,6 +20,10 @@ public final class ScenarioRegistry {
         TestWorldManager.register(new DevicePagedDeliveryScenario());
         TestWorldManager.register(new DevicePagedClientScenario());
         TestWorldManager.register(new QuantumSafetyClientScenario());
+        TestWorldManager.register(new QuantumNativePartsClientScenario());
+        TestWorldManager.register(new QuantumMultiplayerScenario(QuantumMultiplayerScenario.ID));
+        TestWorldManager.register(new QuantumMultiplayerScenario(QuantumMultiplayerScenario.TOPOLOGY_ID));
+        TestWorldManager.register(new QuantumMultiplayerScenario(QuantumMultiplayerScenario.HELD_ID));
         TestWorldManager.register(new PortableMonitorScenario());
         TestWorldManager.register(new MonitorChargingScenario());
         TestWorldManager.register(new WirelessTapScenario());
@@ -38,6 +42,17 @@ public final class ScenarioRegistry {
         TestWorldManager.register(new NativeQuantumProfileScopeScenario());
         TestWorldManager.register(new QuantumAnchorLifecycleScenario());
         TestWorldManager.register(new QuantumNativeBusSwap143Scenario());
+        TestWorldManager.register(new QuantumNativeEnderIoScenario());
+        TestWorldManager.register(new QuantumNativeEnderIoFluidScenario());
+        TestWorldManager.register(new NativeStorageBusScenario());
+        TestWorldManager.register(new NativeStorageTargetScenario());
+        TestWorldManager.register(new NativeSideOrderScenario());
+        TestWorldManager.register(new NativeRouteIsolationScenario(false));
+        TestWorldManager.register(new NativeRouteIsolationScenario(true));
+        TestWorldManager.register(new NativeCraftingUnloadScenario());
+        TestWorldManager.register(new NativeHeldTerminalScenario());
+        TestWorldManager.register(new NativeDimensionReloadScenario());
+        TestWorldManager.register(new QuantumNativeFiberScenario());
         TestWorldManager.register(new QuantumNativeReloadScenario(false));
         TestWorldManager.register(new QuantumNativeReloadScenario(true));
         TestWorldManager.register(new ManualClientScenario());

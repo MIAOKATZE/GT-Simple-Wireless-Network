@@ -10,6 +10,7 @@ import java.lang.reflect.Proxy;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -130,6 +131,7 @@ public class MatrixProxyLifecycleTest {
         singleton.setAccessible(true);
         OrderedAssemblyGroup group = (OrderedAssemblyGroup) ((sun.misc.Unsafe) singleton.get(null))
             .allocateInstance(OrderedAssemblyGroup.class);
+        field(OrderedAssemblyGroup.class, "topologyRevision").set(group, new AtomicLong());
         field(OrderedAssemblyGroup.class, "items").set(group, Collections.singletonList(master));
         field(OrderedAssemblyGroup.class, "members").set(group, Collections.singletonList(master));
         field(OrderedAssemblyGroup.class, "sharedRuns").set(group, new HashMap<>());

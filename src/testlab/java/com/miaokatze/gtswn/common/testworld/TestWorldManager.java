@@ -383,11 +383,34 @@ public final class TestWorldManager {
 
     private static void buildTick() {
         if (++operationTicks > 6000) throw new IllegalStateException("Build exceeded 6000 real server ticks");
+        QuantumNativeReloadScenario reload = selection != null
+            && selection.get(scenarioIndex) instanceof QuantumNativeReloadScenario scenario
+            && scenario.preserveFixturesBeforeRun() ? scenario : null;
+        if (reload != null) {
+            TestWorldReport.Result result = report.results.get(scenarioIndex);
+            if (loadIndex == 0) {
+                TestWorldProbes.start((type, detail) -> {
+                    TestContext context = current;
+                    String timing = NativeJoinTiming.isJoinProbe(type) ? "; " + NativeJoinTiming.clocks(world) : "";
+                    if (context != null) context.event(type, detail + timing);
+                    else report.event(result, report.elapsedTicks, type, detail + timing);
+                }, TestDimension.dimId());
+                reload.beginLoadTiming(world, (type, detail) -> {
+                    TestContext context = current;
+                    if (context != null) context.event(type, detail);
+                    else report.event(result, report.elapsedTicks, type, detail);
+                });
+            }
+            reload.observeReadiness(world);
+        }
         if (loadIndex < resetFootprint.chunkCount()) {
             int cx = resetFootprint.chunkX(loadIndex);
             int cz = resetFootprint.chunkZ(loadIndex);
+            if (reload != null) reload.captureLoad(world, cx, cz, "before_lease");
             leaseChunk(cx, cz);
+            if (reload != null) reload.captureLoad(world, cx, cz, "after_lease");
             world.theChunkProviderServer.loadChunk(cx, cz);
+            if (reload != null) reload.captureLoad(world, cx, cz, "after_load");
             loadIndex++;
             return; // At most one synchronous chunk load per server tick.
         }
@@ -473,7 +496,7 @@ public final class TestWorldManager {
         }
         TestWorldReport.Result result = report.results.get(scenarioIndex);
         result.status = "RUNNING";
-        if (!"device.paged_client".equals(result.id) && !"quantum.safety_client".equals(result.id)) {
+        if ("server".equals(result.lane)) {
             result.actor = "synthetic server fixtures";
             result.transport = "direct native server callbacks; no client/Netty claim";
         }
@@ -487,10 +510,17 @@ public final class TestWorldManager {
         data.operation = phase;
         data.lastOutcome = phase;
         data.markDirty();
-        TestWorldProbes.start((type, detail) -> {
-            TestContext context = current;
-            if (context != null) context.event(type, detail);
-        }, TestDimension.dimId());
+        // Preserve the early probe session and its counts for the distinct-JVM verification.
+        if (!(scenario instanceof QuantumNativeReloadScenario && scenario.preserveFixturesBeforeRun()))
+            TestWorldProbes.start((type, detail) -> {
+                TestContext context = current;
+                if (context != null) {
+                    String timing = scenario instanceof NativeSideOrderScenario && NativeJoinTiming.isJoinProbe(type)
+                        ? "; " + NativeJoinTiming.clocks(world)
+                        : "";
+                    context.event(type, detail + timing);
+                }
+            }, TestDimension.dimId());
         current.event("start", scenario.id() + "; footprint " + footprint.describe());
         report.write(reportFile, false);
         long started = System.nanoTime();

@@ -34,6 +34,7 @@ import com.miaokatze.gtswn.common.quantum.QuantumChunkLoaderCallback;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerEventHandler;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalColorHintHandler;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
+import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.common.util.AnimationQualityHints;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.config.Config;
@@ -486,6 +487,10 @@ public class CommonProxy {
     }
 
     public void handleSyncQuantumIncorporationState(PacketSyncQuantumIncorporationState message) {}
+
+    public void handleSyncQuantumNodeVisual(World world, TileEntityNetworkQuantumNode node) {}
+
+    public void handleRemoveQuantumNodeVisual(World world, TileEntityNetworkQuantumNode node) {}
 
     public void handleQuantumIncorporationClick(int x, int y, int z, boolean remove) {}
 

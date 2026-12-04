@@ -31,7 +31,11 @@ public final class WorldProviderTest extends WorldProvider {
 
     @Override
     public String getSaveFolder() {
-        return "GTSWN-TEST";
+        return dimensionId == TestDimension.dimId() ? "GTSWN-TEST" : auxiliarySaveFolder(dimensionId);
+    }
+
+    static String auxiliarySaveFolder(int id) {
+        return "GTSWN-TEST-reload-" + id;
     }
 
     @Override
