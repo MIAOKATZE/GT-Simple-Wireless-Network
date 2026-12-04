@@ -8,6 +8,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Field;
@@ -16,9 +17,15 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Queue;
 import java.util.Set;
+import java.util.UUID;
 
+import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -30,9 +37,11 @@ import net.minecraft.util.ObjectIntIdentityMap;
 import net.minecraft.util.RegistryNamespaced;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldProvider;
+import net.minecraft.world.WorldProviderSurface;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.storage.ISaveHandler;
+import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.world.WorldEvent;
 
@@ -46,19 +55,33 @@ import com.miaokatze.gtswn.crossmod.mm.AEPartCopy;
 import com.miaokatze.gtswn.main.CommonProxy;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
+import appeng.api.config.Settings;
+import appeng.api.config.StorageFilter;
+import appeng.api.exceptions.FailedConnection;
+import appeng.api.exceptions.SecurityConnectionException;
 import appeng.api.networking.GridFlags;
+import appeng.api.networking.IGridBlock;
+import appeng.api.networking.IGridCache;
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
+import appeng.api.networking.pathing.IPathingGrid;
 import appeng.api.parts.IPart;
+import appeng.api.parts.IPartDeprecated;
 import appeng.api.parts.IPartItem;
 import appeng.api.parts.PartItemStack;
 import appeng.api.util.AEColor;
+import appeng.core.AEConfig;
+import appeng.core.features.AEFeature;
+import appeng.hooks.TickHandler;
+import appeng.me.Grid;
 import appeng.me.GridConnection;
 import appeng.me.GridNode;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.parts.AEBasePart;
 import appeng.parts.networking.PartQuartzFiber;
 import appeng.tile.networking.TileCableBus;
+import appeng.util.ConfigManager;
+import appeng.util.IWorldCallable;
 import appeng.util.ReadOnlyCollection;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -68,6 +91,8 @@ public class QuantumNodeNativePartTest {
 
     private static ItemBlockNetworkQuantumNode item;
     private static final Item RECOVERED = new Item();
+    private static final Item STORAGE_BUS = new StorageBusFixtureItem();
+    private static final DeprecatedBusFixtureItem DEPRECATED_BUS = new DeprecatedBusFixtureItem();
     private static final Item FIBER = new PendingFiberItem();
 
     @BeforeClass
@@ -107,6 +132,8 @@ public class QuantumNodeNativePartTest {
                 ObjectIntIdentityMap ids = (ObjectIntIdentityMap) field.get(Item.itemRegistry);
                 ids.func_148746_a(item, 31181);
                 ids.func_148746_a(RECOVERED, 31182);
+                ids.func_148746_a(STORAGE_BUS, 31184);
+                ids.func_148746_a(DEPRECATED_BUS, 31185);
                 ids.func_148746_a(FIBER, 31183);
                 return;
             }
@@ -455,6 +482,149 @@ public class QuantumNodeNativePartTest {
         assertSame(late, QuantumNodePart.centerOf(lateHost));
     }
 
+    @Test
+    public void savedQuartzFiberRecoversItsNativeInnerEdgeAfterTheBridgeIsReady() throws Exception {
+        try (NativeAttachmentFixture fixture = new NativeAttachmentFixture()) {
+            assertNull(DimensionManager.getWorld(fixture.owner.getAnchorDim()));
+            assertFalse(QuantumConnectionSecurity.permitsNativeConnectionAfterOverride(fixture.center, fixture.inner));
+            fixture.load();
+            assertEquals(1, fixture.nativeRefusals);
+            assertTrue(fixture.owner.hasPendingNativeSides());
+            assertFalse(fixture.owner.isLinked());
+            assertSame(fixture.fiber, fixture.bus.getPart(ForgeDirection.EAST));
+            assertTrue(
+                fixture.inner.getConnections()
+                    .isEmpty());
+
+            fixture.buildAllowed = true;
+            fixture.bridgeReady();
+            assertTrue(fixture.owner.isLinked());
+            fixture.runRecovery();
+
+            assertEquals(
+                "The online center must recover the original UNKNOWN side edge",
+                1,
+                fixture.inner.getConnections()
+                    .size());
+            IGridConnection edge = fixture.inner.getConnections()
+                .iterator()
+                .next();
+            fixture.assertNativeEdge(edge);
+            assertSame(fixture.fiber, fixture.bus.getPart(ForgeDirection.EAST));
+            assertTrue(
+                fixture.fiber.getExternalFacingNode()
+                    .getConnections()
+                    .isEmpty());
+            NBTTagCompound config = save(fixture.bus).getCompoundTag("extra:5");
+            assertEquals(proxyIdentity(41, 42L, 43L), config.getCompoundTag("part"));
+            assertEquals(proxyIdentity(71, 72L, 73L), config.getCompoundTag("outer"));
+
+            fixture.bridgeReady();
+            fixture.runRecovery();
+            fixture.assertNativeEdge(edge);
+            assertEquals(1, fixture.owner.recoveryAttempts);
+            assertFalse(fixture.owner.hasPendingNativeSides());
+        }
+    }
+
+    @Test
+    public void bridgeReadyWithoutFailedNativeLoadDoesNotTryToWireTheHost() throws Exception {
+        try (NativeAttachmentFixture fixture = new NativeAttachmentFixture()) {
+            fixture.anchorAvailable = true;
+            fixture.buildAllowed = true;
+            fixture.load();
+            assertFalse(fixture.owner.hasPendingNativeSides());
+            IGridConnection edge = fixture.inner.getConnections()
+                .iterator()
+                .next();
+            fixture.removeEdge(edge);
+            fixture.bridgeReady();
+            fixture.runRecovery();
+
+            assertEquals(0, fixture.nativeRefusals);
+            assertEquals(0, fixture.owner.recoveryAttempts);
+            assertTrue(
+                fixture.inner.getConnections()
+                    .isEmpty());
+        }
+    }
+
+    @Test
+    public void bridgeRecoveryKeepsAnEdgeThatWasAlreadyRestored() throws Exception {
+        try (NativeAttachmentFixture fixture = new NativeAttachmentFixture()) {
+            fixture.load();
+            fixture.buildAllowed = true;
+            IGridConnection existing = new GridConnection(fixture.center, fixture.inner, ForgeDirection.UNKNOWN);
+            fixture.bridgeReady();
+            fixture.runRecovery();
+
+            fixture.assertNativeEdge(existing);
+            assertEquals(0, fixture.owner.recoveryAttempts);
+            assertFalse(fixture.owner.hasPendingNativeSides());
+        }
+    }
+
+    @Test
+    public void bridgeRecoveryDoesNotWireTheReplacementOfARefusedSidePart() throws Exception {
+        try (NativeAttachmentFixture fixture = new NativeAttachmentFixture()) {
+            fixture.load();
+            fixture.bus.removePart(ForgeDirection.EAST, true);
+            assertEquals(ForgeDirection.EAST, fixture.bus.addPart(new ItemStack(FIBER), ForgeDirection.EAST, null));
+            PendingFiber replacement = (PendingFiber) fixture.bus.getPart(ForgeDirection.EAST);
+            replacement.inner = fixture.gridNode(replacement.getProxy());
+
+            fixture.buildAllowed = true;
+            fixture.bridgeReady();
+            fixture.runRecovery();
+
+            assertSame(replacement, fixture.bus.getPart(ForgeDirection.EAST));
+            assertTrue(
+                replacement.inner.getConnections()
+                    .isEmpty());
+            assertTrue(
+                fixture.inner.getConnections()
+                    .isEmpty());
+            assertEquals(0, fixture.owner.recoveryAttempts);
+            assertFalse(fixture.owner.hasPendingNativeSides());
+        }
+    }
+
+    @Test
+    public void bridgeRecoveryRechecksAuthorizationAndKeepsDeniedPartInstalled() throws Exception {
+        try (NativeAttachmentFixture fixture = new NativeAttachmentFixture()) {
+            fixture.load();
+            fixture.bridgeReady();
+            fixture.runRecovery();
+
+            assertTrue(fixture.owner.isLinked());
+            assertSame(fixture.fiber, fixture.bus.getPart(ForgeDirection.EAST));
+            assertTrue(
+                fixture.inner.getConnections()
+                    .isEmpty());
+            assertTrue(fixture.owner.hasPendingNativeSides());
+        }
+    }
+
+    @Test
+    public void unloadDiscardsAQueuedSideRecovery() throws Exception {
+        try (NativeAttachmentFixture fixture = new NativeAttachmentFixture()) {
+            fixture.load();
+            fixture.buildAllowed = true;
+            fixture.bridgeReady();
+            fixture.unload();
+            fixture.runRecovery();
+
+            assertNull(
+                QuantumNodePart.centerOf(fixture.bus)
+                    .getGridNode());
+            assertTrue(
+                fixture.inner.getConnections()
+                    .isEmpty());
+            assertEquals(0, fixture.owner.recoveryAttempts);
+            assertFalse(fixture.owner.hasPendingNativeSides());
+        }
+    }
+
     private static QuantumNodePart installWiringFixture(FixtureBus bus) throws Exception {
         assertEquals(ForgeDirection.UNKNOWN, bus.addPart(new ItemStack(item), ForgeDirection.UNKNOWN, null));
         QuantumNodePart part = QuantumNodePart.centerOf(bus);
@@ -592,6 +762,193 @@ public class QuantumNodeNativePartTest {
         assertFalse(ordinarySave.hasKey("outer"));
     }
 
+    @Test
+    public void acceptsNativeStorageBusNormalizationDuringLegacyMigration() {
+        ForgeDirection side = ForgeDirection.EAST;
+        String definitionKey = "def:" + side.ordinal();
+        String stateKey = "extra:" + side.ordinal();
+        String filter = Settings.STORAGE_FILTER.name();
+
+        // The native ConfigManager accepts this rv1/rv2 alias and serializes the corrected name.
+        NBTTagCompound historical = new NBTTagCompound();
+        historical.setString(filter, "EXTACTABLE_ONLY");
+        historical.setInteger("priority", 37);
+        NBTTagCompound contents = new NBTTagCompound();
+        contents.setTag(definitionKey, new ItemStack(STORAGE_BUS).writeToNBT(new NBTTagCompound()));
+        contents.setTag(stateKey, historical);
+        NBTTagCompound legacy = binding();
+        legacy.setTag("partContainer", contents);
+        NBTTagCompound unchanged = (NBTTagCompound) legacy.copy();
+
+        NBTTagCompound prepared = QuantumLegacyNodeMigration.buildNativeData(legacy, new ItemStack(item));
+        FixtureBus bus = new FixtureBus();
+        QuantumLegacyNodeMigration.loadVerifiedParts(prepared, bus.getCableBus());
+        StorageBusConfigPart storage = (StorageBusConfigPart) bus.getPart(side);
+        assertNotNull(storage);
+        assertEquals(StorageFilter.EXTRACTABLE_ONLY, storage.settings.getSetting(Settings.STORAGE_FILTER));
+        NBTTagCompound saved = save(bus);
+        NBTTagCompound nativeState = saved.getCompoundTag(stateKey);
+        assertEquals("EXTRACTABLE_ONLY", nativeState.getString(filter));
+        assertEquals(37, nativeState.getInteger("priority"));
+        assertEquals(contents.getCompoundTag(definitionKey), saved.getCompoundTag(definitionKey));
+        assertEquals(unchanged, legacy);
+        assertEquals(
+            "EXTACTABLE_ONLY",
+            prepared.getCompoundTag(stateKey)
+                .getString(filter));
+
+        FixtureBus reloaded = new FixtureBus();
+        reloaded.getCableBus()
+            .readFromNBT(saved);
+        assertEquals(saved, save(reloaded));
+    }
+
+    @Test
+    public void acceptsTheReplacementProducedByNativeDeprecatedPartConversion() {
+        ForgeDirection side = ForgeDirection.EAST;
+        String definitionKey = "def:" + side.ordinal();
+        String stateKey = "extra:" + side.ordinal();
+        NBTTagCompound previous = new NBTTagCompound();
+        previous.setInteger("legacyPriority", 37);
+        NBTTagCompound contents = new NBTTagCompound();
+        contents.setTag(definitionKey, new ItemStack(DEPRECATED_BUS).writeToNBT(new NBTTagCompound()));
+        contents.setTag(stateKey, previous);
+        NBTTagCompound legacy = binding();
+        legacy.setTag("partContainer", contents);
+        NBTTagCompound unchanged = (NBTTagCompound) legacy.copy();
+
+        NBTTagCompound prepared = QuantumLegacyNodeMigration.buildNativeData(legacy, new ItemStack(item));
+        FixtureBus bus = new FixtureBus();
+        loadConvertedFixture(prepared, bus);
+
+        NBTTagCompound saved = save(bus);
+        assertTrue(bus.getPart(side) instanceof StorageBusConfigPart);
+        assertSame(
+            STORAGE_BUS,
+            ItemStack.loadItemStackFromNBT(saved.getCompoundTag(definitionKey))
+                .getItem());
+        assertEquals(
+            37,
+            saved.getCompoundTag(stateKey)
+                .getInteger("priority"));
+        assertEquals(unchanged, legacy);
+
+        FixtureBus reloaded = new FixtureBus();
+        reloaded.getCableBus()
+            .readFromNBT(saved);
+        assertEquals(saved, save(reloaded));
+    }
+
+    @Test
+    public void rejectsLossyNativeDeprecatedConversions() {
+        ForgeDirection side = ForgeDirection.EAST;
+        String definitionKey = "def:" + side.ordinal();
+        String stateKey = "extra:" + side.ordinal();
+        for (int damage = 1; damage <= 5; damage++) {
+            NBTTagCompound previous = new NBTTagCompound();
+            previous.setInteger("legacyPriority", 37);
+            previous.setTag("part", proxyIdentity(12, 31, 42));
+            NBTTagCompound data = new NBTTagCompound();
+            data.setTag(definitionKey, new ItemStack(DEPRECATED_BUS, 1, damage).writeToNBT(new NBTTagCompound()));
+            data.setTag(stateKey, previous);
+            NBTTagCompound legacy = binding();
+            legacy.setTag("partContainer", data);
+            NBTTagCompound unchanged = (NBTTagCompound) legacy.copy();
+            NBTTagCompound prepared = QuantumLegacyNodeMigration.buildNativeData(legacy, new ItemStack(item));
+            assertThrows(IllegalArgumentException.class, () -> loadConvertedFixture(prepared, new FixtureBus()));
+            assertEquals(unchanged, legacy);
+        }
+    }
+
+    private static void loadConvertedFixture(NBTTagCompound data, FixtureBus bus) {
+        DEPRECATED_BUS.reading = bus;
+        try {
+            QuantumLegacyNodeMigration.loadVerifiedParts(data, bus.getCableBus());
+        } finally {
+            DEPRECATED_BUS.reading = null;
+        }
+    }
+
+    private static final class DeprecatedBusFixtureItem extends Item implements IPartItem {
+
+        private FixtureBus reading;
+
+        @Override
+        public IPart createPartFromItemStack(ItemStack stack) {
+            return new DeprecatedBusConfigPart(stack, reading);
+        }
+    }
+
+    // Implements the native conversion contract with a fixture-only registration.
+    private static final class DeprecatedBusConfigPart extends AEBasePart implements IPartDeprecated {
+
+        private final FixtureBus reading;
+        private final int conversion;
+        private NBTTagCompound convertedDefinition;
+
+        DeprecatedBusConfigPart(ItemStack stack, FixtureBus reading) {
+            super(stack);
+            this.reading = reading;
+            this.conversion = stack.getItemDamage();
+        }
+
+        @Override
+        public NBTTagCompound transformPart(NBTTagCompound definition) {
+            if (conversion == 1) return null;
+            Item replacement = conversion == 2 ? RECOVERED : STORAGE_BUS;
+            // Exercise AE's in-place conversion contract.
+            convertedDefinition = new ItemStack(replacement, conversion == 3 ? 2 : 1).writeToNBT(definition);
+            return convertedDefinition;
+        }
+
+        @Override
+        public NBTTagCompound transformNBT(NBTTagCompound previous) {
+            NBTTagCompound converted = conversion == 4 ? null : previous;
+            if (converted != null) {
+                converted.setInteger("priority", converted.getInteger("legacyPriority"));
+                converted.removeTag("legacyPriority");
+                if (conversion == 5) converted.removeTag("part");
+            }
+            // JUnit runs without LaunchWrapper. Supply the same hook values as the production Mixin.
+            if (reading != null) QuantumLegacyNodeMigration
+                .recordNativeConversion(reading.getCableBus(), ForgeDirection.EAST, convertedDefinition, converted);
+            return converted;
+        }
+    }
+
+    private static final class StorageBusFixtureItem extends Item implements IPartItem {
+
+        @Override
+        public IPart createPartFromItemStack(ItemStack stack) {
+            return new StorageBusConfigPart(stack);
+        }
+    }
+
+    private static final class StorageBusConfigPart extends AEBasePart {
+
+        private final ConfigManager settings = new ConfigManager((manager, setting, value) -> {});
+        private int priority;
+
+        StorageBusConfigPart(ItemStack stack) {
+            super(stack);
+            settings.registerSetting(Settings.STORAGE_FILTER, StorageFilter.NONE);
+        }
+
+        @Override
+        public void readFromNBT(NBTTagCompound data) {
+            super.readFromNBT(data);
+            settings.readFromNBT(data);
+            priority = data.getInteger("priority");
+        }
+
+        @Override
+        public void writeToNBT(NBTTagCompound data) {
+            super.writeToNBT(data);
+            settings.writeToNBT(data);
+            data.setInteger("priority", priority);
+        }
+    }
+
     private static NBTTagCompound proxyIdentity(int player, long security, long storage) {
         NBTTagCompound state = new NBTTagCompound();
         state.setInteger("p", player);
@@ -621,6 +978,196 @@ public class QuantumNodeNativePartTest {
         }
     }
 
+    private static final class NativeAttachmentFixture implements AutoCloseable {
+
+        private final FixtureBus bus = new FixtureBus();
+        private final FixtureWorld world;
+        private final Grid grid;
+        private final GridNode center, inner;
+        private final PendingFiber fiber;
+        private final AttachmentRecoveryNode owner;
+        private final AEConfig previousConfig;
+        private IGridConnection bridge;
+        private boolean anchorAvailable;
+        private boolean buildAllowed;
+        private int nativeRefusals;
+
+        NativeAttachmentFixture() throws Exception {
+            Unsafe unsafe = (Unsafe) field(Unsafe.class, "theUnsafe").get(null);
+            world = (FixtureWorld) unsafe.allocateInstance(FixtureWorld.class);
+            world.loaded = true;
+            world.tile = bus;
+            field(World.class, "provider").set(world, new WorldProviderSurface());
+
+            FixtureBus original = new FixtureBus();
+            assertEquals(ForgeDirection.UNKNOWN, original.addPart(new ItemStack(item), ForgeDirection.UNKNOWN, null));
+            QuantumNodePart.centerOf(original)
+                .readFromNBT(binding());
+            assertEquals(ForgeDirection.EAST, original.addPart(new ItemStack(FIBER), ForgeDirection.EAST, null));
+            NBTTagCompound config = new NBTTagCompound();
+            config.setTag("part", proxyIdentity(41, 42L, 43L));
+            config.setTag("outer", proxyIdentity(71, 72L, 73L));
+            original.getPart(ForgeDirection.EAST)
+                .readFromNBT(config);
+
+            NBTTagCompound saved = save(original);
+            bus.getCableBus()
+                .readFromNBT(saved);
+            fiber = (PendingFiber) bus.getPart(ForgeDirection.EAST);
+            QuantumNodePart centerPart = QuantumNodePart.centerOf(bus);
+            owner = new AttachmentRecoveryNode();
+            field(QuantumNodePart.class, "quantumNode").set(centerPart, owner);
+            centerPart.setPartHostInfo(ForgeDirection.UNKNOWN, bus.getCableBus(), bus);
+            centerPart.readFromNBT(saved.getCompoundTag("extra:6"));
+            bus.setWorldObj(world);
+            owner.getWorldObj();
+
+            grid = (Grid) unsafe.allocateInstance(Grid.class);
+            field(Grid.class, "id").set(grid, UUID.randomUUID());
+            Map<Class<? extends IGridCache>, IGridCache> caches = new HashMap<>();
+            caches.put(
+                IPathingGrid.class,
+                (IPathingGrid) Proxy.newProxyInstance(
+                    IPathingGrid.class.getClassLoader(),
+                    new Class<?>[] { IPathingGrid.class },
+                    (pathing, method, args) -> {
+                        assertEquals("repath", method.getName());
+                        return null;
+                    }));
+            field(Grid.class, "caches").set(grid, caches);
+            field(Grid.class, "machines").set(grid, new HashMap<>());
+            center = gridNode(centerPart.getProxy());
+            ((FixtureNetworkProxy) centerPart.getProxy()).node = center;
+            inner = gridNode(fiber.getProxy());
+            fiber.inner = inner;
+            fiber.outer = new GridNode((AENetworkProxy) field(PartQuartzFiber.class, "outerProxy").get(fiber));
+
+            AEConfig configFixture = (AEConfig) unsafe.allocateInstance(AEConfig.class);
+            field(AEConfig.class, "featureFlags").set(configFixture, EnumSet.noneOf(AEFeature.class));
+            previousConfig = AEConfig.instance;
+            AEConfig.instance = configFixture;
+        }
+
+        private GridNode gridNode(IGridBlock block) throws Exception {
+            GridNode node = new GridNode(block) {
+
+                @Override
+                public void updateState() {
+                    // Native adjacent discovery has no adjacent tiles in this fixture.
+                }
+            };
+            field(GridNode.class, "myGrid").set(node, grid);
+            return node;
+        }
+
+        private void load() throws Exception {
+            // Plain JUnit has neither the AE registries nor the transformer. Run the real host lifecycle,
+            // then exercise the same constructor and the quantum hooks at the refused-side boundary.
+            fiber.inner = null;
+            bus.getCableBus()
+                .addToWorld();
+            fiber.inner = inner;
+            try {
+                if (!QuantumConnectionSecurity.permitsNativeConnectionAfterOverride(center, inner))
+                    throw new SecurityConnectionException();
+                new GridConnection(center, inner, ForgeDirection.UNKNOWN);
+            } catch (SecurityConnectionException denied) {
+                nativeRefusals++;
+                owner.rememberNativeSideConnection(bus.getCableBus(), ForgeDirection.EAST, center, inner);
+            }
+        }
+
+        private void bridgeReady() throws Exception {
+            anchorAvailable = true;
+            if (bridge == null) {
+                bridge = new GridConnection(center, gridNode(center.getGridBlock()), ForgeDirection.UNKNOWN);
+                field(TileEntityNetworkQuantumNode.class, "connection").set(owner, bridge);
+            }
+            Method rediscover = TileEntityNetworkQuantumNode.class
+                .getDeclaredMethod("rediscoverNativeNeighbors", IGridNode.class, IGridConnection.class);
+            rediscover.setAccessible(true);
+            rediscover.invoke(owner, center, bridge);
+        }
+
+        private void runRecovery() throws Exception {
+            for (IWorldCallable<?> callback : takeCallbacks()) {
+                callback.call(world);
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        private Queue<IWorldCallable<?>> takeCallbacks() throws ReflectiveOperationException {
+            Map<World, Queue<IWorldCallable<?>>> queued = (Map<World, Queue<IWorldCallable<?>>>) field(
+                TickHandler.class,
+                "callQueue").get(TickHandler.INSTANCE);
+            return queued.remove(world);
+        }
+
+        private void assertNativeEdge(IGridConnection edge) {
+            assertTrue(edge instanceof GridConnection);
+            assertEquals(
+                1,
+                inner.getConnections()
+                    .size());
+            assertSame(
+                edge,
+                inner.getConnections()
+                    .iterator()
+                    .next());
+            assertTrue(QuantumConnectionMembership.contains(center, edge));
+            assertSame(inner, edge.getOtherSide(center));
+            assertSame(center, edge.getOtherSide(inner));
+            assertEquals(ForgeDirection.UNKNOWN, edge.getDirection(center));
+            assertEquals(ForgeDirection.UNKNOWN, edge.getDirection(inner));
+        }
+
+        private void removeEdge(IGridConnection edge) throws Exception {
+            Method remove = GridNode.class.getDeclaredMethod("removeConnection", IGridConnection.class);
+            remove.setAccessible(true);
+            remove.invoke(edge.a(), edge);
+            remove.invoke(edge.b(), edge);
+        }
+
+        private void unload() throws Exception {
+            field(TileEntityNetworkQuantumNode.class, "connection").set(owner, null);
+            bus.getCableBus()
+                .removeFromWorld();
+        }
+
+        @Override
+        public void close() throws Exception {
+            try {
+                takeCallbacks();
+                unload();
+            } finally {
+                AEConfig.instance = previousConfig;
+            }
+        }
+
+        private final class AttachmentRecoveryNode extends TileEntityNetworkQuantumNode {
+
+            private int recoveryAttempts;
+
+            @Override
+            public void nativePartReady() {
+                nativeHostLoaded();
+            }
+
+            @Override
+            public boolean isNativeConnectionAuthorized(IGridNode first, IGridNode second) {
+                return anchorAvailable ? buildAllowed : super.isNativeConnectionAuthorized(first, second);
+            }
+
+            @Override
+            protected void connectPartNodes(IGridNode first, IGridNode second) throws FailedConnection {
+                recoveryAttempts++;
+                if (!QuantumConnectionSecurity.permitsNativeConnectionAfterOverride(first, second))
+                    throw new SecurityConnectionException();
+                super.connectPartNodes(first, second);
+            }
+        }
+    }
+
     private static final class PendingFiber extends PartQuartzFiber {
 
         private IGridNode inner, outer;
@@ -638,6 +1185,11 @@ public class QuantumNodeNativePartTest {
         @Override
         public IGridNode getExternalFacingNode() {
             return outer;
+        }
+
+        @Override
+        public void addToWorld() {
+            // The fixture supplies grid nodes instead of starting the Forge-owned proxies.
         }
 
         @Override
@@ -692,9 +1244,201 @@ public class QuantumNodeNativePartTest {
         return data;
     }
 
+    @Test
+    public void rollsBackAnInstallationFailureBeforeAndAfterTheReplacementIsStaged() throws Exception {
+        for (int fault = 1; fault <= 3; fault++) {
+            InstallWorld world = installWorld();
+            world.fault = fault;
+            NBTTagCompound saved = legacyInstallData(STORAGE_BUS);
+            NBTTagCompound unchanged = (NBTTagCompound) saved.copy();
+            TileEntityNetworkQuantumNode source = world.legacy(saved);
+
+            assertEquals(
+                QuantumLegacyNodeMigration.Result.RESTORED_LEGACY,
+                QuantumLegacyNodeMigration.migrate(source, saved, world.multipart, new ItemStack(item)));
+
+            assertSame(world.original, world.block);
+            assertSame(source, world.tile);
+            assertFalse(source.isInvalid());
+            assertEquals(
+                1L,
+                world.loadedTileEntityList.stream()
+                    .filter(tile -> tile == source)
+                    .count());
+            assertEquals(3, world.metadata);
+            assertEquals(unchanged, saved);
+            assertFalse(
+                source.getPartContainer()
+                    .isInWorld());
+            assertTrue(source.getPart(ForgeDirection.EAST) instanceof StorageBusConfigPart);
+            assertSame(source.getPartContainer(), world.preparedOwner);
+            assertTrue(
+                world.prepared.getCableBus()
+                    .isEmpty());
+        }
+    }
+
+    @Test
+    public void refusesToOverwriteAHostThatChangesDuringPreparation() throws Exception {
+        InstallWorld world = installWorld();
+        NBTTagCompound saved = legacyInstallData(STORAGE_BUS);
+        NBTTagCompound unchanged = (NBTTagCompound) saved.copy();
+        TileEntityNetworkQuantumNode source = world.legacy(saved);
+        TileEntity alternate = new TileEntityNetworkQuantumNode();
+        world.prepared.changed = () -> world.tile = alternate;
+
+        assertEquals(
+            QuantumLegacyNodeMigration.Result.HOST_CHANGED,
+            QuantumLegacyNodeMigration.migrate(source, saved, world.multipart, new ItemStack(item)));
+
+        assertSame(world.original, world.block);
+        assertSame(alternate, world.tile);
+        assertEquals(3, world.metadata);
+        assertEquals(0, world.blockWrites);
+        assertEquals(0, world.tileWrites);
+        assertEquals(unchanged, saved);
+        assertFalse(source.hasParts());
+    }
+
+    @Test
+    public void leavesTheOriginalHostAndItsNbtWhenAPartCannotBeVerified() throws Exception {
+        InstallWorld world = installWorld();
+        NBTTagCompound saved = legacyInstallData(RECOVERED);
+        NBTTagCompound unchanged = (NBTTagCompound) saved.copy();
+        TileEntityNetworkQuantumNode source = world.legacy(saved);
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> QuantumLegacyNodeMigration.migrate(source, saved, world.multipart, new ItemStack(item)));
+
+        assertSame(world.original, world.block);
+        assertSame(source, world.tile);
+        assertEquals(3, world.metadata);
+        assertEquals(0, world.blockWrites);
+        assertEquals(0, world.tileWrites);
+        assertEquals(unchanged, saved);
+        assertFalse(source.hasParts());
+    }
+
+    private static NBTTagCompound legacyInstallData(Item sideItem) {
+        NBTTagCompound data = binding();
+        NBTTagCompound attachments = new NBTTagCompound();
+        NBTTagCompound state = new NBTTagCompound();
+        state.setInteger("priority", 37);
+        int side = ForgeDirection.EAST.ordinal();
+        attachments.setTag("def:" + side, new ItemStack(sideItem).writeToNBT(new NBTTagCompound()));
+        attachments.setTag("extra:" + side, state);
+        data.setTag("partContainer", attachments);
+        return data;
+    }
+
+    private static InstallWorld installWorld() throws Exception {
+        InstallWorld world = (InstallWorld) ((Unsafe) field(Unsafe.class, "theUnsafe").get(null))
+            .allocateInstance(InstallWorld.class);
+        field(World.class, "provider").set(world, new WorldProviderSurface());
+        world.loadedTileEntityList = new ArrayList<>();
+        world.prepared = new FixtureBus();
+        world.preparedOwner = world.prepared.getCableBus();
+        world.original = new Block(Material.rock) {};
+        world.multipart = new Block(Material.rock) {
+
+            @Override
+            public TileEntity createTileEntity(World ignored, int metadata) {
+                return world.prepared;
+            }
+        };
+        world.block = world.original;
+        world.metadata = 3;
+        return world;
+    }
+
+    private static final class InstallWorld extends World {
+
+        private Block original, multipart, block;
+        private TileEntity tile;
+        private FixtureBus prepared;
+        private appeng.parts.CableBusContainer preparedOwner;
+        private int metadata, fault, blockWrites, tileWrites;
+
+        InstallWorld() {
+            super((ISaveHandler) null, "migration", (WorldProvider) null, (WorldSettings) null, (Profiler) null);
+        }
+
+        TileEntityNetworkQuantumNode legacy(NBTTagCompound saved) {
+            TileEntityNetworkQuantumNode node = new TileEntityNetworkQuantumNode();
+            node.readFromNBT(saved);
+            node.setWorldObj(this);
+            this.tile = node;
+            loadedTileEntityList.add(node);
+            return node;
+        }
+
+        @Override
+        public boolean blockExists(int x, int y, int z) {
+            return true;
+        }
+
+        @Override
+        public Block getBlock(int x, int y, int z) {
+            return block;
+        }
+
+        @Override
+        public int getBlockMetadata(int x, int y, int z) {
+            return metadata;
+        }
+
+        @Override
+        public TileEntity getTileEntity(int x, int y, int z) {
+            return tile;
+        }
+
+        @Override
+        public boolean setBlock(int x, int y, int z, Block selected, int meta, int flags) {
+            blockWrites++;
+            if (selected == multipart && fault == 1) return false;
+            // Minecraft leaves invalidated tiles in its tick list until the next tile update pass.
+            if (tile != null) tile.invalidate();
+            block = selected;
+            metadata = meta;
+            tile = selected == multipart ? new FixtureBus() : new TileEntityNetworkQuantumNode();
+            tile.setWorldObj(this);
+            if (tile.canUpdate()) loadedTileEntityList.add(tile);
+            if (selected == multipart && fault == 2) throw new IllegalStateException("Injected after setBlock");
+            return true;
+        }
+
+        @Override
+        public void setTileEntity(int x, int y, int z, TileEntity value) {
+            tileWrites++;
+            if (value == null || value.isInvalid()) return;
+            if (value.canUpdate()) loadedTileEntityList.add(value);
+            if (tile != null) tile.invalidate();
+            value.setWorldObj(this);
+            tile = value;
+            if (value == prepared && fault == 3) throw new IllegalStateException("Injected after installing the tile");
+        }
+
+        @Override
+        protected IChunkProvider createChunkProvider() {
+            return null;
+        }
+
+        @Override
+        protected int func_152379_p() {
+            return 0;
+        }
+
+        @Override
+        public Entity getEntityByID(int id) {
+            return null;
+        }
+    }
+
     private static final class FixtureBus extends TileCableBus {
 
         int updates;
+        Runnable changed;
 
         @Override
         public void markForSave() {}
@@ -705,7 +1449,9 @@ public class QuantumNodeNativePartTest {
         }
 
         @Override
-        public void partChanged() {}
+        public void partChanged() {
+            if (changed != null) changed.run();
+        }
     }
 
     private static final class FixtureNetworkProxy extends AENetworkProxy {
@@ -740,6 +1486,11 @@ public class QuantumNodeNativePartTest {
 
         private FixtureWorld() {
             super((ISaveHandler) null, "fixture", (WorldProvider) null, (WorldSettings) null, (Profiler) null);
+        }
+
+        @Override
+        public boolean blockExists(int x, int y, int z) {
+            return loaded;
         }
 
         @Override

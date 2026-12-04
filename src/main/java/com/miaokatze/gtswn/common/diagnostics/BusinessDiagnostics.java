@@ -56,6 +56,12 @@ public final class BusinessDiagnostics {
 
         void aeConnectionAttempt(IGridNode first, IGridNode second);
 
+        default void coldAdmissionCheck(TileEntity owner) {}
+
+        default void coldPermissionRead() {}
+
+        default void coldConnectionBudget(boolean reserved) {}
+
         void deviceKey(String key, String type);
 
         long queueToken(World world, int x, int y, int z);
@@ -105,6 +111,27 @@ public final class BusinessDiagnostics {
         Listener current = listener;
         if (current != null) try {
             current.aeConnectionAttempt(first, second);
+        } catch (RuntimeException | LinkageError ignored) {}
+    }
+
+    public static void coldAdmissionCheck(TileEntity owner) {
+        Listener current = listener;
+        if (current != null) try {
+            current.coldAdmissionCheck(owner);
+        } catch (RuntimeException | LinkageError ignored) {}
+    }
+
+    public static void coldPermissionRead() {
+        Listener current = listener;
+        if (current != null) try {
+            current.coldPermissionRead();
+        } catch (RuntimeException | LinkageError ignored) {}
+    }
+
+    public static void coldConnectionBudget(boolean reserved) {
+        Listener current = listener;
+        if (current != null) try {
+            current.coldConnectionBudget(reserved);
         } catch (RuntimeException | LinkageError ignored) {}
     }
 

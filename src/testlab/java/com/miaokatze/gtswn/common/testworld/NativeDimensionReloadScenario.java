@@ -7,13 +7,10 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
-import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.BitSet;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
@@ -21,12 +18,8 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
-import net.minecraft.world.chunk.Chunk;
-import net.minecraft.world.chunk.EmptyChunk;
 import net.minecraftforge.common.DimensionManager;
-import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -39,7 +32,6 @@ import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkColorSync;
 import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
-import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
@@ -76,7 +68,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
     private final TileEntityNetworkQuantumNode[] oldCenters = new TileEntityNetworkQuantumNode[AUX_X.length];
     private WorldServer runner, oldWorld, replacement;
     private MinecraftServer server;
-    private ForgeChunkManager.Ticket ticket;
+    private NativeAuxiliaryDimension auxiliary;
     private FakePlayer owner;
     private TileEntity controller, creative, survivorHost;
     private TileInterface lastPlacedInterface;
@@ -84,16 +76,13 @@ public final class NativeDimensionReloadScenario implements TestScenario {
     private int unloadRequestedAt;
     private TileEntityNetworkQuantumNode survivor;
     private ItemStack terminal;
-    private Path auxiliaryDirectory;
     private Field pendingBridges;
     private Method bindingVotes;
-    private BitSet allocatedDimensions;
     private IGrid originalWiredGrid;
     private String generation, unloadWitnessFailure;
-    private int dimension, providerType, stage, oldPendingAtUnload, votesAtUnload, oldPendingAfterLateRetry,
-        votesAfterLateTrack;
+    private int dimension, stage, oldPendingAtUnload, votesAtUnload, oldPendingAfterLateRetry, votesAfterLateTrack;
     private int loadEvents, unloadEvents;
-    private boolean ownedRegistration, listeningForge, listeningFml, waitingForFailureCleanup;
+    private boolean listeningForge, listeningFml;
     private boolean auxiliaryTickSeen, auxiliaryFixturePlaced;
 
     @Override
@@ -121,48 +110,9 @@ public final class NativeDimensionReloadScenario implements TestScenario {
         runner = ctx.world();
         TestWorldFixtures.requireTestWorld(runner);
         server = MinecraftServer.getServer();
-        require(
-            ctx,
-            !ownedRegistration && server.isDedicatedServer() && noRealPlayers(),
-            "A fresh owned dedicated Testlab save with no connected players is required");
-        Path root = DimensionManager.getCurrentSaveRootDirectory()
-            .toPath()
-            .toRealPath();
-        String folder = root.getFileName()
-            .toString();
-        require(
-            ctx,
-            folder.startsWith("MiaoHost-"),
-            "Only the owned disposable dedicated save may host an auxiliary world");
-        UUID.fromString(folder.substring("MiaoHost-".length()));
-        require(
-            ctx,
-            runner.getSaveHandler()
-                .getWorldDirectory()
-                .toPath()
-                .toRealPath()
-                .equals(root),
-            "The Testlab runner uses the verified disposable save root");
-        dimension = DimensionManager.getNextFreeDimId();
-        require(
-            ctx,
-            dimension > 1 && dimension != runner.provider.dimensionId
-                && !DimensionManager.isDimensionRegistered(dimension)
-                && DimensionManager.getWorld(dimension) == null,
-            "Forge provides a free auxiliary dimension ID");
-        providerType = DimensionManager.getProviderType(runner.provider.dimensionId);
-        Field dimensionMap = DimensionManager.class.getDeclaredField("dimensionMap");
-        dimensionMap.setAccessible(true);
-        allocatedDimensions = (BitSet) dimensionMap.get(null);
-        require(
-            ctx,
-            !allocatedDimensions.get(dimension),
-            "The exact auxiliary ID starts with a clear Forge allocation bit");
-        auxiliaryDirectory = root.resolve(WorldProviderTest.auxiliarySaveFolder(dimension));
-        require(
-            ctx,
-            !Files.exists(auxiliaryDirectory, LinkOption.NOFOLLOW_LINKS),
-            "The auxiliary provider save folder is vacant");
+        require(ctx, auxiliary == null || !auxiliary.isRegistered(), "No previous auxiliary dimension is still owned");
+        auxiliary = NativeAuxiliaryDimension.reserve(ctx);
+        dimension = auxiliary.id;
         pendingBridges = TileEntityNetworkQuantumNode.class.getDeclaredField("DEFERRED_BRIDGES");
         pendingBridges.setAccessible(true);
         proxyNode = AENetworkProxy.class.getDeclaredField("node");
@@ -185,9 +135,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
         require(ctx, runner.isAirBlock(SURVIVOR_X, Y, ANCHOR_Z), "The surviving center's coordinate is vacant");
         survivor = TestWorldFixtures.placeQuantumNode(runner, SURVIVOR_X, Y, ANCHOR_Z);
         survivorHost = runner.getTileEntity(SURVIVOR_X, Y, ANCHOR_Z);
-        DimensionManager.registerDimension(dimension, providerType);
-        ownedRegistration = true;
-        require(ctx, allocatedDimensions.get(dimension), "Forge marks the auxiliary ID allocated while registered");
+        require(ctx, auxiliary.isAllocated(), "Forge marks the auxiliary ID allocated while registered");
         MinecraftForge.EVENT_BUS.register(this);
         listeningForge = true;
         watchFml();
@@ -200,7 +148,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
                 + " runner="
                 + identity(runner)
                 + " folder="
-                + auxiliaryDirectory.getFileName());
+                + auxiliary.directory.getFileName());
     }
 
     @Override
@@ -297,7 +245,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
                 "A native interface placed just before dimension retirement must not join a grid in the retired World");
             require(
                 ctx,
-                Files.isRegularFile(auxiliaryDirectory.resolve("region/r.-1.-1.mca"), LinkOption.NOFOLLOW_LINKS),
+                Files.isRegularFile(auxiliary.directory.resolve("region/r.-1.-1.mca"), LinkOption.NOFOLLOW_LINKS),
                 "Forge saved the actual auxiliary Anvil region before discarding the old World");
             ctx.event(
                 "native_dimension_old_unloaded",
@@ -379,13 +327,12 @@ public final class NativeDimensionReloadScenario implements TestScenario {
             if (!correct)
                 unloadWitnessFailure = unloadWitnessFailure == null ? "Old World queue or votes survived or reappeared"
                     : unloadWitnessFailure;
-            releaseTicket();
-            DimensionManager.unloadWorld(dimension);
+            auxiliary.unload();
             stage = 4;
             return;
         }
         if (DimensionManager.getWorld(dimension) != null || unloadEvents < 2) return;
-        unregisterAuxiliary();
+        auxiliary.close();
         int remainingVotes = votes();
         ctx.event(
             "native_dimension_released",
@@ -395,9 +342,9 @@ public final class NativeDimensionReloadScenario implements TestScenario {
                 + " registered="
                 + DimensionManager.isDimensionRegistered(dimension)
                 + " ticket="
-                + (ticket != null)
+                + (auxiliary.heldChunks() != 0)
                 + " allocationBit="
-                + allocatedDimensions.get(dimension)
+                + auxiliary.isAllocated()
                 + " survivingVotes="
                 + remainingVotes);
         require(
@@ -414,12 +361,12 @@ public final class NativeDimensionReloadScenario implements TestScenario {
 
     @SubscribeEvent
     public void onWorldLoad(WorldEvent.Load event) {
-        if (ownedRegistration && event.world.provider.dimensionId == dimension) loadEvents++;
+        if (auxiliary.isRegistered() && event.world.provider.dimensionId == dimension) loadEvents++;
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onWorldUnload(WorldEvent.Unload event) {
-        if (!ownedRegistration || (event.world != oldWorld && event.world != replacement)) return;
+        if (!auxiliary.isRegistered() || (event.world != oldWorld && event.world != replacement)) return;
         unloadEvents++;
         if (event.world != oldWorld) return;
         try {
@@ -458,8 +405,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
         } catch (ReflectiveOperationException | RuntimeException failure) {
             unloadWitnessFailure = failure.toString();
         } finally {
-            releaseTicket();
-            DimensionManager.unloadWorld(dimension);
+            auxiliary.unload();
         }
     }
 
@@ -472,44 +418,16 @@ public final class NativeDimensionReloadScenario implements TestScenario {
                 .contains(existing);
     }
 
-    @SubscribeEvent
-    public void releaseAfterFailure(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !waitingForFailureCleanup
-            || DimensionManager.getWorld(dimension) != null) return;
-        waitingForFailureCleanup = false;
-        stopWatchingFml();
-        try {
-            unregisterAuxiliary();
-            GTSimpleWirelessNetwork.LOG
-                .info("[GTSWN-TEST] Failed dimension-reload fixture released its auxiliary dimension {}", dimension);
-        } catch (IllegalStateException ownershipFailure) {
-            GTSimpleWirelessNetwork.LOG.error(
-                "[GTSWN-TEST] Failed dimension-reload fixture could not release owned dimension {}",
-                dimension,
-                ownershipFailure);
-        } finally {
-            forgetWorlds();
-        }
-    }
-
     @Override
     public void cleanup(TestContext ctx) {
-        releaseTicket();
-        if (ownedRegistration) {
-            WorldServer loaded = DimensionManager.getWorld(dimension);
-            if (loaded == null) unregisterAuxiliary();
-            else {
-                require(
-                    ctx,
-                    (loaded == oldWorld || loaded == replacement) && loaded.playerEntities.isEmpty(),
-                    "Only the exact vacant auxiliary world may be queued for teardown");
-                waitingForFailureCleanup = true;
-                watchFml();
-                DimensionManager.unloadWorld(dimension);
-                ctx.event(
-                    "native_dimension_failure_cleanup",
-                    "Exact private dimension queued for Forge unload before unregister: " + dimension);
-            }
+        stopWatchingFml();
+        if (listeningForge) MinecraftForge.EVENT_BUS.unregister(this);
+        listeningForge = false;
+        if (auxiliary != null && auxiliary.isRegistered()) {
+            if (!auxiliary.isUnloaded()) ctx.event(
+                "native_dimension_failure_cleanup",
+                "Exact private dimension queued for Forge unload before unregister: " + dimension);
+            auxiliary.close();
         }
         if (owner != null) owner.inventory.setInventorySlotContents(0, null);
         if (controller != null && runner.getTileEntity(ANCHOR_X, Y, ANCHOR_Z) == controller) {
@@ -519,67 +437,16 @@ public final class NativeDimensionReloadScenario implements TestScenario {
         }
         removeOwned(SURVIVOR_X, survivorHost);
         removeOwned(ANCHOR_X - 1, creative);
-        if (!waitingForFailureCleanup) forgetWorlds();
+        forgetWorlds();
     }
 
     private void loadAuxiliary(TestContext ctx, boolean initial) {
-        DimensionManager.initDimension(dimension);
-        WorldServer world = DimensionManager.getWorld(dimension);
+        WorldServer world = auxiliary.load(ctx);
         if (initial) oldWorld = world;
         else replacement = world;
-        require(
-            ctx,
-            world != null && world != runner
-                && world.provider instanceof WorldProviderTest
-                && WorldProviderTest.auxiliarySaveFolder(dimension)
-                    .equals(world.provider.getSaveFolder())
-                && world.playerEntities.isEmpty()
-                && Files.isDirectory(auxiliaryDirectory, LinkOption.NOFOLLOW_LINKS),
-            "Forge loaded the auxiliary provider from the verified disposable folder with no players");
-        ticket = ForgeChunkManager
-            .requestTicket(GTSimpleWirelessNetwork.instance, world, ForgeChunkManager.Type.NORMAL);
-        require(ctx, ticket != null, "Forge issues an auxiliary ticket for the exact fixture chunks");
-        ticket.getModData()
-            .setBoolean("GTSWNTestRun", true);
-        for (int x : AUX_X) loadFixtureChunk(ctx, world, x, AUX_Z);
-        loadFixtureChunk(ctx, world, WIRED_X, WIRED_Z);
-        require(
-            ctx,
-            ticket.getChunkList()
-                .size() == 4,
-            "Exactly four owned auxiliary chunks are held");
-    }
-
-    private void loadFixtureChunk(TestContext ctx, WorldServer world, int x, int z) {
-        int chunkX = x >> 4, chunkZ = z >> 4;
-        ForgeChunkManager.forceChunk(ticket, new ChunkCoordIntPair(chunkX, chunkZ));
-        boolean wasLoaded = world.theChunkProviderServer.chunkExists(chunkX, chunkZ);
-        Chunk chunk = world.theChunkProviderServer.loadChunk(chunkX, chunkZ);
-        boolean loaded = world.theChunkProviderServer.chunkExists(chunkX, chunkZ);
-        ctx.event(
-            "native_dimension_fixture_chunk",
-            "world=" + identity(world)
-                + " chunkX="
-                + chunkX
-                + " chunkZ="
-                + chunkZ
-                + " before="
-                + wasLoaded
-                + " after="
-                + loaded
-                + " autoProvide="
-                + world.theChunkProviderServer.loadChunkOnProvideRequest
-                + " class="
-                + (chunk == null ? "null"
-                    : chunk.getClass()
-                        .getName()));
-        require(
-            ctx,
-            loaded && chunk != null
-                && !(chunk instanceof EmptyChunk)
-                && chunk.xPosition == chunkX
-                && chunk.zPosition == chunkZ,
-            "The fixture holds an actual loaded chunk at the requested coordinates");
+        for (int x : AUX_X) auxiliary.holdChunk(ctx, x, AUX_Z);
+        auxiliary.holdChunk(ctx, WIRED_X, WIRED_Z);
+        require(ctx, auxiliary.heldChunks() == 4, "Exactly four owned auxiliary chunks are held");
     }
 
     private void placeAuxiliaryFixture(TestContext ctx) {
@@ -702,27 +569,6 @@ public final class NativeDimensionReloadScenario implements TestScenario {
         listeningFml = false;
     }
 
-    private void releaseTicket() {
-        if (ticket == null) return;
-        ForgeChunkManager.releaseTicket(ticket);
-        ticket = null;
-    }
-
-    private void unregisterAuxiliary() {
-        stopWatchingFml();
-        if (listeningForge) MinecraftForge.EVENT_BUS.unregister(this);
-        listeningForge = false;
-        if (!ownedRegistration || DimensionManager.getWorld(dimension) != null
-            || !DimensionManager.isDimensionRegistered(dimension)
-            || DimensionManager.getProviderType(dimension) != providerType)
-            throw new IllegalStateException(
-                "The unloaded auxiliary dimension no longer has the original owned registration");
-        DimensionManager.unregisterDimension(dimension);
-        // Forge 1.7.10 retains the positive ID's bit after unregistering. Return only the one we leased.
-        allocatedDimensions.clear(dimension);
-        ownedRegistration = false;
-    }
-
     private void forgetWorlds() {
         Arrays.fill(oldCenters, null);
         runner = oldWorld = replacement = null;
@@ -732,7 +578,6 @@ public final class NativeDimensionReloadScenario implements TestScenario {
         survivor = null;
         terminal = null;
         originalWiredGrid = null;
-        allocatedDimensions = null;
         lastPlacedInterface = null;
     }
 

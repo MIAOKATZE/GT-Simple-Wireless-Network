@@ -52,9 +52,17 @@ public final class ScenarioRegistry {
         TestWorldManager.register(new NativeCraftingUnloadScenario());
         TestWorldManager.register(new NativeHeldTerminalScenario());
         TestWorldManager.register(new NativeDimensionReloadScenario());
+        TestWorldManager.register(new NativeCrossDimensionSidesScenario());
+        TestWorldManager.register(new NativeOpenColdDiscoveryScenario(false));
+        TestWorldManager.register(new NativeOpenColdDiscoveryScenario(true));
+        NativeColdRecoveryScenario.register(false);
+        NativeColdRecoveryScenario.registerBehavior();
+        TestWorldManager.register(new NativeQuantumBlastResistanceScenario());
         TestWorldManager.register(new QuantumNativeFiberScenario());
         TestWorldManager.register(new QuantumNativeReloadScenario(false));
         TestWorldManager.register(new QuantumNativeReloadScenario(true));
+        TestWorldManager.register(new LegacyMigrationScenario(false));
+        TestWorldManager.register(new LegacyMigrationScenario(true));
         TestWorldManager.register(new ManualClientScenario());
         TestWorldManager.register(new QuantumStressScenario());
         TestWorldManager.register(new AeStorageStressScenario(false));

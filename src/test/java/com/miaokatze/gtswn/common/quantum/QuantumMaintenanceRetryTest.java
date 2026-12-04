@@ -567,6 +567,39 @@ public class QuantumMaintenanceRetryTest {
     }
 
     @Test
+    public void deferredColdMemberProofsCannotJumpTheQueueOrDelayRegularBridges() throws Exception {
+        try (ServerClock clock = new ServerClock(); NativeJoins joins = new NativeJoins()) {
+            joins.tick(clock, 100);
+            TileEntityNetworkQuantumNode first = joins.activate(joins.local, 1, false)
+                .quantumNode();
+            TileEntityNetworkQuantumNode second = joins.activate(joins.other, 2, true)
+                .quantumNode();
+            TileEntityNetworkQuantumNode regular = joins.activate(joins.local, 3, false)
+                .quantumNode();
+            try {
+                assertTrue(TileEntityNetworkQuantumNode.hasSharedColdConnectionBudget());
+                assertTrue(first.canCheckSharedColdMembers());
+                TileEntityNetworkQuantumNode.recordSharedColdMemberProof();
+                TileEntityNetworkQuantumNode.recordSharedColdMemberProof();
+                assertFalse(first.canCheckSharedColdMembers());
+                assertTrue(regular.reserveSharedColdAttempt());
+                TileEntityNetworkQuantumNode.retryDeferredBridges();
+                assertTrue(joins.attempts.isEmpty());
+
+                joins.tick(clock, 101);
+                assertTrue(TileEntityNetworkQuantumNode.hasSharedColdConnectionBudget());
+                assertFalse(second.canCheckSharedColdMembers());
+                joins.deferred.add(regular);
+                TileEntityNetworkQuantumNode.retryDeferredBridges();
+                assertEquals(Arrays.asList(3, 1, 2), joins.attempts);
+            } finally {
+                first.nativeHostUnloading();
+                second.nativeHostUnloading();
+            }
+        }
+    }
+
+    @Test
     public void pendingFirstJoinsAreDroppedWithTheirHostOrBinding() throws Exception {
         try (ServerClock clock = new ServerClock(); NativeJoins joins = new NativeJoins()) {
             joins.tick(clock, 100);

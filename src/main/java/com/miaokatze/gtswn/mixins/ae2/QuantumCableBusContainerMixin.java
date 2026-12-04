@@ -5,6 +5,7 @@ package com.miaokatze.gtswn.mixins.ae2;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,11 +15,21 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.miaokatze.gtswn.common.quantum.QuantumLegacyNodeMigration;
 import com.miaokatze.gtswn.common.quantum.QuantumNodeCablePart;
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.quantum.QuantumNodePartRules;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
+import appeng.api.IAppEngApi;
+import appeng.api.exceptions.SecurityConnectionException;
+import appeng.api.networking.IGridConnection;
+import appeng.api.networking.IGridNode;
 import appeng.api.parts.IPart;
+import appeng.api.parts.IPartDeprecated;
 import appeng.parts.CableBusContainer;
 
 /** Close native placement/removal entry points without changing ordinary AE2 hosts. */
@@ -45,11 +56,56 @@ public abstract class QuantumCableBusContainerMixin {
     }
 
     @Inject(method = "removePart", at = @At("HEAD"), cancellable = true)
-    private void gtswn$keepQuantumCore(ForgeDirection side, boolean suppressUpdate, CallbackInfo callback) {
+    private void gtswn$beforeRemovePart(ForgeDirection side, boolean suppressUpdate, CallbackInfo callback) {
         CableBusContainer container = (CableBusContainer) (Object) this;
         if (side == ForgeDirection.UNKNOWN && container.getPart(side) instanceof QuantumNodeCablePart) {
             callback.cancel();
+        } else if (side != ForgeDirection.UNKNOWN
+            && container.getPart(ForgeDirection.UNKNOWN) instanceof QuantumNodePart center) {
+                center.quantumNode()
+                    .forgetPendingNativeSide(side);
+            } else
+            if (side != ForgeDirection.UNKNOWN && container.getTile() instanceof TileEntityNetworkQuantumNode legacy
+                && legacy.hasRestoredLegacyParts()) {
+                    legacy.forgetPendingNativeSide(side);
+                }
+    }
+
+    @WrapOperation(
+        method = "addToWorld",
+        at = @At(
+            value = "INVOKE",
+            target = "Lappeng/api/IAppEngApi;createGridConnection(Lappeng/api/networking/IGridNode;Lappeng/api/networking/IGridNode;)Lappeng/api/networking/IGridConnection;"),
+        require = 1)
+    private IGridConnection gtswn$rememberDeniedSideOnLoad(IAppEngApi api, IGridNode center, IGridNode inner,
+        Operation<IGridConnection> original, @Local ForgeDirection side) {
+        try {
+            return original.call(api, center, inner);
+        } catch (Exception failure) {
+            if (failure instanceof SecurityConnectionException && center.getMachine() instanceof QuantumNodePart part) {
+                part.quantumNode()
+                    .rememberNativeSideConnection((CableBusContainer) (Object) this, side, center, inner);
+            } else if (failure instanceof SecurityConnectionException
+                && center.getMachine() instanceof TileEntityNetworkQuantumNode legacy
+                && legacy.hasRestoredLegacyParts()) {
+                    legacy.rememberNativeSideConnection((CableBusContainer) (Object) this, side, center, inner);
+                }
+            throw failure;
         }
+    }
+
+    @WrapOperation(
+        method = "readFromNBT",
+        at = @At(
+            value = "INVOKE",
+            target = "Lappeng/api/parts/IPartDeprecated;transformNBT(Lnet/minecraft/nbt/NBTTagCompound;)Lnet/minecraft/nbt/NBTTagCompound;"),
+        require = 1)
+    private NBTTagCompound gtswn$recordLegacyConversion(IPartDeprecated part, NBTTagCompound data,
+        Operation<NBTTagCompound> original, @Local ForgeDirection side, @Local(ordinal = 1) NBTTagCompound definition) {
+        NBTTagCompound converted = original.call(part, data);
+        QuantumLegacyNodeMigration
+            .recordNativeConversion((CableBusContainer) (Object) this, side, definition, converted);
+        return converted;
     }
 
     @Redirect(
