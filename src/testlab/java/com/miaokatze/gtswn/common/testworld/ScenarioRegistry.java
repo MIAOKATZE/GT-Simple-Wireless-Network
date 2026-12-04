@@ -57,6 +57,7 @@ public final class ScenarioRegistry {
         TestWorldManager.register(new NativeOpenColdDiscoveryScenario(true));
         NativeColdRecoveryScenario.register(false);
         NativeColdRecoveryScenario.registerBehavior();
+        TestWorldManager.register(new NativeQuantumBlastResistanceScenario());
         TestWorldManager.register(new QuantumNativeFiberScenario());
         TestWorldManager.register(new QuantumNativeReloadScenario(false));
         TestWorldManager.register(new QuantumNativeReloadScenario(true));

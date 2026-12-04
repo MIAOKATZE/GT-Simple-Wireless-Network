@@ -29,6 +29,7 @@
     "ae2.TileCableBusAccessor",
     "ae2.CableBusStorageMixin",
     "ae2.QuantumCableBusContainerMixin",
+    "ae2.QuantumCableBusResistanceMixin",
     "ae2.QuantumNativePartPlacementMixin",
     "ae2.QuantumSidePartProxyPersistenceMixin",
     "minecraft.QuantumIncorporationIdentityMixin",
