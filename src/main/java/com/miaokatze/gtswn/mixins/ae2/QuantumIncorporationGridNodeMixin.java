@@ -88,6 +88,13 @@ public abstract class QuantumIncorporationGridNodeMixin implements QuantumConnec
                 .contains(peerSide) || !QuantumPhysicalConnection.allowsDiscovery((GridNode) peer, (GridNode) source))
                 return null;
         }
-        return original.call(peer, source, peerSide);
+        try {
+            return original.call(peer, source, peerSide);
+        } catch (Exception failure) {
+            // FindConnections ignores the constructor result and continues with the next side.
+            if (failure instanceof QuantumPhysicalConnection.ColdMergeDenied denied
+                && denied.isFor(peer, source, peerSide)) return null;
+            throw failure;
+        }
     }
 }
