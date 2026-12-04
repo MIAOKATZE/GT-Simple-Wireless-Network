@@ -927,45 +927,25 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     }
 
     /**
-     * 计算本节点 GridNode 的真实连接方向位掩码（v1.6.24）。
-     * <p>
-     * 语义复刻 AE2 原生线缆 PartCable 的 writeToStream：遍历 {@code node.getConnections()}，
-     * 对每个 {@link IGridConnection} 取 {@code getDirection(node)}，仅对方向确定且非
-     * UNKNOWN 的连接置位 {@code 1 << direction.ordinal()}。
-     * 参考实现见
-     * 
-     * <pre>
-     * E:\CodeGT\Source_Code_Reference_Collection\Applied-Energistics-2-Unofficial-rv3-beta-1000-GTNH\
-     *   src\main\java\appeng\parts\networking\PartCable.java:357-372
-     * </pre>
-     * 
-     * 量子节点到锚点控制器的桥接连接方向无关（createGridConnection 无方向，
-     * GridConnection.getDirection 返回 ForgeDirection.UNKNOWN），天然不进掩码，不会画向控制器的臂。
-     * <p>
-     * v1.8.5：v1.8.5 部件宿主追加——宿主面已装有 AE2 部件的方向并入位（仅服务端计算处单点，
-     * S35 "sides" 链、比对、客户端重绘全自动生效）。语义对齐 AE2 PartCable.java:294-315：
-     * 朝同容器部件画短臂与网格连接无关（connections 已含该方向时按网格臂先置位，位或幂等）。
-     * 消费方复核：掩码仅有 {@link #getConnectedSidesMask()}（RenderNetworkQuantumNode 画臂）一个
-     * 消费端，不影响碰撞/射线/逻辑路径。
-     *
-     * @return 6-bit 方向掩码（bit = direction ordinal；节点/代理不可用或客户端返回 0）
+     * 服务端连接臂的方向由 AE 的有向连边和宿主上已装的侧件共同决定。
+     * 首个区块包可早于网格就绪，原生宿主此时已有侧件。无线桥使用 UNKNOWN，不占方向位。
      */
     public int computeConnectedSidesMask() {
-        if (worldObj == null || worldObj.isRemote || this.gridProxy == null) {
+        World world = getWorldObj();
+        if (world == null || world.isRemote || this.gridProxy == null) {
             return 0;
         }
         IGridNode node = this.gridProxy.getNode();
-        if (node == null) {
-            return 0;
-        }
+        if (node == null && nativeHost == null) return 0;
         int mask = 0;
-        for (IGridConnection c : node.getConnections()) {
-            ForgeDirection d = c.getDirection(node);
-            if (d != null && d != ForgeDirection.UNKNOWN) {
-                mask |= 1 << d.ordinal();
+        if (node != null) {
+            for (IGridConnection c : node.getConnections()) {
+                ForgeDirection d = c.getDirection(node);
+                if (d != null && d != ForgeDirection.UNKNOWN) {
+                    mask |= 1 << d.ordinal();
+                }
             }
         }
-        // 宿主面部件并入位（中心虚拟线缆不占侧面方向）
         IPartHost host = nativeHost instanceof IPartHost partHost ? partHost : getPartContainer();
         for (ForgeDirection d : ForgeDirection.VALID_DIRECTIONS) {
             if (host.getPart(d) != null) {
@@ -975,7 +955,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         return mask;
     }
 
-    /** 服务端每维护窗口比对方向掩码，变化即 markBlockForUpdate 推送 S35（驱动客户端连接臂渲染） */
+    /** 旧方块的维护窗口发现方向变化后，推送连接臂的渲染数据。 */
     private void syncSidesIfChanged(int mask) {
         if (mask != this.lastSyncedSides) {
             this.lastSyncedSides = mask;
@@ -1809,9 +1789,9 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private void maintainConnection() {
         // v1.6.19：性能审计——连接维护计数
         PerformanceAudit.recordQuantumMaintenance();
-        // v1.6.24：每次维护窗口（20t，≤1s）重算并同步连接方向掩码（在过载检查/桥接分支之前执行，
-        // 不受下方 bridge 早退分支影响；空白节点不执行维护，客户端掩码默认 0 不画臂）
-        syncSidesIfChanged(computeConnectedSidesMask());
+        // Native directional edges and side-part changes already request a host update.
+        // Only the legacy block needs to detect changes between these native callbacks.
+        if (nativePart == null) syncSidesIfChanged(computeConnectedSidesMask());
         if (sharedBranch != null) {
             if (!sharedBranch.live()) {
                 destroyBridgeConnection();

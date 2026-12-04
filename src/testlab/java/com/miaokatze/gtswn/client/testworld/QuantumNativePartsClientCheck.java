@@ -22,11 +22,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityClientPlayerMP;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.MovementInput;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.ScreenShotHelper;
 import net.minecraft.util.Vec3;
@@ -68,6 +71,8 @@ public final class QuantumNativePartsClientCheck {
     private final ItemStack[] original = new ItemStack[3];
     private Object connection;
     private UUID actor;
+    private EntityClientPlayerMP inputActor;
+    private WrenchMovementInput wrenchInput;
     private File directory;
     private String run;
     private Step step;
@@ -141,16 +146,52 @@ public final class QuantumNativePartsClientCheck {
                     && mc.thePlayer != null
                     && mc.getNetHandler() == connection
                     && fixture() != null) {
+                    bindWrenchInput();
                     setSneak(true);
                     aim();
-                    // Use Minecraft's vanilla C0B/C03 sender before the use binding is consumed this tick.
-                    mc.thePlayer.sendMotionUpdates();
                 }
                 return;
             }
             tick();
         } catch (Exception | LinkageError failure) {
             finish("FAIL", failure.toString());
+        }
+    }
+
+    private void bindWrenchInput() {
+        if (inputActor == mc.thePlayer && inputActor.movementInput == wrenchInput) return;
+        restoreWrenchInput();
+        inputActor = mc.thePlayer;
+        wrenchInput = new WrenchMovementInput(inputActor.movementInput, () -> active && step != null && step.sneak);
+        inputActor.movementInput = wrenchInput;
+    }
+
+    private void restoreWrenchInput() {
+        if (inputActor != null && inputActor.movementInput == wrenchInput) {
+            inputActor.movementInput = wrenchInput.original;
+        }
+        inputActor = null;
+        wrenchInput = null;
+    }
+
+    static final class WrenchMovementInput extends MovementInput {
+
+        private final MovementInput original;
+        private final BooleanSupplier wrenchStage;
+
+        WrenchMovementInput(MovementInput original, BooleanSupplier wrenchStage) {
+            this.original = original;
+            this.wrenchStage = wrenchStage;
+        }
+
+        @Override
+        public void updatePlayerMoveState() {
+            original.updatePlayerMoveState();
+            moveStrafe = original.moveStrafe;
+            moveForward = original.moveForward;
+            jump = original.jump;
+            // The frame's hardware key poll may clear the binding on a private desktop.
+            sneak = original.sneak || wrenchStage.getAsBoolean();
         }
     }
 
@@ -180,6 +221,7 @@ public final class QuantumNativePartsClientCheck {
                 incoming.ordinal() == (step == null ? 0 : step.ordinal() + 1) && (step == null || pressed),
                 "Missing or out-of-order stage " + incoming);
             step = incoming;
+            if (!step.sneak) restoreWrenchInput();
             steady = phaseTicks = 0;
             pressed = capture = captured = previewEvent = false;
         }
@@ -408,6 +450,7 @@ public final class QuantumNativePartsClientCheck {
 
     private void finish(String status, String detail) {
         if ("FAIL".equals(status)) result.put("lastTarget", targetFacts());
+        restoreWrenchInput();
         setSneak(originalSneakKey);
         active = prepared = false;
         result.put("status", status);

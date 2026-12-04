@@ -11,6 +11,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -52,6 +53,8 @@ import appeng.api.parts.IPart;
 import appeng.api.parts.IPartItem;
 import appeng.api.parts.PartItemStack;
 import appeng.api.util.AEColor;
+import appeng.me.GridConnection;
+import appeng.me.GridNode;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.parts.AEBasePart;
 import appeng.parts.networking.PartQuartzFiber;
@@ -87,14 +90,7 @@ public class QuantumNodeNativePartTest {
             public IPart createPartFromItemStack(ItemStack stack) {
                 try {
                     QuantumNodePart part = (QuantumNodePart) unsafe.allocateInstance(QuantumNodePart.class);
-                    AENetworkProxy proxy = new AENetworkProxy(part, "part", null, true) {
-
-                        @Override
-                        public IGridNode getNode() {
-                            // The fixture's host has not entered a world.
-                            return null;
-                        }
-                    };
+                    AENetworkProxy proxy = new FixtureNetworkProxy(part);
                     proxy.setValidSides(EnumSet.noneOf(ForgeDirection.class));
                     proxyField.set(part, proxy);
                     nodeField.set(part, new TileEntityNetworkQuantumNode());
@@ -134,6 +130,81 @@ public class QuantumNodeNativePartTest {
         assertFalse(legacy.hasParts());
         assertSame(legacy.getPartContainer(), legacy.getPartContainer());
         assertSame(legacy.getCablePart(), legacy.getPart(ForgeDirection.UNKNOWN));
+    }
+
+    @Test
+    public void nativeSideAndDirectionalChangesMarkTheRealHostForUpdate() throws Exception {
+        FixtureBus bus = new FixtureBus();
+        assertEquals(ForgeDirection.UNKNOWN, bus.addPart(new ItemStack(item), ForgeDirection.UNKNOWN, null));
+        QuantumNodePart center = QuantumNodePart.centerOf(bus);
+        FixtureNetworkProxy proxy = (FixtureNetworkProxy) center.getProxy();
+        bus.setWorldObj(
+            (FixtureWorld) ((Unsafe) field(Unsafe.class, "theUnsafe").get(null)).allocateInstance(FixtureWorld.class));
+        int previous = bus.updates;
+        assertEquals(ForgeDirection.EAST, bus.addPart(new ItemStack(FIBER), ForgeDirection.EAST, null));
+        assertTrue(bus.updates > previous);
+
+        proxy.node = new GridNode(proxy);
+        Method addConnection = GridNode.class.getDeclaredMethod("addConnection", IGridConnection.class);
+        Method removeConnection = GridNode.class.getDeclaredMethod("removeConnection", IGridConnection.class);
+        addConnection.setAccessible(true);
+        removeConnection.setAccessible(true);
+        int east = 1 << ForgeDirection.EAST.ordinal();
+        int west = 1 << ForgeDirection.WEST.ordinal();
+
+        previous = bus.updates;
+        GridConnection wireless = fixtureConnection(proxy.node, ForgeDirection.UNKNOWN);
+        addConnection.invoke(proxy.node, wireless);
+        assertEquals(previous, bus.updates);
+        assertEquals(
+            east,
+            center.quantumNode()
+                .computeConnectedSidesMask());
+
+        GridConnection physical = fixtureConnection(proxy.node, ForgeDirection.WEST);
+        addConnection.invoke(proxy.node, physical);
+        assertEquals(previous + 1, bus.updates);
+
+        FixtureBus client = new FixtureBus();
+        assertEquals(east | west, streamedMask(bus, client));
+
+        previous = bus.updates;
+        removeConnection.invoke(proxy.node, physical);
+        assertEquals(previous + 1, bus.updates);
+        assertEquals(east, streamedMask(bus, client));
+
+        proxy.node = null;
+        previous = bus.updates;
+        bus.removePart(ForgeDirection.EAST, false);
+        assertNull(bus.getPart(ForgeDirection.EAST));
+        assertTrue(bus.updates > previous);
+        assertEquals(0, streamedMask(bus, client));
+    }
+
+    private static GridConnection fixtureConnection(GridNode node, ForgeDirection direction) throws Exception {
+        // Test the native endpoint notification without creating a world-owned AE grid and its caches.
+        Unsafe unsafe = (Unsafe) field(Unsafe.class, "theUnsafe").get(null);
+        GridConnection connection = (GridConnection) unsafe.allocateInstance(GridConnection.class);
+        field(GridConnection.class, "sideA").set(connection, node);
+        field(GridConnection.class, "sideB").set(connection, new GridNode(node.getGridBlock()));
+        field(GridConnection.class, "fromAtoB").set(connection, direction);
+        return connection;
+    }
+
+    private static int streamedMask(FixtureBus source, FixtureBus client) throws Exception {
+        ByteBuf data = Unpooled.buffer();
+        try {
+            source.getCableBus()
+                .writeToStream(data);
+            client.getCableBus()
+                .readFromStream(data);
+            assertEquals(0, data.readableBytes());
+            return QuantumNodePart.centerOf(client)
+                .quantumNode()
+                .getConnectedSidesMask();
+        } finally {
+            data.release();
+        }
     }
 
     @Test
@@ -178,6 +249,7 @@ public class QuantumNodeNativePartTest {
         assertNull(part.getItemStack(PartItemStack.Wrench));
 
         part.readFromNBT(binding());
+        assertEquals(ForgeDirection.EAST, original.addPart(new ItemStack(FIBER), ForgeDirection.EAST, null));
         NBTTagCompound saved = new NBTTagCompound();
         original.getCableBus()
             .writeToNBT(saved);
@@ -195,6 +267,10 @@ public class QuantumNodeNativePartTest {
             .readFromNBT(saved);
         QuantumNodePart restoredPart = QuantumNodePart.centerOf(restored);
         assertNotNull(restoredPart);
+        FixtureWorld world = (FixtureWorld) ((Unsafe) field(Unsafe.class, "theUnsafe").get(null))
+            .allocateInstance(FixtureWorld.class);
+        restored.setWorldObj(world);
+        assertNull(restoredPart.getGridNode());
         assertEquals(
             -17,
             restoredPart.quantumNode()
@@ -232,6 +308,11 @@ public class QuantumNodeNativePartTest {
             assertFalse(
                 decoded.quantumNode()
                     .isLinkedClient());
+            assertTrue(client.getPart(ForgeDirection.EAST) instanceof PartQuartzFiber);
+            assertEquals(
+                1 << ForgeDirection.EAST.ordinal(),
+                decoded.quantumNode()
+                    .getConnectedSidesMask());
         } finally {
             data.release();
         }
@@ -593,14 +674,32 @@ public class QuantumNodeNativePartTest {
 
     private static final class FixtureBus extends TileCableBus {
 
+        int updates;
+
         @Override
         public void markForSave() {}
 
         @Override
-        public void markForUpdate() {}
+        public void markForUpdate() {
+            updates++;
+        }
 
         @Override
         public void partChanged() {}
+    }
+
+    private static final class FixtureNetworkProxy extends AENetworkProxy {
+
+        private GridNode node;
+
+        FixtureNetworkProxy(QuantumNodePart part) {
+            super(part, "part", null, true);
+        }
+
+        @Override
+        public IGridNode getNode() {
+            return node;
+        }
     }
 
     private static final class FixtureWorld extends World {
