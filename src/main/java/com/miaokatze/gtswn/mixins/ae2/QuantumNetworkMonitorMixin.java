@@ -8,6 +8,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -16,13 +17,16 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.miaokatze.gtswn.common.quantum.QuantumInterfaceSubscriptions;
 import com.miaokatze.gtswn.common.quantum.QuantumSecurityScopeIndex;
 import com.miaokatze.gtswn.common.quantum.QuantumSecurityTopology;
+import com.miaokatze.gtswn.common.quantum.QuantumSharedConflict;
 
+import appeng.api.networking.IGrid;
 import appeng.api.networking.security.BaseActionSource;
 import appeng.api.storage.IMEMonitorHandlerReceiver;
 import appeng.api.storage.data.IAEStackType;
@@ -39,6 +43,10 @@ public abstract class QuantumNetworkMonitorMixin {
     @Shadow
     @Final
     private IAEStackType<?> stackType;
+
+    @Shadow
+    public abstract IGrid getGrid();
+
     @Unique
     private QuantumInterfaceSubscriptions gtswn$interfaceSubscriptions;
     @Unique
@@ -47,6 +55,15 @@ public abstract class QuantumNetworkMonitorMixin {
     private boolean gtswn$canParkDuringDispatch;
     @Unique
     private Set<IMEMonitorHandlerReceiver> gtswn$retiredInFrame;
+
+    @ModifyExpressionValue(
+        method = { "extractItems", "injectItems" },
+        at = @At(value = "FIELD", target = "Lappeng/me/cache/NetworkMonitor;locked:Z", opcode = Opcodes.GETFIELD),
+        require = 2,
+        allow = 2)
+    private boolean gtswn$includeSharedInventoryLock(boolean locked) {
+        return locked || QuantumSharedConflict.blocksInventory(getGrid());
+    }
 
     @Unique
     private boolean gtswn$stockChannel() {

@@ -11,6 +11,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.FakePlayer;
@@ -36,6 +37,7 @@ import appeng.api.networking.IGridNode;
 import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.pathing.ControllerState;
 import appeng.api.networking.pathing.IPathingGrid;
+import appeng.api.networking.security.BaseActionSource;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.networking.security.PlayerSource;
@@ -49,6 +51,7 @@ import appeng.api.storage.data.IAEItemStack;
 import appeng.container.implementations.ContainerMEMonitorable;
 import appeng.core.sync.packets.PacketMonitorableAction;
 import appeng.helpers.MonitorableAction;
+import appeng.me.cache.NetworkMonitor;
 import appeng.tile.AEBaseTile;
 import appeng.tile.misc.TileInterface;
 import appeng.util.item.AEItemStack;
@@ -72,6 +75,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
         AUTHORIZE,
         INSTALL_TERMINAL,
         OPEN,
+        FOLLOWING_TICK,
         CONFLICT,
         STABLE,
         RECOVER,
@@ -84,6 +88,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
     private final List<Integer> supports = new ArrayList<>();
     private Phase phase = Phase.AUTHORIZE;
     private long since;
+    private int suspensionTick, suspensionCount;
     private FakePlayer owner, member, outsider;
     private TileEntity anchor, station, localDrive, upstreamDrive, wiredDrive, terminalHost;
     private TileInterface localPort, remotePort, wiredPort;
@@ -98,6 +103,33 @@ final class NativeHeldTerminalScenario implements TestScenario {
     private ContainerMEMonitorable held;
     private String generation;
 
+    private static final class DriveSnapshot {
+
+        private final IInventory drive;
+        private final ItemStack disk;
+
+        private DriveSnapshot(IInventory drive, ItemStack disk) {
+            this.drive = drive;
+            this.disk = disk;
+        }
+
+        static DriveSnapshot capture(TileEntity tile) {
+            IInventory drive = (IInventory) tile;
+            return new DriveSnapshot(
+                drive,
+                drive.getStackInSlot(0)
+                    .copy());
+        }
+
+        boolean unchanged() {
+            return ItemStack.areItemStacksEqual(disk, drive.getStackInSlot(0));
+        }
+
+        void restore() {
+            if (!unchanged()) drive.setInventorySlotContents(0, disk);
+        }
+    }
+
     @Override
     public String id() {
         return ID;
@@ -105,7 +137,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
 
     @Override
     public String description() {
-        return "A held native AE terminal keeps its exact attachment, denies extraction in conflict and resumes after "
+        return "A held native AE terminal keeps its exact attachment, denies storage access on uplink removal and resumes after "
             + "legal reattachment, with independent wired stock and native permissions";
     }
 
@@ -125,6 +157,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
         require(ctx, Config.quantumSafetyEnabled, "Native quantum security is enabled for the permission fixture");
         phase = Phase.AUTHORIZE;
         since = ctx.tick();
+        suspensionCount = 0;
         storageCenter = null;
         terminalCenter = null;
         owner = TestActors.player(ctx.world(), "owner");
@@ -284,19 +317,14 @@ final class NativeHeldTerminalScenario implements TestScenario {
                     || !active(node(wiredPort))) return;
                 open(ctx, storage, remote, grid);
             }
+            case FOLLOWING_TICK -> {
+                verifyBranches(ctx, storage, remote, false);
+                verifyMounted(ctx, remote);
+                verifySuspendedAccess(ctx, "following_tick", suspensionTick + 1);
+                terminalAction(ctx, "following_tick_upstream", Blocks.cobblestone, upstreamDrive, UPSTREAM_STOCK, 0);
+                move(ctx, Phase.CONFLICT);
+            }
             case CONFLICT -> {
-                if (ctx.tick() - since == 1) {
-                    verifyBranches(ctx, storage, remote, false);
-                    verifyMounted(ctx, remote);
-                    terminalAction(ctx, "following_tick", Blocks.stone, localDrive, LOCAL_STOCK, -1);
-                    terminalAction(
-                        ctx,
-                        "following_tick_upstream",
-                        Blocks.cobblestone,
-                        upstreamDrive,
-                        UPSTREAM_STOCK,
-                        0);
-                }
                 if (!conflict(grid)) return;
                 verifyConflict(ctx, storage, remote, grid, "first_conflict");
                 move(ctx, Phase.STABLE);
@@ -304,6 +332,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
             case STABLE -> {
                 if (ctx.tick() - since < CONFLICT_TICKS) return;
                 verifyConflict(ctx, storage, remote, grid, "stable_conflict");
+                verifyControllerStock(ctx, grid);
                 require(
                     ctx,
                     use(ctx, owner, ownerTerminal, 0, Y, false) && quantized(ctx)
@@ -332,6 +361,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                 verifyWired(ctx, grid, "restored");
                 terminalAction(ctx, "restored", Blocks.stone, localDrive, LOCAL_STOCK, 1);
                 terminalAction(ctx, "restored_upstream", Blocks.cobblestone, upstreamDrive, UPSTREAM_STOCK, 1);
+                monitorExchange(ctx, itemMonitor(grid), held.getActionSource(), localDrive, Blocks.stone, LOCAL_STOCK);
                 require(
                     ctx,
                     QuantumTerminalAccess.changeNetworkSafety(owner, ownerTerminal, true) == null,
@@ -346,6 +376,19 @@ final class NativeHeldTerminalScenario implements TestScenario {
                     || !security(grid).hasPermission(member, SecurityPermissions.BUILD)) return;
                 verifyBranches(ctx, storage, remote, true);
                 verifyPermissions(ctx, grid);
+                if (suspensionCount == 1) {
+                    ItemStack borrowed = ownerTerminal.copy();
+                    require(
+                        ctx,
+                        use(ctx, outsider, borrowed, 0, Y, true) && quantized(ctx)
+                            && ItemNetworkQuantumTerminal.isBound(borrowed),
+                        "The outsider's real Shift gesture cannot remove the secured uplink");
+                    verifyBranches(ctx, storage, remote, true);
+                    verifyMounted(ctx, remote);
+                    terminalAction(ctx, "outsider_denied", Blocks.stone, localDrive, LOCAL_STOCK, 1);
+                    suspend(ctx, storage, remote);
+                    return;
+                }
                 require(
                     ctx,
                     NativeSecurityStationSupport.extractCard(ctx, station, owner, memberCard) != null,
@@ -434,7 +477,12 @@ final class NativeHeldTerminalScenario implements TestScenario {
         verifyMounted(ctx, remote);
         terminalAction(ctx, "online", Blocks.stone, localDrive, LOCAL_STOCK, 1);
         terminalAction(ctx, "online_upstream", Blocks.cobblestone, upstreamDrive, UPSTREAM_STOCK, 1);
-        int clickTick = serverTick();
+        suspend(ctx, storage, remote);
+    }
+
+    private void suspend(TestContext ctx, IGridNode storage, IGridNode remote) {
+        suspensionCount++;
+        suspensionTick = serverTick();
         require(
             ctx,
             use(ctx, owner, ownerTerminal, 0, Y, true) && !quantized(ctx)
@@ -452,11 +500,12 @@ final class NativeHeldTerminalScenario implements TestScenario {
                 && !uplink.b()
                     .getConnections()
                     .contains(uplink)
-                && serverTick() == clickTick,
+                && serverTick() == suspensionTick,
             "Only the exact uplink is removed on the action's return tick");
         terminalAction(ctx, "suspend_return", Blocks.cobblestone, upstreamDrive, UPSTREAM_STOCK, 0);
-        terminalAction(ctx, "suspend_return_local", Blocks.stone, localDrive, LOCAL_STOCK, -1);
-        move(ctx, Phase.CONFLICT);
+        verifyWired(ctx, retainedGrid, "suspend_return");
+        verifySuspendedAccess(ctx, "suspend_return_local", suspensionTick);
+        move(ctx, Phase.FOLLOWING_TICK);
     }
 
     private void verifyConflict(TestContext ctx, IGridNode storage, IGridNode remote, IGrid grid, String step) {
@@ -554,17 +603,45 @@ final class NativeHeldTerminalScenario implements TestScenario {
                 && rights.hasPermission(member, SecurityPermissions.EXTRACT)
                 && rights.hasPermission(member, SecurityPermissions.INJECT)
                 && !rights.hasPermission(outsider, SecurityPermissions.BUILD)
-                && !rights.hasPermission(outsider, SecurityPermissions.EXTRACT),
-            "The actual AE station allows the member, and denies the outsider's build and extraction");
+                && !rights.hasPermission(outsider, SecurityPermissions.EXTRACT)
+                && !rights.hasPermission(outsider, SecurityPermissions.INJECT),
+            "The actual AE station allows the member and denies the outsider's build and storage operations");
         PlayerSource denied = new PlayerSource(outsider, remotePort);
         var deniedPort = remotePort.getMonitorable(ForgeDirection.NORTH, denied);
+        IAEItemStack offered = stack(Blocks.stone, 1);
         require(
             ctx,
             deniedPort != remotePort && deniedPort.getItemInventory()
                 .extractItems(stack(Blocks.stone, 1), Actionable.MODULATE, denied) == null
+                && itemMonitor(grid).injectItems(offered, Actionable.MODULATE, denied) == offered
                 && physical(localDrive, Blocks.stone) == LOCAL_STOCK,
-            "Outsider cannot extract from the native interface");
+            "The native interface and grid permissions deny the outsider access to shared stock");
         exchange(ctx, remotePort, member, localDrive, Blocks.stone, LOCAL_STOCK);
+    }
+
+    private void verifyControllerStock(TestContext ctx, IGrid remoteGrid) {
+        IGrid controllerGrid = grid(node(anchor));
+        require(
+            ctx,
+            controllerGrid != remoteGrid && controllerGrid != wiredGrid
+                && online(controllerGrid)
+                && grid(node(upstreamDrive)) == controllerGrid
+                && active(node(upstreamDrive)),
+            "The controller-side drive completes its own native pathing after the split");
+        monitorExchange(
+            ctx,
+            itemMonitor(controllerGrid),
+            new PlayerSource(owner, (IActionHost) anchor),
+            upstreamDrive,
+            Blocks.cobblestone,
+            UPSTREAM_STOCK);
+        ctx.event(
+            "held_terminal_controller",
+            "cycle=" + suspensionCount
+                + " tick="
+                + serverTick()
+                + " nativeTake=1 nativeReturn=1 stock="
+                + UPSTREAM_STOCK);
     }
 
     private void verifyWired(TestContext ctx, IGrid grid, String step) {
@@ -577,9 +654,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                 && active(node(wiredPort))
                 && connected(wiredEdge, node(wiredDrive), node(wiredPort)),
             "The independent physical wired grid stays intact and online");
-        IStorageGrid storage = grid.getCache(IStorageGrid.class);
-        IAEItemStack visible = storage.getItemInventory()
-            .getStorageList()
+        IAEItemStack visible = itemMonitor(grid).getStorageList()
             .findPrecise(stack(Blocks.dirt, 1));
         require(
             ctx,
@@ -587,6 +662,152 @@ final class NativeHeldTerminalScenario implements TestScenario {
             "The shared topology cannot see the independent wired stock");
         exchange(ctx, wiredPort, owner, wiredDrive, Blocks.dirt, WIRED_STOCK);
         ctx.event("held_terminal_wired", "phase=" + step + " nativeTake=1 nativeReturn=1 stock=" + WIRED_STOCK);
+    }
+
+    private void verifySuspendedAccess(TestContext ctx, String step, int tick) {
+        IMEMonitor<IAEItemStack> monitor = held.getItemMonitor();
+        require(
+            ctx,
+            serverTick() == tick && member.openContainer == held
+                && member.inventory.getItemStack() == null
+                && grid(faceNode) == retainedGrid
+                && monitor instanceof NetworkMonitor<?>
+                && monitor == itemMonitor(retainedGrid)
+                && physical(localDrive, Blocks.stone) == LOCAL_STOCK,
+            "The original window still submits to the retained native grid monitor on " + step);
+        DriveSnapshot local = DriveSnapshot.capture(localDrive);
+        DriveSnapshot upstream = DriveSnapshot.capture(upstreamDrive);
+        DriveSnapshot wired = DriveSnapshot.capture(wiredDrive);
+        NBTTagList backpack = member.inventory.writeToNBT(new NBTTagList());
+        boolean windowDenied;
+        boolean monitorDenied;
+        boolean stockUnchanged;
+        boolean backpackUnchanged;
+        try {
+            windowDenied = probeSuspendedWindow(ctx, step);
+            monitorDenied = probeSuspendedMonitor(ctx, step, monitor);
+            stockUnchanged = local.unchanged() && upstream.unchanged() && wired.unchanged();
+            backpackUnchanged = member.inventory.writeToNBT(new NBTTagList())
+                .equals(backpack);
+        } finally {
+            // Undo fixture-owned residue if either half of a blocked transaction reaches a disk on a red run.
+            member.inventory.setItemStack(null);
+            if (!member.inventory.writeToNBT(new NBTTagList())
+                .equals(backpack)) member.inventory.readFromNBT(backpack);
+            local.restore();
+            upstream.restore();
+            wired.restore();
+        }
+        boolean restored = local.unchanged() && upstream.unchanged()
+            && wired.unchanged()
+            && member.inventory.writeToNBT(new NBTTagList())
+                .equals(backpack)
+            && member.inventory.getItemStack() == null;
+        ctx.event(
+            "held_terminal_conservation",
+            "phase=" + step
+                + " cycle="
+                + suspensionCount
+                + " tick="
+                + serverTick()
+                + " disksUnchanged="
+                + stockUnchanged
+                + " backpackUnchanged="
+                + backpackUnchanged
+                + " restored="
+                + restored);
+        require(
+            ctx,
+            serverTick() == tick && windowDenied && monitorDenied && stockUnchanged && backpackUnchanged && restored,
+            "The original window and native monitor deny extraction and insertion with no inventory change on " + step);
+    }
+
+    private boolean probeSuspendedWindow(TestContext ctx, String step) {
+        held.setTargetStack(stack(Blocks.stone, 1));
+        terminalInput(MonitorableAction.ROLL_UP);
+        ItemStack taken = member.inventory.getItemStack();
+        int count = taken == null ? 0 : taken.stackSize;
+        long afterTake = physical(localDrive, Blocks.stone);
+
+        // Still try insertion when extraction returned nothing.
+        ItemStack offered = taken == null ? new ItemStack(Blocks.stone, 1) : taken.copy();
+        member.inventory.setItemStack(offered.copy());
+        terminalInput(MonitorableAction.PICKUP_OR_SET_DOWN);
+        ItemStack remainder = member.inventory.getItemStack();
+        int inserted = offered.stackSize - (remainder == null ? 0 : remainder.stackSize);
+        long afterInsert = physical(localDrive, Blocks.stone);
+        ctx.event(
+            "held_terminal_action",
+            "phase=" + step
+                + " cycle="
+                + suspensionCount
+                + " tick="
+                + serverTick()
+                + " nativeState="
+                + path(retainedGrid).getControllerState()
+                + " faceActive="
+                + faceNode.isActive()
+                + " cursorTaken="
+                + count
+                + " cursorInserted="
+                + inserted
+                + " diskBefore="
+                + LOCAL_STOCK
+                + " diskAfterTake="
+                + afterTake
+                + " diskAfterInsert="
+                + afterInsert);
+        return taken == null && ItemStack.areItemStacksEqual(remainder, offered)
+            && afterTake == LOCAL_STOCK
+            && afterInsert == LOCAL_STOCK;
+    }
+
+    private boolean probeSuspendedMonitor(TestContext ctx, String step, IMEMonitor<IAEItemStack> monitor) {
+        BaseActionSource source = held.getActionSource();
+        IAEItemStack request = stack(Blocks.stone, 1);
+        long before = physical(localDrive, Blocks.stone);
+        IAEItemStack simulatedTake = monitor.extractItems(request.copy(), Actionable.SIMULATE, source);
+        IAEItemStack simulatedOffer = request.copy();
+        IAEItemStack simulatedRemainder = monitor.injectItems(simulatedOffer, Actionable.SIMULATE, source);
+        long afterSimulation = physical(localDrive, Blocks.stone);
+        IAEItemStack taken = monitor.extractItems(request.copy(), Actionable.MODULATE, source);
+        long afterTake = physical(localDrive, Blocks.stone);
+        IAEItemStack offered = taken == null ? request.copy() : taken.copy();
+        IAEItemStack remainder = monitor.injectItems(offered, Actionable.MODULATE, source);
+        long afterInsert = physical(localDrive, Blocks.stone);
+        ctx.event(
+            "held_terminal_monitor",
+            "phase=" + step
+                + " cycle="
+                + suspensionCount
+                + " tick="
+                + serverTick()
+                + " simulatedTake="
+                + (simulatedTake == null ? 0 : simulatedTake.getStackSize())
+                + " simulatedInsert="
+                + (1 - (simulatedRemainder == null ? 0 : simulatedRemainder.getStackSize()))
+                + " actualTake="
+                + (taken == null ? 0 : taken.getStackSize())
+                + " actualInsert="
+                + (1 - (remainder == null ? 0 : remainder.getStackSize()))
+                + " diskBefore="
+                + before
+                + " diskAfterSimulation="
+                + afterSimulation
+                + " diskAfterTake="
+                + afterTake
+                + " diskAfterInsert="
+                + afterInsert);
+        return simulatedTake == null && simulatedRemainder == simulatedOffer
+            && simulatedRemainder.getStackSize() == 1
+            && simulatedRemainder.isSameType(request)
+            && taken == null
+            && remainder == offered
+            && remainder.getStackSize() == 1
+            && remainder.isSameType(request)
+            && before == afterSimulation
+            && before == afterTake
+            && before == afterInsert;
     }
 
     private void terminalAction(TestContext ctx, String step, Block marker, TileEntity origin, int stock,
@@ -628,7 +849,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                 + restored);
         require(
             ctx,
-            (expected < 0 || expected == count) && restored == stock && member.inventory.getItemStack() == null,
+            expected == count && restored == stock && member.inventory.getItemStack() == null,
             "The genuine AE server action returns any taken item to its original disk and matches the expected access");
     }
 
@@ -644,7 +865,12 @@ final class NativeHeldTerminalScenario implements TestScenario {
             ctx,
             port.getMonitorable(ForgeDirection.NORTH, source) == port && physical(origin, marker) == stock,
             "The actor has real access to the expected physical stock through the native interface");
-        IMEMonitor<IAEItemStack> inventory = port.getItemInventory();
+        monitorExchange(ctx, port.getItemInventory(), source, origin, marker, stock);
+    }
+
+    private static void monitorExchange(TestContext ctx, IMEMonitor<IAEItemStack> inventory, BaseActionSource source,
+        TileEntity origin, Block marker, int stock) {
+        require(ctx, physical(origin, marker) == stock, "The monitor starts with the expected physical stock");
         IAEItemStack taken = inventory.extractItems(stack(marker, 1), Actionable.MODULATE, source);
         require(
             ctx,
@@ -652,7 +878,11 @@ final class NativeHeldTerminalScenario implements TestScenario {
                 && physical(origin, marker) == stock - 1
                 && inventory.injectItems(taken, Actionable.MODULATE, source) == null
                 && physical(origin, marker) == stock,
-            "The native interface takes and returns one real item to the original disk");
+            "The native monitor takes and returns one real item to the original disk");
+    }
+
+    private static IMEMonitor<IAEItemStack> itemMonitor(IGrid grid) {
+        return ((IStorageGrid) grid.getCache(IStorageGrid.class)).getItemInventory();
     }
 
     private ItemStack bind(TestContext ctx, FakePlayer actor) {

@@ -168,15 +168,23 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
 
     /** Native cache recalc asks only the occupied hub nodes AE already indexes on this Grid. */
     public static boolean standaloneConflicts(IGrid grid) {
-        if (grid != null && !grid.getMachinesClasses()
-            .contains(QuantumSharedBridgeHub.class)) return false;
-        if (grid == null || grid.isEmpty()) return false;
+        return standaloneConflicts(grid, null);
+    }
+
+    static boolean standaloneConflicts(IGrid grid, QuantumSharedBridgeHub movingRelay) {
+        if (grid == null || grid.isEmpty()
+            || !grid.getMachinesClasses()
+                .contains(QuantumSharedBridgeHub.class))
+            return false;
         for (IGridNode candidate : grid.getMachines(QuantumSharedBridgeHub.class)) {
             if (!isRelay(candidate) || candidate.getGrid() != grid) continue;
             QuantumSharedBridgeHub hub = (QuantumSharedBridgeHub) candidate.getMachine();
-            if (!hub.cuttingUplink && hub.liveUplink()) continue;
+            // During native propagation a reciprocal uplink survives its endpoints moving at different times.
+            if (!hub.cuttingUplink && (movingRelay == null ? hub.liveUplink() : reciprocal(hub.uplink))) continue;
             for (Branch branch : hub.members.values()) {
-                if (!branch.leaving && branch.center.getGrid() == grid && reciprocal(branch.edge)) return true;
+                // AE may move the relay before visiting its still attached centers.
+                if (!branch.leaving && (hub == movingRelay || branch.center.getGrid() == grid)
+                    && reciprocal(branch.edge)) return true;
             }
         }
         return false;
@@ -499,20 +507,24 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
         if (node.getGrid() == null) node.updateState();
         // The true native constructor remains authoritative, including reverse-security rejection.
         IGrid before = node.getGrid();
-        IGridConnection edge;
+        // Native merge can expose its storage callbacks before the new connection is attached at both ends.
+        QuantumSharedConflict.Pending joiningPath = members.isEmpty() ? null
+            : QuantumSharedConflict.beginInventoryChange(anchor.getGrid());
         try {
-            edge = AEApi.instance()
+            IGridConnection edge = AEApi.instance()
                 .createGridConnection(node, anchor);
+            target = anchor;
+            uplink = edge;
+            TARGETS.put(controller, this);
+            finishColdGrafts();
+            lastDenial = null;
+            signalConflict(before, node.getGrid());
         } catch (SecurityConnectionException failureAtUplink) {
             denied(starter, QuantumSecurityFailure.TOPOLOGY_DISCONNECTED);
             throw failureAtUplink;
+        } finally {
+            if (joiningPath != null) joiningPath.gtswn$endSharedInventoryChange();
         }
-        target = anchor;
-        uplink = edge;
-        TARGETS.put(controller, this);
-        finishColdGrafts();
-        lastDenial = null;
-        signalConflict(before, node.getGrid());
     }
 
     private boolean move(TileEntityNetworkQuantumNode owner, AnchorKey destination, String generation) {
@@ -586,6 +598,8 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
         cuttingUplink = true;
         IGrid oldHubGrid = node.getGrid();
         IGridNode oldTarget = target;
+        QuantumSharedConflict.Pending cuttingPath = members.isEmpty() ? null
+            : QuantumSharedConflict.beginInventoryChange(oldHubGrid);
         try {
             // On upstream loss retain the live remote component. On final retirement retain the anchor.
             if (members.isEmpty()) keepPivot(oldTarget, node, uplink);
@@ -596,11 +610,15 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
             uplink = null;
         } finally {
             cuttingUplink = false;
-            IGrid currentHubGrid = node.getGrid();
-            IGrid formerTargetGrid = oldTarget.getGrid();
-            signalConflict(oldHubGrid, currentHubGrid);
-            if (formerTargetGrid != oldHubGrid && formerTargetGrid != currentHubGrid)
-                signalConflict(formerTargetGrid, null);
+            try {
+                IGrid currentHubGrid = node.getGrid();
+                IGrid formerTargetGrid = oldTarget.getGrid();
+                signalConflict(oldHubGrid, currentHubGrid);
+                if (formerTargetGrid != oldHubGrid && formerTargetGrid != currentHubGrid)
+                    signalConflict(formerTargetGrid, null);
+            } finally {
+                if (cuttingPath != null) cuttingPath.gtswn$endSharedInventoryChange();
+            }
         }
     }
 
@@ -756,7 +774,10 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
         IGrid current = node == null ? null : node.getGrid();
         if (previous != current) {
             announcedGrid = current;
-            if (!members.isEmpty()) signalConflict(previous, current);
+            if (!members.isEmpty()) {
+                if (previous != null && !previous.isEmpty()) QuantumSharedConflict.update(previous, this);
+                if (current != null && !current.isEmpty()) QuantumSharedConflict.update(current, this);
+            }
         }
     }
 

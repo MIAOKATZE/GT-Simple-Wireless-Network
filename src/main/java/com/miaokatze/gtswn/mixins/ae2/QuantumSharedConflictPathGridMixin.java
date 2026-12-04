@@ -38,6 +38,10 @@ public abstract class QuantumSharedConflictPathGridMixin implements QuantumShare
 
     @Unique
     private boolean gtswn$mayHaveColdPending;
+    @Unique
+    private volatile boolean gtswn$standalone;
+    @Unique
+    private volatile int gtswn$sharedInventoryChanges;
 
     @Override
     public boolean gtswn$hasColdPending() {
@@ -67,6 +71,26 @@ public abstract class QuantumSharedConflictPathGridMixin implements QuantumShare
         repath();
     }
 
+    @Override
+    public boolean gtswn$blocksSharedInventory() {
+        return gtswn$sharedInventoryChanges != 0 || gtswn$standalone;
+    }
+
+    @Override
+    public void gtswn$setSharedInventoryBlocked(boolean standalone) {
+        gtswn$standalone = standalone;
+    }
+
+    @Override
+    public void gtswn$beginSharedInventoryChange() {
+        gtswn$sharedInventoryChanges++;
+    }
+
+    @Override
+    public void gtswn$endSharedInventoryChange() {
+        gtswn$sharedInventoryChanges--;
+    }
+
     @WrapOperation(
         method = "recalcController()V",
         at = @At(
@@ -77,6 +101,9 @@ public abstract class QuantumSharedConflictPathGridMixin implements QuantumShare
         allow = 4)
     private void gtswn$keepStandaloneGroupInNativeConflict(PathGridCache cache, ControllerState stock,
         Operation<Void> original) {
-        original.call(cache, QuantumSharedConflict.resolve(myGrid, stock, this));
+        if (stock != ControllerState.CONTROLLER_CONFLICT) {
+            gtswn$standalone = QuantumSharedBridgeHub.standaloneConflicts(myGrid);
+        }
+        original.call(cache, QuantumSharedConflict.resolve(stock, gtswn$standalone, this));
     }
 }

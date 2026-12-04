@@ -17,30 +17,59 @@ public final class QuantumSharedConflict {
         boolean gtswn$hasColdPending();
 
         void gtswn$markMayHaveColdPending();
+
+        boolean gtswn$blocksSharedInventory();
+
+        void gtswn$setSharedInventoryBlocked(boolean standalone);
+
+        void gtswn$beginSharedInventoryChange();
+
+        void gtswn$endSharedInventoryChange();
     }
 
     private QuantumSharedConflict() {}
 
-    public static ControllerState resolve(IGrid grid, ControllerState stock, Pending nativePath) {
-        if (stock != ControllerState.CONTROLLER_CONFLICT
-            && (QuantumSharedBridgeHub.standaloneConflicts(grid) || nativePath.gtswn$hasColdPending())) {
+    public static ControllerState resolve(ControllerState stock, boolean standalone, Pending nativePath) {
+        if (stock != ControllerState.CONTROLLER_CONFLICT && (standalone || nativePath.gtswn$hasColdPending())) {
             return ControllerState.CONTROLLER_CONFLICT;
         }
         return stock;
     }
 
     public static void update(IGrid grid) {
-        if (grid == null) return;
-        IPathingGrid path = grid.getCache(IPathingGrid.class);
-        if (path instanceof Pending) ((Pending) path).gtswn$recalculateSharedController();
+        update(grid, null);
+    }
+
+    static void update(IGrid grid, QuantumSharedBridgeHub movingRelay) {
+        Pending path = path(grid);
+        if (path != null) {
+            path.gtswn$setSharedInventoryBlocked(QuantumSharedBridgeHub.standaloneConflicts(grid, movingRelay));
+            path.gtswn$recalculateSharedController();
+        }
+    }
+
+    public static boolean blocksInventory(IGrid grid) {
+        Pending path = path(grid);
+        return path != null && path.gtswn$blocksSharedInventory();
+    }
+
+    static Pending beginInventoryChange(IGrid grid) {
+        Pending path = path(grid);
+        if (path != null) path.gtswn$beginSharedInventoryChange();
+        return path;
+    }
+
+    private static Pending path(IGrid grid) {
+        return grid != null && grid.getCache(IPathingGrid.class) instanceof Pending pending ? pending : null;
     }
 
     public static void moveColdPending(IGrid previous, IGrid current) {
-        if (current != null) {
-            IPathingGrid path = current.getCache(IPathingGrid.class);
-            if (path instanceof Pending) ((Pending) path).gtswn$markMayHaveColdPending();
+        Pending currentPath = path(current);
+        if (currentPath != null) {
+            currentPath.gtswn$markMayHaveColdPending();
+            currentPath.gtswn$recalculateSharedController();
         }
-        update(previous);
-        update(current);
+        Pending previousPath = path(previous);
+        if (previousPath != null) previousPath.gtswn$recalculateSharedController();
     }
 }
