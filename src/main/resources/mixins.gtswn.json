@@ -52,6 +52,9 @@
     "ae2.QuantumSharedHubWorldUnloadMixin",
     "ae2.QuantumSharedPlayerMappingAccessor"
   ],
+  "server": [
+    "minecraft.DedicatedServerStopCatchUpMixin"
+  ],
   "client": [
     "ae2.QuantumBusRenderHelperAccessor",
     "baubles.PacketSyncAllBaubleMixin",
