@@ -401,7 +401,11 @@ public final class QuantumConnectionSecurity {
 
         private final Map<IGrid, Set<ISecurityProvider>> providersByGrid = new IdentityHashMap<>();
         private final Map<IGrid, Map<ScopeKey, Scope>> scopesByGrid = new IdentityHashMap<>();
-        private final Map<World, Map<Set<Long>, Boolean>> policies = new IdentityHashMap<>();
+        // One authorization usually checks a single world/component identity.
+        private World firstPolicyWorld;
+        private Set<Long> firstPolicyMembers;
+        private boolean firstPolicyEnabled;
+        private Map<World, Map<Set<Long>, Boolean>> policies;
         private final Map<ScopeKey, AnchorObservation> anchors = new HashMap<>();
         private final ArrayList<Inventory> inventories = new ArrayList<>();
         private final Inventory[] reusableLocalInventories;
@@ -514,22 +518,34 @@ public final class QuantumConnectionSecurity {
             if (scope.world == null) return false;
             long currentEpoch = QuantumPolicyEpoch.current();
             if (policyEpoch != currentEpoch) {
-                policies.clear();
+                clearPolicies();
                 policyEpoch = currentEpoch;
             }
             Set<Long> members = QuantumTerminalAccess.networkMembers(scope.world, scope.x, scope.y, scope.z);
-            Map<Set<Long>, Boolean> worldPolicies = policies
-                .computeIfAbsent(scope.world, ignored -> new IdentityHashMap<>());
-            Boolean enabled = worldPolicies.get(members);
-            if (enabled == null) {
-                enabled = QuantumNetworkSecurityRegistry.get(scope.world)
-                    .isSafetyEnabled(scope.world, members);
-                // Cold synchronization may assign identities or propagate the component's explicit policy.
-                long synchronizedEpoch = QuantumPolicyEpoch.current();
-                if (policyEpoch != synchronizedEpoch) {
-                    policies.clear();
-                    policyEpoch = synchronizedEpoch;
-                    worldPolicies = policies.computeIfAbsent(scope.world, ignored -> new IdentityHashMap<>());
+            if (firstPolicyWorld == scope.world && firstPolicyMembers == members) return firstPolicyEnabled;
+            Map<Set<Long>, Boolean> worldPolicies = policies == null ? null : policies.get(scope.world);
+            if (worldPolicies != null) {
+                Boolean cached = worldPolicies.get(members);
+                if (cached != null) return cached;
+            }
+            boolean enabled = QuantumNetworkSecurityRegistry.get(scope.world)
+                .isSafetyEnabled(scope.world, members);
+            // Cold synchronization may assign identities or propagate the component's explicit policy.
+            long synchronizedEpoch = QuantumPolicyEpoch.current();
+            if (policyEpoch != synchronizedEpoch) {
+                clearPolicies();
+                policyEpoch = synchronizedEpoch;
+                worldPolicies = null;
+            }
+            if (firstPolicyWorld == null) {
+                firstPolicyWorld = scope.world;
+                firstPolicyMembers = members;
+                firstPolicyEnabled = enabled;
+            } else {
+                if (worldPolicies == null) {
+                    if (policies == null) policies = new IdentityHashMap<>();
+                    worldPolicies = new IdentityHashMap<>();
+                    policies.put(scope.world, worldPolicies);
                 }
                 worldPolicies.put(members, enabled);
             }
@@ -699,7 +715,13 @@ public final class QuantumConnectionSecurity {
             nativeRevision++;
             providersByGrid.clear();
             scopesByGrid.clear();
-            policies.clear();
+            clearPolicies();
+        }
+
+        private void clearPolicies() {
+            firstPolicyWorld = null;
+            firstPolicyMembers = null;
+            if (policies != null) policies.clear();
         }
     }
 
