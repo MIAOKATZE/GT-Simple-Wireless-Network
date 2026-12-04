@@ -61,6 +61,8 @@ public final class ScenarioRegistry {
         TestWorldManager.register(new QuantumNativeFiberScenario());
         TestWorldManager.register(new QuantumNativeReloadScenario(false));
         TestWorldManager.register(new QuantumNativeReloadScenario(true));
+        TestWorldManager.register(new LegacyMigrationScenario(false));
+        TestWorldManager.register(new LegacyMigrationScenario(true));
         TestWorldManager.register(new ManualClientScenario());
         TestWorldManager.register(new QuantumStressScenario());
         TestWorldManager.register(new AeStorageStressScenario(false));

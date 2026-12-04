@@ -6,6 +6,8 @@ package com.miaokatze.gtswn.common.quantum;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
+
 import appeng.api.networking.IGridNode;
 import appeng.me.helpers.IGridProxyable;
 import appeng.parts.AEBasePart;
@@ -23,12 +25,14 @@ public final class QuantumSidePartProxyPersistence {
             || !pending.hasKey(name, 10)
             || destination.hasKey(name)
             || !(machine instanceof AEBasePart part)
-            || !(part.getHost() instanceof CableBusContainer container)
-            || !(container.getTile() instanceof TileCableBus)) return;
+            || !(part.getHost() instanceof CableBusContainer container)) return;
         ForgeDirection side = part.getSide();
-        if (side == null || side == ForgeDirection.UNKNOWN
-            || container.getPart(side) != part
-            || !(container.getPart(ForgeDirection.UNKNOWN) instanceof QuantumNodePart)) return;
+        if (side == null || side == ForgeDirection.UNKNOWN || container.getPart(side) != part) return;
+        if (container.getTile() instanceof TileCableBus) {
+            if (!(container.getPart(ForgeDirection.UNKNOWN) instanceof QuantumNodePart)) return;
+        } else if (!(container.getTile() instanceof TileEntityNetworkQuantumNode legacy)
+            || !legacy.hasRestoredLegacyParts()
+            || legacy.getPartContainer() != container) return;
         destination.setTag(
             name,
             pending.getCompoundTag(name)

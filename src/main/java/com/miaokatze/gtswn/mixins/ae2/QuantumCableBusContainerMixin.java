@@ -5,6 +5,7 @@ package com.miaokatze.gtswn.mixins.ae2;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.miaokatze.gtswn.common.quantum.QuantumLegacyNodeMigration;
 import com.miaokatze.gtswn.common.quantum.QuantumNodeCablePart;
 import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.quantum.QuantumNodePartRules;
@@ -27,6 +29,7 @@ import appeng.api.exceptions.SecurityConnectionException;
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
 import appeng.api.parts.IPart;
+import appeng.api.parts.IPartDeprecated;
 import appeng.parts.CableBusContainer;
 
 /** Close native placement/removal entry points without changing ordinary AE2 hosts. */
@@ -61,7 +64,11 @@ public abstract class QuantumCableBusContainerMixin {
             && container.getPart(ForgeDirection.UNKNOWN) instanceof QuantumNodePart center) {
                 center.quantumNode()
                     .forgetPendingNativeSide(side);
-            }
+            } else
+            if (side != ForgeDirection.UNKNOWN && container.getTile() instanceof TileEntityNetworkQuantumNode legacy
+                && legacy.hasRestoredLegacyParts()) {
+                    legacy.forgetPendingNativeSide(side);
+                }
     }
 
     @WrapOperation(
@@ -78,9 +85,27 @@ public abstract class QuantumCableBusContainerMixin {
             if (failure instanceof SecurityConnectionException && center.getMachine() instanceof QuantumNodePart part) {
                 part.quantumNode()
                     .rememberNativeSideConnection((CableBusContainer) (Object) this, side, center, inner);
-            }
+            } else if (failure instanceof SecurityConnectionException
+                && center.getMachine() instanceof TileEntityNetworkQuantumNode legacy
+                && legacy.hasRestoredLegacyParts()) {
+                    legacy.rememberNativeSideConnection((CableBusContainer) (Object) this, side, center, inner);
+                }
             throw failure;
         }
+    }
+
+    @WrapOperation(
+        method = "readFromNBT",
+        at = @At(
+            value = "INVOKE",
+            target = "Lappeng/api/parts/IPartDeprecated;transformNBT(Lnet/minecraft/nbt/NBTTagCompound;)Lnet/minecraft/nbt/NBTTagCompound;"),
+        require = 1)
+    private NBTTagCompound gtswn$recordLegacyConversion(IPartDeprecated part, NBTTagCompound data,
+        Operation<NBTTagCompound> original, @Local ForgeDirection side, @Local(ordinal = 1) NBTTagCompound definition) {
+        NBTTagCompound converted = original.call(part, data);
+        QuantumLegacyNodeMigration
+            .recordNativeConversion((CableBusContainer) (Object) this, side, definition, converted);
+        return converted;
     }
 
     @Redirect(
