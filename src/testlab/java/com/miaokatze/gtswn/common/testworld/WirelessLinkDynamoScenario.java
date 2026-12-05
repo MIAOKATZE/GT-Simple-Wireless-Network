@@ -44,7 +44,7 @@ final class WirelessLinkDynamoScenario implements TestScenario {
     private UUID owner, naturalOwner;
     private TestEuScope accounting, naturalAccounting;
     private MTELargeCombustionEngine engine;
-    private BaseMetaTileEntity engineHatch, period, wired, fuelTank;
+    private BaseMetaTileEntity engineHatch, period, wired, fuelTank, lubricantTank;
     private int oldInterval, fuelAtStart;
     private float oldUp, oldSecondary;
     private boolean oldWireFire, settingsCaptured, naturalOutput, checkedBefore, checkedAt, shortChecked;
@@ -76,6 +76,7 @@ final class WirelessLinkDynamoScenario implements TestScenario {
         placed.clear();
         receivers.clear();
         naturalOutput = checkedBefore = checkedAt = shortChecked = false;
+        fuelAtStart = 0;
         accounting = naturalAccounting = null;
         owner = TestWorldFixtures.owner(id() + ctx.runId());
         naturalOwner = TestWorldFixtures.owner(id() + ":engine:" + ctx.runId());
@@ -164,6 +165,7 @@ final class WirelessLinkDynamoScenario implements TestScenario {
     private void buildCombustion(TestContext ctx) {
         FakePlayer actor = TestWorldFixtures.player(ctx.world(), naturalOwner);
         BaseMetaTileEntity ctl = machine(ctx, 4, 78, 0, templates.template("MTELargeCombustionEngine"), naturalOwner);
+        ctl.disableWorking();
         engine = (MTELargeCombustionEngine) ctl.getMetaTileEntity();
         engine.setExtendedFacing(ExtendedFacing.NORTH_NORMAL_NONE);
         engine.construct(ItemList.Tool_DataStick.get(1), false);
@@ -180,15 +182,8 @@ final class WirelessLinkDynamoScenario implements TestScenario {
             .nativeHatch(ctx, actor, engine, 1, 0, 3, ItemList.Hatch_Muffler_UV.get(1), ForgeDirection.UP);
         fuelTank = StressMachineFixtures
             .nativeHatch(ctx, actor, engine, 3, 0, 2, ItemList.Hatch_Input_EV.get(1), ForgeDirection.UP);
-        BaseMetaTileEntity lubricant = StressMachineFixtures
+        lubricantTank = StressMachineFixtures
             .nativeHatch(ctx, actor, engine, 4, 0, 2, ItemList.Hatch_Input_EV.get(1), ForgeDirection.UP);
-        FluidStack diesel = StressMachineFixtures.dieselTestFuel();
-        diesel.amount = 32000;
-        fuelAtStart = fuelTank.fill(ForgeDirection.UNKNOWN, diesel, true);
-        demand(
-            ctx,
-            fuelAtStart > 0 && lubricant.fill(ForgeDirection.UNKNOWN, Materials.Lubricant.getFluid(1000), true) > 0,
-            "Native input hatches hold diesel fuel and lubricant");
         engineHatch = StressMachineFixtures.nativeHatch(
             ctx,
             actor,
@@ -226,18 +221,39 @@ final class WirelessLinkDynamoScenario implements TestScenario {
             "Native recheck and two-packet allocation preserve the low working setting");
         engineHatch.setStoredEU(0);
         ctx.world()
-            .setBlockToAir(lubricant.xCoord, lubricant.yCoord, lubricant.zCoord);
+            .setBlockToAir(lubricantTank.xCoord, lubricantTank.yCoord, lubricantTank.zCoord);
         demand(
             ctx,
             !engine.checkStructure(true, ctl) && output.getWorkingAmperage() == 2,
             "Incomplete structure retains working current");
-        lubricant = StressMachineFixtures
+        lubricantTank = StressMachineFixtures
             .nativeHatch(ctx, actor, engine, 4, 0, 2, ItemList.Hatch_Input_EV.get(1), ForgeDirection.UP);
-        lubricant.fill(ForgeDirection.UNKNOWN, Materials.Lubricant.getFluid(1000), true);
         output.setWorkingAmperage(64);
         demand(ctx, engine.checkStructure(true, ctl), "Repaired regular multiblock formed again");
+    }
+
+    private void fuelAndStart(TestContext ctx) {
+        FluidStack diesel = StressMachineFixtures.dieselTestFuel();
+        diesel.amount = 32000;
+        FluidStack lubricant = Materials.Lubricant.getFluid(1000);
+        fuelAtStart = fuelTank.fill(ForgeDirection.UP, diesel, true);
+        int lubricantFilled = lubricantTank.fill(ForgeDirection.UP, lubricant, true);
+        demand(
+            ctx,
+            fuelAtStart == diesel.amount && lubricantFilled == lubricant.amount,
+            "Native input hatches filled through their upper faces: diesel=" + diesel.getFluid()
+                .getName()
+                + " "
+                + fuelAtStart
+                + "/32000 mB at tick "
+                + fuelTank.getTimer()
+                + ", lubricant="
+                + lubricantFilled
+                + "/1000 mB at tick "
+                + lubricantTank.getTimer());
         engine.mEfficiency = 10000;
-        ctl.enableWorking();
+        engine.getBaseMetaTileEntity()
+            .enableWorking();
         ctx.event(
             "generator_setup",
             "Real fuel and lubricant, warm initial efficiency 10000; natural production is accounted separately from controlled MAX packets");
@@ -416,7 +432,15 @@ final class WirelessLinkDynamoScenario implements TestScenario {
 
     @Override
     public void tick(TestContext ctx) {
+        // The .277 GT base accepts external fluid only after its sixth natural tile tick.
+        if (fuelAtStart == 0 && fuelTank.getTimer() > 5 && lubricantTank.getTimer() > 5) fuelAndStart(ctx);
         if (ctx.tick() == 40) {
+            for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+                demand(
+                    ctx,
+                    !wired.outputsEnergyTo(side, false) && !wired.drainEnergyUnits(side, 1, 1),
+                    "Initialized native output/pull still refused on " + side);
+            }
             demand(
                 ctx,
                 wired.getStoredEU() == 2048 && receivers.stream()
@@ -424,8 +448,9 @@ final class WirelessLinkDynamoScenario implements TestScenario {
                 "Six real adjacent receivers left the source's EU intact over natural tile ticks");
             wired.setStoredEU(0);
         }
-        if (!naturalOutput && engineHatch.getStoredEU() > 0) {
-            int remaining = fuelTank.getTankInfo(ForgeDirection.UNKNOWN)[0].fluid.amount;
+        if (fuelAtStart > 0 && !naturalOutput && engineHatch.getStoredEU() > 0) {
+            FluidStack left = fuelTank.getTankInfo(ForgeDirection.UP)[0].fluid;
+            int remaining = left == null ? 0 : left.amount;
             demand(
                 ctx,
                 remaining < fuelAtStart && engine.mDynamoHatches.contains(hatch(engineHatch)),
