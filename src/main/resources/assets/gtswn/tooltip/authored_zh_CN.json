@@ -284,12 +284,16 @@
             "text": "能源模式：§b机器拥有者的无线电网 → 机器§r。"
           },
           {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
             "type": "line",
             "text": "[right:右击]机器装拆节点；[key-right:Shift+右击]切换方向。"
           },
           {
             "type": "line",
-            "text": "手持 [key:C] 收入轮盘（需空闲专属饰品栏）。"
+            "text": "手持 [key:C] 收入轮盘，须有空闲专属饰品栏。"
           },
           {
             "type": "line",
@@ -303,8 +307,12 @@
             "text": "能源模式：§b机器拥有者的无线电网 → 机器§r。"
           },
           {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
             "type": "line",
-            "text": "默认每 §e30 秒§r补满缓存；电网须一次付清缺额及 §e15%§r 损耗。"
+            "text": "默认每 §e30 秒§r补满缓存，电网须一次付清缺额和损耗。"
           },
           {
             "type": "line",
@@ -358,6 +366,10 @@
             "text": "能源模式：§b机器拥有者的无线电网 → 机器§r。"
           },
           {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
             "type": "table",
             "columns": [
               "供电参数",
@@ -378,7 +390,7 @@
               ],
               [
                 "扣电量（EU）",
-                "缺额 ×（1 + 下行损耗），向上取整；默认损耗 15%"
+                "缺额 ×（1 + 下行损耗），向上取整"
               ]
             ]
           },
@@ -462,12 +474,16 @@
             "text": "动力模式：§d机器 → 机器拥有者的无线电网§r。"
           },
           {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
             "type": "line",
             "text": "[right:右击]机器装拆节点；[key-right:Shift+右击]切换方向。"
           },
           {
             "type": "line",
-            "text": "手持 [key:C] 收入轮盘（需空闲专属饰品栏）。"
+            "text": "手持 [key:C] 收入轮盘，须有空闲专属饰品栏。"
           },
           {
             "type": "line",
@@ -481,8 +497,12 @@
             "text": "动力模式：§d机器 → 机器拥有者的无线电网§r。"
           },
           {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
             "type": "line",
-            "text": "默认每 §e30 秒§r上传缓存，无上行损耗。"
+            "text": "默认每 §e30 秒§r上传缓存，满仓立即上传。"
           },
           {
             "type": "line",
@@ -536,6 +556,10 @@
             "text": "动力模式：§d机器 → 机器拥有者的无线电网§r。"
           },
           {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
             "type": "table",
             "columns": [
               "回传参数",
@@ -552,11 +576,11 @@
               ],
               [
                 "回传周期",
-                "默认每 30 秒"
+                "满仓时立即上传，平时默认每 30 秒"
               ],
               [
                 "到账量（EU）",
-                "缓存 ×（1 − 上行损耗），向下取整；默认无损"
+                "缓存 ×（1 − 上行损耗），向下取整"
               ]
             ]
           },
@@ -2064,6 +2088,49 @@
           {
             "type": "line",
             "text": "按源样板隔离；源组物品和流体取空后允许切换。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "Wireless_Link_Dynamo_Hatch",
+      "tiers": {
+        "quick": [
+          {
+            "type": "line",
+            "text": "将发出的 EU 存入仓主的无线电网。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ],
+        "common": [
+          {
+            "type": "line",
+            "text": "将发出的 EU 存入仓主的无线电网。"
+          },
+          {
+            "type": "line",
+            "text": "满仓或拆除时立即上传。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
+            "type": "line",
+            "text": "[right:右击] 仓口调整工作电流。"
           },
           {
             "type": "line",

@@ -302,6 +302,10 @@ public class Config {
     // Default 0.0 = no loss; 1.0 = network receives nothing (cannot upload any EU)
     public static float uplinkLossEU = 0.0f;
 
+    public static float secondaryUplinkLossEU = 0.10f;
+    public static float secondaryDownlinkLossEU = 0.10f;
+    public static int wirelessLinkDynamoSyncIntervalTicks = 1600;
+
     // 链路节点交互间隔（tick）/ Link node interaction interval (ticks)
     // 基础值决定交互频率：能源链路节点每该值 tick 从无线电网补满一次缓冲，
     // 动力链路节点每该值 tick 向电网上送一次缓冲。
@@ -621,6 +625,28 @@ public class Config {
             "上行损耗系数 / Uplink loss ratio\n" + "动力覆盖板向无线网络送电时，机器扣减的 EU 不变，电网实际增加量按 (1 - 此值) 倍率计算。\n"
                 + "When dynamo cover outputs EU to wireless network, machine deducts full amount; network receives (1 - this value) × EU.\n"
                 + "默认 0.0 = 无损耗；1.0 = 电网净增加为 0（上传不了任何 EU） / Default 0.0 = no loss; 1.0 = network receives nothing");
+
+        secondaryUplinkLossEU = configuration.getFloat(
+            "SecondaryUplinkLossEU",
+            Configuration.CATEGORY_GENERAL,
+            0.10f,
+            0.0f,
+            1.0f,
+            "特殊仓室上行损耗 / Uplink loss for secondary devices (0.10 = 10%).");
+        secondaryDownlinkLossEU = configuration.getFloat(
+            "SecondaryDownlinkLossEU",
+            Configuration.CATEGORY_GENERAL,
+            0.10f,
+            0.0f,
+            10.0f,
+            "特殊仓室下行损耗 / Downlink surcharge for secondary devices (0.10 = 10%).");
+        wirelessLinkDynamoSyncIntervalTicks = configuration.getInt(
+            "WirelessLinkDynamoSyncIntervalTicks",
+            Configuration.CATEGORY_GENERAL,
+            1600,
+            1,
+            Integer.MAX_VALUE,
+            "无线链路动力仓上传间隔（tick） / Wireless Link Dynamo Hatch upload interval in ticks.");
 
         // 链路节点交互间隔（tick）/ Link node interaction interval (ticks)
         // 基础值决定交互频率：能源链路节点每该值 tick 从无线电网补满一次、

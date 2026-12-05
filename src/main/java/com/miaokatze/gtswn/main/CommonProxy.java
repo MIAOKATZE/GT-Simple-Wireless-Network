@@ -24,6 +24,7 @@ import com.miaokatze.gtswn.common.covers.GTswn_Cover_DynamoWireless;
 import com.miaokatze.gtswn.common.covers.GTswn_Cover_EnergyWireless;
 import com.miaokatze.gtswn.common.covers.LinkNodeCoverBreakEventHandler;
 import com.miaokatze.gtswn.common.device.DeviceEventHandler;
+import com.miaokatze.gtswn.common.device.DeviceLinkTargets;
 import com.miaokatze.gtswn.common.device.DeviceSampleScheduler;
 import com.miaokatze.gtswn.common.device.DeviceScanManager;
 import com.miaokatze.gtswn.common.gui.GTSWNGuiHandler;
@@ -37,6 +38,7 @@ import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.common.util.AnimationQualityHints;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
+import com.miaokatze.gtswn.common.util.LinkLossRates;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.crossmod.bq.BqCompat;
 import com.miaokatze.gtswn.crossmod.bq.BqQuestInjector;
@@ -71,6 +73,7 @@ import cpw.mods.fml.common.network.NetworkRegistry;
 import gregtech.api.GregTechAPI;
 import gregtech.api.covers.CoverPlacer;
 import gregtech.api.covers.CoverRegistry;
+import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.render.TextureFactory;
 
 /**
@@ -93,6 +96,9 @@ public class CommonProxy {
      * unaffected since the cover's onCoverRightClick intercepts first.
      */
     private static final CoverPlacer GTSWN_LINK_TERMINAL_PLACER = CoverPlacer.builder()
+        .onlyPlaceIf(
+            (side, stack, host) -> !(host instanceof IGregTechTileEntity tile)
+                || DeviceLinkTargets.acceptsLinkNodes(tile.getMetaTileEntity()))
         .build();
 
     /**
@@ -396,6 +402,12 @@ public class CommonProxy {
     }
 
     public void handleResponseEU(String euStr, long requestToken, Object sourceHandler) {}
+
+    public void receiveLinkLossRates(LinkLossRates rates, Object sourceHandler) {}
+
+    public LinkLossRates displayedLinkLossRates() {
+        return LinkLossRates.configured();
+    }
 
     /**
      * 【hotfix v1.5.14】处理服务端→客户端 AE 监控数据同步包（客户端专用逻辑）。

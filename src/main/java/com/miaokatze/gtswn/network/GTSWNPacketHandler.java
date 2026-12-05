@@ -288,6 +288,7 @@ public class GTSWNPacketHandler {
             PacketSyncDeviceTeleportQuote.class,
             53,
             Side.CLIENT);
+        NETWORK.registerMessage(PacketSyncLinkLossRates.Handler.class, PacketSyncLinkLossRates.class, 54, Side.CLIENT);
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
             .register(new PacketDeviceTeleportRequest.Drain());

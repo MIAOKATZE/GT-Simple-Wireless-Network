@@ -48,7 +48,8 @@ public enum GTSWNItemList implements IItemContainer {
     Matrix_Grouped_Fluid_Input_ME,
     Network_Teleport_Anchor,
     Matrix_Grouped_Item_Input_Mirror_ME,
-    Matrix_Grouped_Fluid_Input_Mirror_ME;
+    Matrix_Grouped_Fluid_Input_Mirror_ME,
+    Wireless_Link_Dynamo_Hatch;
 
     // 存储对应的物品堆栈实例
     private ItemStack mStack;

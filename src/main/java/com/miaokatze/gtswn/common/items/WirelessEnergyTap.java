@@ -23,11 +23,13 @@ import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.covers.GTswn_Cover_DynamoWireless;
 import com.miaokatze.gtswn.common.covers.GTswn_Cover_EnergyWireless;
 import com.miaokatze.gtswn.common.covers.WirelessNodeRegistry;
+import com.miaokatze.gtswn.common.device.DeviceLinkTargets;
 import com.miaokatze.gtswn.common.gui.TerminalSupplyStore;
 import com.miaokatze.gtswn.common.util.AnimationQualityHints;
 import com.miaokatze.gtswn.common.util.CoverMaths;
 import com.miaokatze.gtswn.common.util.DeviceTooltip;
 import com.miaokatze.gtswn.common.util.LaserHatchUtil;
+import com.miaokatze.gtswn.common.util.LinkLossTooltip;
 
 import appeng.api.features.IWirelessTermHandler;
 import appeng.api.util.IConfigManager;
@@ -260,6 +262,10 @@ public class WirelessEnergyTap extends Item
         // 激光仓检测：激光源仓/靶仓的 getOutputVoltage 被 isEnetOutput=false 门控为 0，需直读仓专属 V/A
         // Laser hatch: isEnetOutput=false gates getOutputVoltage to 0, read hatch-specific V/A directly
         IMetaTileEntity laserMte = (te instanceof IGregTechTileEntity igte) ? igte.getMetaTileEntity() : null;
+        if (!DeviceLinkTargets.acceptsLinkNodes(laserMte)) {
+            player.addChatMessage(new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.link_dynamo")));
+            return;
+        }
         boolean laserHatch = laserMte != null && LaserHatchUtil.isLaserHatch(laserMte);
 
         // === 首先检查：整个机器是否有我们的GTswn覆盖板 ===
@@ -525,6 +531,7 @@ public class WirelessEnergyTap extends Item
             || stack.getItem() != this
             || tile.getWorld() != world
             || tile.isDead()
+            || !DeviceLinkTargets.acceptsLinkNodes(tile.getMetaTileEntity())
             || side == ForgeDirection.UNKNOWN) return LinkResult.FAILED;
         int nodes = 0;
         ForgeDirection nodeSide = null;
@@ -789,6 +796,7 @@ public class WirelessEnergyTap extends Item
         boolean outputMode = getOutputModeStatic(stack);
         String modeKey = outputMode ? "gtswn.tooltip.tap.mode.output" : "gtswn.tooltip.tap.mode.input";
         list.add(StatCollector.translateToLocal(modeKey));
+        list.add(LinkLossTooltip.tapLoss(outputMode));
         DeviceTooltip.description(
             list,
             "item.wirelessEnergyTap.desc",

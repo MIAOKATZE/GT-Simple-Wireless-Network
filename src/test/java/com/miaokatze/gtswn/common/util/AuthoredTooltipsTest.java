@@ -25,6 +25,8 @@ import org.junit.Test;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.miaokatze.gtswn.common.items.WirelessEnergyTap;
+import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.miaokatzecore.api.tooltip.TooltipPages;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
 
@@ -44,7 +46,12 @@ public class AuthoredTooltipsTest {
             .getDeclaredMethod("addObjectRaw", int.class, String.class, Object.class);
         register.setAccessible(true);
         register.invoke(Item.itemRegistry, 31251, "gtswn_tooltip_test:authored", item);
+        LinkLossRates originalRates = LinkLossRates.configured();
         try {
+            Config.uplinkLossEU = 0.175f;
+            Config.downlinkLossEU = 0.325f;
+            Config.secondaryUplinkLossEU = 0.0625f;
+            Config.secondaryDownlinkLossEU = 1.75f;
             for (String locale : new String[] { "zh_CN", "en_US" }) {
                 Properties messages = new Properties();
                 try (InputStreamReader reader = new InputStreamReader(
@@ -63,7 +70,7 @@ public class AuthoredTooltipsTest {
                         .getAsJsonObject();
                 }
                 assertEquals(
-                    18,
+                    19,
                     catalog.getAsJsonArray("items")
                         .size());
                 int meta = 0;
@@ -84,6 +91,9 @@ public class AuthoredTooltipsTest {
                         assertEquals("Native title", lines.get(0));
                         assertEquals("Other mod: charge 321 EU", lines.get(1));
                         assertEquals(id, DeviceTooltip.addedByLine(), lines.get(lines.size() - 1));
+                        if (id.startsWith("Wireless_Energy_Tap") || id.equals("Wireless_Link_Dynamo_Hatch")) {
+                            assertDisplayedLoss(id, lines);
+                        }
                         if (id.equals("Portable_Wireless_Network_Monitor") || id.equals("Device_Info_Terminal")
                             || id.equals("ME_Network_Quantum_Terminal")) {
                             assertTrue(id + " " + page.tier(), lines.contains(owner));
@@ -100,7 +110,32 @@ public class AuthoredTooltipsTest {
                 }
             }
         } finally {
+            Config.uplinkLossEU = originalRates.uplink;
+            Config.downlinkLossEU = originalRates.downlink;
+            Config.secondaryUplinkLossEU = originalRates.secondaryUplink;
+            Config.secondaryDownlinkLossEU = originalRates.secondaryDownlink;
             StringTranslate.replaceWith(original);
         }
+    }
+
+    private static void assertDisplayedLoss(String id, List<String> rich) {
+        List<String> plain = new ArrayList<>();
+        String percent;
+        if (id.equals("Wireless_Link_Dynamo_Hatch")) {
+            plain.addAll(Arrays.asList(LinkLossTooltip.hatchDescription()));
+            percent = "6.25%";
+        } else {
+            boolean output = id.endsWith(":output");
+            WirelessEnergyTap tap = new WirelessEnergyTap();
+            ItemStack stack = new ItemStack(tap);
+            stack.stackTagCompound = new net.minecraft.nbt.NBTTagCompound();
+            stack.stackTagCompound.setBoolean("OutputMode", output);
+            tap.addInformation(stack, null, plain, false);
+            percent = output ? "17.5%" : "32.5%";
+        }
+        String rate = LinkLossTooltip.forPage(id);
+        assertTrue(id, rate.contains(percent));
+        assertEquals(id, 1, java.util.Collections.frequency(plain, rate));
+        assertEquals(id, 1, java.util.Collections.frequency(rich, rate));
     }
 }

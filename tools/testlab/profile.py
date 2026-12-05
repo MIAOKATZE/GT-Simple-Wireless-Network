@@ -10,14 +10,14 @@ CLIENT_JVM = ('-Dmiaotest.host.controller=miaotest.host.GtswnQuantumClient',)
 
 
 def client_mode(args, config, preparing, blockers):
-    mode = args.case if args.case in ('quantum.safety_client', 'quantum.native_parts_client') else 'device.paged_client'
+    mode = args.case if args.case in ('quantum.safety_client', 'quantum.native_parts_client', 'eu.link_dynamo_client') else 'device.paged_client'
     if args.case not in ('all', mode):
         blockers.append('Native client adapter profile is ' + mode + '; other cases use their declared lane')
     return mode
 
 
 def client_details(mode):
-    if mode == 'quantum.native_parts_client':
+    if mode in ('quantum.native_parts_client', 'eu.link_dynamo_client'):
         return {'tcpController': 'miaotest.host.GtswnNativePartsClient',
                 'businessActor': {'level2': False, 'level4': False, 'evidence': 'native server permission checks required'},
                 'input': 'program-driven vanilla hotbar, sneak and use bindings'}

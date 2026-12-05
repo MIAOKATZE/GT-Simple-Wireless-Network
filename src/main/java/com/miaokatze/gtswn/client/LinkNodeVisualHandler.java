@@ -33,6 +33,7 @@ import com.miaokatze.gtswn.client.render.LinkNodeVisuals;
 import com.miaokatze.gtswn.client.render.LinkNodeVisuals.Cell;
 import com.miaokatze.gtswn.common.covers.GTswnCoverWirelessBase;
 import com.miaokatze.gtswn.common.covers.GTswn_Cover_EnergyWireless;
+import com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.network.PacketLinkNodeInstalled;
 import com.miaokatze.miaokatzecore.client.fx.VoxelGeometry;
@@ -40,6 +41,7 @@ import com.miaokatze.miaokatzecore.client.fx.VoxelGeometry;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import gregtech.api.interfaces.tileentity.ICoverable;
+import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 
 /** Enhanced material mesh and particles; legacy faces are rendered natively by GT. */
 public final class LinkNodeVisualHandler {
@@ -64,6 +66,8 @@ public final class LinkNodeVisualHandler {
     private final Map<String, PacketLinkNodeInstalled> installationTargets = new LinkedHashMap<>();
     private World world;
     private int discoveryCursor;
+    private long emissionTick = Long.MIN_VALUE;
+    private int emittedThisTick;
     private String observedMaterial;
 
     private LinkNodeVisualHandler() {}
@@ -105,7 +109,7 @@ public final class LinkNodeVisualHandler {
                 Object cover = ((ICoverable) host).getCoverAtSide(side);
                 if (cover instanceof GTswnCoverWirelessBase && ((GTswnCoverWirelessBase) cover).isValid()
                     && air(host, side.ordinal())) {
-                    visible.add(new Source(host, side.ordinal(), cover instanceof GTswn_Cover_EnergyWireless));
+                    visible.add(new Source(host, side.ordinal(), cover));
                     if (visible.size() >= 128) break;
                 }
             }
@@ -119,16 +123,47 @@ public final class LinkNodeVisualHandler {
             particle -> !particle.source.valid() || !particle.source.particlesReady(0)
                 || !withinDistance(particle.source.host, camera.posX, camera.posY, camera.posZ)
                 || ++particle.age >= particle.life);
-        int budget = 12;
         for (Source source : visible) {
-            if (budget <= 0 || particles.size() >= 192) break;
+            if (!hasParticleBudget()) break;
             if (!source.particlesReady(0)) continue;
-            double chance = .21 * Config.tapParticleDensity() * (mc.gameSettings.particleSetting == 1 ? .5 : 1);
-            if (world.rand.nextDouble() < chance) {
-                particles.add(new Particle(source));
-                budget--;
-            }
+            emitParticle(source, mc.gameSettings.particleSetting);
         }
+    }
+
+    /** GT selects a nearby block for a random display tick; its front emits without registering a cover. */
+    public void dynamoDisplayTick(IGregTechTileEntity tile) {
+        Minecraft mc = Minecraft.getMinecraft();
+        Entity camera = mc.renderViewEntity;
+        if (!(tile instanceof TileEntity host) || !(tile.getMetaTileEntity() instanceof WirelessLinkDynamoHatch hatch)
+            || world == null
+            || world != tile.getWorld()
+            || world != mc.theWorld
+            || camera == null
+            || mc.isGamePaused()
+            || Config.tapParticleDensity() == 0
+            || mc.gameSettings.particleSetting >= 2
+            || !hasParticleBudget()
+            || !withinDistance(host, camera.posX, camera.posY, camera.posZ)) return;
+        ForgeDirection facing = tile.getFrontFacing();
+        if (facing != ForgeDirection.UNKNOWN && present(host) && air(host, facing.ordinal())) {
+            emitParticle(new Source(host, facing.ordinal(), hatch), mc.gameSettings.particleSetting);
+        }
+    }
+
+    private boolean hasParticleBudget() {
+        long now = world.getTotalWorldTime();
+        if (emissionTick != now) {
+            emissionTick = now;
+            emittedThisTick = 0;
+        }
+        return emittedThisTick < 12 && particles.size() < 192;
+    }
+
+    private void emitParticle(Source source, int particleSetting) {
+        double chance = .21 * Config.tapParticleDensity() * (particleSetting == 1 ? .5 : 1);
+        if (world.rand.nextDouble() >= chance) return;
+        particles.add(new Particle(source));
+        emittedThisTick++;
     }
 
     /** Called only on the client thread by the installation event packet. */
@@ -208,6 +243,8 @@ public final class LinkNodeVisualHandler {
         installations.clear();
         installationTargets.clear();
         discoveryCursor = 0;
+        emissionTick = Long.MIN_VALUE;
+        emittedThisTick = 0;
         observedMaterial = null;
         world = null;
         for (TextureSet[] material : textures) {
@@ -224,12 +261,11 @@ public final class LinkNodeVisualHandler {
     public void render(RenderWorldLastEvent event) {
         Minecraft mc = Minecraft.getMinecraft();
         Entity camera = mc.renderViewEntity;
-        if (world == null || world != mc.theWorld || camera == null || visible.isEmpty()) return;
+        if (world == null || world != mc.theWorld || camera == null || visible.isEmpty() && particles.isEmpty()) return;
         double x = camera.lastTickPosX + (camera.posX - camera.lastTickPosX) * event.partialTicks;
         double y = camera.lastTickPosY + (camera.posY - camera.lastTickPosY) * event.partialTicks;
         double z = camera.lastTickPosZ + (camera.posZ - camera.lastTickPosZ) * event.partialTicks;
         String material = Config.tapMaterial;
-        boolean high = "high".equals(material);
         boolean legacy = LinkNodeVisuals.legacyMaterial(material);
         double seconds = (world.getTotalWorldTime() + event.partialTicks) / 20D;
         Frustrum frustum = new Frustrum();
@@ -242,7 +278,8 @@ public final class LinkNodeVisualHandler {
             source.prepareFrame(event.partialTicks);
             eligible.add(source);
         }
-        if (eligible.isEmpty()) return;
+        if (eligible.isEmpty() && particles.isEmpty()) return;
+        boolean high = !eligible.isEmpty() && "high".equals(material);
         eligible.sort(
             java.util.Comparator.comparingDouble((Source source) -> source.host.getDistanceFrom(x, y, z))
                 .reversed());
@@ -276,7 +313,7 @@ public final class LinkNodeVisualHandler {
             }
             // Legacy faces belong solely to GT's block renderer; only enhanced materials draw these passes.
             // Keep back-to-front order across all types and tiers. Adjacent matching textures share a batch.
-            for (int pass = 0; !legacy && pass < 2; pass++) {
+            for (int pass = 0; !legacy && !eligible.isEmpty() && pass < 2; pass++) {
                 GL11.glEnable(GL11.GL_TEXTURE_2D);
                 GL11.glBlendFunc(GL11.GL_SRC_ALPHA, pass == 0 ? GL11.GL_ONE_MINUS_SRC_ALPHA : GL11.GL_ONE);
                 if (high && packedSurface(mc, material, pass)) continue;
@@ -678,7 +715,7 @@ public final class LinkNodeVisualHandler {
         private final int side;
         private final boolean energy;
         private final int machineRgb;
-        private final Object installedCover;
+        private final Object emitter;
         private final String installationKey;
         private final double[] frameAlpha = new double[4];
         private double frameElapsed;
@@ -690,13 +727,14 @@ public final class LinkNodeVisualHandler {
             }
         }
 
-        private Source(TileEntity host, int side, boolean energy) {
+        private Source(TileEntity host, int side, Object emitter) {
             this.host = host;
             this.side = side;
-            this.energy = energy;
-            machineRgb = LinkNodeVoltageTier.rgb(host);
-            installationKey = LinkNodeInstallAnimation.key(host.xCoord, host.yCoord, host.zCoord, side);
-            installedCover = ((ICoverable) host).getCoverAtSide(ForgeDirection.getOrientation(side));
+            this.emitter = emitter;
+            this.energy = emitter instanceof GTswn_Cover_EnergyWireless;
+            boolean hatch = emitter instanceof WirelessLinkDynamoHatch;
+            machineRgb = hatch ? -1 : LinkNodeVoltageTier.rgb(host);
+            installationKey = hatch ? null : LinkNodeInstallAnimation.key(host.xCoord, host.yCoord, host.zCoord, side);
         }
 
         private int voltageRgb() {
@@ -704,17 +742,22 @@ public final class LinkNodeVisualHandler {
         }
 
         private double installElapsed(float partial) {
-            return installations.elapsed(installationKey, installedCover, world.getTotalWorldTime(), partial);
+            return installations.elapsed(installationKey, emitter, world.getTotalWorldTime(), partial);
         }
 
         private boolean particlesReady(float partial) {
-            return installElapsed(partial) >= LinkNodeInstallAnimation.DURATION_TICKS;
+            return installationKey == null || installElapsed(partial) >= LinkNodeInstallAnimation.DURATION_TICKS;
         }
 
         private boolean valid() {
             if (!present(host) || !air(host, side)) return false;
+            if (emitter instanceof WirelessLinkDynamoHatch) {
+                IGregTechTileEntity tile = (IGregTechTileEntity) host;
+                return tile.getMetaTileEntity() == emitter && tile.getFrontFacing()
+                    .ordinal() == side;
+            }
             Object cover = ((ICoverable) host).getCoverAtSide(ForgeDirection.getOrientation(side));
-            return cover == installedCover && cover instanceof GTswnCoverWirelessBase
+            return cover == emitter && cover instanceof GTswnCoverWirelessBase
                 && ((GTswnCoverWirelessBase) cover).isValid()
                 && (cover instanceof GTswn_Cover_EnergyWireless) == energy;
         }

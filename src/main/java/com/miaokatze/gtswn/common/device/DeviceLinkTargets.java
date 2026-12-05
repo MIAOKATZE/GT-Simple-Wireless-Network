@@ -14,6 +14,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.miaokatze.gtswn.common.covers.GTswnCoverWirelessBase;
+import com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch;
 
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -31,6 +32,10 @@ import tectech.thing.metaTileEntity.hatch.MTEHatchEnergyMulti;
 public final class DeviceLinkTargets {
 
     private DeviceLinkTargets() {}
+
+    public static boolean acceptsLinkNodes(IMetaTileEntity machine) {
+        return !(machine instanceof WirelessLinkDynamoHatch);
+    }
 
     public static final class Target {
 
@@ -119,7 +124,7 @@ public final class DeviceLinkTargets {
 
     /** Automatic placement is independent of formed structures and never selects dynamo hatches. */
     public static Target placed(IMetaTileEntity machine) {
-        if (!live(machine)) return null;
+        if (!acceptsLinkNodes(machine) || !live(machine)) return null;
         if (single(machine))
             return new Target(machine.getBaseMetaTileEntity(), machine instanceof MTEBasicGenerator, false);
         if (machine instanceof MTEHatchEnergy || machine instanceof MTEHatchEnergyMulti)
@@ -142,6 +147,7 @@ public final class DeviceLinkTargets {
                 continue;
             }
             IMetaTileEntity machine = (IMetaTileEntity) entry;
+            if (!acceptsLinkNodes(machine)) continue;
             if (dynamo ? !(machine instanceof MTEHatchDynamo || machine instanceof MTEHatchDynamoMulti)
                 : !(machine instanceof MTEHatchEnergy || machine instanceof MTEHatchEnergyMulti)) continue;
             if (!live(machine)) {

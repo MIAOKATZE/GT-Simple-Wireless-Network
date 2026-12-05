@@ -35,8 +35,8 @@ public class TestLabCatalogTest {
             scenarios.clear();
             ScenarioRegistry.register();
             List<LabCase> cases = new TestLabBootstrap().cases();
-            assertEquals(67, scenarios.size());
-            assertEquals(79, cases.size());
+            assertEquals(69, scenarios.size());
+            assertEquals(81, cases.size());
             LabCase safetyClient = cases.stream()
                 .filter(entry -> "quantum.safety_client".equals(entry.id()))
                 .findFirst()
@@ -51,7 +51,7 @@ public class TestLabCatalogTest {
             assertEquals("client-server", partsClient.lane());
             assertTrue(partsClient.requiresRealActor());
             assertFalse(partsClient.defaultSuite());
-            for (String selection : new String[] { QuantumMultiplayerScenario.ID,
+            for (String selection : new String[] { WirelessLinkDynamoClientFixture.ID, QuantumMultiplayerScenario.ID,
                 QuantumMultiplayerScenario.HELD_ID }) {
                 LabCase multiplayer = cases.stream()
                     .filter(entry -> selection.equals(entry.id()))
@@ -61,7 +61,7 @@ public class TestLabCatalogTest {
                 assertTrue(multiplayer.requiresRealActor());
                 assertFalse(multiplayer.defaultSuite());
             }
-            for (String explicit : new String[] { "quantum.native_security_topology",
+            for (String explicit : new String[] { "eu.link_dynamo", "quantum.native_security_topology",
                 "quantum.native_security_migration", "quantum.native_security_identity_reload",
                 "quantum.native_historical_actor", "quantum.native_incorporation_scope", "quantum.native_profile_scope",
                 "quantum.native_reload_prepare", "quantum.native_reload_verify", "quantum.native_bus_swap_143",

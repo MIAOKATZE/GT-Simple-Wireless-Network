@@ -7,18 +7,18 @@
   <a href="LICENSE"><img alt="Code license AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
   <img alt="Minecraft 1.7.10" src="https://img.shields.io/badge/Minecraft-1.7.10-blue.svg">
   <img alt="Forge 10.13.4.1614" src="https://img.shields.io/badge/Forge-10.13.4.1614-blue.svg">
-  <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0 final" src="https://img.shields.io/badge/GTNH-2.9.0-orange.svg"></a>
+  <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0 – 2.9.2" src="https://img.shields.io/badge/GTNH-2.9.0–2.9.2-orange.svg"></a>
   <img alt="GTSWN latest release" src="https://img.shields.io/github/v/release/MIAOKATZE/GT-Simple-Wireless-Network?label=GTSWN&amp;color=green">
 </p>
 
 | 前置 / Requirement | 版本 / Version |
 | --- | --- |
-| GTNH | 2.9.0 |
-| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 0.2.33+；客户端与服务端均需手动安装普通包 / Install the runtime JAR manually on both client and server |
+| GTNH | 2.9.0 – 2.9.2 |
+| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.0+ |
 
-当前源码要求客户端和服务端安装 Core 0.2.32 或兼容的更新版本普通 JAR。
+客户端和服务端都要安装 Core 普通运行包。本版配套 Core 1.0.2。
 
-The current source requires the ordinary Core 0.2.32 JAR or a newer compatible version on both client and server.
+Install the ordinary Core JAR on both the client and the server. This version is paired with Core 1.0.2.
 
 为 GTNH 提供 **无线 EU 传输、能源与设备监控、ME 量子接入**，通过工厂模式与自定义仪表盘集中查看；无线与监控设备可在 LV 阶段制作，矩阵编组仓室为 LuV 等级。
 
@@ -37,7 +37,8 @@ Press [Alt+V] to change item and machine tooltip detail. The link terminal follo
 
 | GTNH | GTSWN 版本范围 / Version range | 下载 / Download |
 | --- | --- | --- |
-| 2.9.0 正式版 / final | 2.1.x | [最新发布版 / Latest release](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest) |
+| 2.9.0 – 2.9.2 | 2.1.83 – 2.1.84 | [已发布版本 / Published releases](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases) |
+| 2.9.0 正式版 / final | 2.1.x | [历史版本 / Earlier releases](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases) |
 | 2.9.0 RC-1 / RC-2 | 2.0.0 ~ 2.0.37 | [v2.0.37](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/tag/v2.0.37) |
 | 2.9.0 beta-1 / beta-2 / beta-3 | 1.8.82 | [v1.8.82](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/tag/v1.8.82) |
 | 2.8.4 | 0.2.0 | [v0.2.0](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/tag/v0.2.0) |
@@ -98,6 +99,20 @@ Connect machines to the cross-dimensional wireless EU grid. Shift+right-click sw
 机器区块须加载。能源模式从缓存供电；动力模式收集发电机输出，阻止覆盖面重复向真实导线供电。默认每 **600 tick / 30s** 与电网交互，损耗**下行 15%、上行 0%**，可在 `gtswn_network.cfg` 修改；拆除不掉落节点，剩余缓存按上行损耗退回电网。
 
 Machine chunks must stay loaded. Energy powers from buffer; Power collects generator output and blocks duplicate cable output on that face. Default grid interval: **600 ticks / 30s**; losses: **15% down, 0% up**, configurable in `gtswn_network.cfg`. Removal drops no node and refunds the buffer with uplink loss.
+
+紫色动力节点的缓存一满就会上传。将鼠标移到链路终端上，可查看当前模式在本服务器使用的上行或下行损耗。
+
+The purple Power node uploads as soon as its buffer fills. Hover over the terminal to see the server's loss rate for the selected direction.
+
+### 无线链路动力仓 / Wireless Link Dynamo Hatch
+
+在 LV 组装机中用 **1 个无线网络链路终端和 1 个 LV 能源仓**组装 600 tick（30 秒）。把新仓装进发电机的普通或多安动力仓位，就能将发出的 EU 送到仓主的无线电网。空手右击仓面可设置工作电流，按「保存」生效。「恢复默认」回到 2,147,483,647 A。仓体六面均关闭有线输出，链路终端也无法在上面安装节点。
+
+Combine **one Wireless Energy Tap and one LV Energy Hatch** in an LV Assembler for 600 ticks (30 seconds). Place the hatch in a regular or multi-amp dynamo position to send generated EU to the owner's wireless grid. Right-click it with an empty hand, enter a current and press **Save**. **Restore default** sets it to 2,147,483,647 A. The hatch has no wired output and does not accept a link node.
+
+默认每 **1600 tick（80 秒）**上传一次。满仓、拆除或破坏时立即结算。按默认 **10% 次级上行损耗**，1000 EU 到账 900 EU。服务器可以在 `config/gtswn/gtswn_network.cfg` 中通过 `WirelessLinkDynamoSyncIntervalTicks` 调整周期。`SecondaryUplinkLossEU` 和 `SecondaryDownlinkLossEU` 分别设置特殊设备的次级上下行损耗，默认均为 0.10。
+
+The hatch uploads every **1,600 ticks (80 seconds)** by default. A full buffer, dismantling or destruction triggers an immediate upload. With the default **10% secondary uplink loss**, 1,000 EU credits 900 EU. Server owners can set the interval with `WirelessLinkDynamoSyncIntervalTicks` in `config/gtswn/gtswn_network.cfg`. The separate `SecondaryUplinkLossEU` and `SecondaryDownlinkLossEU` settings both default to 0.10.
 
 <p align="center"><img src="images/Wireless_Tap_Grid_Energy.png" alt="能源模式辅助线 / Energy grid" width="290"> <img src="images/Wireless_Tap_Grid_Power.png" alt="动力模式辅助线 / Power grid" width="290"><br><em>GT 机器九宫格：能源黄、动力紫 / GT machine 3×3 grid: Energy yellow, Power purple</em></p>
 
