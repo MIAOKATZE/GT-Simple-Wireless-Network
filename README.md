@@ -106,7 +106,7 @@ The purple Power node uploads as soon as its buffer fills. Hover over the termin
 
 ### 无线链路动力仓 / Wireless Link Dynamo Hatch
 
-<p align="center"><img src="images/v2.1.84/wireless-link-dynamo-hatch.gif" alt="无线链路动力仓正面的紫色灯阵由内向外亮起 / Purple lights pulse outward across the front of the Wireless Link Dynamo Hatch" width="320"></p>
+<p align="center"><img src="images/v2.1.84/wireless-link-dynamo-hatch.png" alt="无线链路动力仓的紫色正面灯阵与 LV 机壳 / Wireless Link Dynamo Hatch with its purple front panel and LV casing" width="320"></p>
 
 图中是单独放置时的 LV 机壳。发电机成型后，仓体会换成所在仓位的机壳纹理，正面仍显示紫色灯阵。
 

@@ -1,7 +1,7 @@
 {
-  "image": "wireless-link-dynamo-hatch.gif",
+  "image": "wireless-link-dynamo-hatch.png",
   "imageKind": "offline-source-render",
-  "sha256": "229e827edd6ed13d1b53914810d9fabb94567d5b7e07fe11177411b2117a6815",
+  "sha256": "e05e76b1fb33416f062235d372fa95456174898a6dc194203b675104887760e7",
   "subject": "com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch",
   "state": "standalone unpainted LV casing",
   "sourceTag": "v2.1.84",
@@ -17,19 +17,18 @@
     "pitchDegrees": 25,
     "frontFace": "south"
   },
-  "animation": {
-    "width": 704,
-    "height": 704,
-    "frames": 48,
-    "frameDurationMs": 50,
-    "firstAtlasFrameZeroBased": 19,
-    "playback": "forward, looping"
-  },
   "textureSha256": {
     "assets/gtswn/textures/blocks/wireless_link_dynamo_front.png": "3149b7fced6ac38a804ad6161bc43d2b26109f8a01d9d0c971ea4007cbfd3929",
     "assets/gtswn/textures/blocks/wireless_link_dynamo_front.png.mcmeta": "49fc4624f6d61129d531f982ca66b24219ed1716c8e736e0b11f34a9a68250ea",
     "assets/gregtech/textures/blocks/iconsets/MACHINE_LV_BOTTOM.png": "38aa96d075ef09335cd4b477ed31e108528fa0a5ce91d981541749026f451dfe",
     "assets/gregtech/textures/blocks/iconsets/MACHINE_LV_TOP.png": "38aa96d075ef09335cd4b477ed31e108528fa0a5ce91d981541749026f451dfe",
     "assets/gregtech/textures/blocks/iconsets/MACHINE_LV_SIDE.png": "38aa96d075ef09335cd4b477ed31e108528fa0a5ce91d981541749026f451dfe"
+  },
+  "render": {
+    "width": 704,
+    "height": 704,
+    "atlasFrameZeroBased": 19,
+    "triangles": 12,
+    "geometrySha256": "6ebc5317c3319b9926e8d9521980968506c4c54f6aaf80675763e767b88cf2c7"
   }
 }
