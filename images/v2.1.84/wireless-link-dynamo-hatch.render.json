@@ -1,0 +1,35 @@
+{
+  "image": "wireless-link-dynamo-hatch.gif",
+  "imageKind": "offline-source-render",
+  "sha256": "229e827edd6ed13d1b53914810d9fabb94567d5b7e07fe11177411b2117a6815",
+  "subject": "com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch",
+  "state": "standalone unpainted LV casing",
+  "sourceTag": "v2.1.84",
+  "sourceCommit": "6c3938852362b906f73ce061bdfa7ffcdb011287",
+  "runtimeJarSha256": "60595d2af95517000bd9c130c982669620240543e758fceccc5d89fc8c28b81b",
+  "gt5uVersion": "5.09.54.277",
+  "gt5uJarSha256": "1d65fd14b71becbf9a2b65b955d7f451c9782258aa13f24516f8912679c78803",
+  "rendererRepository": "MIAOKATZE/GT-MinecraftStructureRenderer",
+  "rendererCommit": "5b6402e9a22b99f136bb366a882ff40e03c2eed9",
+  "renderer": "SourceModels.preview / WebGL",
+  "camera": {
+    "yawDegrees": 35,
+    "pitchDegrees": 25,
+    "frontFace": "south"
+  },
+  "animation": {
+    "width": 704,
+    "height": 704,
+    "frames": 48,
+    "frameDurationMs": 50,
+    "firstAtlasFrameZeroBased": 19,
+    "playback": "forward, looping"
+  },
+  "textureSha256": {
+    "assets/gtswn/textures/blocks/wireless_link_dynamo_front.png": "3149b7fced6ac38a804ad6161bc43d2b26109f8a01d9d0c971ea4007cbfd3929",
+    "assets/gtswn/textures/blocks/wireless_link_dynamo_front.png.mcmeta": "49fc4624f6d61129d531f982ca66b24219ed1716c8e736e0b11f34a9a68250ea",
+    "assets/gregtech/textures/blocks/iconsets/MACHINE_LV_BOTTOM.png": "38aa96d075ef09335cd4b477ed31e108528fa0a5ce91d981541749026f451dfe",
+    "assets/gregtech/textures/blocks/iconsets/MACHINE_LV_TOP.png": "38aa96d075ef09335cd4b477ed31e108528fa0a5ce91d981541749026f451dfe",
+    "assets/gregtech/textures/blocks/iconsets/MACHINE_LV_SIDE.png": "38aa96d075ef09335cd4b477ed31e108528fa0a5ce91d981541749026f451dfe"
+  }
+}
