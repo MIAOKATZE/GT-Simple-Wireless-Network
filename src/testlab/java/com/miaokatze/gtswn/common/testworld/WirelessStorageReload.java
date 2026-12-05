@@ -106,7 +106,8 @@ final class WirelessStorageReload implements TestScenario {
                 ctx,
                 !PROCESS.equals(record.getString("process")) && !ctx.runId()
                     .equals(record.getString("businessRun"))
-                    && persistedOwner.equals(TestWorldFixtures.owner("storage-restart:" + record.getString("businessRun"))),
+                    && persistedOwner
+                        .equals(TestWorldFixtures.owner("storage-restart:" + record.getString("businessRun"))),
                 "Distinct JVM and business run opened the original prepared account and world");
             owner = persistedOwner;
             ctx.event(

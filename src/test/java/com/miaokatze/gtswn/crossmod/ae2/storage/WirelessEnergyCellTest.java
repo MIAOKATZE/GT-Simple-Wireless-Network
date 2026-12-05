@@ -64,7 +64,8 @@ public class WirelessEnergyCellTest {
 
     @Test
     public void paidPermitAdmitsExactlyOneMatchingRealInjectionBeforeAnyReentrantCall() throws Exception {
-        for (WirelessEnergyCell cell : new WirelessEnergyCell[] { new WirelessEnergyCellTile(), new WirelessDenseEnergyCellTile() }) {
+        for (WirelessEnergyCell cell : new WirelessEnergyCell[] { new WirelessEnergyCellTile(),
+            new WirelessDenseEnergyCellTile() }) {
             assertFalse(cell.consumeWirelessDeposit(200, Actionable.MODULATE));
             Field permit = WirelessEnergyCellState.class.getDeclaredField("permittedDeposit");
             permit.setAccessible(true);
@@ -87,8 +88,16 @@ public class WirelessEnergyCellTest {
             assertEquals(WirelessStorageKind.DENSE_ENERGY_CELL, dense.wirelessKind());
             assertEquals(new TileEnergyCell().getAEMaxPower(), standard.getAEMaxPower(), 0);
             assertEquals(new TileDenseEnergyCell().getAEMaxPower(), dense.getAEMaxPower(), 0);
-            assertEquals(2_000_000, standard.wirelessCapacity().doubleValue(), 0);
-            assertEquals(16_000_000, dense.wirelessCapacity().doubleValue(), 0);
+            assertEquals(
+                2_000_000,
+                standard.wirelessCapacity()
+                    .doubleValue(),
+                0);
+            assertEquals(
+                16_000_000,
+                dense.wirelessCapacity()
+                    .doubleValue(),
+                0);
 
             NBTTagCompound saved = new NBTTagCompound();
             saved.setDouble("internalCurrentPower", 15_999_999.5);
