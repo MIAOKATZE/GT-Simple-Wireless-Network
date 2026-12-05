@@ -3,14 +3,10 @@
 
 package com.miaokatze.gtswn.common.util;
 
-import java.math.BigDecimal;
-
 import net.minecraft.util.StatCollector;
 
-import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.storage.WirelessLinkStatus;
 import com.miaokatze.gtswn.common.storage.WirelessStorageKind;
-import com.miaokatze.gtswn.common.storage.WirelessStoragePower;
 import com.miaokatze.gtswn.common.storage.WirelessStorageSettings;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
@@ -18,61 +14,52 @@ public final class LinkLossTooltip {
 
     private LinkLossTooltip() {}
 
-    public static String[] hatchDescription() {
-        return new String[] { StatCollector.translateToLocal("gtswn.link_dynamo.tooltip.purpose"), hatchCycle(),
-            hatchLoss(), StatCollector.translateToLocal("gtswn.link_dynamo.tooltip.gestures") };
-    }
-
-    static String forPage(String id) {
-        if (GTSWNItemList.Wireless_Link_Dynamo_Hatch.name()
-            .equals(id)) return hatchLoss();
-        return tapLoss(id.endsWith(":output"));
-    }
-
     public static String tapLoss(boolean output) {
         LinkLossRates rates = displayed();
-        return format(output, rates == null ? null : output ? rates.uplink : rates.downlink);
+        return output ? format("uplink", rates == null ? null : rates.uplink)
+            : format("downlink", rates == null ? null : rates.downlink);
     }
 
-    private static String hatchLoss() {
-        LinkLossRates rates = displayed();
-        return format(true, rates == null ? null : rates.secondaryUplink);
+    public static String loss(String id) {
+        return switch (id) {
+            case "Wireless_Energy_Tap", "GTswn_Cover_Energy_Wireless" -> tapLoss(false);
+            case "Wireless_Energy_Tap:output", "GTswn_Cover_Dynamo_Wireless" -> tapLoss(true);
+            case "Wireless_Link_Dynamo_Hatch" -> {
+                LinkLossRates rates = displayed();
+                yield format("secondary_uplink", rates == null ? null : rates.secondaryUplink);
+            }
+            case "ENERGY_CELL", "DENSE_ENERGY_CELL", "CAPACITOR_BANK", "VIBRANT_CAPACITOR_BANK" -> {
+                LinkLossRates rates = displayed();
+                yield format("secondary_downlink", rates == null ? null : rates.secondaryDownlink);
+            }
+            default -> throw new IllegalArgumentException("Unknown wireless item: " + id);
+        };
     }
 
-    public static String secondaryDownlink() {
-        LinkLossRates rates = displayed();
-        return format(false, rates == null ? null : rates.secondaryDownlink);
-    }
-
-    static String hatchCycle() {
+    public static String cycle(String id, boolean quick) {
         WirelessStorageSettings settings = WirelessStorageSettings.client();
-        if (settings == null) return StatCollector.translateToLocal("gtswn.link_dynamo.tooltip.cycle_pending");
-        return StatCollector.translateToLocalFormatted(
-            "gtswn.link_dynamo.tooltip.cycle",
-            WirelessLinkStatus.seconds(settings.dynamoIntervalTicks));
-    }
-
-    static String storageLine(String id, String binding) {
-        WirelessStorageKind kind = WirelessStorageKind.valueOf(id);
-        WirelessStorageSettings settings = WirelessStorageSettings.client();
-        if ("storage-cycle".equals(binding)) {
-            if (settings == null) return StatCollector.translateToLocal("gtswn.storage.tooltip.cycle_pending");
-            return StatCollector.translateToLocalFormatted(
-                "gtswn.storage.tooltip.cycle",
-                WirelessLinkStatus.seconds(settings.intervalTicks(kind)));
+        String device;
+        int ticks;
+        switch (id) {
+            case "Wireless_Link_Dynamo_Hatch" -> {
+                device = "hatch";
+                ticks = settings == null ? 0 : settings.dynamoIntervalTicks;
+            }
+            case "GTswn_Cover_Energy_Wireless", "GTswn_Cover_Dynamo_Wireless" -> {
+                device = id.equals("GTswn_Cover_Energy_Wireless") ? "energy_node" : "power_node";
+                ticks = settings == null ? 0 : settings.nodeIntervalTicks;
+            }
+            default -> {
+                WirelessStorageKind kind = WirelessStorageKind.valueOf(id);
+                device = "storage";
+                ticks = settings == null ? 0 : settings.intervalTicks(kind);
+            }
         }
-        LinkLossRates rates = displayed();
-        if (settings == null || rates == null)
-            return StatCollector.translateToLocal("gtswn.storage.tooltip.cost_pending");
-        boolean cell = kind.isAe();
-        int amount = cell ? 200 : 360;
-        if (settings.unitsPerEu(kind) <= 0)
-            return StatCollector.translateToLocal("gtswn.storage.tooltip.no_conversion");
         return StatCollector.translateToLocalFormatted(
-            "gtswn.storage.tooltip.cost",
-            amount,
-            cell ? "AE" : "RF",
-            WirelessStoragePower.cost(BigDecimal.valueOf(amount), settings.unitsPerEu(kind), rates.secondaryDownlink));
+            "gtswn.tooltip.wireless." + device + ".cycle." + (quick ? "quick" : "common"),
+            ticks > 0 ? Integer.toString(ticks) : "…",
+            StatCollector
+                .translateToLocal(ticks == 1 ? "gtswn.tooltip.wireless.tick" : "gtswn.tooltip.wireless.ticks"));
     }
 
     private static LinkLossRates displayed() {
@@ -80,10 +67,8 @@ public final class LinkLossTooltip {
             : GTSimpleWirelessNetwork.proxy.displayedLinkLossRates();
     }
 
-    private static String format(boolean uplink, Float rate) {
+    private static String format(String direction, Float rate) {
         String percent = rate == null ? "…" : WirelessLinkStatus.percent(rate);
-        return StatCollector.translateToLocalFormatted(
-            uplink ? "gtswn.link_dynamo.loss.uplink" : "gtswn.link_dynamo.loss.downlink",
-            percent);
+        return StatCollector.translateToLocalFormatted("gtswn.link_dynamo.loss." + direction, percent);
     }
 }

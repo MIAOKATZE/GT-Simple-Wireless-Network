@@ -3,18 +3,31 @@
 
 package com.miaokatze.gtswn.crossmod.ae2.storage;
 
+import java.util.List;
+
 import net.minecraft.block.Block;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
 import com.miaokatze.gtswn.common.storage.WirelessStoragePlacement;
+import com.miaokatze.gtswn.common.util.WirelessDeviceTooltip;
 
 import appeng.api.config.AccessRestriction;
 import appeng.block.AEBaseItemBlockChargeable;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 public final class WirelessEnergyCellItem extends AEBaseItemBlockChargeable implements WirelessStoragePlacement.Item {
 
     public WirelessEnergyCellItem(Block block) {
         super(block);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void addCheckedInformation(ItemStack stack, EntityPlayer player, List<String> lines, boolean advanced) {
+        super.addCheckedInformation(stack, player, lines, advanced);
+        WirelessDeviceTooltip.addStorage(stack, lines);
     }
 
     @Override

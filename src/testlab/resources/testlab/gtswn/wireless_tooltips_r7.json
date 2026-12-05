@@ -1,0 +1,252 @@
+{
+  "reviewSha256": "14ed239e2670f050dc2237b53d2949375560ec40412623505b0dde04be45a0b0",
+  "pages": {
+    "zh_CN": {
+      "cell-common": [
+        "无线链路能量元件",
+        "已存储能量: 1,000,000AE -  50%",
+        "只从设备拥有者的无线电网补电。",
+        "放下时补满，之后每 {ticks} tick 补电。",
+        "余额不足就等下一轮。拆下带走余电。",
+        "次级下行损耗 {loss}",
+        "空手 Alt＋右击 查看储量"
+      ],
+      "cell-quick": [
+        "无线链路能量元件",
+        "已存储能量: 1,000,000AE -  50%",
+        "放下时补满，每 {ticks} tick 补电。",
+        "次级下行损耗 {loss}",
+        "空手 Alt＋右击 查看储量"
+      ],
+      "dense-common": [
+        "无线链路致密能量元件",
+        "已存储能量: 8,000,000AE -  50%",
+        "只从设备拥有者的无线电网补电。",
+        "放下时补满，之后每 {ticks} tick 补电。",
+        "余额不足就等下一轮。拆下带走余电。",
+        "次级下行损耗 {loss}",
+        "空手 Alt＋右击 查看储量"
+      ],
+      "dense-quick": [
+        "无线链路致密能量元件",
+        "已存储能量: 8,000,000AE -  50%",
+        "放下时补满，每 {ticks} tick 补电。",
+        "次级下行损耗 {loss}",
+        "空手 Alt＋右击 查看储量"
+      ],
+      "bank-common": [
+        "无线链路电容库",
+        "2,500,000/5,000,000 RF",
+        "只从设备拥有者的无线电网补电。",
+        "放下时补满，之后每 {ticks} tick 补电。",
+        "等级和拥有者都相同的无线电容库，相邻时一起补电。",
+        "余额不足就等下一轮。拆下一块，带走该块的余电。",
+        "次级下行损耗 {loss}",
+        "空手 Alt＋右击 查看储量"
+      ],
+      "bank-quick": [
+        "无线链路电容库",
+        "2,500,000/5,000,000 RF",
+        "等级和拥有者都相同的无线电容库，相邻时一起补电。",
+        "放下时补满，每 {ticks} tick 补电。",
+        "次级下行损耗 {loss}",
+        "空手 Alt＋右击 查看储量"
+      ],
+      "vibrant-common": [
+        "无线链路谐振电容库",
+        "12,500,000/25,000,000 RF",
+        "只从设备拥有者的无线电网补电。",
+        "放下时补满，之后每 {ticks} tick 补电。",
+        "等级和拥有者都相同的无线电容库，相邻时一起补电。",
+        "余额不足就等下一轮。拆下一块，带走该块的余电。",
+        "次级下行损耗 {loss}",
+        "空手 Alt＋右击 查看储量"
+      ],
+      "vibrant-quick": [
+        "无线链路谐振电容库",
+        "12,500,000/25,000,000 RF",
+        "等级和拥有者都相同的无线电容库，相邻时一起补电。",
+        "放下时补满，每 {ticks} tick 补电。",
+        "次级下行损耗 {loss}",
+        "空手 Alt＋右击 查看储量"
+      ],
+      "hatch-common": [
+        "无线链路动力仓",
+        "装在普通或多安动力仓位，将发电机产出的 EU",
+        "存入动力仓拥有者的无线电网。",
+        "每 {ticks} tick 上传。满仓或拆除时立即上传。",
+        "次级上行损耗 {loss}",
+        "空手 右击 调整电流",
+        "空手 Alt＋右击 查看缓存",
+        "容量：9.22e18 EU"
+      ],
+      "hatch-quick": [
+        "无线链路动力仓",
+        "每 {ticks} tick 上传，满仓或拆除立即上传。",
+        "次级上行损耗 {loss}",
+        "空手 右击 调整电流",
+        "空手 Alt＋右击 查看缓存",
+        "容量：9.22e18 EU"
+      ],
+      "energy-common": [
+        "链路节点（能源）",
+        "用能源链接模式的无线网络链路终端安装。",
+        "从机器拥有者的无线电网取电，送入机器。",
+        "安装时补电，之后每 {ticks} tick 补电。",
+        "下行损耗 {loss}",
+        "空手 Shift＋右击 调整电流",
+        "空手 Alt＋右击 查看缓存"
+      ],
+      "energy-quick": [
+        "链路节点（能源）",
+        "从机器拥有者的无线电网取电，每 {ticks} tick 补电。",
+        "下行损耗 {loss}",
+        "空手 Shift＋右击 调整电流",
+        "空手 Alt＋右击 查看缓存"
+      ],
+      "power-common": [
+        "链路节点（动力）",
+        "用动力链接模式的无线网络链路终端安装。",
+        "把机器输出的 EU 存入机器拥有者的无线电网。",
+        "每 {ticks} tick 上传。缓存满或拆下时立即上传。",
+        "上行损耗 {loss}",
+        "空手 Shift＋右击 设置电流上限",
+        "空手 Alt＋右击 查看缓存"
+      ],
+      "power-quick": [
+        "链路节点（动力）",
+        "每 {ticks} tick 上传，缓存满或拆下立即上传。",
+        "上行损耗 {loss}",
+        "空手 Shift＋右击 设置电流上限",
+        "空手 Alt＋右击 查看缓存"
+      ]
+    },
+    "en_US": {
+      "cell-common": [
+        "Wireless Link Energy Cell",
+        "Stored Energy: 1,000,000AE -  50%",
+        "Recharges only from the device owner’s wireless network.",
+        "Fills on placement, then every {ticks} ticks.",
+        "If funds run short, it waits. Keeps its charge when removed.",
+        "Secondary downlink loss {loss}",
+        "Empty hand: Alt + right-click to check charge."
+      ],
+      "cell-quick": [
+        "Wireless Link Energy Cell",
+        "Stored Energy: 1,000,000AE -  50%",
+        "Fills on placement, then every {ticks} ticks.",
+        "Secondary downlink loss {loss}",
+        "Empty hand: Alt + right-click to check charge."
+      ],
+      "dense-common": [
+        "Wireless Link Dense Energy Cell",
+        "Stored Energy: 8,000,000AE -  50%",
+        "Recharges only from the device owner’s wireless network.",
+        "Fills on placement, then every {ticks} ticks.",
+        "If funds run short, it waits. Keeps its charge when removed.",
+        "Secondary downlink loss {loss}",
+        "Empty hand: Alt + right-click to check charge."
+      ],
+      "dense-quick": [
+        "Wireless Link Dense Energy Cell",
+        "Stored Energy: 8,000,000AE -  50%",
+        "Fills on placement, then every {ticks} ticks.",
+        "Secondary downlink loss {loss}",
+        "Empty hand: Alt + right-click to check charge."
+      ],
+      "bank-common": [
+        "Wireless Link Capacitor Bank",
+        "2,500,000/5,000,000 RF",
+        "Recharges only from the device owner’s wireless network.",
+        "Fills on placement, then every {ticks} ticks.",
+        "Adjacent wireless capacitor banks of the same tier and owner",
+        "refill together.",
+        "If funds run short, the group waits.",
+        "Each bank keeps its share when removed.",
+        "Secondary downlink loss {loss}",
+        "Empty hand: Alt + right-click to check charge."
+      ],
+      "bank-quick": [
+        "Wireless Link Capacitor Bank",
+        "2,500,000/5,000,000 RF",
+        "Adjacent wireless capacitor banks of the same tier and owner",
+        "refill together.",
+        "Fills on placement, then every {ticks} ticks.",
+        "Secondary downlink loss {loss}",
+        "Empty hand: Alt + right-click to check charge."
+      ],
+      "vibrant-common": [
+        "Wireless Link Vibrant Capacitor Bank",
+        "12,500,000/25,000,000 RF",
+        "Recharges only from the device owner’s wireless network.",
+        "Fills on placement, then every {ticks} ticks.",
+        "Adjacent wireless capacitor banks of the same tier and owner",
+        "refill together.",
+        "If funds run short, the group waits.",
+        "Each bank keeps its share when removed.",
+        "Secondary downlink loss {loss}",
+        "Empty hand: Alt + right-click to check charge."
+      ],
+      "vibrant-quick": [
+        "Wireless Link Vibrant Capacitor Bank",
+        "12,500,000/25,000,000 RF",
+        "Adjacent wireless capacitor banks of the same tier and owner",
+        "refill together.",
+        "Fills on placement, then every {ticks} ticks.",
+        "Secondary downlink loss {loss}",
+        "Empty hand: Alt + right-click to check charge."
+      ],
+      "hatch-common": [
+        "Wireless Link Dynamo Hatch",
+        "Fits standard and multi-amp dynamo slots.",
+        "Sends generator output to the hatch owner’s wireless network.",
+        "Uploads every {ticks} ticks, or immediately when full or removed.",
+        "Secondary uplink loss {loss}",
+        "Empty hand: right-click to adjust amperage.",
+        "Empty hand: Alt + right-click to check the buffer.",
+        "Capacity: 9.22e18 EU"
+      ],
+      "hatch-quick": [
+        "Wireless Link Dynamo Hatch",
+        "Uploads every {ticks} ticks, when full, or when removed.",
+        "Secondary uplink loss {loss}",
+        "Empty hand: right-click to adjust amperage.",
+        "Empty hand: Alt + right-click to check the buffer.",
+        "Capacity: 9.22e18 EU"
+      ],
+      "energy-common": [
+        "Link Node (Energy)",
+        "Install with a Wireless Network Link Terminal in Energy Link mode.",
+        "Draws from the machine owner’s wireless network",
+        "to power the machine.",
+        "Refills on installation, then every {ticks} ticks.",
+        "Downlink loss {loss}",
+        "Empty hand: Shift + right-click to adjust amperage.",
+        "Empty hand: Alt + right-click to check the buffer."
+      ],
+      "energy-quick": [
+        "Link Node (Energy)",
+        "Draws from the machine owner’s wireless network every {ticks} ticks.",
+        "Downlink loss {loss}",
+        "Empty hand: Shift + right-click to adjust amperage.",
+        "Empty hand: Alt + right-click to check the buffer."
+      ],
+      "power-common": [
+        "Link Node (Power)",
+        "Install with a Wireless Network Link Terminal in Power Link mode.",
+        "Sends machine output to the machine owner’s wireless network.",
+        "Uploads every {ticks} ticks, or immediately when full or removed.",
+        "Uplink loss {loss}",
+        "Empty hand: Shift + right-click to set the amperage limit.",
+        "Empty hand: Alt + right-click to check the buffer."
+      ],
+      "power-quick": [
+        "Link Node (Power)",
+        "Uploads every {ticks} ticks, when full, or when removed.",
+        "Uplink loss {loss}",
+        "Empty hand: Shift + right-click to set the amperage limit.",
+        "Empty hand: Alt + right-click to check the buffer."
+      ]
+    }
+  }
+}

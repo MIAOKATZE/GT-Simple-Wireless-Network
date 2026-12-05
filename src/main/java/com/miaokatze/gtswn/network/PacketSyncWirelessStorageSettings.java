@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.network;
 
+import net.minecraft.entity.player.EntityPlayerMP;
+
 import com.miaokatze.gtswn.common.storage.WirelessStorageSettings;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
@@ -14,14 +16,28 @@ import io.netty.util.AttributeKey;
 
 public final class PacketSyncWirelessStorageSettings implements IMessage {
 
+    private static final int LEGACY_SIZE = 5 * Integer.BYTES + 2 * Double.BYTES;
     public static final AttributeKey<WirelessStorageSettings> CONNECTION_SETTINGS = new AttributeKey<>(
         "gtswn:wirelessStorageSettings");
     WirelessStorageSettings settings;
+    private boolean includeNodeInterval;
 
     public PacketSyncWirelessStorageSettings() {}
 
     public PacketSyncWirelessStorageSettings(WirelessStorageSettings settings) {
+        this(settings, true);
+    }
+
+    PacketSyncWirelessStorageSettings(WirelessStorageSettings settings, boolean includeNodeInterval) {
         this.settings = settings;
+        this.includeNodeInterval = includeNodeInterval;
+    }
+
+    public static void sendTo(EntityPlayerMP player) {
+        WirelessStorageSettings settings = WirelessStorageSettings.configured();
+        // The previous client accepts exactly 36 bytes and ignores the extension. Both frames share one channel.
+        GTSWNPacketHandler.NETWORK.sendTo(new PacketSyncWirelessStorageSettings(settings, false), player);
+        GTSWNPacketHandler.NETWORK.sendTo(new PacketSyncWirelessStorageSettings(settings), player);
     }
 
     @Override
@@ -33,12 +49,15 @@ public final class PacketSyncWirelessStorageSettings implements IMessage {
         buf.writeInt(settings.denseCellIntervalTicks);
         buf.writeDouble(settings.aePerEu);
         buf.writeDouble(settings.rfPerEu);
+        if (includeNodeInterval) buf.writeInt(settings.nodeIntervalTicks);
     }
 
     @Override
     public void fromBytes(ByteBuf buf) {
         settings = null;
-        if (buf.readableBytes() != 5 * Integer.BYTES + 2 * Double.BYTES) return;
+        int size = buf.readableBytes();
+        includeNodeInterval = size == LEGACY_SIZE + Integer.BYTES;
+        if (size != LEGACY_SIZE && !includeNodeInterval) return;
         WirelessStorageSettings incoming = new WirelessStorageSettings(
             buf.readInt(),
             buf.readInt(),
@@ -46,8 +65,9 @@ public final class PacketSyncWirelessStorageSettings implements IMessage {
             buf.readInt(),
             buf.readInt(),
             buf.readDouble(),
-            buf.readDouble());
-        if (incoming.valid()) settings = incoming;
+            buf.readDouble(),
+            includeNodeInterval ? buf.readInt() : 0);
+        if (incoming.valid() && (!includeNodeInterval || incoming.nodeIntervalTicks > 0)) settings = incoming;
     }
 
     public static final class Handler implements IMessageHandler<PacketSyncWirelessStorageSettings, IMessage> {

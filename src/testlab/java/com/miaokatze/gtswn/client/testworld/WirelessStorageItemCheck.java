@@ -10,7 +10,6 @@ import java.awt.Point;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,13 +22,18 @@ import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.resources.Language;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraftforge.client.event.GuiScreenEvent.DrawScreenEvent;
 import net.minecraftforge.common.MinecraftForge;
 
 import org.lwjgl.BufferUtils;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
+
+import com.miaokatze.miaokatzecore.api.tooltip.TooltipPages;
+import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
+import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage.Tier;
+import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipPageBody;
+import com.miaokatze.miaokatzecore.client.tooltip.TooltipPinning;
 
 import codechicken.nei.guihook.GuiContainerManager;
 import codechicken.nei.guihook.IContainerTooltipHandler;
@@ -40,11 +44,13 @@ import cpw.mods.fml.relauncher.ReflectionHelper;
 /** Reads real registered stacks using each installed language, and captures the inventory under the cursor. */
 public final class WirelessStorageItemCheck implements IContainerTooltipHandler {
 
-    private static final int[] SLOTS = { 1, 7, 2, 3, 4 };
+    private static final WirelessTooltipReview[] ITEMS = WirelessTooltipReview.values();
+    private static final int PAGE_COUNT = 4 * ITEMS.length;
 
     private final Map<String, Object> report = new LinkedHashMap<>();
     private final Map<String, Object> painted = new LinkedHashMap<>();
     private final Map<String, Object> observations = new LinkedHashMap<>();
+    private final Map<ItemStack, Tier> originalTiers = new LinkedHashMap<>();
     private Language language;
     private String option;
     private boolean unicode, bidi;
@@ -52,7 +58,9 @@ public final class WirelessStorageItemCheck implements IContainerTooltipHandler 
     private GuiInventory gui;
     private Field latestX, latestY, eventX, eventY, contextField, frameTime, tooltipMouse;
     private Object tooltipCache;
-    private Method position, vanillaSlot;
+    private Method position, vanillaSlot, renderedDocument;
+    private Tier expectedTier;
+    private TooltipPageBody expectedPage;
     private ByteBuffer beforePixels, afterPixels;
     private Slot targetSlot;
     private boolean sampled, sampledInNei;
@@ -85,9 +93,12 @@ public final class WirelessStorageItemCheck implements IContainerTooltipHandler 
             contextField = ReflectionHelper.findField(tooltipCache.getClass(), "context");
             frameTime = ReflectionHelper.findField(tooltipCache.getClass(), "lastFrameTime");
             tooltipMouse = ReflectionHelper.findField(chromatic, "lastMousePosition");
-            position = Class.forName("com.slprime.chromatictooltips.api.TooltipContext")
-                .getDeclaredMethod("prepareTooltipPosition", int.class, int.class);
+            Class<?> tooltipContext = Class.forName("com.slprime.chromatictooltips.api.TooltipContext");
+            position = tooltipContext.getDeclaredMethod("prepareTooltipPosition", int.class, int.class);
             position.setAccessible(true);
+            renderedDocument = Class.forName("com.miaokatze.miaokatzecore.client.tooltip.NativeTooltipClient")
+                .getDeclaredMethod("document", tooltipContext);
+            renderedDocument.setAccessible(true);
             gui = new GuiInventory(mc.thePlayer);
             mc.displayGuiScreen(gui);
             vanillaSlot = ReflectionHelper.findMethod(
@@ -99,13 +110,15 @@ public final class WirelessStorageItemCheck implements IContainerTooltipHandler 
             GuiContainerManager.getManager(gui).instanceTooltipHandlers.add(this);
             MinecraftForge.EVENT_BUS.register(this);
         }
-        if (stage == 2 * SLOTS.length) {
+        if (stage == PAGE_COUNT) {
             restore(mc);
             return true;
         }
         check(mc.currentScreen == gui, "Inventory preview closed");
-        String lang = stage < SLOTS.length ? "zh_CN" : "en_US";
-        int slot = SLOTS[stage % SLOTS.length];
+        String lang = stage < 2 * ITEMS.length ? "zh_CN" : "en_US";
+        WirelessTooltipReview item = ITEMS[stage / 2 % ITEMS.length];
+        expectedTier = stage % 2 == 0 ? Tier.COMMON : Tier.QUICK;
+        int slot = item.slot;
         if (!lang.equals(
             mc.getLanguageManager()
                 .getCurrentLanguage()
@@ -140,39 +153,53 @@ public final class WirelessStorageItemCheck implements IContainerTooltipHandler 
             }
         }
         check(target != null, "Missing native slot " + slot);
-        pending = "inventory-" + lang + "-" + slot;
-        if (delay == 0) stageStarted = System.currentTimeMillis();
+        pending = "inventory-" + lang
+            + "-"
+            + item.id()
+            + "-"
+            + expectedTier.name()
+                .toLowerCase(java.util.Locale.ROOT);
+        if (delay == 0) {
+            stageStarted = System.currentTimeMillis();
+            expectedPage = null;
+            originalTiers.putIfAbsent(
+                target,
+                NativeTooltipPage.forItem(target)
+                    .twoTiers()
+                    .tier());
+            setTier(mc, target, expectedTier);
+        }
         positionPointer(mc);
         if (++delay < 3) return false;
         String name = pending;
-        ItemStack stack = target;
-        List<String> lines = new ArrayList<>();
-        for (Object entry : stack.getTooltip(mc.thePlayer, false))
-            lines.add(EnumChatFormatting.getTextWithoutFormattingCodes(String.valueOf(entry)));
-        String text = String.join(" ", lines);
-        check(
-            text.contains("Alt") && text.contains(slot == 4 ? "12.5%" : "50%"),
-            "Server tooltip " + name + ": " + lines);
-        if (slot != 4) {
-            boolean cell = slot == 1 || slot == 7;
-            boolean zh = "zh_CN".equals(lang);
-            check(text.contains(zh ? "放下时从你的无线电网补满" : "on placement, then every"), "Placement refill " + lines);
+        if (!report.containsKey(name)) {
+            List<String> lines = WirelessTooltipReview.read(mc, target);
+            report.put(name, lines);
+            item.verify(lang, expectedTier, lines);
+            expectedPage = NativeTooltipPage.document(TooltipPages.identity(target));
             check(
-                text.contains(
-                    zh ? cell ? "带走剩余 AE" : "分得的 RF"
-                        : cell ? "keeps its remaining AE" : "keeps its share of the stored RF"),
-                "Retained charge " + lines);
-            check(text.contains("150 EU") && text.contains(cell ? "200 AE" : "360 RF"), "Server cost " + lines);
-            check(
-                text.contains(slot == 7 ? "1.15" : slot == 1 ? "2.05" : slot == 2 ? "3.05" : "4.15"),
-                "Server interval " + lines);
+                expectedPage != null && expectedPage.compact && expectedPage.tier == expectedTier,
+                "Expected an actual two-tier Core page for " + name);
         }
-        report.put(name, lines);
         if (shot.test(name) || delay >= 28) {
             stage++;
             delay = 0;
         }
         return false;
+    }
+
+    private static void setTier(Minecraft mc, ItemStack stack, Tier tier) {
+        if (NativeTooltipPage.forItem(stack)
+            .twoTiers()
+            .tier() == tier) return;
+        stack.getTooltip(mc.thePlayer, false);
+        check(
+            NativeTooltipPage.act(TooltipPages.identity(stack), NativeTooltipPage.Action.TIER)
+                && NativeTooltipPage.forItem(stack)
+                    .twoTiers()
+                    .tier() == tier,
+            "Cannot select " + tier + " for " + stack);
+        TooltipPinning.refresh();
     }
 
     /** Keep the game cursor at the actual slot through the SDL poll, Minecraft HUD and NEI draw. */
@@ -247,7 +274,7 @@ public final class WirelessStorageItemCheck implements IContainerTooltipHandler 
     /** Read back pixels after the normal Chromatic Post handler has painted the NEI-requested item. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void after(DrawScreenEvent.Post event) {
-        if (event.gui != gui || !sampled) return;
+        if (event.gui != gui || !sampled || expectedPage == null) return;
         try {
             Object context = contextField.get(tooltipCache);
             Point cursor = (Point) tooltipMouse.get(null);
@@ -263,6 +290,15 @@ public final class WirelessStorageItemCheck implements IContainerTooltipHandler 
                 return;
             }
             Class<?> type = context.getClass();
+            TooltipPageBody body = (TooltipPageBody) renderedDocument.invoke(null, context);
+            if (body == null || body.tier != expectedTier
+                || !expectedPage.key.equals(body.key)
+                || !expectedPage.fallbackLines()
+                    .equals(body.fallbackLines())) {
+                observations
+                    .put(pending, "Chromatic target has no matching current localized " + expectedTier + " page");
+                return;
+            }
             ItemStack shown = (ItemStack) type.getMethod("getItem")
                 .invoke(context);
             if (shown == null || !target.isItemEqual(shown) || !ItemStack.areItemStackTagsEqual(target, shown)) {
@@ -315,7 +351,7 @@ public final class WirelessStorageItemCheck implements IContainerTooltipHandler 
     }
 
     boolean allRendered() {
-        return painted.size() == 2 * SLOTS.length;
+        return painted.size() == PAGE_COUNT && report.size() == PAGE_COUNT;
     }
 
     Map<String, Object> renderedBounds() {
@@ -363,6 +399,8 @@ public final class WirelessStorageItemCheck implements IContainerTooltipHandler 
         if (gui != null) GuiContainerManager.getManager(gui).instanceTooltipHandlers.remove(this);
         MinecraftForge.EVENT_BUS.unregister(this);
         restorePointer();
+        for (Map.Entry<ItemStack, Tier> entry : originalTiers.entrySet()) setTier(mc, entry.getKey(), entry.getValue());
+        originalTiers.clear();
         setLanguage(mc, language);
         mc.gameSettings.language = option;
         mc.fontRenderer.setUnicodeFlag(unicode);

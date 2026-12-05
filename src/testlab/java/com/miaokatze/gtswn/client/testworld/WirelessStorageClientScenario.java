@@ -27,6 +27,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 import com.google.gson.GsonBuilder;
+import com.miaokatze.gtswn.common.storage.WirelessStorageSettings;
 import com.miaokatze.gtswn.common.testworld.WirelessStorageClientRoute;
 import com.miaokatze.gtswn.common.testworld.WirelessStorageClientRoute.Step;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
@@ -48,7 +49,7 @@ public final class WirelessStorageClientScenario {
     private final List<Object> observations = new ArrayList<>();
     private final List<ChatComponentTranslation> chats = new ArrayList<>();
     private final List<String> windows = new ArrayList<>();
-    private final ItemStack[] originalStacks = new ItemStack[9];
+    private final ItemStack[] originalStacks = new ItemStack[WirelessStorageClientRoute.CHARGED_STORAGE_SLOT + 4];
     private MovementInput originalMovement, testMovement;
     private WirelessStorageItemCheck items;
     private WirelessStorageParticleCheck particles;
@@ -90,7 +91,8 @@ public final class WirelessStorageClientScenario {
         pitch = p.rotationPitch;
         originalSlot = p.inventory.currentItem;
         hiddenHud = mc.gameSettings.hideGUI;
-        for (int i = 0; i < 9; i++) originalStacks[i] = ItemStack.copyItemStack(p.inventory.mainInventory[i]);
+        for (int i = 0; i < originalStacks.length; i++)
+            originalStacks[i] = ItemStack.copyItemStack(p.inventory.mainInventory[i]);
         prepared = true;
     }
 
@@ -122,6 +124,7 @@ public final class WirelessStorageClientScenario {
         tops = new WirelessStorageTopCheck();
         result.put("topComparisons", tops.evidence());
         result.put("nativeInventoryTooltipBounds", items.renderedBounds());
+        result.put("itemTooltips", items.observations());
         result.put("nativeInventoryHoverTrace", items.hoverTrace());
         active = true;
         mc.gameSettings.hideGUI = false;
@@ -165,7 +168,7 @@ public final class WirelessStorageClientScenario {
                 return;
             }
             check(
-                elapsed - started < ("particles".equals(step.action()) ? 1600 : 360),
+                elapsed - started < (("particles".equals(step.action()) || "items".equals(step.action())) ? 1600 : 360),
                 "Stalled at " + step.name()
                     + " screen="
                     + mc.currentScreen
@@ -195,6 +198,13 @@ public final class WirelessStorageClientScenario {
                 if (particles.lifecycle(mc, step.action())) checked = true;
                 return;
             }
+            if ("snapshot".equals(step.action())) {
+                if (elapsed - started >= 8) {
+                    verifySnapshot(tag);
+                    checked = true;
+                }
+                return;
+            }
             if ("items".equals(step.action())) {
                 if (elapsed - started < 10) return;
                 try {
@@ -205,7 +215,6 @@ public final class WirelessStorageClientScenario {
                     items.restore(mc);
                     checked = true;
                 }
-                result.put("itemTooltips", items.observations());
                 capture = null;
                 return;
             }
@@ -348,6 +357,45 @@ public final class WirelessStorageClientScenario {
             "Wrong hatch capacity/current");
     }
 
+    private void verifySnapshot(NBTTagCompound marker) {
+        WirelessStorageSettings snapshot = WirelessStorageSettings.client();
+        boolean legacy = "legacy-tooltip-settings".equals(step.name());
+        int hatch = marker.getInteger("hatchPeriod"), node = marker.getInteger("nodePeriod");
+        check(
+            snapshot != null && snapshot.cellIntervalTicks == 41
+                && snapshot.denseCellIntervalTicks == 23
+                && snapshot.bankIntervalTicks == 61
+                && snapshot.vibrantIntervalTicks == 83
+                && snapshot.dynamoIntervalTicks == hatch
+                && snapshot.nodeIntervalTicks == (legacy ? 0 : node),
+            "Incorrect live server settings at " + step.name()
+                + ", hatch/node="
+                + (snapshot == null ? "none" : snapshot.dynamoIntervalTicks + "/" + snapshot.nodeIntervalTicks)
+                + ", server="
+                + hatch
+                + "/"
+                + node);
+        Map<String, Object> observed = new LinkedHashMap<>();
+        observed.put("step", step.name());
+        observed.put("serverHatchTicks", hatch);
+        observed.put("serverNodeTicks", node);
+        observed.put("connectionSnapshot", snapshot);
+        Map<String, Object> rows = new LinkedHashMap<>();
+        for (WirelessTooltipReview item : WirelessTooltipReview.values()) {
+            List<String> lines = WirelessTooltipReview.read(mc, mc.thePlayer.inventory.mainInventory[item.slot]);
+            boolean cover = item == WirelessTooltipReview.ENERGY || item == WirelessTooltipReview.POWER;
+            String period = cover ? (legacy ? "…" : Integer.toString(node))
+                : Integer.toString(item == WirelessTooltipReview.HATCH ? hatch : item.ticks);
+            String text = WirelessTooltipReview.plain(String.join(" ", lines));
+            check(
+                text.contains(period + "tick") && text.contains(item.loss),
+                "Incorrect period or loss after " + step.name() + " for " + item + ": " + lines);
+            rows.put(item.id(), lines);
+        }
+        observed.put("itemTooltips", rows);
+        observations.add(observed);
+    }
+
     private boolean nativeWindow(String kind) {
         if (mc.currentScreen == null) return false;
         if ("bank".equals(kind)) return mc.currentScreen.getClass()
@@ -446,7 +494,7 @@ public final class WirelessStorageClientScenario {
             || Math.abs(x - p.posX) > .3
             || Math.abs(y - p.boundingBox.minY) > .3
             || Math.abs(z - p.posZ) > .3) return false;
-        for (int i = 0; i < 9; i++)
+        for (int i = 0; i < originalStacks.length; i++)
             if (!ItemStack.areItemStacksEqual(originalStacks[i], p.inventory.mainInventory[i])) return false;
         return true;
     }

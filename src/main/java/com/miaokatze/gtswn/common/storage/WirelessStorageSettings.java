@@ -10,16 +10,22 @@ import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 public final class WirelessStorageSettings {
 
     public final int dynamoIntervalTicks, cellIntervalTicks, bankIntervalTicks, vibrantIntervalTicks,
-        denseCellIntervalTicks;
+        denseCellIntervalTicks, nodeIntervalTicks;
     public final double aePerEu, rfPerEu;
 
     public WirelessStorageSettings(int dynamo, int cell, int bank, int vibrant, int denseCell, double aePerEu,
         double rfPerEu) {
+        this(dynamo, cell, bank, vibrant, denseCell, aePerEu, rfPerEu, 0);
+    }
+
+    public WirelessStorageSettings(int dynamo, int cell, int bank, int vibrant, int denseCell, double aePerEu,
+        double rfPerEu, int node) {
         this.dynamoIntervalTicks = dynamo;
         this.cellIntervalTicks = cell;
         this.bankIntervalTicks = bank;
         this.vibrantIntervalTicks = vibrant;
         this.denseCellIntervalTicks = denseCell;
+        this.nodeIntervalTicks = node;
         this.aePerEu = aePerEu;
         this.rfPerEu = rfPerEu;
     }
@@ -32,7 +38,8 @@ public final class WirelessStorageSettings {
             WirelessStorageKind.VIBRANT_CAPACITOR_BANK.intervalTicks(),
             WirelessStorageKind.DENSE_ENERGY_CELL.intervalTicks(),
             WirelessStorageKind.ENERGY_CELL.unitsPerEu(),
-            WirelessStorageKind.CAPACITOR_BANK.unitsPerEu());
+            WirelessStorageKind.CAPACITOR_BANK.unitsPerEu(),
+            Math.max(1, Config.interactionRateTicks));
     }
 
     public static WirelessStorageSettings client() {
@@ -49,15 +56,12 @@ public final class WirelessStorageSettings {
         };
     }
 
-    public double unitsPerEu(WirelessStorageKind kind) {
-        return kind.isAe() ? aePerEu : rfPerEu;
-    }
-
     public boolean valid() {
         return dynamoIntervalTicks > 0 && cellIntervalTicks > 0
             && bankIntervalTicks > 0
             && vibrantIntervalTicks > 0
             && denseCellIntervalTicks > 0
+            && nodeIntervalTicks >= 0
             && Double.isFinite(aePerEu)
             && aePerEu >= 0
             && Double.isFinite(rfPerEu)

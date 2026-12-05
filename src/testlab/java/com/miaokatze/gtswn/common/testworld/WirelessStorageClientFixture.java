@@ -35,6 +35,8 @@ import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry;
 import com.miaokatze.gtswn.config.Config;
+import com.miaokatze.gtswn.network.PacketSyncWirelessStorageSettings;
+import com.miaokatze.gtswn.network.WirelessStorageLegacyPeer;
 
 import appeng.api.AEApi;
 import cpw.mods.fml.common.eventhandler.EventPriority;
@@ -59,6 +61,8 @@ public final class WirelessStorageClientFixture implements TestScenario {
     private NBTTagCompound backup;
     private Container previous;
     private int index, serverUses, nativeOpens;
+    private int originalHatchTicks, originalNodeTicks;
+    private boolean changedPeriods;
     private boolean observing, quantum, overlap, anchor;
     private NBTTagCompound binding;
     private int[] floor;
@@ -86,6 +90,9 @@ public final class WirelessStorageClientFixture implements TestScenario {
         floor = null;
         observing = quantum = overlap = anchor = false;
         index = -1;
+        changedPeriods = false;
+        originalHatchTicks = Config.wirelessLinkDynamoSyncIntervalTicks;
+        originalNodeTicks = Config.interactionRateTicks;
         placed.clear();
         for (Object value : MinecraftServer.getServer()
             .getConfigurationManager().playerEntityList) {
@@ -150,8 +157,19 @@ public final class WirelessStorageClientFixture implements TestScenario {
             TileEntity tile = WirelessStorageFixtures.place(ctx, x, Y, Z, item, actor);
             placed.add(tile);
             actor.inventory.mainInventory[type == 1 ? 7 : i + 1] = item.copy();
+            int stored = (int) (WirelessStorageFixtures.capacity(tile) / 2);
+            ItemStack charged = WirelessStorageRecipes
+                .find(WirelessStorageRecipes.terminal(0, 1), WirelessStorageFixtures.original(type, stored)).mOutputs[0]
+                    .copy();
+            require(
+                ctx,
+                WirelessStorageFixtures.itemEnergy(charged) == stored,
+                "Native tooltip item " + type + " stores " + stored);
+            actor.inventory.mainInventory[CHARGED_STORAGE_SLOT + type] = charged;
         }
         actor.inventory.mainInventory[4] = GTSWNItemList.Wireless_Link_Dynamo_Hatch.get(1);
+        actor.inventory.mainInventory[ENERGY_COVER_SLOT] = GTSWNItemList.GTswn_Cover_Energy_Wireless.get(1);
+        actor.inventory.mainInventory[POWER_COVER_SLOT] = GTSWNItemList.GTswn_Cover_Dynamo_Wireless.get(1);
         // The native GT tool factory also implements Forestry's optional grafter API.
         net.minecraft.item.Item tools = cpw.mods.fml.common.registry.GameRegistry
             .findItem("gregtech", "gt.metatool.01");
@@ -338,6 +356,28 @@ public final class WirelessStorageClientFixture implements TestScenario {
         removeFloor(ctx);
         index = next;
         Step step = STEPS.get(next);
+        if ("snapshot".equals(step.action())) {
+            if ("legacy-tooltip-settings".equals(step.name())) {
+                changedPeriods = true;
+                Config.wirelessLinkDynamoSyncIntervalTicks = REVIEW_HATCH_TICKS;
+                Config.interactionRateTicks = REVIEW_NODE_TICKS;
+                WirelessStorageLegacyPeer.sendTo(actor);
+            } else if ("current-tooltip-settings".equals(step.name())) {
+                PacketSyncWirelessStorageSettings.sendTo(actor);
+            } else if ("restored-tooltip-settings".equals(step.name())) {
+                restorePeriods();
+            }
+            NBTTagCompound marker = actor.inventory.mainInventory[8].getTagCompound();
+            marker.setInteger("hatchPeriod", Config.wirelessLinkDynamoSyncIntervalTicks);
+            marker.setInteger("nodePeriod", Config.interactionRateTicks);
+            ctx.event(
+                "wireless_tooltip_periods",
+                step.name() + " hatch="
+                    + Config.wirelessLinkDynamoSyncIntervalTicks
+                    + ", node="
+                    + Config.interactionRateTicks
+                    + ", cell/dense/bank/vibrant=41/23/61/83");
+        }
         if ("place".equals(step.action())) {
             if (overlap && step.x() == AE) {
                 QuantumIncorporationRegistry.get(ctx.world())
@@ -419,6 +459,15 @@ public final class WirelessStorageClientFixture implements TestScenario {
         actor.sendContainerToPlayer(actor.inventoryContainer);
     }
 
+    private void restorePeriods() {
+        if (!changedPeriods) return;
+        Config.wirelessLinkDynamoSyncIntervalTicks = originalHatchTicks;
+        Config.interactionRateTicks = originalNodeTicks;
+        changedPeriods = false;
+        if (com.miaokatze.gtswn.common.util.PlayerRequestQueue.isOnline(actor))
+            PacketSyncWirelessStorageSettings.sendTo(actor);
+    }
+
     private void removeFloor(TestContext ctx) {
         if (floor != null && ctx.world()
             .getBlock(floor[0], floor[1], floor[2]) == Blocks.stone) ctx.world()
@@ -431,6 +480,12 @@ public final class WirelessStorageClientFixture implements TestScenario {
         if (observing) MinecraftForge.EVENT_BUS.unregister(this);
         observing = false;
         try {
+            restorePeriods();
+            require(
+                ctx,
+                Config.wirelessLinkDynamoSyncIntervalTicks == originalHatchTicks
+                    && Config.interactionRateTicks == originalNodeTicks,
+                "Original server hatch and node periods restored");
             if (quantum) QuantumIncorporationRegistry.get(ctx.world())
                 .remove(ctx.world(), QUANTUM, Y, Z, actor);
             if (overlap) QuantumIncorporationRegistry.get(ctx.world())
