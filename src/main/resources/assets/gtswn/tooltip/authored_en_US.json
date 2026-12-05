@@ -2183,6 +2183,10 @@
           },
           {
             "type": "line",
+            "text": "The dropped cell keeps its remaining AE."
+          },
+          {
+            "type": "line",
             "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
           },
           {
@@ -2207,6 +2211,10 @@
           {
             "type": "dynamic",
             "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "The dropped cell keeps its remaining AE."
           },
           {
             "type": "line",
@@ -2246,6 +2254,10 @@
           },
           {
             "type": "line",
+            "text": "The dropped cell keeps its remaining AE."
+          },
+          {
+            "type": "line",
             "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
           },
           {
@@ -2270,6 +2282,10 @@
           {
             "type": "dynamic",
             "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "The dropped cell keeps its remaining AE."
           },
           {
             "type": "line",
@@ -2313,6 +2329,10 @@
           },
           {
             "type": "line",
+            "text": "A removed bank keeps its share of the stored RF."
+          },
+          {
+            "type": "line",
             "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
           },
           {
@@ -2337,6 +2357,10 @@
           {
             "type": "dynamic",
             "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "A removed bank keeps its share of the stored RF."
           },
           {
             "type": "line",
@@ -2380,6 +2404,10 @@
           },
           {
             "type": "line",
+            "text": "A removed bank keeps its share of the stored RF."
+          },
+          {
+            "type": "line",
             "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
           },
           {
@@ -2404,6 +2432,10 @@
           {
             "type": "dynamic",
             "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "A removed bank keeps its share of the stored RF."
           },
           {
             "type": "line",

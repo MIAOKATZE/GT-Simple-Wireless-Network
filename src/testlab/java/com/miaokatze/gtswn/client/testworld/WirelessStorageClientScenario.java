@@ -122,6 +122,7 @@ public final class WirelessStorageClientScenario {
         tops = new WirelessStorageTopCheck();
         result.put("topComparisons", tops.evidence());
         result.put("nativeInventoryTooltipBounds", items.renderedBounds());
+        result.put("nativeInventoryHoverTrace", items.hoverTrace());
         active = true;
         mc.gameSettings.hideGUI = false;
     }
@@ -144,7 +145,13 @@ public final class WirelessStorageClientScenario {
                 if (index < 0 || !restored()) return;
                 if (index < WirelessStorageClientRoute.STEPS.size() - 1) {
                     finish(false, "Server restored the actor before completing the route at " + step.name(), true);
-                } else if (ack) finish(true, "Restored", true);
+                } else if (ack) {
+                    boolean visible = items.allRendered();
+                    finish(
+                        visible,
+                        visible ? "Restored" : "Missing native inventory tooltip frames; see hover trace",
+                        true);
+                }
                 return;
             }
             int next = tag.getInteger(WirelessStorageClientRoute.INDEX);
@@ -190,10 +197,16 @@ public final class WirelessStorageClientScenario {
             }
             if ("items".equals(step.action())) {
                 if (elapsed - started < 10) return;
-                if (items.tick(mc, this::shot)) {
-                    result.put("itemTooltips", items.observations());
+                try {
+                    if (!items.tick(mc, this::shot)) return;
+                    checked = true;
+                } catch (Exception | LinkageError itemFailure) {
+                    result.put("inventoryFailure", itemFailure.toString());
+                    items.restore(mc);
                     checked = true;
                 }
+                result.put("itemTooltips", items.observations());
+                capture = null;
                 return;
             }
             if (sent < 0) {

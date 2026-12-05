@@ -72,7 +72,7 @@ final class WirelessStorageReload implements TestScenario {
                     && !SpaceProjectManager.spaceTeams.containsKey(fresh),
                 "Restart job owns a previously absent team and account");
             owner = fresh;
-            fund(owner, CREDIT);
+            fund(owner, BigInteger.ZERO);
             FakePlayer actor = TestWorldFixtures.player(ctx.world(), owner);
             ItemStack dense = WirelessStorageRecipes
                 .find(WirelessStorageRecipes.terminal(1, 1), original(1, 15_999_999)).mOutputs[0];
@@ -110,6 +110,14 @@ final class WirelessStorageReload implements TestScenario {
                         .equals(TestWorldFixtures.owner("storage-restart:" + record.getString("businessRun"))),
                 "Distinct JVM and business run opened the original prepared account and world");
             owner = persistedOwner;
+            require(
+                ctx,
+                ((WirelessStorageStatus) bank).wirelessTicksRemaining() > 0 && balance(owner).equals(CREDIT)
+                    && energy(
+                        ctx.world()
+                            .getTileEntity(12, Y, 14))
+                        == 15_999_999,
+                "Reading the same world in another JVM preserved the future deadline and both outstanding shortfalls");
             ctx.event(
                 "cross_jvm",
                 "prepareProcess=" + record.getString("process")
@@ -124,6 +132,17 @@ final class WirelessStorageReload implements TestScenario {
 
     @Override
     public void tick(TestContext ctx) throws Exception {
+        if (!verify && ctx.tick() == 2) {
+            require(
+                ctx,
+                balance(owner).signum() == 0 && energy(bank) == 74_999_999
+                    && energy(
+                        ctx.world()
+                            .getTileEntity(12, Y, 14))
+                        == 15_999_999,
+                "Unfunded placement kept all charged inputs before the restart account was credited");
+            fund(owner, CREDIT);
+        }
         if (ctx.tick() != (verify ? 515 : 12)) return;
         require(
             ctx,

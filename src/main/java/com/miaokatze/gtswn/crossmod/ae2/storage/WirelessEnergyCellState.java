@@ -11,6 +11,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtswn.common.storage.WirelessStorageKind;
+import com.miaokatze.gtswn.common.storage.WirelessStoragePlacement;
 import com.miaokatze.gtswn.common.storage.WirelessStoragePower;
 
 import appeng.api.config.Actionable;
@@ -37,6 +38,7 @@ public final class WirelessEnergyCellState {
     private UUID owner;
     private long nextRefill = -1;
     private int gridDelay;
+    private boolean placed;
     private boolean placing;
     private double permittedDeposit;
 
@@ -46,16 +48,24 @@ public final class WirelessEnergyCellState {
     }
 
     void place(EntityPlayer player, Runnable nativePlacement) {
+        if (placed) return;
+        placed = true;
+        acceptInstallation(nativePlacement);
+        World world = tile.getWorldObj();
+        if (!world.isRemote) {
+            owner = player == null ? null : player.getUniqueID();
+            nextRefill = world.getTotalWorldTime() + kind.intervalTicks();
+            tile.markDirty();
+            WirelessStoragePlacement.afterNativePlacement(tile, this::refill);
+        }
+    }
+
+    private void acceptInstallation(Runnable nativePlacement) {
         placing = true;
         try {
             nativePlacement.run();
         } finally {
             placing = false;
-        }
-        if (!tile.getWorldObj().isRemote) {
-            owner = player == null ? null : player.getUniqueID();
-            ensureDeadline();
-            tile.markDirty();
         }
     }
 
@@ -63,7 +73,6 @@ public final class WirelessEnergyCellState {
         if (from != SettingsFrom.DISMANTLE_ITEM) return tag;
         if (!placing || tag == null) return null;
         placing = false;
-        nextRefill = readDeadline(tag);
         return boundedPower(tag);
     }
 
@@ -167,9 +176,18 @@ public final class WirelessEnergyCellState {
 
     private void deposit(double amount) {
         double before = tile.getAECurrentPower();
-        permittedDeposit = amount;
         try {
-            tile.injectAEPower(amount, Actionable.MODULATE);
+            if (tile.getProxy()
+                .isReady()) {
+                permittedDeposit = amount;
+                tile.injectAEPower(amount, Actionable.MODULATE);
+            } else {
+                // A newly placed empty cell has no AE node to publish an injection event to yet.
+                // Native onReady imports this same buffer into the grid and updates the charge display.
+                NBTTagCompound power = new NBTTagCompound();
+                power.setDouble(NATIVE_POWER, before + amount);
+                acceptInstallation(() -> tile.uploadSettings(SettingsFrom.DISMANTLE_ITEM, power));
+            }
         } finally {
             permittedDeposit = 0;
             if (tile.getAECurrentPower() != before) tile.markDirty();

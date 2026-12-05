@@ -4,16 +4,15 @@
 package com.miaokatze.gtswn.crossmod.enderio.storage;
 
 import java.math.BigDecimal;
-import java.util.Objects;
 import java.util.UUID;
 
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.miaokatze.gtswn.common.storage.WirelessStorageKind;
+import com.miaokatze.gtswn.common.storage.WirelessStoragePlacement;
 import com.miaokatze.gtswn.common.storage.WirelessStoragePower;
 import com.miaokatze.gtswn.common.storage.WirelessStorageStatus;
 
@@ -21,6 +20,7 @@ import crazypants.enderio.machine.IoMode;
 import crazypants.enderio.machine.capbank.CapBankType;
 import crazypants.enderio.machine.capbank.TileCapBank;
 import crazypants.enderio.machine.capbank.network.ICapBankNetwork;
+import crazypants.enderio.machine.capbank.network.NetworkUtil;
 
 public final class WirelessCapBankTile extends TileCapBank implements WirelessStorageStatus {
 
@@ -31,6 +31,7 @@ public final class WirelessCapBankTile extends TileCapBank implements WirelessSt
     private WirelessCapBankType tier;
     private UUID owner;
     private long nextRefill = -1;
+    private boolean placed;
 
     public WirelessCapBankTile() {}
 
@@ -44,16 +45,28 @@ public final class WirelessCapBankTile extends TileCapBank implements WirelessSt
         return worldObj == null ? WirelessCapBankType.STANDARD : WirelessCapBankType.fromMeta(getBlockMetadata());
     }
 
-    void placedBy(EntityLivingBase placer, ItemStack stack) {
-        UUID placerId = placer instanceof EntityPlayer ? ((EntityPlayer) placer).getGameProfile()
-            .getId() : null;
-        if (getNetwork() != null && !Objects.equals(owner, placerId)) getNetwork().destroyNetwork();
+    boolean beginPlacement(EntityLivingBase placer) {
+        if (placed) return false;
+        placed = true;
+        // Rebuild from the carried charge and the new owner if a neighbour already enrolled this tile.
+        if (getNetwork() != null) getNetwork().destroyNetwork();
         tier = WirelessCapBankType.fromMeta(getBlockMetadata());
-        owner = placerId;
-        NBTTagCompound tag = stack == null ? null : stack.getTagCompound();
-        nextRefill = tag != null && tag.hasKey(NEXT_REFILL) ? tag.getLong(NEXT_REFILL) : -1;
-        ensureDeadline();
+        owner = placer instanceof EntityPlayer ? ((EntityPlayer) placer).getGameProfile()
+            .getId() : null;
+        return true;
+    }
+
+    void finishPlacement() {
+        schedule(worldObj.getTotalWorldTime() + wirelessKind().intervalTicks());
         markDirty();
+        WirelessStoragePlacement.afterNativePlacement(this, () -> {
+            if (getNetwork() == null) NetworkUtil.ensureValidNetwork(this);
+            ICapBankNetwork network = getNetwork();
+            if (network != null) {
+                refillNetwork(network, worldObj.getTotalWorldTime());
+                if (network instanceof WirelessCapBankNetworkAccess shares) shares.gtswn$flushWirelessShares();
+            }
+        });
     }
 
     private void ensureDeadline() {
@@ -106,6 +119,10 @@ public final class WirelessCapBankTile extends TileCapBank implements WirelessSt
         ensureDeadline();
         long now = worldObj.getTotalWorldTime();
         if (now < nextRefill) return;
+        refillNetwork(network, now);
+    }
+
+    private void refillNetwork(ICapBankNetwork network, long now) {
         long due = now + wirelessKind().intervalTicks();
         for (TileCapBank member : network.getMembers()) {
             ((WirelessCapBankTile) member).schedule(due);

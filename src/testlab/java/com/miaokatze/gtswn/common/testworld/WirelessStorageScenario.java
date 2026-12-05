@@ -52,6 +52,7 @@ final class WirelessStorageScenario implements TestScenario {
     private UUID groupOwner, teammate, largeOwner;
     private final TileEntity[] unbound = new TileEntity[TYPES.length];
     private final UUID[] replacementOwners = new UUID[TYPES.length];
+    private WirelessStoragePlacementCheck placement;
     private ItemStack itemLoad;
     private TileCapBank rfLoad;
     private long shortStart;
@@ -110,7 +111,6 @@ final class WirelessStorageScenario implements TestScenario {
             int type = TYPES[i];
             owners[i] = account(ctx, "default-" + type);
             shortOwners[i] = account(ctx, "short-" + type);
-            fund(owners[i], RESERVE);
             devices[i] = place(
                 ctx,
                 -20 + i * 4,
@@ -164,9 +164,10 @@ final class WirelessStorageScenario implements TestScenario {
         }
         largeOwner = account(ctx, "86-empty");
         FakePlayer largePlayer = TestWorldFixtures.player(ctx.world(), largeOwner);
-        fund(largeOwner, cost(3, 2_150_000_000L).add(RESERVE));
         for (int i = 0; i < 86; i++)
             large.add(bank(ctx, 2 + i % 6, 76 + i / 30, -12 + (i / 6) % 5, wireless(3), largePlayer));
+        placement = new WirelessStoragePlacementCheck(ctx, account(ctx, "placement"));
+        placement.start();
     }
 
     private static TileCapBank bank(TestContext ctx, int x, int y, int z, ItemStack stack, FakePlayer actor) {
@@ -233,6 +234,18 @@ final class WirelessStorageScenario implements TestScenario {
         if (time == 8) {
             checkInput(ctx);
             groups(ctx);
+            for (int i = 0; i < TYPES.length; i++) {
+                require(
+                    ctx,
+                    energy(devices[i]) == 0 && balance(owners[i]).signum() == 0,
+                    "Unfunded placement preserved the empty device and owner balance, type=" + TYPES[i]);
+                fund(owners[i], RESERVE);
+            }
+            require(
+                ctx,
+                energy(large.get(0)) == 0 && balance(largeOwner).signum() == 0,
+                "The unfunded 86-bank placement did not credit RF or debit EU");
+            fund(largeOwner, cost(3, 2_150_000_000L).add(RESERVE));
         }
         if (time == 499 || time == 500) {
             boolean due = time == 500;
@@ -372,9 +385,9 @@ final class WirelessStorageScenario implements TestScenario {
             ItemStack item = WirelessStorageRecipes.find(
                 WirelessStorageRecipes.terminal(1, 1),
                 original(type, (int) (capacity(devices[i]) - missing[i]))).mOutputs[0].copy();
-            shortDevices[i] = place(ctx, 2 + 4 * i, Y, 22, item, TestWorldFixtures.player(ctx.world(), shortOwners[i]));
             shortCosts[i] = cost(type, missing[i]);
             fund(shortOwners[i], shortCosts[i].subtract(BigInteger.ONE));
+            shortDevices[i] = place(ctx, 2 + 4 * i, Y, 22, item, TestWorldFixtures.player(ctx.world(), shortOwners[i]));
             require(
                 ctx,
                 capacity(shortDevices[i]) - energy(shortDevices[i]) == missing[i],
@@ -449,6 +462,7 @@ final class WirelessStorageScenario implements TestScenario {
     private void rebind(TestContext ctx, int index) {
         TileEntity tile = shortDevices[index];
         int type = TYPES[index], x = tile.xCoord, y = tile.yCoord, z = tile.zCoord;
+        BigInteger balanceBeforeRemoval = balance(shortOwners[index]);
         FakePlayer first = TestWorldFixtures.player(ctx.world(), shortOwners[index]);
         first.setPosition(x + .5, y, z - .5);
         if (type < 2) {
@@ -465,9 +479,6 @@ final class WirelessStorageScenario implements TestScenario {
             first.setSneaking(false);
         } else {
             ((TileCapBank) tile).addEnergy(-1);
-            // Ender IO's break handler distributes the shared RF before the charged item is collected.
-            ((TileCapBank) tile).getNetwork()
-                .destroyNetwork();
             net.minecraft.block.Block block = tile.getBlockType();
             int meta = tile.getBlockMetadata();
             require(
@@ -499,6 +510,10 @@ final class WirelessStorageScenario implements TestScenario {
             ctx,
             drop != null && itemEnergy(drop) == cap - 1,
             "Real dismantled item keeps its paid native energy, type=" + type);
+        require(
+            ctx,
+            balance(shortOwners[index]).equals(balanceBeforeRemoval),
+            "Removing the charged device leaves its placer's wireless account unchanged, type=" + type);
         replacementOwners[index] = account(ctx, "replacer-" + type);
         fund(replacementOwners[index], BigInteger.TEN);
         shortDevices[index] = place(
@@ -508,7 +523,11 @@ final class WirelessStorageScenario implements TestScenario {
             z,
             drop,
             TestWorldFixtures.player(ctx.world(), replacementOwners[index]));
-        require(ctx, energy(shortDevices[index]) == cap - 1, "Native item re-placement keeps its existing charge");
+        require(
+            ctx,
+            energy(shortDevices[index]) == cap && balance(replacementOwners[index]).equals(BigInteger.valueOf(9))
+                && balance(shortOwners[index]).equals(balanceBeforeRemoval),
+            "Re-placement returned with the full native buffer after the new owner paid one EU, type=" + type);
     }
 
     @Override
@@ -521,6 +540,7 @@ final class WirelessStorageScenario implements TestScenario {
     }
 
     private void removeFixtures(TestContext ctx) {
+        if (placement != null) placement.close();
         List<TileEntity> teardown = new ArrayList<>(large);
         java.util.Collections.addAll(teardown, devices);
         java.util.Collections.addAll(teardown, shortDevices);

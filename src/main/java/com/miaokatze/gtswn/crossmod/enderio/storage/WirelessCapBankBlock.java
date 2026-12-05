@@ -52,17 +52,18 @@ public final class WirelessCapBankBlock extends BlockCapBank {
     @Override
     public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack stack) {
         TileEntity tile = world.getTileEntity(x, y, z);
-        if (!world.isRemote && tile instanceof WirelessCapBankTile)
-            ((WirelessCapBankTile) tile).placedBy(placer, stack);
+        WirelessCapBankTile bank = tile instanceof WirelessCapBankTile ? (WirelessCapBankTile) tile : null;
+        if (!world.isRemote && bank != null && !bank.beginPlacement(placer)) return;
         // Native placement reads the placer's yaw to choose a display face.
         if (placer == null || stack == null) {
-            if (tile instanceof WirelessCapBankTile && stack != null && stack.hasTagCompound()) {
-                ((WirelessCapBankTile) tile).readCommonNBT(stack.getTagCompound());
+            if (bank != null && stack != null && stack.hasTagCompound()) {
+                bank.readCommonNBT(stack.getTagCompound());
             }
             if (!world.isRemote) world.markBlockForUpdate(x, y, z);
-            return;
+        } else {
+            super.onBlockPlacedBy(world, x, y, z, placer, stack);
         }
-        super.onBlockPlacedBy(world, x, y, z, placer, stack);
+        if (!world.isRemote && bank != null) bank.finishPlacement();
     }
 
     @SideOnly(Side.CLIENT)

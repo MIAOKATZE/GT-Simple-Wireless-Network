@@ -6,10 +6,12 @@ package com.miaokatze.gtswn.crossmod.ae2.storage;
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 
+import com.miaokatze.gtswn.common.storage.WirelessStoragePlacement;
+
 import appeng.api.config.AccessRestriction;
 import appeng.block.AEBaseItemBlockChargeable;
 
-public final class WirelessEnergyCellItem extends AEBaseItemBlockChargeable {
+public final class WirelessEnergyCellItem extends AEBaseItemBlockChargeable implements WirelessStoragePlacement.Item {
 
     public WirelessEnergyCellItem(Block block) {
         super(block);

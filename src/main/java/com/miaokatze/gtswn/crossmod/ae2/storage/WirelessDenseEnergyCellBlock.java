@@ -3,8 +3,13 @@
 
 package com.miaokatze.gtswn.crossmod.ae2.storage;
 
+import java.util.ArrayList;
+
 import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
+import net.minecraft.world.World;
 
 import com.miaokatze.gtswn.register.CreativeTabManager;
 
@@ -29,6 +34,22 @@ public final class WirelessDenseEnergyCellBlock extends BlockDenseEnergyCell imp
     @Override
     public Class<? extends AEBaseItemBlock> getItemBlockClass() {
         return WirelessEnergyCellItem.class;
+    }
+
+    @Override
+    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
+        return willHarvest || super.removedByPlayer(world, player, x, y, z, false);
+    }
+
+    @Override
+    public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int metadata) {
+        WirelessEnergyCellDrops.harvest(world, x, y, z, () -> super.harvestBlock(world, player, x, y, z, metadata));
+    }
+
+    @Override
+    public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
+        return WirelessEnergyCellDrops
+            .retainCharge(this, world.getTileEntity(x, y, z), super.getDrops(world, x, y, z, metadata, fortune));
     }
 
     @Override

@@ -12,6 +12,7 @@
     "baubles.ContainerPlayerExpandedMixin",
     "ae2.PathingCalculationMixin",
     "ae2.WirelessEnergyCellMixin",
+    "forge.WirelessStoragePlacementMixin",
     "enderio.WirelessCapBankNetworkMixin",
     "gregtech.WirelessStorageAssemblerMixin",
     "gregtech.WirelessStorageRecipeCacheMixin",

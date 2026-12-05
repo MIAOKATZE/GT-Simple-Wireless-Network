@@ -136,6 +136,10 @@ The hatch uploads every **1,600 ticks (80 seconds)** by default. A full buffer, 
 
 <p align="center"><img src="images/v2.1.85/wireless-link-storage.png" alt="普通与致密无线链路能量元件、普通与谐振无线链路电容库 / Wireless Link Energy Cells and Capacitor Banks" width="780"></p>
 
+图中上排是空物品，下排是无线余额不足时放下的方块。两排使用相同的默认端口和灯阵帧。
+
+The top row shows empty items. The bottom row shows them just placed with too little wireless EU to refill. Both rows use the default ports and the same animation frame.
+
 在 LV 组装机中放入 **1 个无线网络链路终端**和下表原件，加工 600 tick（30 秒）。终端两种模式均可使用，原件中的电量会保留。升级电容库前先取出充电槽中的物品。
 
 In an LV Assembler, combine **one Wireless Network Link Terminal** in either mode with one of the parts below for 600 ticks. The upgrade carries over stored power. Empty the capacitor bank's charging slots first.
@@ -147,9 +151,13 @@ In an LV Assembler, combine **one Wireless Network Link Terminal** in either mod
 | 无线链路电容库 / Wireless Link Capacitor Bank | Ender IO 电容库 / Capacitor Bank | 向设备或导管供 RF / Supplies RF to machines and conduits |
 | 无线链路谐振电容库 / Wireless Link Vibrant Capacitor Bank | Ender IO 谐振电容库 / Vibrant Capacitor Bank | 更大的 RF 容量与输出 / Higher RF capacity and output |
 
-放置后，设备默认每 **500 tick（25 秒）**从放置者的无线 EU 电网补满一次。满仓时跳过，余额不够补满时整笔留到下一轮。有线接口只供电，物品状态也只能放电。同一玩家放置的同档无线电容库相邻时会共享 RF，一组只扣一次。空手 **Alt＋右击任意面**查看当前储量、次级下行损耗和下次补电时间。
+放下设备时，它会保留物品里的电，立即尝试用**本次放置者**的无线 EU 补满，此后默认每 **500 tick（25 秒）**再补一次。已满时跳过，余额不足时保留现有电量和账户余额。同一玩家相邻放置的同档无线电容库共享 RF，新库接入时按全组缺口只扣一笔。拆回设备，物品带走剩余电量，拆除不会把电传回无线网。成组电容库只带走被拆那一块应分的 RF，其余留在组内。
 
-Every **500 ticks (25 seconds)** by default, each device pays from its placer's wireless EU account to fill its buffer. A full buffer skips the cycle. If the balance cannot cover the whole refill, the device waits until its next cycle. Cables can draw power, and the item form only discharges. Adjacent wireless banks of the same tier and placer share one buffer and one payment. **Alt + right-click any face with an empty hand** to check storage, downlink loss and the refill timer.
+Placing a device keeps the charge in the item and immediately tries to fill the rest from **the new placer's** wireless EU account. It tries again every **500 ticks (25 seconds)** by default. A full device costs nothing. If there isn't enough EU for the whole refill, both balances stay as they are. Adjacent wireless banks of the same tier share RF when placed by the same player. Adding a bank buys one refill for the whole group's shortfall. Picking up a device keeps its charge in the item. A bank takes its share of the group's RF and leaves the rest in place. Picking it up transfers no energy to the wireless network.
+
+这些设备通过线缆向外供电，物品状态也只能放电。空手 **Alt＋右击任意面**可查看储量、次级下行损耗和下次补电时间。
+
+Cables can draw power from these devices, and the items can discharge. **Alt + right-click any face with an empty hand** to check the charge, secondary downlink loss and time to the next refill.
 
 次级下行损耗默认 10%。若服务器设为每 EU 可换 2 AE 或 3.6 RF，补入 200 AE 或 360 RF 都扣 110 EU。费用按整次缺口计算，最后向上取整到 EU。服主可在 `config/gtswn/gtswn_network.cfg` 中分别设置四种设备的周期。
 

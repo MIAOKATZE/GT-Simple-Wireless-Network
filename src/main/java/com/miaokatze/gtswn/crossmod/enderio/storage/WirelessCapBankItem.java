@@ -6,11 +6,12 @@ package com.miaokatze.gtswn.crossmod.enderio.storage;
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 
+import com.miaokatze.gtswn.common.storage.WirelessStoragePlacement;
 import com.miaokatze.gtswn.register.CreativeTabManager;
 
 import crazypants.enderio.machine.capbank.BlockItemCapBank;
 
-public final class WirelessCapBankItem extends BlockItemCapBank {
+public final class WirelessCapBankItem extends BlockItemCapBank implements WirelessStoragePlacement.Item {
 
     public WirelessCapBankItem(Block block) {
         super(block);

@@ -107,6 +107,19 @@ public class AuthoredTooltipsTest {
                         }
                         if (id.endsWith("ENERGY_CELL") || id.endsWith("CAPACITOR_BANK")) {
                             assertTrue(id, lines.contains(LinkLossTooltip.secondaryDownlink()));
+                            boolean zh = "zh_CN".equals(locale);
+                            boolean cell = id.endsWith("ENERGY_CELL");
+                            String placement = zh ? "放下时从你的无线电网补满" : "on placement, then every";
+                            String drop = zh ? cell ? "带走剩余 AE" : "分得的 RF"
+                                : cell ? "keeps its remaining AE" : "keeps its share of the stored RF";
+                            assertTrue(
+                                id,
+                                lines.stream()
+                                    .anyMatch(line -> line.contains(placement)));
+                            assertTrue(
+                                id,
+                                lines.stream()
+                                    .anyMatch(line -> line.contains(drop)));
                             assertTrue(
                                 id,
                                 LinkLossTooltip.secondaryDownlink()
