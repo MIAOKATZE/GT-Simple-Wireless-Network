@@ -7,10 +7,8 @@ import static gregtech.common.misc.WirelessNetworkManager.addEUToGlobalEnergyMap
 
 import java.util.UUID;
 
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.ChatComponentText;
 
 import com.google.common.io.ByteArrayDataInput;
 import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
@@ -202,31 +200,6 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
         return false;
     }
 
-    @Override
-    public boolean onCoverRightClick(EntityPlayer aPlayer, float aX, float aY, float aZ) {
-        aPlayer.addChatMessage(
-            new ChatComponentText(net.minecraft.util.StatCollector.translateToLocal("gtswn.chat.cover.dynamo_config")));
-        if (this.configured) {
-            aPlayer.addChatMessage(
-                new ChatComponentText(
-                    net.minecraft.util.StatCollector.translateToLocal("gtswn.chat.cover.capacity") + CAPACITY + " EU"));
-            aPlayer.addChatMessage(
-                new ChatComponentText(
-                    net.minecraft.util.StatCollector.translateToLocal("gtswn.chat.cover.stored_eu") + this.storedEU
-                        + " EU"));
-            aPlayer.addChatMessage(
-                new ChatComponentText(
-                    net.minecraft.util.StatCollector.translateToLocal("gtswn.chat.cover.next_upload")
-                        + (Config.interactionRateTicks - ticksSinceLastUpload)
-                        + " ticks"));
-        } else {
-            aPlayer.addChatMessage(
-                new ChatComponentText(
-                    net.minecraft.util.StatCollector.translateToLocal("gtswn.chat.cover.not_configured")));
-        }
-        return true;
-    }
-
     /**
      * 配置覆盖板:设置 configured=true,缓冲池初始为空
      * Configure cover: set configured=true, buffer starts empty
@@ -276,7 +249,7 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
     }
 
     @Override
-    protected long getRemainingTicks() {
+    public long getRemainingTicks() {
         return Math.max(0, Config.interactionRateTicks - ticksSinceLastUpload);
     }
 

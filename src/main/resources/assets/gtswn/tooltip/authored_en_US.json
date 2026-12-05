@@ -1268,7 +1268,7 @@
                 "Fit a link; remove existing link"
               ],
               [
-                "Empty hand: [right:RMB] cover",
+                "Empty hand [key-right:Alt+RMB] on the cover",
                 "View parameters and remaining EU"
               ],
               [
@@ -1303,6 +1303,10 @@
           {
             "type": "warning",
             "text": "Must cover full refill and loss; default downlink surcharge §e15%§r."
+          },
+          {
+            "type": "line",
+            "text": "Use [key-right:Alt+RMB] with an empty hand to see the buffer and next refill."
           },
           {
             "type": "line",
@@ -1343,7 +1347,7 @@
                 "Fit a link; remove existing link"
               ],
               [
-                "Empty hand: [right:RMB] cover",
+                "Empty hand [key-right:Alt+RMB] on the cover",
                 "View buffer and next upload time"
               ],
               [
@@ -1378,6 +1382,10 @@
           {
             "type": "line",
             "text": "Uploads every §e30 s§r by default; this face stops supplying EU to cables."
+          },
+          {
+            "type": "line",
+            "text": "Use [key-right:Alt+RMB] with an empty hand to see the buffer and next upload."
           },
           {
             "type": "line",
@@ -2101,14 +2109,22 @@
     {
       "id": "Wireless_Link_Dynamo_Hatch",
       "tiers": {
-        "quick": [
+        "common": [
           {
             "type": "line",
             "text": "Sends generated EU to the hatch owner's wireless grid."
           },
           {
             "type": "dynamic",
+            "binding": "hatch-cycle"
+          },
+          {
+            "type": "dynamic",
             "binding": "link-loss"
+          },
+          {
+            "type": "line",
+            "text": "With an empty hand, [right:RMB] sets current and [key-right:Alt+RMB] shows the buffer and next upload."
           },
           {
             "type": "line",
@@ -2116,14 +2132,14 @@
             "role": "credit"
           }
         ],
-        "common": [
+        "quick": [
           {
             "type": "line",
             "text": "Sends generated EU to the hatch owner's wireless grid."
           },
           {
-            "type": "line",
-            "text": "Uploads immediately when full or removed."
+            "type": "dynamic",
+            "binding": "hatch-cycle"
           },
           {
             "type": "dynamic",
@@ -2131,7 +2147,267 @@
           },
           {
             "type": "line",
-            "text": "[right:RMB] the hatch to adjust its current."
+            "text": "With an empty hand, [right:RMB] sets current and [key-right:Alt+RMB] shows the buffer and next upload."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ENERGY_CELL",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Supplies AE to your ME network."
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "Your grid must cover the entire refill."
+          },
+          {
+            "type": "line",
+            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Supplies AE to your ME network."
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "DENSE_ENERGY_CELL",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Supplies your ME network with eight times the capacity of a Wireless Link Energy Cell."
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "Your grid must cover the entire refill."
+          },
+          {
+            "type": "line",
+            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Supplies your ME network with eight times the capacity of a Wireless Link Energy Cell."
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "CAPACITOR_BANK",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Powers RF devices and charges items in its inventory."
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "Your grid must cover the entire refill."
+          },
+          {
+            "type": "line",
+            "text": "Joins wireless banks of the same tier placed by the same player."
+          },
+          {
+            "type": "line",
+            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Powers RF devices and charges items in its inventory."
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "VIBRANT_CAPACITOR_BANK",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Powers RF devices and charges items in its inventory."
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "Your grid must cover the entire refill."
+          },
+          {
+            "type": "line",
+            "text": "Joins wireless banks of the same tier placed by the same player."
+          },
+          {
+            "type": "line",
+            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Powers RF devices and charges items in its inventory."
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
           },
           {
             "type": "line",

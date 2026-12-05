@@ -67,7 +67,7 @@ import io.netty.buffer.ByteBuf;
  * <li>{@link #onCoverRemoval()}：将缓冲池剩余 EU 发回无线电网（计算上行损耗）</li>
  * </ul>
  * <p>
- * 子类需实现模式特定的 {@link #doCoverThings}、{@link #onCoverRightClick}、configure 以及
+ * 子类需实现模式特定的 {@link #doCoverThings}、configure 以及
  * 模式特定的 NBT / 包同步逻辑；物品/流体输入开关的持久化和同步由基类处理。
  * <p>
  * 设计说明：电能字段的 NBT 与包同步逻辑保留在子类，因为两个子类的字段集合差异较大
@@ -296,7 +296,7 @@ public abstract class GTswnCoverWirelessBase extends Cover {
         return configured;
     }
 
-    protected abstract long getRemainingTicks();
+    public abstract long getRemainingTicks();
 
     /**
      * GT .265/.275/.277 still call this MUI1 entry from cover tabs. Its non-null placeholder completes

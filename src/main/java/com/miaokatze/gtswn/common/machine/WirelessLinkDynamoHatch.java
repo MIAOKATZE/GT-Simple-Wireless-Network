@@ -15,11 +15,11 @@ import com.cleanroommc.modularui.factory.PosGuiData;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
-import com.miaokatze.gtswn.client.LinkNodeVisualHandler;
 import com.miaokatze.gtswn.common.gui.WirelessLinkDynamoGui;
 import com.miaokatze.gtswn.common.util.CoverMaths;
 import com.miaokatze.gtswn.common.util.LinkLossTooltip;
 import com.miaokatze.gtswn.config.Config;
+import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -169,6 +169,7 @@ public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
     public void onFirstTick(IGregTechTileEntity tile) {
         super.onFirstTick(tile);
         if (tile.isServerSide()) buffer.restored(worldTick());
+        else GTSimpleWirelessNetwork.proxy.registerDynamoVisual(tile);
     }
 
     @Override
@@ -236,9 +237,4 @@ public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
         WirelessLinkDynamoTextures.init();
     }
 
-    @Override
-    @SideOnly(Side.CLIENT)
-    public void onRandomDisplayTick(IGregTechTileEntity tile) {
-        LinkNodeVisualHandler.INSTANCE.dynamoDisplayTick(tile);
-    }
 }

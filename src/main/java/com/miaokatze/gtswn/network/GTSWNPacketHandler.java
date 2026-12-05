@@ -289,6 +289,11 @@ public class GTSWNPacketHandler {
             53,
             Side.CLIENT);
         NETWORK.registerMessage(PacketSyncLinkLossRates.Handler.class, PacketSyncLinkLossRates.class, 54, Side.CLIENT);
+        NETWORK.registerMessage(
+            PacketSyncWirelessStorageSettings.Handler.class,
+            PacketSyncWirelessStorageSettings.class,
+            55,
+            Side.CLIENT);
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
             .register(new PacketDeviceTeleportRequest.Drain());

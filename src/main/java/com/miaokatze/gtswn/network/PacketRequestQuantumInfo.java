@@ -8,11 +8,14 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtswn.common.quantum.QuantumConnectionInfo;
 import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry;
+import com.miaokatze.gtswn.common.storage.WirelessLinkStatus;
 
 import appeng.util.LookDirection;
 import appeng.util.Platform;
@@ -28,6 +31,7 @@ public final class PacketRequestQuantumInfo implements IMessage {
 
     private static final Map<UUID, Job> PENDING = new ConcurrentHashMap<>();
     private int x, y, z;
+    private int side = -1;
     boolean valid;
 
     public PacketRequestQuantumInfo() {}
@@ -39,13 +43,22 @@ public final class PacketRequestQuantumInfo implements IMessage {
         valid = true;
     }
 
+    public PacketRequestQuantumInfo(int x, int y, int z, int side) {
+        this(x, y, z);
+        if (side < 0 || side >= 6) throw new IllegalArgumentException("Invalid block face " + side);
+        this.side = side;
+    }
+
     @Override
     public void fromBytes(ByteBuf buffer) {
         valid = false;
-        if (buffer.readableBytes() != 12) return;
+        side = -1;
+        int length = buffer.readableBytes();
+        if (length != 12 && (length != 13 || buffer.getUnsignedByte(buffer.readerIndex() + 12) >= 6)) return;
         x = buffer.readInt();
         y = buffer.readInt();
         z = buffer.readInt();
+        if (length == 13) side = buffer.readUnsignedByte();
         valid = true;
     }
 
@@ -54,6 +67,15 @@ public final class PacketRequestQuantumInfo implements IMessage {
         buffer.writeInt(x);
         buffer.writeInt(y);
         buffer.writeInt(z);
+        if (side >= 0) buffer.writeByte(side);
+    }
+
+    boolean matches(MovingObjectPosition hit) {
+        return hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK
+            && hit.blockX == x
+            && hit.blockY == y
+            && hit.blockZ == z
+            && (side < 0 || hit.sideHit == side);
     }
 
     public static final class Handler implements IMessageHandler<PacketRequestQuantumInfo, IMessage> {
@@ -92,16 +114,13 @@ public final class PacketRequestQuantumInfo implements IMessage {
     private static void handle(Job job) {
         EntityPlayerMP player = job.player;
         PacketRequestQuantumInfo message = job.message;
-        if (!connected(player) || player.getHeldItem() != null) return;
+        if (!connected(player) || player.getHeldItem() != null || player.dimension != job.dimension) return;
         World world = player.worldObj;
         if (!world.blockExists(message.x, message.y, message.z)
             || player.getDistanceSq(message.x + 0.5, message.y + 0.5, message.z + 0.5) > 64) return;
         LookDirection look = Platform.getPlayerRay(player, (float) (player.posY + player.getEyeHeight()));
         MovingObjectPosition hit = world.rayTraceBlocks(look.getA(), look.getB(), false);
-        if (hit == null || hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK
-            || hit.blockX != message.x
-            || hit.blockY != message.y
-            || hit.blockZ != message.z) return;
+        if (!message.matches(hit)) return;
         long now = world.getTotalWorldTime();
         String cooldown = "GTSWN_LastQuantumInfo";
         if (player.getEntityData()
@@ -111,22 +130,32 @@ public final class PacketRequestQuantumInfo implements IMessage {
             && now - player.getEntityData()
                 .getLong(cooldown) < 5)
             return;
+        Object target = null;
+        if (message.side >= 0) {
+            TileEntity tile = world.getTileEntity(message.x, message.y, message.z);
+            target = WirelessLinkStatus.target(tile, message.side);
+            if (target == null || (tile instanceof IInventory inventory && !inventory.isUseableByPlayer(player)))
+                return;
+        }
         QuantumIncorporationRegistry.Entry entry = QuantumIncorporationRegistry.get(world)
             .find(world, message.x, message.y, message.z);
-        if (entry == null) return;
+        if (target == null && entry == null) return;
         player.getEntityData()
             .setLong(cooldown, now);
-        QuantumConnectionInfo.incorporation(player, entry, message.x, message.y, message.z);
+        if (target != null) WirelessLinkStatus.show(player, target);
+        if (entry != null) QuantumConnectionInfo.incorporation(player, entry, message.x, message.y, message.z);
     }
 
     private static final class Job {
 
         final EntityPlayerMP player;
         final PacketRequestQuantumInfo message;
+        final int dimension;
 
         Job(EntityPlayerMP player, PacketRequestQuantumInfo message) {
             this.player = player;
             this.message = message;
+            dimension = player.dimension;
         }
     }
 }

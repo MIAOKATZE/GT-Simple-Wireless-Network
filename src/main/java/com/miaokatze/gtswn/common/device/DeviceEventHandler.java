@@ -20,10 +20,12 @@ import net.minecraftforge.event.world.ChunkEvent;
 
 import com.miaokatze.gtswn.common.baubles.TerminalBaubles;
 import com.miaokatze.gtswn.common.items.ItemDeviceInfoTerminal;
+import com.miaokatze.gtswn.common.storage.WirelessStorageSettings;
 import com.miaokatze.gtswn.common.util.LinkLossRates;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.network.GTSWNPacketHandler;
 import com.miaokatze.gtswn.network.PacketSyncLinkLossRates;
+import com.miaokatze.gtswn.network.PacketSyncWirelessStorageSettings;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -196,6 +198,8 @@ public class DeviceEventHandler {
         if (event.player instanceof EntityPlayerMP player) {
             com.miaokatze.gtswn.network.DeviceLinkActionQueue.syncSettings(player);
             GTSWNPacketHandler.NETWORK.sendTo(new PacketSyncLinkLossRates(LinkLossRates.configured()), player);
+            GTSWNPacketHandler.NETWORK
+                .sendTo(new PacketSyncWirelessStorageSettings(WirelessStorageSettings.configured()), player);
             TerminalLinkSettings.observeCombinedHint(player);
         }
     }

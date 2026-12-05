@@ -37,7 +37,7 @@ Press [Alt+V] to change item and machine tooltip detail. The link terminal follo
 
 | GTNH | GTSWN 版本范围 / Version range | 下载 / Download |
 | --- | --- | --- |
-| 2.9.0 – 2.9.2 | 2.1.83 – 2.1.84 | [已发布版本 / Published releases](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases) |
+| 2.9.0 – 2.9.2 | 2.1.83 – 2.1.85 | [已发布版本 / Published releases](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases) |
 | 2.9.0 正式版 / final | 2.1.x | [历史版本 / Earlier releases](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases) |
 | 2.9.0 RC-1 / RC-2 | 2.0.0 ~ 2.0.37 | [v2.0.37](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/tag/v2.0.37) |
 | 2.9.0 beta-1 / beta-2 / beta-3 | 1.8.82 | [v1.8.82](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/tag/v1.8.82) |
@@ -91,6 +91,7 @@ Connect machines to the cross-dimensional wireless EU grid. Shift+right-click sw
 |---|---|
 | 右击机器 / Right-click machine | 自动安装对应节点覆盖板，无单独配方；裸覆盖板无配置不能工作 / Install configured node cover, no separate recipe; unconfigured covers do not work |
 | Alt+右击空气 / Alt+right-click air | 打开终端界面 / Open terminal UI |
+| 空手 Alt＋右击节点所在面 / Alt + right-click a node face with an empty hand | 在聊天中查看该面节点的缓存、损耗和同步时间。普通右击操作机器本体 / Read that node's buffer, loss and sync timer in chat. An ordinary click operates the host machine. |
 | Alt+Shift+对空气长按右键约 1 秒 / Hold Alt+Shift+right-click air ~1s | 当前模式节点显形 15 秒并报告数量；15 秒内再扫同时显示两类 / Reveal current mode for 15s and report count; rescan within 15s for both modes |
 | Shift+右击覆盖板 / Shift+right-click cover | 仅电流可编辑，最小 0.1 A，其余只读 / Edit amperage only, minimum 0.1 A; other values read-only |
 | 扳手左击 + Shift / Wrench-left-click + Shift | 拆除全部覆盖板 / Remove all covers |
@@ -110,7 +111,11 @@ The purple Power node uploads as soon as its buffer fills. Hover over the termin
 
 图中是单独放置时的 LV 机壳。发电机成型后，仓体会换成所在仓位的机壳纹理，正面仍显示紫色灯阵。
 
+空手按住 Alt 右击任意面，可查看缓存、工作电流、上行损耗和定时上传倒计时。仓面的紫色粒子与链路节点（能源）共用粒子密度设置。
+
 The hatch uses the LV casing shown here when placed on its own. Once the generator forms, the hatch takes on the surrounding casing texture and keeps its purple front panel.
+
+Alt + right-click any face with an empty hand to check the buffer, working amperage, uplink loss and time until the next scheduled upload. The hatch emits purple particles at the density selected for Energy Link Nodes.
 
 在 LV 组装机中用 **1 个无线网络链路终端和 1 个 LV 能源仓**组装 600 tick（30 秒）。把新仓装进发电机的普通或多安动力仓位，就能将发出的 EU 送到仓主的无线电网。空手右击仓面可设置工作电流，按「保存」生效。「恢复默认」回到 2,147,483,647 A。仓体六面均关闭有线输出，链路终端也无法在上面安装节点。
 
@@ -126,6 +131,36 @@ The hatch uploads every **1,600 ticks (80 seconds)** by default. A full buffer, 
 - **电压配色 / Voltage colors**：High/Medium 与中心粒子默认用 GT 电压色，覆盖 **25/50/75/100%**，默认 **75%（内三圈）**，粒子半径同比例；外围保留能源金黄/动力紫粉，Low/旧材质不变。终端特效页或 `/gtswn tap voltage on|off`、`/gtswn tap ratio <25|50|75|100>` 调整；配置项 `TapVoltageColorsEnabled` / `TapVoltageColorPercent` / High/Medium and center particles use GT voltage colors by default, with the same radius ratio; outer areas retain Energy gold/Power purple. Low/legacy stay unchanged. Set via Effects, commands above or the named config keys.
 
 <p align="center"><img src="images/Wireless_Link_Nodes_Voltage_Colors.png" alt="链路节点电压等级配色实拍 / In-game Link Node voltage colors" width="640"></p>
+
+### 无线链路储能设备 / Wireless Link Storage
+
+<p align="center"><img src="images/v2.1.85/wireless-link-storage.png" alt="普通与致密无线链路能量元件、普通与谐振无线链路电容库 / Wireless Link Energy Cells and Capacitor Banks" width="780"></p>
+
+在 LV 组装机中放入 **1 个无线网络链路终端**和下表原件，加工 600 tick（30 秒）。终端两种模式均可使用，原件中的电量会保留。升级电容库前先取出充电槽中的物品。
+
+In an LV Assembler, combine **one Wireless Network Link Terminal** in either mode with one of the parts below for 600 ticks. The upgrade carries over stored power. Empty the capacitor bank's charging slots first.
+
+| 设备 / Device | 组装原件 / Assembler input | 用途 / Output |
+|---|---|---|
+| 无线链路能量元件 / Wireless Link Energy Cell | AE2 普通能源元件 / AE2 Energy Cell | 向 ME 网络供电 / Powers an ME network |
+| 无线链路致密能量元件 / Wireless Link Dense Energy Cell | AE2 致密能源元件 / AE2 Dense Energy Cell | 普通版 8 倍的 AE 容量 / Stores 8× as much AE as the standard cell |
+| 无线链路电容库 / Wireless Link Capacitor Bank | Ender IO 电容库 / Capacitor Bank | 向设备或导管供 RF / Supplies RF to machines and conduits |
+| 无线链路谐振电容库 / Wireless Link Vibrant Capacitor Bank | Ender IO 谐振电容库 / Vibrant Capacitor Bank | 更大的 RF 容量与输出 / Higher RF capacity and output |
+
+放置后，设备默认每 **500 tick（25 秒）**从放置者的无线 EU 电网补满一次。满仓时跳过，余额不够补满时整笔留到下一轮。有线接口只供电，物品状态也只能放电。同一玩家放置的同档无线电容库相邻时会共享 RF，一组只扣一次。空手 **Alt＋右击任意面**查看当前储量、次级下行损耗和下次补电时间。
+
+Every **500 ticks (25 seconds)** by default, each device pays from its placer's wireless EU account to fill its buffer. A full buffer skips the cycle. If the balance cannot cover the whole refill, the device waits until its next cycle. Cables can draw power, and the item form only discharges. Adjacent wireless banks of the same tier and placer share one buffer and one payment. **Alt + right-click any face with an empty hand** to check storage, downlink loss and the refill timer.
+
+次级下行损耗默认 10%。若服务器设为每 EU 可换 2 AE 或 3.6 RF，补入 200 AE 或 360 RF 都扣 110 EU。费用按整次缺口计算，最后向上取整到 EU。服主可在 `config/gtswn/gtswn_network.cfg` 中分别设置四种设备的周期。
+
+The default secondary downlink surcharge is 10%. At 2 AE or 3.6 RF per EU, a refill of 200 AE or 360 RF costs 110 EU. The total cost rounds up once, to whole EU. Server owners can set each period in `config/gtswn/gtswn_network.cfg`.
+
+| 设备 / Device | 同步间隔配置（tick） / Refill interval (ticks) |
+|---|---|
+| 无线链路能量元件 / Energy Cell | `WirelessLinkEnergyCellSyncIntervalTicks` |
+| 无线链路致密能量元件 / Dense Energy Cell | `WirelessLinkDenseEnergyCellSyncIntervalTicks` |
+| 无线链路电容库 / Capacitor Bank | `WirelessLinkCapacitorBankSyncIntervalTicks` |
+| 无线链路谐振电容库 / Vibrant Capacitor Bank | `WirelessLinkVibrantCapacitorBankSyncIntervalTicks` |
 
 ### 配置复制与 MM / Copying & MatterManipulator
 

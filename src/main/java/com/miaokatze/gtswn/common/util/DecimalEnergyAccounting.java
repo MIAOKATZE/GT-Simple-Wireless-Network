@@ -13,8 +13,12 @@ public final class DecimalEnergyAccounting {
     private DecimalEnergyAccounting() {}
 
     public static BigInteger deduction(BigDecimal amount, BigDecimal loss) {
+        return deduction(amount, loss, BigDecimal.ONE);
+    }
+
+    public static BigInteger deduction(BigDecimal amount, BigDecimal loss, BigDecimal unitsPerEu) {
         return amount.multiply(BigDecimal.ONE.add(loss))
-            .setScale(0, RoundingMode.CEILING)
+            .divide(unitsPerEu, 0, RoundingMode.CEILING)
             .toBigIntegerExact();
     }
 }

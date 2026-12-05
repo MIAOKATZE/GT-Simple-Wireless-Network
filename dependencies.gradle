@@ -36,6 +36,9 @@
 dependencies {
     // Optional MM integration; never bundled or required when running GTSWN.
     compileOnly("com.github.GTNewHorizons:MatterManipulator:0.1.77-GTNH:dev") { transitive = false }
+    compileOnly("com.github.GTNewHorizons:EnderIO:2.10.55:dev") { transitive = false }
+    compileOnly("com.github.GTNewHorizons:EnderCore:0.5.15:dev") { transitive = false }
+    compileOnly("curse.maven:cofh-lib-220333:2388748") { transitive = false }
     compileOnly("it.unimi.dsi:fastutil:8.5.18") { transitive = false }
     // Integration tests compile against MM directly; this does not publish a production dependency.
     testImplementation("com.github.GTNewHorizons:MatterManipulator:0.1.77-GTNH:dev") { transitive = false }

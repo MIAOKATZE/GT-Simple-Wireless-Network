@@ -29,6 +29,8 @@ public class CreativeTabManager {
         TERMINALS(GTSWNItemList.Portable_Wireless_Network_Monitor, GTSWNItemList.Device_Info_Terminal,
             GTSWNItemList.Wireless_Energy_Tap, GTSWNItemList.ME_Network_Quantum_Terminal),
         WIRELESS_ENERGY(GTSWNItemList.Wireless_Energy_Monitor, GTSWNItemList.Wireless_Link_Dynamo_Hatch,
+            GTSWNItemList.Wireless_Link_Energy_Cell, GTSWNItemList.Wireless_Link_Dense_Energy_Cell,
+            GTSWNItemList.Wireless_Link_Capacitor_Bank, GTSWNItemList.Wireless_Link_Vibrant_Capacitor_Bank,
             GTSWNItemList.GTswn_Cover_Energy_Wireless, GTSWNItemList.GTswn_Cover_Dynamo_Wireless),
         DISPLAYS(GTSWNItemList.Network_Info_Panel, GTSWNItemList.Network_Info_Panel_Extender),
         ME_QUANTUM(GTSWNItemList.ME_Network_Quantum_Node, GTSWNItemList.Quantum_Incorporation_Anchor,

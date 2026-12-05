@@ -10,7 +10,6 @@ import java.util.UUID;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.ChatComponentText;
 
 import com.google.common.io.ByteArrayDataInput;
 import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
@@ -201,40 +200,6 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
         }
     }
 
-    @Override
-    public boolean onCoverRightClick(EntityPlayer aPlayer, float aX, float aY, float aZ) {
-        aPlayer.addChatMessage(
-            new ChatComponentText(net.minecraft.util.StatCollector.translateToLocal("gtswn.chat.cover.energy_config")));
-        if (this.configured) {
-            aPlayer.addChatMessage(
-                new ChatComponentText(
-                    net.minecraft.util.StatCollector.translateToLocal("gtswn.chat.cover.voltage_tier") + this.voltage
-                        + " EU/t"));
-            aPlayer.addChatMessage(
-                new ChatComponentText(
-                    net.minecraft.util.StatCollector.translateToLocal("gtswn.chat.cover.amperage_tier") + this.amperage
-                        + " A"));
-            aPlayer.addChatMessage(
-                new ChatComponentText(
-                    net.minecraft.util.StatCollector.translateToLocal("gtswn.chat.cover.capacity") + this.capacity
-                        + " EU"));
-            aPlayer.addChatMessage(
-                new ChatComponentText(
-                    net.minecraft.util.StatCollector.translateToLocal("gtswn.chat.cover.stored_eu") + this.storedEU
-                        + " EU"));
-            aPlayer.addChatMessage(
-                new ChatComponentText(
-                    net.minecraft.util.StatCollector.translateToLocal("gtswn.chat.cover.next_refill")
-                        + (Config.interactionRateTicks - ticksSinceLastRefill)
-                        + " ticks"));
-        } else {
-            aPlayer.addChatMessage(
-                new ChatComponentText(
-                    net.minecraft.util.StatCollector.translateToLocal("gtswn.chat.cover.not_configured")));
-        }
-        return true;
-    }
-
     /**
      * 配置覆盖板:设置电压、安培,计算电容量,并立即从电网补满
      * Configure cover: set voltage/amperage, compute capacity, and refill from network immediately
@@ -283,7 +248,7 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
     }
 
     @Override
-    protected long getRemainingTicks() {
+    public long getRemainingTicks() {
         return Math.max(0, Config.interactionRateTicks - ticksSinceLastRefill);
     }
 

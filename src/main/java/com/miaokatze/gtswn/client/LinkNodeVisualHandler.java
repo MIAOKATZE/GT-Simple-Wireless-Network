@@ -50,6 +50,7 @@ public final class LinkNodeVisualHandler {
     // 18 * 37 cells * 24 vertices * 8 ints = 127872 ints, below Tessellator's 131072-int retention bound.
     private static final int SOURCE_BATCH_LIMIT = 18;
     private final Set<TileEntity> hosts = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Set<TileEntity> dynamos = Collections.newSetFromMap(new IdentityHashMap<>());
     private final List<Source> visible = new ArrayList<>();
     private final List<Source> eligible = new ArrayList<>();
     private final double[][] cellLight = new double[2][LinkNodeVisuals.CELLS.size()];
@@ -115,6 +116,9 @@ public final class LinkNodeVisualHandler {
             }
             if (visible.size() >= 128) break;
         }
+        dynamos.removeIf(
+            host -> !present(host)
+                || !(((IGregTechTileEntity) host).getMetaTileEntity() instanceof WirelessLinkDynamoHatch));
         if (Config.tapParticleDensity() == 0 || mc.gameSettings.particleSetting >= 2) {
             particles.clear();
             return;
@@ -123,31 +127,37 @@ public final class LinkNodeVisualHandler {
             particle -> !particle.source.valid() || !particle.source.particlesReady(0)
                 || !withinDistance(particle.source.host, camera.posX, camera.posY, camera.posZ)
                 || ++particle.age >= particle.life);
-        for (Source source : visible) {
+        List<Source> emitters = visible;
+        if (!dynamos.isEmpty()) {
+            emitters = new ArrayList<>(visible);
+            for (TileEntity host : dynamos) {
+                IGregTechTileEntity tile = (IGregTechTileEntity) host;
+                ForgeDirection facing = tile.getFrontFacing();
+                if (facing != ForgeDirection.UNKNOWN && withinDistance(host, camera.posX, camera.posY, camera.posZ)
+                    && air(host, facing.ordinal())) {
+                    emitters.add(new Source(host, facing.ordinal(), tile.getMetaTileEntity()));
+                }
+            }
+            emitters.sort(
+                java.util.Comparator
+                    .comparingDouble(source -> source.host.getDistanceFrom(camera.posX, camera.posY, camera.posZ)));
+        }
+        for (Source source : emitters) {
             if (!hasParticleBudget()) break;
             if (!source.particlesReady(0)) continue;
             emitParticle(source, mc.gameSettings.particleSetting);
         }
     }
 
-    /** GT selects a nearby block for a random display tick; its front emits without registering a cover. */
-    public void dynamoDisplayTick(IGregTechTileEntity tile) {
-        Minecraft mc = Minecraft.getMinecraft();
-        Entity camera = mc.renderViewEntity;
-        if (!(tile instanceof TileEntity host) || !(tile.getMetaTileEntity() instanceof WirelessLinkDynamoHatch hatch)
-            || world == null
-            || world != tile.getWorld()
-            || world != mc.theWorld
-            || camera == null
-            || mc.isGamePaused()
-            || Config.tapParticleDensity() == 0
-            || mc.gameSettings.particleSetting >= 2
-            || !hasParticleBudget()
-            || !withinDistance(host, camera.posX, camera.posY, camera.posZ)) return;
-        ForgeDirection facing = tile.getFrontFacing();
-        if (facing != ForgeDirection.UNKNOWN && present(host) && air(host, facing.ordinal())) {
-            emitParticle(new Source(host, facing.ordinal(), hatch), mc.gameSettings.particleSetting);
+    /** GT calls the client first-tick hook even for hatches which disable regular client tile ticks. */
+    public void registerDynamo(IGregTechTileEntity tile) {
+        World current = Minecraft.getMinecraft().theWorld;
+        if (!(tile instanceof TileEntity host) || current == null || current != tile.getWorld()) return;
+        if (world != current) {
+            clear();
+            world = current;
         }
+        dynamos.add(host);
     }
 
     private boolean hasParticleBudget() {
@@ -237,6 +247,7 @@ public final class LinkNodeVisualHandler {
             packed = null;
         }
         hosts.clear();
+        dynamos.clear();
         visible.clear();
         eligible.clear();
         particles.clear();

@@ -37,6 +37,7 @@ import com.miaokatze.gtswn.common.hud.HudController;
 import com.miaokatze.gtswn.common.hud.WirelessMonitorHUD;
 import com.miaokatze.gtswn.common.items.ItemDeviceInfoTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkData;
+import com.miaokatze.gtswn.common.storage.WirelessStorageSettings;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.common.util.LinkLossRates;
@@ -48,6 +49,8 @@ import com.miaokatze.gtswn.network.PacketSyncNodeReveal;
 import com.miaokatze.gtswn.network.PacketSyncQuantumIncorporationState;
 import com.miaokatze.gtswn.network.PacketSyncQuantumTerminalData;
 import com.miaokatze.gtswn.network.PacketSyncQuantumTerminalDataLite;
+import com.miaokatze.gtswn.network.PacketSyncWirelessStorageSettings;
+import com.miaokatze.gtswn.register.WirelessStorageBlocks;
 
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -60,6 +63,33 @@ import cpw.mods.fml.common.event.FMLInitializationEvent;
  * 例如：渲染注册、按键绑定、GUI 打开等。
  */
 public class ClientProxy extends CommonProxy {
+
+    @Override
+    public void registerDynamoVisual(gregtech.api.interfaces.tileentity.IGregTechTileEntity tile) {
+        LinkNodeVisualHandler.INSTANCE.registerDynamo(tile);
+    }
+
+    @Override
+    public void receiveWirelessStorageSettings(WirelessStorageSettings settings, Object handler) {
+        if (handler instanceof NetHandlerPlayClient source && source.getNetworkManager()
+            .isChannelOpen()) {
+            source.getNetworkManager()
+                .channel()
+                .attr(PacketSyncWirelessStorageSettings.CONNECTION_SETTINGS)
+                .set(settings);
+        }
+    }
+
+    @Override
+    public WirelessStorageSettings displayedWirelessStorageSettings() {
+        Minecraft client = Minecraft.getMinecraft();
+        NetHandlerPlayClient current = client == null ? null : client.getNetHandler();
+        if (current == null) return super.displayedWirelessStorageSettings();
+        return current.getNetworkManager()
+            .channel()
+            .attr(PacketSyncWirelessStorageSettings.CONNECTION_SETTINGS)
+            .get();
+    }
 
     @Override
     public void receiveLinkLossRates(LinkLossRates rates, Object sourceHandler) {
@@ -139,6 +169,7 @@ public class ClientProxy extends CommonProxy {
     public void init(FMLInitializationEvent event) {
         // 调用父类的 init 方法，确保通用逻辑正常执行
         super.init(event);
+        WirelessStorageBlocks.registerClient();
         MinecraftForge.EVENT_BUS.register(new DeviceTooltipHandler());
 
         if (Loader.isModLoaded("NotEnoughItems")) {

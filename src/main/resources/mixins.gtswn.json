@@ -11,6 +11,10 @@
     "baubles.BaubleExpandedSlotsMixin",
     "baubles.ContainerPlayerExpandedMixin",
     "ae2.PathingCalculationMixin",
+    "ae2.WirelessEnergyCellMixin",
+    "enderio.WirelessCapBankNetworkMixin",
+    "gregtech.WirelessStorageAssemblerMixin",
+    "gregtech.WirelessStorageRecipeCacheMixin",
     "ae2.QuantumSharedConflictPathGridMixin",
     "ae2.MonitorGridStorageAccessor",
     "ae2.QuantumIncorporationGridNodeMixin",
@@ -61,6 +65,7 @@
     "minecraft.DedicatedServerStopCatchUpMixin"
   ],
   "client": [
+    "enderio.WirelessCapBankItemRenderMixin",
     "ae2.QuantumBusRenderHelperAccessor",
     "baubles.PacketSyncAllBaubleMixin",
     "journeymap.FactoryMiniMapOverlayMixin",

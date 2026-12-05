@@ -13,6 +13,8 @@ public final class ScenarioRegistry {
         TestWorldManager.register(new WirelessEuScenario(true));
         TestWorldManager.register(new WirelessLinkDynamoScenario());
         TestWorldManager.register(new WirelessLinkDynamoClientFixture());
+        for (WirelessStorageLabCase.Mode mode : WirelessStorageLabCase.Mode.values())
+            TestWorldManager.register(new WirelessStorageLabCase(mode));
         TestWorldManager.register(new EnergyMonitorScenario());
         TestWorldManager.register(new PanelStructureScenario());
         TestWorldManager.register(new PanelAeSamplingScenario());
