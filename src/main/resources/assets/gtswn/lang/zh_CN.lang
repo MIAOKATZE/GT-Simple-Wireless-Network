@@ -6,6 +6,8 @@ item.MENetworkQuantumTerminal_GTswn.name=ME网络量子终端
 # Machines
 gtswn.machine.wireless_monitor=无线能量监视器
 gt.blockmachines.gtswn.wireless_energy_monitor.name=无线能量监视器
+gtswn.machine.wireless_link_dynamo_hatch=无线链路动力仓
+gt.blockmachines.gtswn.wireless_link_dynamo_hatch.name=无线链路动力仓
 
 # Wireless Energy Monitor Description
 gtswn.desc.wireless_monitor.line1=§b用于监测无线网络，§a智能计算网络功率
@@ -105,6 +107,11 @@ item.wirelessEnergyTap.name=无线网络链路终端
 item.wirelessEnergyTap.desc=连接能量容器到GT无线电网
 gtswn.tooltip.tap.mode.input=§7当前模式: §f能源链接（从电网获取）§r
 gtswn.tooltip.tap.mode.output=§7当前模式: §f动力链接（向电网输出）§r
+gtswn.link_dynamo.loss.uplink=§7上行损耗 §e%s§r
+gtswn.link_dynamo.loss.downlink=§7下行损耗 §e%s§r
+gtswn.link_dynamo.tooltip.purpose=将发出的 EU 存入仓主的无线电网。
+gtswn.link_dynamo.tooltip.dispatch=满仓或拆除时立即上传。
+gtswn.chat.tap.link_dynamo=§7这个仓已直接向仓主的无线电网送电。
 gtswn.tooltip.tap.laser_pipe_cost=§7生存模式绑定激光仓消耗§6 1 根激光真空管§r
 gtswn.tooltip.tap.reveal=§eAlt+Shift+对空气长按右键 1 秒§7：§b显示当前模式链路节点 15 秒§r
 gtswn.tooltip.tap.reveal.repeat=§715 秒内再次蓄力扫描：同时显示§e能源§7与§5动力§7节点§r
@@ -2205,3 +2212,12 @@ gtswn.profiles.v9.list.off=关闭
 gtswn.profiles.v9.list.recoverCharging=恢复的终端使用档案所有者的电量。
 gtswn.profiles.v9.list.revokeCharging=撤销读取权限不会停止充电。
 gtswn.device.gui.v9.advanced=高级筛选
+
+gtswn.gui.wireless_link_dynamo.title=无线链路动力仓
+gtswn.gui.wireless_link_dynamo.current=工作电流
+gtswn.gui.wireless_link_dynamo.set=设定电流
+gtswn.gui.wireless_link_dynamo.range=可调范围  1 – 2,147,483,647 A
+gtswn.gui.wireless_link_dynamo.after=保存后生效  %s A
+gtswn.gui.wireless_link_dynamo.invalid=请输入 1 到 2,147,483,647 之间的整数
+gtswn.gui.wireless_link_dynamo.default=恢复默认
+gtswn.gui.wireless_link_dynamo.save=保存

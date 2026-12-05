@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -19,7 +20,10 @@ import net.minecraftforge.event.world.ChunkEvent;
 
 import com.miaokatze.gtswn.common.baubles.TerminalBaubles;
 import com.miaokatze.gtswn.common.items.ItemDeviceInfoTerminal;
+import com.miaokatze.gtswn.common.util.LinkLossRates;
 import com.miaokatze.gtswn.config.Config;
+import com.miaokatze.gtswn.network.GTSWNPacketHandler;
+import com.miaokatze.gtswn.network.PacketSyncLinkLossRates;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -189,10 +193,10 @@ public class DeviceEventHandler {
         ids.addAll(
             collectHeldTerminalIds(event.player.inventory.mainInventory, TerminalBaubles.inventory(event.player)));
         DeviceTerminalDataStore.onPlayerLoggedIn(event.player.getUniqueID(), ids);
-        if (event.player instanceof net.minecraft.entity.player.EntityPlayerMP) {
-            com.miaokatze.gtswn.network.DeviceLinkActionQueue
-                .syncSettings((net.minecraft.entity.player.EntityPlayerMP) event.player);
-            TerminalLinkSettings.observeCombinedHint((net.minecraft.entity.player.EntityPlayerMP) event.player);
+        if (event.player instanceof EntityPlayerMP player) {
+            com.miaokatze.gtswn.network.DeviceLinkActionQueue.syncSettings(player);
+            GTSWNPacketHandler.NETWORK.sendTo(new PacketSyncLinkLossRates(LinkLossRates.configured()), player);
+            TerminalLinkSettings.observeCombinedHint(player);
         }
     }
 

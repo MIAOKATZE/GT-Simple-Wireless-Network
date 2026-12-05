@@ -13,6 +13,7 @@ import com.miaokatze.gtswn.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtswn.common.assembly.MatrixFluidInputHatch;
 import com.miaokatze.gtswn.common.assembly.MatrixItemInputBus;
 import com.miaokatze.gtswn.common.machine.MTEWirelessEnergyMonitor;
+import com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch;
 
 import gregtech.api.GregTechAPI;
 
@@ -43,6 +44,12 @@ public class StandardMachineRegistrar extends MachineRegistrar {
                 "gtswn.wireless_energy_monitor",
                 StatCollector.translateToLocal("gtswn.machine.wireless_monitor")),
             Wireless_Energy_Monitor);
+        registerMachine(
+            () -> new WirelessLinkDynamoHatch(
+                MetaTileEntityID.WIRELESS_LINK_DYNAMO_HATCH.ID,
+                "gtswn.wireless_link_dynamo_hatch",
+                StatCollector.translateToLocal("gtswn.machine.wireless_link_dynamo_hatch")),
+            GTSWNItemList.Wireless_Link_Dynamo_Hatch);
         registerMachine(
             () -> new MatrixItemInputBus(
                 MetaTileEntityID.MATRIX_GROUPED_ITEM_INPUT_ME.ID,

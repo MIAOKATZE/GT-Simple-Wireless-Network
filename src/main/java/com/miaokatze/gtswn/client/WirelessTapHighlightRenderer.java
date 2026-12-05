@@ -18,10 +18,12 @@ import net.minecraftforge.common.util.ForgeDirection;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 
+import com.miaokatze.gtswn.common.device.DeviceLinkTargets;
 import com.miaokatze.gtswn.common.items.WirelessEnergyTap;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import gregtech.api.interfaces.tileentity.ICoverable;
+import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 
 /**
  * 无线链路终端辅助线渲染器
@@ -78,7 +80,8 @@ public class WirelessTapHighlightRenderer {
 
         // 目标过滤：必须是 GT 机器/管道（实现 ICoverable 接口）
         final TileEntity te = world.getTileEntity(target.blockX, target.blockY, target.blockZ);
-        if (!(te instanceof ICoverable)) {
+        if (!(te instanceof ICoverable) || te instanceof IGregTechTileEntity tile
+            && !DeviceLinkTargets.acceptsLinkNodes(tile.getMetaTileEntity())) {
             return;
         }
 

@@ -456,8 +456,8 @@ final class StressMachineFixtures {
         return machine;
     }
 
-    private static BaseMetaTileEntity nativeHatch(TestContext ctx, FakePlayer owner, MTEEnhancedMultiBlockBase<?> multi,
-        int a, int b, int c, ItemStack item, ForgeDirection side) {
+    static BaseMetaTileEntity nativeHatch(TestContext ctx, FakePlayer owner, MTEEnhancedMultiBlockBase<?> multi, int a,
+        int b, int c, ItemStack item, ForgeDirection side) {
         int[] offset = new int[3];
         StressMachineLayout.Definition d = StressMachineLayout.LARGE_GENERATOR;
         multi.getExtendedFacing()
@@ -491,7 +491,7 @@ final class StressMachineFixtures {
         machine.endpoints.add(new Endpoint(tile, side, role, nativeMe));
     }
 
-    private ItemStack template(String type) {
+    ItemStack template(String type) {
         ItemStack existing = templates.get(type);
         if (existing != null) return existing.copy();
         for (int id = 1; id < GregTechAPI.METATILEENTITIES.length; id++) {
@@ -574,6 +574,10 @@ final class StressMachineFixtures {
         GTRecipe recipe = candidates.get(0);
         selectedRecipes.put(key, recipe);
         return recipe;
+    }
+
+    static FluidStack dieselTestFuel() {
+        return fuel(fuelRecipe(RecipeMaps.dieselFuels));
     }
 
     private static GTRecipe fuelRecipe(RecipeMap<?> map) {

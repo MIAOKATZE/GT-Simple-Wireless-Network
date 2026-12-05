@@ -127,6 +127,57 @@ public class WirelessCoverEnergyIntegrityTest {
     }
 
     @Test
+    public void fillingDynamoUploadsOnceWithTheStandardRateBeforeOrOnItsPeriod() throws Exception {
+        Config.uplinkLossEU = 0.2f;
+        for (int period : new int[] { 1, 600 }) {
+            Config.interactionRateTicks = period;
+            GlobalVariableStorage.GlobalEnergy.put(owner, BigInteger.ZERO);
+            Host host = host(false);
+            host.output = host.energy = 64;
+            GTswn_Cover_DynamoWireless cover = nearFullDynamo(host);
+            cover.doCoverThings((byte) 0, 1);
+            assertEquals(1, host.debits);
+            assertEquals(48, host.energy);
+            assertEquals(0, cover.dashboardStored());
+            assertEquals(
+                BigInteger.valueOf(Long.MAX_VALUE)
+                    .multiply(BigInteger.valueOf(4))
+                    .divide(BigInteger.valueOf(5)),
+                WirelessNetworkManager.getUserEU(owner));
+        }
+    }
+
+    @Test
+    public void fullDynamoKeepsZeroNetEUAndRetriesAtItsOwnPeriod() throws Exception {
+        Config.uplinkLossEU = 1;
+        Config.interactionRateTicks = 3;
+        Host host = host(false);
+        host.output = host.energy = 64;
+        GTswn_Cover_DynamoWireless cover = nearFullDynamo(host);
+        cover.doCoverThings((byte) 0, 1);
+        assertEquals(Long.MAX_VALUE, cover.dashboardStored());
+        assertEquals(BigInteger.ZERO, WirelessNetworkManager.getUserEU(owner));
+        Config.uplinkLossEU = 0;
+        cover.doCoverThings((byte) 0, 2);
+        cover.doCoverThings((byte) 0, 3);
+        assertEquals(Long.MAX_VALUE, cover.dashboardStored());
+        cover.doCoverThings((byte) 0, 4);
+        assertEquals(1, host.debits);
+        assertEquals(48, host.energy);
+        assertEquals(0, cover.dashboardStored());
+        assertEquals(BigInteger.valueOf(Long.MAX_VALUE), WirelessNetworkManager.getUserEU(owner));
+    }
+
+    private static GTswn_Cover_DynamoWireless nearFullDynamo(Host host) {
+        GTswn_Cover_DynamoWireless cover = new GTswn_Cover_DynamoWireless(context(host));
+        NBTTagCompound nbt = new NBTTagCompound();
+        nbt.setBoolean("configured", true);
+        nbt.setLong("storedEU", Long.MAX_VALUE - 16);
+        cover.readDataFromNbt(nbt);
+        return cover;
+    }
+
+    @Test
     public void declinedRefillDoesNotDirtyAnUnchangedHost() throws Exception {
         Host host = host(false);
         GTswn_Cover_EnergyWireless cover = energy(host, 0);
@@ -164,6 +215,8 @@ public class WirelessCoverEnergyIntegrityTest {
 
         UUID owner;
         int dirty;
+        int debits;
+        long output, energy;
 
         @Override
         public UUID getOwnerUuid() {
@@ -177,17 +230,25 @@ public class WirelessCoverEnergyIntegrityTest {
 
         @Override
         public long getOutputVoltage() {
-            return 0;
+            return output;
         }
 
         @Override
         public long getOutputAmperage() {
-            return 0;
+            return output > 0 ? 1 : 0;
         }
 
         @Override
         public long getStoredEUuncapped() {
-            return 0;
+            return energy;
+        }
+
+        @Override
+        public boolean decreaseStoredEU(long amount, boolean ignoreTooLittle) {
+            debits++;
+            if (amount > energy) return false;
+            energy -= amount;
+            return true;
         }
 
         @Override

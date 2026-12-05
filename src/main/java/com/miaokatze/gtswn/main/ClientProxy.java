@@ -4,6 +4,7 @@
 package com.miaokatze.gtswn.main;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -38,9 +39,11 @@ import com.miaokatze.gtswn.common.items.ItemDeviceInfoTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkData;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
+import com.miaokatze.gtswn.common.util.LinkLossRates;
 import com.miaokatze.gtswn.crossmod.nei.NEIGTSWNConfig;
 import com.miaokatze.gtswn.network.PacketSyncAEMonitorData;
 import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalData;
+import com.miaokatze.gtswn.network.PacketSyncLinkLossRates;
 import com.miaokatze.gtswn.network.PacketSyncNodeReveal;
 import com.miaokatze.gtswn.network.PacketSyncQuantumIncorporationState;
 import com.miaokatze.gtswn.network.PacketSyncQuantumTerminalData;
@@ -57,6 +60,27 @@ import cpw.mods.fml.common.event.FMLInitializationEvent;
  * 例如：渲染注册、按键绑定、GUI 打开等。
  */
 public class ClientProxy extends CommonProxy {
+
+    @Override
+    public void receiveLinkLossRates(LinkLossRates rates, Object sourceHandler) {
+        if (sourceHandler instanceof NetHandlerPlayClient source && source.getNetworkManager()
+            .isChannelOpen())
+            source.getNetworkManager()
+                .channel()
+                .attr(PacketSyncLinkLossRates.CONNECTION_RATES)
+                .set(rates);
+    }
+
+    @Override
+    public LinkLossRates displayedLinkLossRates() {
+        Minecraft client = Minecraft.getMinecraft();
+        NetHandlerPlayClient current = client == null ? null : client.getNetHandler();
+        if (current == null) return super.displayedLinkLossRates();
+        return current.getNetworkManager()
+            .channel()
+            .attr(PacketSyncLinkLossRates.CONNECTION_RATES)
+            .get();
+    }
 
     /**
      * HUD 业务控制器唯一实例（O2-B10：原 WirelessMonitorHUD 的 static 可变态收编为

@@ -80,7 +80,7 @@ public final class DeviceMachineIdentity {
     }
 
     private static int flags(IGregTechTileEntity tile) {
-        if (tile == null) return 0;
+        if (tile == null || !DeviceLinkTargets.acceptsLinkNodes(tile.getMetaTileEntity())) return 0;
         int result = 0;
         for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
             Object cover = tile.getCoverAtSide(side);

@@ -51,11 +51,14 @@ public final class GtswnNativePartsClient {
         if ("RUNNING".equals(receipt.get("status"))) return;
         if (!"PASS".equals(receipt.get("status")) && !awaitStopWhileConnected(receipt)) return;
         host.result.add("nativeProfile", host.gson.toJsonTree(receipt));
-        host.check("parts.natural-frames-and-inputs", host.businessRun.equals(receipt.get("runId"))
+        boolean checks = dynamo()
+            ? receipt.get("frames") instanceof Number && ((Number) receipt.get("frames")).intValue() > 0
+            : Integer.valueOf(7).equals(receipt.get("inputs"))
+                && Integer.valueOf(7).equals(receipt.get("nativeBlockInputs"))
+                && Integer.valueOf(8).equals(receipt.get("frames"));
+        host.check(dynamo() ? "link-dynamo.natural-frames-and-inputs" : "parts.natural-frames-and-inputs", host.businessRun.equals(receipt.get("runId"))
             && "PASS".equals(receipt.get("status")) && Boolean.TRUE.equals(receipt.get("reportWritten"))
-            && Integer.valueOf(7).equals(receipt.get("inputs"))
-            && Integer.valueOf(7).equals(receipt.get("nativeBlockInputs"))
-            && Integer.valueOf(8).equals(receipt.get("frames"))
+            && checks
             && Boolean.TRUE.equals(receipt.get("restoredFromServer")), receipt.toString());
         host.finish(null);
     }
@@ -92,6 +95,11 @@ public final class GtswnNativePartsClient {
     }
 
     private Class<?> driver() throws ClassNotFoundException {
-        return Class.forName("com.miaokatze.gtswn.client.testworld.QuantumNativePartsClientCheck");
+        return Class.forName("com.miaokatze.gtswn.client.testworld."
+            + (dynamo() ? "WirelessLinkDynamoClientScenario" : "QuantumNativePartsClientCheck"));
+    }
+
+    private boolean dynamo() {
+        return "eu.link_dynamo_client".equals(host.profile);
     }
 }

@@ -4,6 +4,7 @@
 package com.miaokatze.gtswn.common.testworld;
 
 import java.math.BigInteger;
+import java.util.Objects;
 import java.util.UUID;
 
 import gregtech.common.misc.GlobalEnergyWorldSavedData;
@@ -41,5 +42,12 @@ final class TestEuScope implements AutoCloseable {
             SpaceProjectManager.spaceTeams.remove(owner);
         if (GlobalEnergyWorldSavedData.INSTANCE != null) GlobalEnergyWorldSavedData.INSTANCE.markDirty();
         if (SpaceProjectWorldSavedData.INSTANCE != null) SpaceProjectWorldSavedData.INSTANCE.markDirty();
+    }
+
+    boolean restored() {
+        return GlobalVariableStorage.GlobalEnergy.containsKey(owner) == hadBalance
+            && Objects.equals(balance, GlobalVariableStorage.GlobalEnergy.get(owner))
+            && SpaceProjectManager.spaceTeams.containsKey(owner) == hadTeam
+            && (!hadTeam || owner.equals(SpaceProjectManager.spaceTeams.get(owner)));
     }
 }

@@ -97,12 +97,12 @@ public final class AuthoredTooltips {
                     page.block(table);
                     break;
                 case "dynamic":
-                    if (!"live-state".equals(
-                        block.get("binding")
-                            .getAsString())) {
-                        throw new IllegalStateException("Unknown tooltip binding: " + block);
-                    }
-                    for (String line : liveState) if (!line.isEmpty()) page.line(line);
+                    String binding = block.get("binding")
+                        .getAsString();
+                    if ("link-loss".equals(binding)) page.line(LinkLossTooltip.forPage(id));
+                    else if ("live-state".equals(binding)) {
+                        for (String line : liveState) if (!line.isEmpty()) page.line(line);
+                    } else throw new IllegalStateException("Unknown tooltip binding: " + block);
                     break;
                 default:
                     throw new IllegalStateException("Unknown tooltip block: " + block);

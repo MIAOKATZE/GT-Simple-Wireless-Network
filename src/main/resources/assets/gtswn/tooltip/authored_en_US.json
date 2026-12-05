@@ -285,6 +285,10 @@
             "text": "Energy mode: §bmachine owner's grid → machine§r."
           },
           {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
             "type": "line",
             "text": "[right:RMB] machine to fit/remove a node; [key-right:Shift+RMB] to switch direction."
           },
@@ -304,8 +308,12 @@
             "text": "Energy mode: §bmachine owner's grid → machine§r."
           },
           {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
             "type": "line",
-            "text": "Refills every §e30 s§r by default. The grid must cover the deficit plus §e15%§r loss in full."
+            "text": "Refills every §e30 s§r by default. The grid pays the deficit and loss in full."
           },
           {
             "type": "line",
@@ -359,6 +367,10 @@
             "text": "Energy mode: §bmachine owner's grid → machine§r."
           },
           {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
             "type": "table",
             "columns": [
               "Supply parameter",
@@ -379,7 +391,7 @@
               ],
               [
                 "Debit (EU)",
-                "Deficit × (1 + downlink loss), rounded up; default loss 15%"
+                "Deficit × (1 + downlink loss), rounded up"
               ]
             ]
           },
@@ -463,6 +475,10 @@
             "text": "Dynamo mode: §dmachine → machine owner's grid§r."
           },
           {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
             "type": "line",
             "text": "[right:RMB] machine to fit/remove a node; [key-right:Shift+RMB] to switch direction."
           },
@@ -482,8 +498,12 @@
             "text": "Dynamo mode: §dmachine → machine owner's grid§r."
           },
           {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
             "type": "line",
-            "text": "Uploads the buffer every §e30 s§r by default, without uplink loss."
+            "text": "Uploads every §e30 s§r by default, or immediately when full."
           },
           {
             "type": "line",
@@ -537,6 +557,10 @@
             "text": "Dynamo mode: §dmachine → machine owner's grid§r."
           },
           {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
             "type": "table",
             "columns": [
               "Uplink parameter",
@@ -553,11 +577,11 @@
               ],
               [
                 "Upload interval",
-                "Every 30 s by default"
+                "Immediately when full, otherwise every 30 s by default"
               ],
               [
                 "Credit (EU)",
-                "Buffer × (1 − uplink loss), rounded down; no loss by default"
+                "Buffer × (1 − uplink loss), rounded down"
               ]
             ]
           },
@@ -2065,6 +2089,49 @@
           {
             "type": "line",
             "text": "Shares the source pattern lock; drain all source item and fluid buffers to switch."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "Wireless_Link_Dynamo_Hatch",
+      "tiers": {
+        "quick": [
+          {
+            "type": "line",
+            "text": "Sends generated EU to the hatch owner's wireless grid."
+          },
+          {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ],
+        "common": [
+          {
+            "type": "line",
+            "text": "Sends generated EU to the hatch owner's wireless grid."
+          },
+          {
+            "type": "line",
+            "text": "Uploads immediately when full or removed."
+          },
+          {
+            "type": "dynamic",
+            "binding": "link-loss"
+          },
+          {
+            "type": "line",
+            "text": "[right:RMB] the hatch to adjust its current."
           },
           {
             "type": "line",

@@ -21,15 +21,15 @@ import com.miaokatze.miaokatzecore.api.items.ItemOrderCatalog;
 public class CreativeTabManager {
 
     /**
-     * 完整物品目录，组内顺序固定；当前只有监视器一个 LV 机器，没有多等级物品族。
+     * 完整物品目录，组内顺序固定。
      * 后续等级变体应放在对应设备之后，从低到高排列，不依赖注册时间或本地化名称。
      */
     private enum ItemGroup {
 
         TERMINALS(GTSWNItemList.Portable_Wireless_Network_Monitor, GTSWNItemList.Device_Info_Terminal,
             GTSWNItemList.Wireless_Energy_Tap, GTSWNItemList.ME_Network_Quantum_Terminal),
-        WIRELESS_ENERGY(GTSWNItemList.Wireless_Energy_Monitor, GTSWNItemList.GTswn_Cover_Energy_Wireless,
-            GTSWNItemList.GTswn_Cover_Dynamo_Wireless),
+        WIRELESS_ENERGY(GTSWNItemList.Wireless_Energy_Monitor, GTSWNItemList.Wireless_Link_Dynamo_Hatch,
+            GTSWNItemList.GTswn_Cover_Energy_Wireless, GTSWNItemList.GTswn_Cover_Dynamo_Wireless),
         DISPLAYS(GTSWNItemList.Network_Info_Panel, GTSWNItemList.Network_Info_Panel_Extender),
         ME_QUANTUM(GTSWNItemList.ME_Network_Quantum_Node, GTSWNItemList.Quantum_Incorporation_Anchor,
             GTSWNItemList.Network_Teleport_Anchor),

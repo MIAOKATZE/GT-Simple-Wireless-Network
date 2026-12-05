@@ -28,6 +28,7 @@ import org.junit.Test;
 import com.miaokatze.gtswn.common.covers.GTswn_Cover_DynamoWireless;
 import com.miaokatze.gtswn.common.covers.GTswn_Cover_EnergyWireless;
 import com.miaokatze.gtswn.common.items.WirelessEnergyTap;
+import com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch;
 import com.miaokatze.gtswn.network.NodeRevealRequestQueue;
 
 import gregtech.api.covers.CoverContext;
@@ -185,6 +186,41 @@ public class DeviceLinkTargetsTest {
             tap.setLinkState(stack, null, world, tile, ForgeDirection.NORTH, false, false));
         assertTrue(stack.stackTagCompound.getBoolean("OutputMode"));
         assertFalse(stack.stackTagCompound.hasKey("LastUseTime"));
+    }
+
+    @Test
+    public void wirelessHatchIsExcludedFromDiscoveryAndBothLinkActionsLeaveTheOriginalCoverInPlace() throws Exception {
+        java.lang.reflect.Constructor<WirelessLinkDynamoHatch> constructor = WirelessLinkDynamoHatch.class
+            .getDeclaredConstructor(String.class, String[].class, gregtech.api.interfaces.ITexture[][][].class);
+        constructor.setAccessible(true);
+        WirelessLinkDynamoHatch hatch = constructor.newInstance("wireless", new String[0], null);
+        FixtureWorld world = world();
+        Tile target = tile(world, hatch, 1);
+        target.coversAt(ForgeDirection.NORTH, true);
+        Object original = target.getCoverAtSide(ForgeDirection.NORTH);
+        DeviceMachineIdentityTest.IdentityMulti multi = new DeviceMachineIdentityTest.IdentityMulti();
+        tile(world, multi, 0);
+        multi.mMachine = true;
+        multi.getExoticDynamoHatches()
+            .add(hatch);
+        assertNull(DeviceLinkTargets.placed(hatch));
+        assertTrue(DeviceLinkTargets.discover(multi).targets.isEmpty());
+        assertEquals(0, DeviceMachineIdentity.linkNodeType(multi));
+        WirelessEnergyTap tap = new WirelessEnergyTap();
+        ItemStack stack = new ItemStack(tap);
+        for (boolean dynamo : new boolean[] { false, true }) {
+            for (boolean install : new boolean[] { false, true }) {
+                assertEquals(
+                    WirelessEnergyTap.LinkResult.FAILED,
+                    tap.setLinkState(stack, null, world, target, ForgeDirection.NORTH, dynamo, install));
+                assertSame(original, target.getCoverAtSide(ForgeDirection.NORTH));
+                assertNull(stack.stackTagCompound);
+            }
+        }
+        MTEHatchDynamo other = dynamo();
+        tile(world, other, 2);
+        multi.mDynamoHatches.add(other);
+        assertEquals(1, DeviceLinkTargets.discover(multi).targets.size());
     }
 
     private static MTEHatchEnergy energy() {

@@ -11,6 +11,8 @@ public final class ScenarioRegistry {
     public static void register() {
         TestWorldManager.register(new WirelessEuScenario(false));
         TestWorldManager.register(new WirelessEuScenario(true));
+        TestWorldManager.register(new WirelessLinkDynamoScenario());
+        TestWorldManager.register(new WirelessLinkDynamoClientFixture());
         TestWorldManager.register(new EnergyMonitorScenario());
         TestWorldManager.register(new PanelStructureScenario());
         TestWorldManager.register(new PanelAeSamplingScenario());

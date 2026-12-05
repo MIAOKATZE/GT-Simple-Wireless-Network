@@ -6,6 +6,8 @@ item.MENetworkQuantumTerminal_GTswn.name=ME Network Quantum Terminal
 # Machines
 gtswn.machine.wireless_monitor=Wireless Energy Monitor
 gt.blockmachines.gtswn.wireless_energy_monitor.name=Wireless Energy Monitor
+gtswn.machine.wireless_link_dynamo_hatch=Wireless Link Dynamo Hatch
+gt.blockmachines.gtswn.wireless_link_dynamo_hatch.name=Wireless Link Dynamo Hatch
 
 # Wireless Energy Monitor Description
 gtswn.desc.wireless_monitor.line1=§bMonitor wireless network, §asmart power calculation
@@ -105,6 +107,11 @@ item.wirelessEnergyTap.name=Wireless Network Link Terminal
 item.wirelessEnergyTap.desc=Connect energy containers to GT wireless network
 gtswn.tooltip.tap.mode.input=§7Current Mode: §fEnergy Link (Input)§r
 gtswn.tooltip.tap.mode.output=§7Current Mode: §fPower Link (Output)§r
+gtswn.link_dynamo.loss.uplink=§7Uplink loss §e%s§r
+gtswn.link_dynamo.loss.downlink=§7Downlink loss §e%s§r
+gtswn.link_dynamo.tooltip.purpose=Sends generated EU to the hatch owner's wireless grid.
+gtswn.link_dynamo.tooltip.dispatch=Uploads immediately when full or removed.
+gtswn.chat.tap.link_dynamo=§7This hatch already sends power to its owner's wireless grid.
 gtswn.tooltip.tap.laser_pipe_cost=§7In survival, binding a laser hatch consumes §6a Laser Vacuum Pipe§r
 gtswn.tooltip.tap.reveal=§eHold Alt+Shift+right-click in air for 1s§7: §bReveal current-mode link nodes for 15s§r
 gtswn.tooltip.tap.reveal.repeat=§7Repeat within 15s to reveal both §eEnergy§7 and §5Power§7 nodes§r
@@ -2205,3 +2212,12 @@ gtswn.profiles.v9.list.off=Off
 gtswn.profiles.v9.list.recoverCharging=Restored terminals use the owner's power.
 gtswn.profiles.v9.list.revokeCharging=Revoking read access won't stop charging.
 gtswn.device.gui.v9.advanced=Advanced filters
+
+gtswn.gui.wireless_link_dynamo.title=Wireless Link Dynamo Hatch
+gtswn.gui.wireless_link_dynamo.current=Active current
+gtswn.gui.wireless_link_dynamo.set=Set current
+gtswn.gui.wireless_link_dynamo.range=Range  1 – 2,147,483,647 A
+gtswn.gui.wireless_link_dynamo.after=After saving  %s A
+gtswn.gui.wireless_link_dynamo.invalid=Enter a whole number from 1 to 2,147,483,647
+gtswn.gui.wireless_link_dynamo.default=Restore default
+gtswn.gui.wireless_link_dynamo.save=Save

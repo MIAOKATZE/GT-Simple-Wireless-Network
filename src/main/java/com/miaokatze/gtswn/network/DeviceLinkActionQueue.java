@@ -68,7 +68,8 @@ public final class DeviceLinkActionQueue {
 
     /** PlaceEvent only retains this exact just-placed tile for at most forty ticks; no structure polling. */
     public static void placed(EntityPlayerMP player, World world, TileEntity tile) {
-        if (!(tile instanceof IGregTechTileEntity) || !TerminalLinkSettings.autoEnabled(player)
+        if (!(tile instanceof IGregTechTileEntity gt) || !DeviceLinkTargets.acceptsLinkNodes(gt.getMetaTileEntity())
+            || !TerminalLinkSettings.autoEnabled(player)
             || TerminalLinkSettings.linkTerminal(player) == null
             || PLACEMENTS.size() >= MAX_PENDING) return;
         int pending = 0;

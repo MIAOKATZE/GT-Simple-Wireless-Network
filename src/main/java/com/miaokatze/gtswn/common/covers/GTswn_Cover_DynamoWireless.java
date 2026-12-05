@@ -135,6 +135,7 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
         boolean laserHatch = LaserHatchUtil.isLaserHatch(laserMte);
         long outputV = laserHatch ? LaserHatchUtil.getLaserVoltage(laserMte) : bmte.getOutputVoltage();
         long outputA = laserHatch ? LaserHatchUtil.getLaserAmperage(laserMte) : bmte.getOutputAmperage();
+        boolean filledThisTick = false;
         if (outputV > 0 && outputA > 0) {
             long currentEU = bmte.getStoredEUuncapped();
             long minStoredEU = 0L;
@@ -151,6 +152,7 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
                     // B2-06：饱和累加防回绕（复刻 MTEWirelessEnergyMonitor.safeAddStep 同式）——
                     // 名义电容对齐：理论上 ~90 天连续满输出会溢出 long
                     this.storedEU = safeAdd(this.storedEU, euToTake);
+                    filledThisTick = this.storedEU == CAPACITY;
                     tickBudget.commit();
                 }
             }
@@ -159,7 +161,7 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
         // 每基础值 tick(默认 600):把缓冲池累积的 EU 送到电网(计算上行损耗)
         // Every base-value ticks (default 600): upload buffer to network (with uplink loss)
         ticksSinceLastUpload++;
-        if (ticksSinceLastUpload >= Config.interactionRateTicks) {
+        if (filledThisTick || ticksSinceLastUpload >= Config.interactionRateTicks) {
             ticksSinceLastUpload = 0L;
             if (this.storedEU > 0) {
                 UUID owner = getOwner(bmte);
