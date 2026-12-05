@@ -121,6 +121,7 @@ public final class WirelessStorageClientScenario {
         particles = new WirelessStorageParticleCheck();
         tops = new WirelessStorageTopCheck();
         result.put("topComparisons", tops.evidence());
+        result.put("nativeInventoryTooltipBounds", items.renderedBounds());
         active = true;
         mc.gameSettings.hideGUI = false;
     }
@@ -397,6 +398,7 @@ public final class WirelessStorageClientScenario {
     public void draw(TickEvent.RenderTickEvent event) {
         if (!active || event.phase != TickEvent.Phase.END || capture == null) return;
         if ("top".equals(step.action()) && !tops.drewItem(step)) return;
+        if ("items".equals(step.action()) && !items.rendered(capture)) return;
         try {
             String name = capture;
             ScreenShotHelper.saveScreenshot(
