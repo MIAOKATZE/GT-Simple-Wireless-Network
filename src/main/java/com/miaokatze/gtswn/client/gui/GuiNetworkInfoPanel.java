@@ -140,14 +140,7 @@ public class GuiNetworkInfoPanel extends GtswnMuiScreen {
         content.child(GtswnV9.band("panel.tools", 8, 47, 414, 51));
         content.child(GtswnV9.band("panel.body", 8, 100, 414, 174));
         content.child(
-            GtswnV9
-                .readout(
-                    "panel.eu.reading",
-                    this::gridEnergy,
-                    "EU",
-                    () -> StatCollector.translateToLocalFormatted("gtswn.network_info.energy", gridEnergy()),
-                    196,
-                    30)
+            GtswnV9.readout("panel.eu.reading", this::gridEnergy, "EU", this::gridEnergyCaption, 196, 30)
                 .pos(220, 107)
                 .setEnabledIf(widget -> currentTab() == 0 && !palettePage));
         content.child(
@@ -674,7 +667,10 @@ public class GuiNetworkInfoPanel extends GtswnMuiScreen {
             top + 108,
             GtswnGuiPalette.TEXT_BODY);
         fontRendererObj.drawString(
-            StatCollector.translateToLocalFormatted("gtswn.network_info.status", panel.getCachedStatus()),
+            StatCollector.translateToLocalFormatted(
+                "gtswn.network_info.status",
+                panel.getCachedSamples()
+                    .isEmpty() ? tr("gtswn.monitor.graph.collecting") : panel.getCachedStatus()),
             left + 12,
             top + 136,
             GtswnGuiPalette.TEXT_BODY);
@@ -811,7 +807,13 @@ public class GuiNetworkInfoPanel extends GtswnMuiScreen {
     }
 
     private String gridEnergy() {
-        return formatEU(panel.getCachedEu(), panel.getDisplayMode());
+        return panel.getCachedSamples()
+            .isEmpty() ? "" : formatEU(panel.getCachedEu(), panel.getDisplayMode());
+    }
+
+    private String gridEnergyCaption() {
+        String energy = gridEnergy();
+        return StatCollector.translateToLocalFormatted("gtswn.network_info.energy", energy.isEmpty() ? "—" : energy);
     }
 
     private TextFieldWidget addField(int x, int y, int w, String value) {

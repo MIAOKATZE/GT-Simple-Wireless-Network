@@ -3,9 +3,6 @@
 
 package com.miaokatze.gtswn.client.gui;
 
-import static net.minecraft.client.gui.Gui.drawRect;
-
-import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -13,34 +10,26 @@ import java.util.UUID;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 
-import org.lwjgl.opengl.GL11;
-
-import com.cleanroommc.modularui.api.UpOrDown;
 import com.cleanroommc.modularui.api.drawable.IDrawable;
+import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
-import com.cleanroommc.modularui.api.widget.Interactable;
-import com.cleanroommc.modularui.drawable.Stencil;
-import com.cleanroommc.modularui.screen.viewport.ModularGuiContext;
-import com.cleanroommc.modularui.theme.WidgetThemeEntry;
-import com.cleanroommc.modularui.utils.Platform;
 import com.cleanroommc.modularui.widget.ParentWidget;
-import com.cleanroommc.modularui.widget.Widget;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.ListWidget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtswn.client.PortableMonitorClientCache;
 import com.miaokatze.gtswn.client.PortableMonitorSelection;
 import com.miaokatze.gtswn.client.PortablePanelView;
-import com.miaokatze.gtswn.client.render.RenderNetworkInfoPanel;
 import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.common.hud.MonitorBindings;
 import com.miaokatze.gtswn.common.items.PortableWirelessNetworkMonitor;
-import com.miaokatze.gtswn.common.util.FormatUtil;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.network.PacketSyncPortableMonitor;
 import com.miaokatze.miaoui.widget.MiaoButton;
 
 import codegt.mui2.v7.modules.EmptyTelemetryState;
+import codegt.mui2.v7.modules.EquipmentMaterialRow;
+import codegt.mui2.v7.modules.EquipmentMaterialRow.StatusTone;
 
 /** Remote content viewer plus all client HUD preferences. Shared screen configuration stays on site. */
 public final class GuiPortableMonitor extends GtswnMuiScreen {
@@ -50,19 +39,19 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
     private int settingsPage;
     private String[] numericEdits;
     private int selected, page, tab;
-    private final int left = 0, top = 0, panelWidth = 640, panelHeight = 420, visibleRows = 8;
-    private final ParentWidget<?> content = new ParentWidget<>().name("portable.body")
-        .size(640, 420);
+    private static final int VISIBLE_ROWS = 8;
+    private int viewportWidth = 640, viewportHeight = 436;
+    private int panelWidth, panelHeight;
+    private final ParentWidget<?> content = new ParentWidget<>().name("portable.body");
     private String notice = "";
     private final List<TextFieldWidget> fields = new ArrayList<>();
     private final List<PacketSyncPortableMonitor.Row> shownRows = new ArrayList<>();
     private PacketSyncPortableMonitor lastSnapshot, selectionSnapshot, presentedSnapshot;
     private UUID presentedPanel;
     private boolean lastStale;
-    private final RenderNetworkInfoPanel fullRenderer = new RenderNetworkInfoPanel();
-    private float chartZoom = 1;
-    private float panX, panY;
-    private int dragX, dragY;
+    private final PortableMonitorHistory history = new PortableMonitorHistory();
+    private String sourceCaption = "", presentedStatus = "";
+    private String selectedMaterial;
     private boolean manualTab, pinManager;
     private UUID viewedPanel;
     private boolean rebuildPending;
@@ -86,6 +75,17 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
         return StatCollector.translateToLocal("gtswn.monitor." + key);
     }
 
+    @Override
+    public void onResize(int width, int height) {
+        if (width != viewportWidth || height != viewportHeight) {
+            viewportWidth = width;
+            viewportHeight = height;
+            rememberEdits();
+            buildPanel();
+        }
+        super.onResize(width, height);
+    }
+
     private void add(int id, int x, int y, int w, String label) {
         final long revision = controlsRevision;
         MiaoButton button = GtswnV9.button(buttonName(id), () -> label, controlAction(id))
@@ -95,6 +95,7 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
         if (id >= 6 && id <= 8) button.selectedIf(() -> buttonAvailable(id) && tab == id - 6);
         if (id == 30) button.variant(MiaoButton.Variant.PRIMARY);
         if (id == 4) button.tooltipBuilder(t -> t.addLine(tr("remove.current")));
+        if (id >= 41 && id <= 43) button.tooltipBuilder(t -> t.addLine(tr("graph.zoom." + id)));
         content.child(button);
     }
 
@@ -139,13 +140,30 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
         controlsRevision++;
         presentedSnapshot = PortableMonitorClientCache.snapshot(stack);
         PacketSyncPortableMonitor.Panel presented = panel();
+        followPanel(presented);
         presentedPanel = presented == null ? null : presented.binding.panelId;
+        boolean bound = presented != null || presentedSnapshot == null && !MonitorBindings.read(stack)
+            .isEmpty();
+        sourceCaption = sourceCaption(presented, bound);
+        presentedStatus = statusText();
+        boolean showStatus = !presentedStatus.isEmpty();
+        panelWidth = settings ? 640 : Math.min(bound ? 624 : 420, Math.max(344, viewportWidth - 16));
+        panelHeight = settings ? 420
+            : Math.min(bound ? 420 : showStatus ? 198 : 180, Math.max(224, viewportHeight - 16));
+        getMainPanel().size(panelWidth, panelHeight);
+        content.size(panelWidth, panelHeight);
         content.removeAll();
-        content.child(GtswnV9.band("portable.heading", 8, 5, panelWidth - 16, 24));
-        content.child(GtswnV9.band("portable.actions", 8, panelHeight - 30, panelWidth - 16, 24));
+        int footer = panelHeight - 27;
+        if (settings) {
+            content.child(GtswnV9.band("portable.heading", 8, 5, panelWidth - 16, 24));
+            content.child(GtswnV9.band("portable.actions", 8, panelHeight - 30, panelWidth - 16, 24));
+        } else {
+            content.child(GtswnV9.band("portable.heading", 10, 8, panelWidth - 20, 20));
+            content.child(GtswnV9.band("portable.actions", 10, footer, panelWidth - 20, 20));
+        }
         if (!settings) {
-            content.child(GtswnV9.band("portable.source", 8, 32, panelWidth - 16, 23));
-            content.child(GtswnV9.band("portable.tabs", 8, 57, panelWidth - 16, 22));
+            content.child(GtswnV9.band("portable.source", 10, 33, panelWidth - 20, 19));
+            content.child(GtswnV9.band("portable.tabs", 10, 57, panelWidth - 20, 20));
         }
         content.child(
             GtswnMuiWidgets.canvas(
@@ -155,17 +173,17 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
                 panelWidth,
                 panelHeight,
                 (context, mouseX, mouseY, partialTicks) -> drawCanvas(mouseX, mouseY, partialTicks)));
-        content.child(
-            GtswnV9.status("portable.status", this::statusText)
+        if (showStatus) content.child(
+            GtswnV9.status("portable.status", () -> presentedStatus)
                 .pos(12, panelHeight - 50)
                 .size(panelWidth - 24, 18)
-                .setEnabledIf(widget -> !statusText().isEmpty())
-                .tooltipBuilder(tooltip -> tooltip.addLine(statusText()))
-                .tooltipAutoUpdate(true));
+                .tooltipBuilder(
+                    tooltip -> tooltip.addLine(
+                        presentedStatus.equals(tr("graph.readonly")) ? tr("action.readonly") : presentedStatus)));
         fields.clear();
-        add(3, panelWidth - 58, 7, 50, tr("close"));
-        add(2, panelWidth - 135, 7, 70, tr(settings ? "viewer" : "settings"));
         if (settings) {
+            add(3, panelWidth - 58, 7, 50, tr("close"));
+            add(2, panelWidth - 135, 7, 70, tr("viewer"));
             String[] values = { Integer.toString(Config.hudXOffset), Integer.toString(Config.hudYOffset),
                 Float.toString(Config.hudScale), Integer.toString(Config.hudPanelWidth),
                 Integer.toString(Config.hudPinnedRows), Integer.toString(Config.hudRotationSeconds),
@@ -208,72 +226,150 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
             if (content.isValid()) content.scheduleResize();
             return;
         }
-        add(0, 12, 34, 30, "<");
-        add(1, panelWidth - 42, 34, 30, ">");
-        int tabWidth = (panelWidth - 24) / 4;
-        add(6, 12, 59, tabWidth - 3, "EU");
-        add(7, 12 + tabWidth, 59, tabWidth - 3, tr("ae.chart"));
-        add(8, 12 + tabWidth * 2, 59, tabWidth - 3, tr("ae.list"));
-        add(4, 12 + tabWidth * 3, 59, tabWidth - 3, tr("remove.current"));
-        add(5, 12, panelHeight - 28, 155, tr(currentMode() == 0 ? "hud.off" : "hud.on"));
+        add(3, panelWidth - 59, 9, 48, tr("close"));
+        add(2, panelWidth - 149, 9, 85, tr("settings"));
+        add(0, 12, 34, 26, "<");
+        add(1, panelWidth - 38, 34, 26, ">");
+        int tabWidth = (panelWidth - 145) / 3;
+        add(6, 12, 58, tabWidth, "EU");
+        add(7, 15 + tabWidth, 58, tabWidth, tr("graph.ae"));
+        add(8, 18 + tabWidth * 2, 58, tabWidth, tr("ae.list"));
+        add(4, panelWidth - 122, 58, 110, tr("graph.unbind"));
+        add(5, 12, footer + 1, 88, tr(currentMode() == 0 ? "hud.off" : "hud.on"));
+        int bodyBottom = showStatus ? panelHeight - 52 : footer - 4;
         if (pinManager) {
-            add(9, panelWidth - 88, panelHeight - 28, 32, "<");
-            add(10, panelWidth - 48, panelHeight - 28, 32, ">");
+            add(9, panelWidth - 62, footer + 1, 23, "<");
+            add(10, panelWidth - 36, footer + 1, 23, ">");
+            add(45, 10, 82, panelWidth - 20, tr("graph.native"));
+            buildRows(bodyBottom);
+        } else {
+            add(45, 105, footer + 1, Math.min(163, panelWidth - 205), tr("graph.manage"));
+            buildViewer(presented, bound, bodyBottom);
         }
-        add(
-            45,
-            12,
-            82,
-            tab == 2 || pinManager ? panelWidth - 24 : panelWidth - 126,
-            tr(pinManager ? "graph.native" : "graph.manage"));
-        if (!pinManager) {
-            if (tab != 2) {
-                add(41, panelWidth - 108, 82, 28, "-");
-                add(42, panelWidth - 76, 82, 28, "+");
-                add(43, panelWidth - 44, 82, 32, "1:1");
-            }
-        }
-        buildRows();
-        if (tab == 0 && !pinManager && panel() != null) {
-            content.child(
-                GtswnV9
-                    .readout(
-                        "portable.energy",
-                        this::portableEnergy,
-                        "EU",
-                        () -> tr("field.eu") + " " + portableEnergy(),
-                        142,
-                        28)
-                    .pos(panelWidth - 322, 3)
-                    .setEnabledIf(widget -> !portableEnergy().isEmpty()));
-        }
-        if (!pinManager) content.child(
-            new ChartWidget().name("portable.chart")
-                .pos(12, 107)
-                .size(panelWidth - 24, panelHeight - 156)
-                .background(IDrawable.EMPTY));
-        if (!pinManager && panel() == null) content.child(
-            new EmptyTelemetryState(GtswnV9.SKIN, "portable.bind-hint").title(() -> tr("empty"))
-                .subtitle(() -> tr("bind.hint"))
-                .pos(12, 107)
-                .size(panelWidth - 24, panelHeight - 160));
         if (content.isValid()) content.scheduleResize();
     }
 
-    private String portableEnergy() {
-        PacketSyncPortableMonitor.Panel source = panel();
-        if (source == null || source.currentEnergy.isEmpty() || PortableMonitorClientCache.stale(stack)) return "";
-        BigInteger energy;
-        try {
-            energy = new BigInteger(source.currentEnergy);
-        } catch (NumberFormatException invalid) {
-            return "";
+    private void buildViewer(PacketSyncPortableMonitor.Panel source, boolean bound, int bodyBottom) {
+        int inner = panelWidth - 20;
+        if (!bound) {
+            content.child(
+                new EmptyTelemetryState(GtswnV9.SKIN, "portable.bind-hint").title(() -> tr("empty"))
+                    .subtitle(() -> tr("bind.hint"))
+                    .pos(10, 82)
+                    .size(inner, bodyBottom - 82));
+            return;
         }
-        return switch (source.displayMode) {
-            case 1 -> FormatUtil.formatScientific(energy);
-            case 2 -> FormatUtil.formatMetric(energy, 2);
-            default -> FormatUtil.formatNormal(energy);
-        };
+        boolean stale = source != null && source.state == 0
+            && source.detail
+            && source.render != null
+            && PortableMonitorClientCache.stale(stack);
+        PortablePanelView view = source == null ? null : PortableMonitorClientCache.view(stack, selected);
+        if (tab == 2) {
+            buildStock(source, view, stale, inner, bodyBottom);
+            return;
+        }
+
+        int footer = panelHeight - 27;
+        add(41, panelWidth - 98, footer + 1, 26, "−");
+        add(42, panelWidth - 69, footer + 1, 26, "+");
+        add(43, panelWidth - 40, footer + 1, 26, "1:1");
+        String summary = historySummary(source, view);
+        ParentWidget<?> readout = GtswnV9.band("portable.readout", 10, 82, inner, 17);
+        readout.child(
+            GtswnV9.label("portable.summary", () -> summary, 4, 0, inner - 8, 17)
+                .tooltip(tooltip -> {
+                    tooltip.addLine(IKey.str(summary));
+                    if (source != null && tab == 0 && !source.window.isEmpty())
+                        tooltip.addLine(IKey.lang("gtswn.network_info.screen.history", source.window));
+                    if (view != null && tab == 0 && !view.energySeriesAvailable())
+                        tooltip.addLine(IKey.str(tr("graph.precision")));
+                }));
+        content.child(readout);
+        content.child(
+            history.refresh(source, view, tab, stale)
+                .pos(10, 102)
+                .size(inner, bodyBottom - 102));
+    }
+
+    private String historySummary(PacketSyncPortableMonitor.Panel source, PortablePanelView view) {
+        if (view == null) return tr("graph.history");
+        for (PacketSyncPortableMonitor.Row row : source.rows) {
+            if (tab == 0 && row.kind == 0) {
+                List<String> readings = new ArrayList<>(3);
+                if (view.isShowBriefEnergy()) {
+                    String exact = source.currentEnergy.isEmpty() ? row.amount : source.currentEnergy;
+                    readings.add(PortableMonitorClientCache.amount(exact, source.displayMode) + " EU");
+                }
+                if (view.isShowBriefStatus()) {
+                    readings.add(
+                        tr("graph.instant") + " "
+                            + PortableMonitorClientCache.rate(row.rate, "EU/t", source.displayMode));
+                    readings.add(
+                        tr("graph.average") + " "
+                            + PortableMonitorClientCache.rate(row.average, "EU/t", source.displayMode));
+                }
+                if (!readings.isEmpty()) return String.join("  §r|  ", readings);
+            } else if (tab == 1 && row.key.equals(source.chartKey)) {
+                return PortableMonitorClientCache.viewerRowText(row, source.displayMode);
+            }
+        }
+        return tr("graph.history");
+    }
+
+    private void buildStock(PacketSyncPortableMonitor.Panel source, PortablePanelView view, boolean stale, int inner,
+        int bodyBottom) {
+        ParentWidget<?> stock = GtswnV9.band("portable.stock", 10, 82, inner, bodyBottom - 82);
+        if (view != null) {
+            ListWidget<IWidget, ?> materials = new ListWidget<>().name("portable.materials")
+                .pos(3, 18)
+                .size(inner - 6, bodyBottom - 104);
+            for (PacketSyncPortableMonitor.Row row : source.rows) {
+                if ((row.kind != 1 && row.kind != 2) || !row.monitored) continue;
+                String identity = row.key;
+                boolean fluid = row.kind == 2;
+                String unit = fluid ? "mB/min" : tr("graph.items_per_min");
+                String amount = PortableMonitorClientCache.amount(row.amount, source.displayMode)
+                    + (fluid ? " mB" : " " + tr("graph.items"));
+                String instant = PortableMonitorClientCache.rate(row.rate, unit, source.displayMode);
+                String average = PortableMonitorClientCache.rate(row.average, unit, source.displayMode);
+                materials.child(
+                    new EquipmentMaterialRow(
+                        GtswnV9.SKIN,
+                        "portable.material." + materials.getChildren()
+                            .size(),
+                        identity).item(() -> row.icon == null ? null : row.icon.item)
+                            .fluid(() -> row.icon == null ? null : row.icon.fluid)
+                            .title(() -> row.name)
+                            .metric(() -> amount)
+                            .subBadge(() -> instant + "  §r|  " + tr("graph.avg_5m") + " " + average)
+                            .tone(() -> source.aeConnected ? StatusTone.OK : StatusTone.WARN)
+                            .selectedIf(() -> identity.equals(selectedMaterial))
+                            .onSelect(() -> selectedMaterial = identity)
+                            .withAutoTooltip()
+                            .widthRel(1f));
+            }
+            if (!materials.getChildren()
+                .isEmpty()) {
+                stock.child(
+                    GtswnV9.label(
+                        "portable.material-status",
+                        () -> tr(source.aeConnected ? "connected" : "disconnected"),
+                        6,
+                        2,
+                        inner - 12,
+                        14));
+                stock.child(materials);
+                content.child(stock);
+                return;
+            }
+        }
+        String status = view == null ? PortableMonitorHistory.unavailable(source, stale) : tr("graph.no_stock");
+        stock.child(
+            new EmptyTelemetryState(GtswnV9.SKIN, "portable.empty-stock").title(() -> status)
+                .subtitle(() -> view == null ? "" : tr("graph.track_material"))
+                .pos(3, 3)
+                .size(inner - 6, bodyBottom - 88));
+        content.child(stock);
     }
 
     private int currentMode() {
@@ -297,13 +393,13 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
         viewedPanel = current.binding.panelId;
         manualTab = false;
         page = 0;
-        chartZoom = 1;
-        panX = panY = 0;
+        history.reset();
+        selectedMaterial = null;
         tab = current.tab;
         return true;
     }
 
-    private void buildRows() {
+    private void buildRows(int bodyBottom) {
         shownRows.clear();
         PacketSyncPortableMonitor.Panel current = panel();
         PacketSyncPortableMonitor snapshot = PortableMonitorClientCache.snapshot(stack);
@@ -315,13 +411,13 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
             !PortableMonitorClientCache.stale(stack),
             tr("pins.unavailable"),
             tab);
-        int pages = Math.max(1, (rows.size() + visibleRows - 1) / visibleRows);
+        int pages = Math.max(1, (rows.size() + VISIBLE_ROWS - 1) / VISIBLE_ROWS);
         page = Math.min(page, pages - 1);
-        PinList list = new PinList().name("portable.pin.entries")
-            .pos(12, 137)
-            .size(panelWidth - 24, panelHeight - 190)
+        ListWidget<IWidget, ?> list = new ListWidget<>().name("portable.pin.entries")
+            .pos(12, 132)
+            .size(panelWidth - 24, bodyBottom - 134)
             .background(GtswnV9.LIST_PANEL);
-        for (int i = page * visibleRows; i < Math.min(rows.size(), (page + 1) * visibleRows); i++) {
+        for (int i = page * VISIBLE_ROWS; i < Math.min(rows.size(), (page + 1) * VISIBLE_ROWS); i++) {
             PacketSyncPortableMonitor.Row entry = rows.get(i);
             shownRows.add(entry);
             int index = shownRows.size() - 1;
@@ -370,19 +466,6 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
         return tooltip;
     }
 
-    private final class PinList extends ListWidget<IWidget, PinList> {
-
-        private final long revision = controlsRevision;
-
-        @Override
-        public boolean onMouseScroll(UpOrDown direction, int amount) {
-            if (revision != controlsRevision) return true;
-            page = Math.max(0, page + (direction.isDown() ? 1 : -1));
-            rebuild();
-            return true;
-        }
-    }
-
     @Override
     public void onUpdate() {
         super.onUpdate();
@@ -417,6 +500,7 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
             if (!manualTab && !pinManager && current != null) tab = current.tab;
             if (!settings) rebuild();
         }
+        if (!presentedStatus.equals(statusText())) rebuild();
     }
 
     /** Removed native widgets must not resolve their numeric ids against a replacement panel/row array. */
@@ -476,11 +560,10 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
         } else if (id == 5) PortableMonitorClientCache.action(stack, 2, currentMode() == 0 ? 1 : 0);
         else if (id == 9) page = Math.max(0, page - 1);
         else if (id == 10) page++;
-        else if (id == 41) chartZoom = Math.max(1, chartZoom / 1.25f);
-        else if (id == 42) chartZoom = Math.min(4, chartZoom * 1.25f);
-        else if (id == 43) {
-            chartZoom = 1;
-            panX = panY = 0;
+        else if (id >= 41 && id <= 43) {
+            if (id == 43) history.resetView();
+            else history.zoomBy(id == 41 ? 1 / 1.25f : 1.25f);
+            return;
         } else if (id == 45) {
             pinManager = !pinManager;
             if (!pinManager && panel != null) {
@@ -588,6 +671,7 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
         } catch (IllegalArgumentException invalid) {
             notice = tr("invalid");
         }
+        rebuild();
     }
 
     private int integer(int index, int min, int max) {
@@ -610,127 +694,50 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
         return super.onKeyPressed(character, key);
     }
 
-    private final class ChartWidget extends Widget<ChartWidget> implements Interactable {
-
-        @Override
-        public void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
-            PacketSyncPortableMonitor.Panel current = panel();
-            if (current == null || !current.detail || current.state != 0 || PortableMonitorClientCache.stale(stack))
-                return;
-            PortablePanelView view = PortableMonitorClientCache.view(stack, selected);
-            if (view == null) return;
-            GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-            GL11.glPushMatrix();
-            try {
-                drawFullChart(view, context);
-            } finally {
-                GL11.glPopMatrix();
-                GL11.glPopAttrib();
-            }
-        }
-
-        @Override
-        public Result onMousePressed(int mouseButton) {
-            if (mouseButton != 0) return Result.IGNORE;
-            dragX = getContext().getMouseX();
-            dragY = getContext().getMouseY();
-            return Result.SUCCESS;
-        }
-
-        @Override
-        public void onMouseDrag(int mouseButton, long timeSinceClick) {
-            if (mouseButton != 0) return;
-            int x = getContext().getMouseX(), y = getContext().getMouseY();
-            panX += x - dragX;
-            panY += y - dragY;
-            dragX = x;
-            dragY = y;
-        }
-
-        @Override
-        public boolean onMouseScroll(UpOrDown direction, int amount) {
-            chartZoom = Math.max(1, Math.min(4, chartZoom * (direction.isUp() ? 1.15f : 1 / 1.15f)));
-            return true;
-        }
-    }
-
-    private void drawFullChart(PortablePanelView view, ModularGuiContext context) {
-        int x = 0, y = 0, w = panelWidth - 24, h = panelHeight - 156;
-        drawRect(x, y, x + w, y + h, 0xffedf1f4);
-        float scale = chartZoom;
-        float maxX = Math.max(0, (w * scale - w) / 2), maxY = Math.max(0, (h * scale - h) / 2);
-        panX = Math.max(-maxX, Math.min(maxX, panX));
-        panY = Math.max(-maxY, Math.min(maxY, panY));
-        Stencil.apply(0, 0, w, h, context);
-        // The stencil rectangle leaves colour drawing active; legacy fonts need their texture state restored.
-        Platform.setupDrawFont();
-        GL11.glPushMatrix();
-        GL11.glTranslatef(x + (w - w * scale) / 2 + panX, y + (h - h * scale) / 2 + panY, 0);
-        GL11.glScalef(scale, scale, 1);
-        view.selectTab(tab);
-        try {
-            fullRenderer.drawPortablePanel(view, w, h);
-        } finally {
-            GL11.glPopMatrix();
-            Stencil.remove();
-            Platform.setupDrawFont();
-        }
-        if (tab == 0 && (!view.energyAvailable() || !view.energySeriesAvailable())) fontRendererObj
-            .drawString(fontRendererObj.trimStringToWidth(tr("graph.precision"), w - 8), x + 4, y + h - 12, 0xcc6622);
-    }
-
     private static String sourceLabel(PacketSyncPortableMonitor.Panel panel) {
         String type = panel.tab == 0 ? "EU" : tr(panel.tab == 1 ? "ae.chart" : "ae.list");
         return type + " · " + panel.binding.label();
     }
 
+    private String sourceCaption(PacketSyncPortableMonitor.Panel panel, boolean bound) {
+        if (panel == null) return bound ? PortableMonitorHistory.unavailable(null, false) : tr("empty");
+        String title = sourceLabel(panel);
+        int total = presentedSnapshot.panels.size();
+        return total == 1 ? title : "[" + (selected + 1) + "/" + total + "] " + title;
+    }
+
     private void drawCanvas(int mouseX, int mouseY, float partialTicks) {
         fontRendererObj.drawString(
-            fontRendererObj.trimStringToWidth(tr("title"), panelWidth - 154),
-            left + 12,
-            top + 12,
+            fontRendererObj.trimStringToWidth(tr("title"), panelWidth - 169),
+            15,
+            14,
             GtswnGuiPalette.TEXT_TITLE);
         if (settings) {
             String[] labels = { "x", "y", "scale", "width", "rows", "rotation", "interval" };
             for (int i = 0; i < fields.size(); i++) {
                 fontRendererObj.drawString(
                     fontRendererObj.trimStringToWidth(tr("field." + labels[i]), 84),
-                    left + 12 + (i / 4) * (panelWidth / 2),
-                    top + 48 + (i % 4) * 25,
+                    12 + (i / 4) * (panelWidth / 2),
+                    48 + (i % 4) * 25,
                     0xffffff);
 
             }
         } else {
-            PacketSyncPortableMonitor.Panel panel = panel();
-            PacketSyncPortableMonitor data = PortableMonitorClientCache.snapshot(stack);
-            String title = panel == null ? tr("empty")
-                : "[" + (selected + 1) + "/" + data.panels.size() + "] " + sourceLabel(panel);
             drawCenteredString(
                 fontRendererObj,
-                fontRendererObj.trimStringToWidth(title, panelWidth - 110),
+                fontRendererObj.trimStringToWidth(sourceCaption, panelWidth - 110),
                 panelWidth / 2,
-                top + 39,
+                39,
                 GtswnGuiPalette.TEXT_BODY);
             if (pinManager) {
                 fontRendererObj.drawSplitString(
                     tr(shownRows.isEmpty() ? "pins.empty" : "pin.hint"),
-                    left + 12,
-                    top + 111,
+                    12,
+                    107,
                     panelWidth - 24,
                     GtswnGuiPalette.TEXT_BODY);
-            } else if (panel != null && panel.detail && panel.state == 0 && !PortableMonitorClientCache.stale(stack)) {
-                PortablePanelView view = PortableMonitorClientCache.view(stack, selected);
-                if (view == null)
-                    drawCenteredString(fontRendererObj, tr("state.4"), panelWidth / 2, top + 119, 0xffaa55);
-            } else if (panel != null) drawCenteredString(
-                fontRendererObj,
-                PortableMonitorClientCache.stateText(panel.state == 0 ? 4 : panel.state),
-                panelWidth / 2,
-                top + 104,
-                0xffaa55);
-
-            if (pinManager) fontRendererObj
-                .drawString(tr("page") + " " + (page + 1), left + panelWidth - 155, top + panelHeight - 22, 0xaaaaaa);
+                fontRendererObj.drawString(tr("page") + " " + (page + 1), panelWidth - 132, panelHeight - 21, 0xaaaaaa);
+            }
         }
     }
 
@@ -738,7 +745,7 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
         int mutation = PortableMonitorClientCache.mutationStatus(stack);
         return !notice.isEmpty() ? notice
             : !settings && mutation != 0 ? tr("action." + mutation)
-                : !settings && !PortableMonitorClientCache.canMutate(stack) ? tr("action.readonly") : "";
+                : !settings && !PortableMonitorClientCache.canMutate(stack) ? tr("graph.readonly") : "";
     }
 
     private static void drawCenteredString(net.minecraft.client.gui.FontRenderer font, String text, int x, int y,
@@ -746,16 +753,4 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
         font.drawStringWithShadow(text, x - font.getStringWidth(text) / 2, y, color);
     }
 
-    /** Normalized line strip, with a visible half-height baseline for a constant series. */
-    public static void drawChart(double[] values, int x, int y, int w, int h, int color) {
-        if (values.length == 0) return;
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glColor4f((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, 1);
-        GL11.glBegin(GL11.GL_LINE_STRIP);
-        for (int i = 0; i < values.length; i++)
-            GL11.glVertex2d(x + i * w / (double) Math.max(1, values.length - 1), y + h * (1 - values[i]));
-        GL11.glEnd();
-        GL11.glColor4f(1, 1, 1, 1);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-    }
 }
