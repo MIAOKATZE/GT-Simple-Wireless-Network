@@ -140,7 +140,10 @@ public final class WirelessStorageClientScenario {
             ItemStack marker = mc.thePlayer.inventory.mainInventory[8];
             NBTTagCompound tag = marker == null ? null : marker.getTagCompound();
             if (tag == null || !run.equals(tag.getString(WirelessStorageClientRoute.RUN))) {
-                if (index == WirelessStorageClientRoute.STEPS.size() - 1 && ack && restored()) finish(true, "Restored");
+                if (index < 0 || !restored()) return;
+                if (index < WirelessStorageClientRoute.STEPS.size() - 1) {
+                    finish(false, "Server restored the actor before completing the route at " + step.name(), true);
+                } else if (ack) finish(true, "Restored", true);
                 return;
             }
             int next = tag.getInteger(WirelessStorageClientRoute.INDEX);
@@ -238,7 +241,7 @@ public final class WirelessStorageClientScenario {
                 verify();
             }
         } catch (Exception | LinkageError failure) {
-            finish(false, failure.toString());
+            finish(false, failure.toString(), false);
         }
     }
 
@@ -412,7 +415,7 @@ public final class WirelessStorageClientScenario {
                     .toString());
             capture = null;
         } catch (Exception | LinkageError failure) {
-            finish(false, failure.toString());
+            finish(false, failure.toString(), false);
         }
     }
 
@@ -433,7 +436,7 @@ public final class WirelessStorageClientScenario {
         return true;
     }
 
-    private void finish(boolean pass, String detail) {
+    private void finish(boolean pass, String detail, boolean serverRestored) {
         active = prepared = false;
         mc.gameSettings.hideGUI = hiddenHud;
         releaseSneak();
@@ -448,7 +451,7 @@ public final class WirelessStorageClientScenario {
             result.put("detail", detail);
             result.put("gesturesVerified", gestures);
             result.put("particlesVerified", particleProof);
-            result.put("restoredFromServer", pass);
+            result.put("restoredFromServer", serverRestored);
             result.put("frames", frames.size());
             result.put("reportWritten", true);
             Files.write(

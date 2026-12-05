@@ -313,12 +313,22 @@ public final class WirelessStorageClientFixture implements TestScenario {
                 .endsWith("output") ? IoMode.PUSH : IoMode.DISABLED;
             TileCapBank bank = (TileCapBank) ctx.world()
                 .getTileEntity(BANK, Y, Z);
+            IoMode mode = bank.getIoMode(ForgeDirection.UP);
+            long stored = bank.getEnergyStoredL();
+            String observed = step.name() + " serverUses="
+                + serverUses
+                + " nativeOpens="
+                + nativeOpens
+                + " mode="
+                + mode
+                + " storedRF="
+                + stored;
+            ctx.event("wrench_port", observed);
+            // The Yeta wrench posts its own Forge protection event in addition to the normal use event.
             require(
                 ctx,
-                serverUses == 1 && nativeOpens == 0
-                    && bank.getIoMode(ForgeDirection.UP) == expected
-                    && bank.getEnergyStoredL() == 0,
-                "Player's Ender IO wrench changed physical top to " + expected + " at zero RF");
+                serverUses >= 1 && serverUses <= 2 && nativeOpens == 0 && mode == expected && stored == 0,
+                "One player wrench click changed the physical top to " + expected + ": " + observed);
         }
         if (last) ctx.pass("One real non-OP actor completed every correlated client fixture step");
         else move(ctx, index + 1);
@@ -341,8 +351,16 @@ public final class WirelessStorageClientFixture implements TestScenario {
                 .setBlockToAir(step.x(), Y, Z);
             TestWorldFixtures.place(ctx.world(), step.x(), Y - 1, Z, Blocks.stone, 0);
         }
-        if ("port".equals(step.action())) actor.inventory.mainInventory[5] = new ItemStack(
-            cpw.mods.fml.common.registry.GameRegistry.findItem("EnderIO", "itemYetaWrench"));
+        if ("port".equals(step.action())) {
+            TileCapBank bank = (TileCapBank) ctx.world()
+                .getTileEntity(BANK, Y, Z);
+            IoMode before = bank.getIoMode(ForgeDirection.UP);
+            IoMode expectedBefore = step.name()
+                .endsWith("output") ? IoMode.NONE : IoMode.PUSH;
+            require(ctx, before == expectedBefore, step.name() + " starts at actual physical top mode " + before);
+            actor.inventory.mainInventory[5] = new ItemStack(
+                cpw.mods.fml.common.registry.GameRegistry.findItem("EnderIO", "itemYetaWrench"));
+        }
         if ("combined-wireless-quantum".equals(step.name())) {
             overlap = QuantumIncorporationRegistry.get(ctx.world())
                 .add(ctx.world(), AE, Y, Z, binding, actor);
