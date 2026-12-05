@@ -106,6 +106,12 @@ The purple Power node uploads as soon as its buffer fills. Hover over the termin
 
 ### 无线链路动力仓 / Wireless Link Dynamo Hatch
 
+<p align="center"><img src="images/v2.1.84/wireless-link-dynamo-hatch.png" alt="无线链路动力仓的紫色正面灯阵与 LV 机壳 / Wireless Link Dynamo Hatch with its purple front panel and LV casing" width="320"></p>
+
+图中是单独放置时的 LV 机壳。发电机成型后，仓体会换成所在仓位的机壳纹理，正面仍显示紫色灯阵。
+
+The hatch uses the LV casing shown here when placed on its own. Once the generator forms, the hatch takes on the surrounding casing texture and keeps its purple front panel.
+
 在 LV 组装机中用 **1 个无线网络链路终端和 1 个 LV 能源仓**组装 600 tick（30 秒）。把新仓装进发电机的普通或多安动力仓位，就能将发出的 EU 送到仓主的无线电网。空手右击仓面可设置工作电流，按「保存」生效。「恢复默认」回到 2,147,483,647 A。仓体六面均关闭有线输出，链路终端也无法在上面安装节点。
 
 Combine **one Wireless Network Link Terminal and one LV Energy Hatch** in an LV Assembler for 600 ticks (30 seconds). Place the hatch in a regular or multi-amp dynamo position to send generated EU to the owner's wireless grid. Right-click it with an empty hand, enter a current and press **Save**. **Restore default** sets it to 2,147,483,647 A. The hatch has no wired output and does not accept a link node.
