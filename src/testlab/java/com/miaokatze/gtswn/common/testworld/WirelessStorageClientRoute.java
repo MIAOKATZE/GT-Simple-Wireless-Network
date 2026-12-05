@@ -21,7 +21,12 @@ public final class WirelessStorageClientRoute {
     public static final int PARTICLE_Y = 65, PARTICLE_Z = 16, PARTICLE_HATCH = 0, PARTICLE_LV = 2, PARTICLE_HV = -2;
     public static final String RUN = "GTSWN_StorageRun", INDEX = "GTSWN_StorageStep";
     public static final int REVIEW_HATCH_TICKS = 1601, REVIEW_NODE_TICKS = 613;
-    public static final int ENERGY_COVER_SLOT = 9, POWER_COVER_SLOT = 10, CHARGED_STORAGE_SLOT = 11;
+    public static final int ENERGY_COVER_SLOT = 0, POWER_COVER_SLOT = 5;
+
+    public static int reviewStorageSlot(int type) {
+        return type == 0 ? 1 : type == 1 ? 7 : type;
+    }
+
     public static final List<Step> STEPS;
 
     static {

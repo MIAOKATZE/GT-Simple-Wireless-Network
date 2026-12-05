@@ -49,7 +49,7 @@ public final class WirelessStorageClientScenario {
     private final List<Object> observations = new ArrayList<>();
     private final List<ChatComponentTranslation> chats = new ArrayList<>();
     private final List<String> windows = new ArrayList<>();
-    private final ItemStack[] originalStacks = new ItemStack[WirelessStorageClientRoute.CHARGED_STORAGE_SLOT + 4];
+    private final ItemStack[] originalStacks = new ItemStack[9];
     private MovementInput originalMovement, testMovement;
     private WirelessStorageItemCheck items;
     private WirelessStorageParticleCheck particles;
@@ -381,8 +381,17 @@ public final class WirelessStorageClientScenario {
         observed.put("serverNodeTicks", node);
         observed.put("connectionSnapshot", snapshot);
         Map<String, Object> rows = new LinkedHashMap<>();
+        observed.put("itemTooltips", rows);
+        observations.add(observed);
+        Map<Integer, String> hotbar = new LinkedHashMap<>();
+        for (int slot = 0; slot < 9; slot++)
+            hotbar.put(slot, WirelessTooltipReview.identity(mc.thePlayer.inventory.mainInventory[slot]));
+        observed.put("receivedHotbar", hotbar);
         for (WirelessTooltipReview item : WirelessTooltipReview.values()) {
-            List<String> lines = WirelessTooltipReview.read(mc, mc.thePlayer.inventory.mainInventory[item.slot]);
+            ItemStack stack = mc.thePlayer.inventory.mainInventory[item.slot];
+            item.verifySample(stack);
+            List<String> lines = WirelessTooltipReview.read(mc, stack);
+            rows.put(item.id(), lines);
             boolean cover = item == WirelessTooltipReview.ENERGY || item == WirelessTooltipReview.POWER;
             String period = cover ? (legacy ? "…" : Integer.toString(node))
                 : Integer.toString(item == WirelessTooltipReview.HATCH ? hatch : item.ticks);
@@ -390,10 +399,7 @@ public final class WirelessStorageClientScenario {
             check(
                 text.contains(period + "tick") && text.contains(item.loss),
                 "Incorrect period or loss after " + step.name() + " for " + item + ": " + lines);
-            rows.put(item.id(), lines);
         }
-        observed.put("itemTooltips", rows);
-        observations.add(observed);
     }
 
     private boolean nativeWindow(String kind) {

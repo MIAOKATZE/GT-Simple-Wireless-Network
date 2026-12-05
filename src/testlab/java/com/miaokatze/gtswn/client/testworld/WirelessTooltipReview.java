@@ -21,15 +21,20 @@ import net.minecraft.util.EnumChatFormatting;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage.Tier;
+
+import appeng.api.implementations.items.IAEItemPowerStorage;
+import cofh.api.energy.IEnergyContainerItem;
+import cpw.mods.fml.common.registry.GameRegistry;
 
 /** Independent approved workbench text, including the parent mod's half-charged item lines. */
 enum WirelessTooltipReview {
 
-    CELL(CHARGED_STORAGE_SLOT, 41, "50%"),
-    DENSE(CHARGED_STORAGE_SLOT + 1, 23, "50%"),
-    BANK(CHARGED_STORAGE_SLOT + 2, 61, "50%"),
-    VIBRANT(CHARGED_STORAGE_SLOT + 3, 83, "50%"),
+    CELL(reviewStorageSlot(0), 41, "50%"),
+    DENSE(reviewStorageSlot(1), 23, "50%"),
+    BANK(reviewStorageSlot(2), 61, "50%"),
+    VIBRANT(reviewStorageSlot(3), 83, "50%"),
     HATCH(4, REVIEW_HATCH_TICKS, "12.5%"),
     ENERGY(ENERGY_COVER_SLOT, REVIEW_NODE_TICKS, "37.5%"),
     POWER(POWER_COVER_SLOT, REVIEW_NODE_TICKS, "25%");
@@ -81,6 +86,34 @@ enum WirelessTooltipReview {
 
     String id() {
         return name().toLowerCase(Locale.ROOT);
+    }
+
+    static String identity(ItemStack stack) {
+        return stack == null ? "empty"
+            : GameRegistry.findUniqueIdentifierFor(stack.getItem()) + "@" + stack.getItemDamage();
+    }
+
+    void verifySample(ItemStack stack) {
+        GTSWNItemList entry = switch (this) {
+            case CELL -> GTSWNItemList.Wireless_Link_Energy_Cell;
+            case DENSE -> GTSWNItemList.Wireless_Link_Dense_Energy_Cell;
+            case BANK -> GTSWNItemList.Wireless_Link_Capacitor_Bank;
+            case VIBRANT -> GTSWNItemList.Wireless_Link_Vibrant_Capacitor_Bank;
+            case HATCH -> GTSWNItemList.Wireless_Link_Dynamo_Hatch;
+            case ENERGY -> GTSWNItemList.GTswn_Cover_Energy_Wireless;
+            case POWER -> GTSWNItemList.GTswn_Cover_Dynamo_Wireless;
+        };
+        check(
+            stack != null && stack.stackSize == 1 && stack.isItemEqual(entry.get(1)),
+            "Review slot " + slot + " expected " + identity(entry.get(1)) + ", got " + identity(stack));
+        if (this == CELL || this == DENSE) check(
+            stack.hasTagCompound() && stack.getItem() instanceof IAEItemPowerStorage ae
+                && ae.getAECurrentPower(stack) == (this == CELL ? 1_000_000 : 8_000_000),
+            "Client half-charged AE stack in slot " + slot + ": " + stack.getTagCompound());
+        else if (this == BANK || this == VIBRANT) check(
+            stack.hasTagCompound() && stack.getItem() instanceof IEnergyContainerItem rf
+                && rf.getEnergyStored(stack) == (this == BANK ? 2_500_000 : 12_500_000),
+            "Client half-charged RF stack in slot " + slot + ": " + stack.getTagCompound());
     }
 
     void verify(String language, Tier tier, List<String> actual) {
