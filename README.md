@@ -134,11 +134,7 @@ The hatch uploads every **1,600 ticks (80 seconds)** by default. A full buffer, 
 
 ### 无线链路储能设备 / Wireless Link Storage
 
-<p align="center"><img src="images/v2.1.85/wireless-link-storage.png" alt="普通与致密无线链路能量元件、普通与谐振无线链路电容库 / Wireless Link Energy Cells and Capacitor Banks" width="780"></p>
-
-图中上排是空物品，下排是无线余额不足时放下的方块。两排使用相同的默认端口和灯阵帧。
-
-The top row shows empty items. The bottom row shows them just placed with too little wireless EU to refill. Both rows use the default ports and the same animation frame.
+<p align="center"><img src="images/v2.1.85/wireless-link-storage.png" alt="从左到右为无线链路能量元件、致密能量元件、电容库、谐振电容库 / Left to right: Wireless Link Energy Cell, Dense Energy Cell, Capacitor Bank, and Vibrant Capacitor Bank" width="780"></p>
 
 在 LV 组装机中放入 **1 个无线网络链路终端**和下表原件，加工 600 tick（30 秒）。终端两种模式均可使用，原件中的电量会保留。升级电容库前先取出充电槽中的物品。
 
