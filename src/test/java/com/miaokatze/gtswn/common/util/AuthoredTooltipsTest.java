@@ -26,7 +26,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.miaokatze.gtswn.common.items.WirelessEnergyTap;
+import com.miaokatze.gtswn.common.storage.WirelessStorageSettings;
 import com.miaokatze.gtswn.config.Config;
+import com.miaokatze.gtswn.main.CommonProxy;
+import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 import com.miaokatze.miaokatzecore.api.tooltip.TooltipPages;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
 
@@ -47,7 +50,15 @@ public class AuthoredTooltipsTest {
         register.setAccessible(true);
         register.invoke(Item.itemRegistry, 31251, "gtswn_tooltip_test:authored", item);
         LinkLossRates originalRates = LinkLossRates.configured();
+        CommonProxy originalProxy = GTSimpleWirelessNetwork.proxy;
         try {
+            GTSimpleWirelessNetwork.proxy = new CommonProxy() {
+
+                @Override
+                public WirelessStorageSettings displayedWirelessStorageSettings() {
+                    return new WirelessStorageSettings(80, 100, 120, 140, 160, 5, 4);
+                }
+            };
             Config.uplinkLossEU = 0.175f;
             Config.downlinkLossEU = 0.325f;
             Config.secondaryUplinkLossEU = 0.0625f;
@@ -70,7 +81,7 @@ public class AuthoredTooltipsTest {
                         .getAsJsonObject();
                 }
                 assertEquals(
-                    19,
+                    23,
                     catalog.getAsJsonArray("items")
                         .size());
                 int meta = 0;
@@ -94,6 +105,35 @@ public class AuthoredTooltipsTest {
                         if (id.startsWith("Wireless_Energy_Tap") || id.equals("Wireless_Link_Dynamo_Hatch")) {
                             assertDisplayedLoss(id, lines);
                         }
+                        if (id.endsWith("ENERGY_CELL") || id.endsWith("CAPACITOR_BANK")) {
+                            assertTrue(id, lines.contains(LinkLossTooltip.secondaryDownlink()));
+                            boolean zh = "zh_CN".equals(locale);
+                            boolean cell = id.endsWith("ENERGY_CELL");
+                            String placement = zh ? "放下时从你的无线电网补满" : "on placement, then every";
+                            String drop = zh ? cell ? "带走剩余 AE" : "分得的 RF"
+                                : cell ? "keeps its remaining AE" : "keeps its share of the stored RF";
+                            assertTrue(
+                                id,
+                                lines.stream()
+                                    .anyMatch(line -> line.contains(placement)));
+                            assertTrue(
+                                id,
+                                lines.stream()
+                                    .anyMatch(line -> line.contains(drop)));
+                            assertTrue(
+                                id,
+                                LinkLossTooltip.secondaryDownlink()
+                                    .contains("175%"));
+                            String cost = id.endsWith("ENERGY_CELL") ? "110 EU" : "248 EU";
+                            assertTrue(
+                                id,
+                                lines.stream()
+                                    .anyMatch(line -> line.contains(cost)));
+                            assertTrue(
+                                id,
+                                lines.stream()
+                                    .anyMatch(line -> line.contains("Alt")));
+                        }
                         if (id.equals("Portable_Wireless_Network_Monitor") || id.equals("Device_Info_Terminal")
                             || id.equals("ME_Network_Quantum_Terminal")) {
                             assertTrue(id + " " + page.tier(), lines.contains(owner));
@@ -110,6 +150,7 @@ public class AuthoredTooltipsTest {
                 }
             }
         } finally {
+            GTSimpleWirelessNetwork.proxy = originalProxy;
             Config.uplinkLossEU = originalRates.uplink;
             Config.downlinkLossEU = originalRates.downlink;
             Config.secondaryUplinkLossEU = originalRates.secondaryUplink;

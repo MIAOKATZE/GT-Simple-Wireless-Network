@@ -1267,7 +1267,7 @@
                 "安装；机器已有链路时拆除"
               ],
               [
-                "空手 [right:右击] 覆盖板",
+                "空手 [key-right:Alt+右击] 覆盖面",
                 "查看参数与剩余电量"
               ],
               [
@@ -1302,6 +1302,10 @@
           {
             "type": "warning",
             "text": "余额须够补满缓存及损耗；默认下行额外扣电 §e15%§r。"
+          },
+          {
+            "type": "line",
+            "text": "空手 [key-right:Alt+右击] 覆盖面查缓存和下次补电。"
           },
           {
             "type": "line",
@@ -1342,7 +1346,7 @@
                 "安装；机器已有链路时拆除"
               ],
               [
-                "空手 [right:右击] 覆盖板",
+                "空手 [key-right:Alt+右击] 覆盖面",
                 "查看缓存与下次上传时间"
               ],
               [
@@ -1377,6 +1381,10 @@
           {
             "type": "line",
             "text": "默认每 §e30 秒§r 上传一次；覆盖板所在面停止向电缆输出 EU。"
+          },
+          {
+            "type": "line",
+            "text": "空手 [key-right:Alt+右击] 覆盖面查缓存和下次上传。"
           },
           {
             "type": "line",
@@ -2100,14 +2108,22 @@
     {
       "id": "Wireless_Link_Dynamo_Hatch",
       "tiers": {
-        "quick": [
+        "common": [
           {
             "type": "line",
             "text": "将发出的 EU 存入仓主的无线电网。"
           },
           {
             "type": "dynamic",
+            "binding": "hatch-cycle"
+          },
+          {
+            "type": "dynamic",
             "binding": "link-loss"
+          },
+          {
+            "type": "line",
+            "text": "空手 [right:右击] 调流；[key-right:Alt+右击] 查缓存和下次上传。"
           },
           {
             "type": "line",
@@ -2115,14 +2131,14 @@
             "role": "credit"
           }
         ],
-        "common": [
+        "quick": [
           {
             "type": "line",
             "text": "将发出的 EU 存入仓主的无线电网。"
           },
           {
-            "type": "line",
-            "text": "满仓或拆除时立即上传。"
+            "type": "dynamic",
+            "binding": "hatch-cycle"
           },
           {
             "type": "dynamic",
@@ -2130,7 +2146,299 @@
           },
           {
             "type": "line",
-            "text": "[right:右击] 仓口调整工作电流。"
+            "text": "空手 [right:右击] 调流；[key-right:Alt+右击] 查缓存和下次上传。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ENERGY_CELL",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "给 ME 网络供电。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "电网余额须够一次补满。"
+          },
+          {
+            "type": "line",
+            "text": "拆下元件可带走剩余 AE。"
+          },
+          {
+            "type": "line",
+            "text": "空手 [key-right:Alt+右击] 查储量、损耗和下次补电。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "给 ME 网络供电。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "拆下元件可带走剩余 AE。"
+          },
+          {
+            "type": "line",
+            "text": "空手 [key-right:Alt+右击] 查储量、损耗和下次补电。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "DENSE_ENERGY_CELL",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "给 ME 网络供电，容量是普通无线链路能量元件的 8 倍。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "电网余额须够一次补满。"
+          },
+          {
+            "type": "line",
+            "text": "拆下元件可带走剩余 AE。"
+          },
+          {
+            "type": "line",
+            "text": "空手 [key-right:Alt+右击] 查储量、损耗和下次补电。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "给 ME 网络供电，容量是普通无线链路能量元件的 8 倍。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "拆下元件可带走剩余 AE。"
+          },
+          {
+            "type": "line",
+            "text": "空手 [key-right:Alt+右击] 查储量、损耗和下次补电。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "CAPACITOR_BANK",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "给 RF 设备和库内物品供电。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "电网余额须够一次补满。"
+          },
+          {
+            "type": "line",
+            "text": "可与同一放置者的同档无线电容库成组。"
+          },
+          {
+            "type": "line",
+            "text": "拆下单块可带走它在电容组中分得的 RF。"
+          },
+          {
+            "type": "line",
+            "text": "空手 [key-right:Alt+右击] 查储量、损耗和下次补电。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "给 RF 设备和库内物品供电。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "拆下单块可带走它在电容组中分得的 RF。"
+          },
+          {
+            "type": "line",
+            "text": "空手 [key-right:Alt+右击] 查储量、损耗和下次补电。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "VIBRANT_CAPACITOR_BANK",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "给 RF 设备和库内物品供电。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "电网余额须够一次补满。"
+          },
+          {
+            "type": "line",
+            "text": "可与同一放置者的同档无线电容库成组。"
+          },
+          {
+            "type": "line",
+            "text": "拆下单块可带走它在电容组中分得的 RF。"
+          },
+          {
+            "type": "line",
+            "text": "空手 [key-right:Alt+右击] 查储量、损耗和下次补电。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "给 RF 设备和库内物品供电。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cycle"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-loss"
+          },
+          {
+            "type": "dynamic",
+            "binding": "storage-cost"
+          },
+          {
+            "type": "line",
+            "text": "拆下单块可带走它在电容组中分得的 RF。"
+          },
+          {
+            "type": "line",
+            "text": "空手 [key-right:Alt+右击] 查储量、损耗和下次补电。"
           },
           {
             "type": "line",

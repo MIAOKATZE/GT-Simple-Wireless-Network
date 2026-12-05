@@ -305,6 +305,10 @@ public class Config {
     public static float secondaryUplinkLossEU = 0.10f;
     public static float secondaryDownlinkLossEU = 0.10f;
     public static int wirelessLinkDynamoSyncIntervalTicks = 1600;
+    public static int wirelessLinkEnergyCellSyncIntervalTicks = 500;
+    public static int wirelessLinkDenseEnergyCellSyncIntervalTicks = 500;
+    public static int wirelessLinkCapacitorBankSyncIntervalTicks = 500;
+    public static int wirelessLinkVibrantCapacitorBankSyncIntervalTicks = 500;
 
     // 链路节点交互间隔（tick）/ Link node interaction interval (ticks)
     // 基础值决定交互频率：能源链路节点每该值 tick 从无线电网补满一次缓冲，
@@ -647,6 +651,34 @@ public class Config {
             1,
             Integer.MAX_VALUE,
             "无线链路动力仓上传间隔（tick） / Wireless Link Dynamo Hatch upload interval in ticks.");
+        wirelessLinkEnergyCellSyncIntervalTicks = configuration.getInt(
+            "WirelessLinkEnergyCellSyncIntervalTicks",
+            Configuration.CATEGORY_GENERAL,
+            500,
+            1,
+            Integer.MAX_VALUE,
+            "无线链路能量元件补电间隔（tick） / Wireless Link Energy Cell refill interval in ticks.");
+        wirelessLinkDenseEnergyCellSyncIntervalTicks = configuration.getInt(
+            "WirelessLinkDenseEnergyCellSyncIntervalTicks",
+            Configuration.CATEGORY_GENERAL,
+            500,
+            1,
+            Integer.MAX_VALUE,
+            "无线链路致密能量元件补电间隔（tick） / Wireless Link Dense Energy Cell refill interval in ticks.");
+        wirelessLinkCapacitorBankSyncIntervalTicks = configuration.getInt(
+            "WirelessLinkCapacitorBankSyncIntervalTicks",
+            Configuration.CATEGORY_GENERAL,
+            500,
+            1,
+            Integer.MAX_VALUE,
+            "无线链路电容库补电间隔（tick） / Wireless Link Capacitor Bank refill interval in ticks.");
+        wirelessLinkVibrantCapacitorBankSyncIntervalTicks = configuration.getInt(
+            "WirelessLinkVibrantCapacitorBankSyncIntervalTicks",
+            Configuration.CATEGORY_GENERAL,
+            500,
+            1,
+            Integer.MAX_VALUE,
+            "无线链路谐振电容库补电间隔（tick） / Wireless Link Vibrant Capacitor Bank refill interval in ticks.");
 
         // 链路节点交互间隔（tick）/ Link node interaction interval (ticks)
         // 基础值决定交互频率：能源链路节点每该值 tick 从无线电网补满一次、

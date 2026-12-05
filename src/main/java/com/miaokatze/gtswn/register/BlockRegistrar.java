@@ -29,6 +29,7 @@ public class BlockRegistrar {
     public static Block networkQuantumNode;
 
     public static void init() {
+        WirelessStorageBlocks.register();
         networkInfoPanel = new BlockNetworkInfoPanel();
         networkInfoPanelExtender = new BlockNetworkInfoPanelExtender();
         networkQuantumNode = new BlockNetworkQuantumNode();

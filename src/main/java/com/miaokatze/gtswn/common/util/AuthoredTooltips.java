@@ -100,6 +100,10 @@ public final class AuthoredTooltips {
                     String binding = block.get("binding")
                         .getAsString();
                     if ("link-loss".equals(binding)) page.line(LinkLossTooltip.forPage(id));
+                    else if ("hatch-cycle".equals(binding)) page.line(LinkLossTooltip.hatchCycle());
+                    else if ("storage-loss".equals(binding)) page.line(LinkLossTooltip.secondaryDownlink());
+                    else if ("storage-cycle".equals(binding) || "storage-cost".equals(binding))
+                        page.line(LinkLossTooltip.storageLine(id, binding));
                     else if ("live-state".equals(binding)) {
                         for (String line : liveState) if (!line.isEmpty()) page.line(line);
                     } else throw new IllegalStateException("Unknown tooltip binding: " + block);

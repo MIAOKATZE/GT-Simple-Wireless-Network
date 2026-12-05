@@ -34,6 +34,7 @@ import com.miaokatze.gtswn.common.performance.PerformanceAudit;
 import com.miaokatze.gtswn.common.quantum.QuantumChunkLoaderCallback;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerEventHandler;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalColorHintHandler;
+import com.miaokatze.gtswn.common.storage.WirelessStorageSettings;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.common.util.AnimationQualityHints;
@@ -81,6 +82,8 @@ import gregtech.api.render.TextureFactory;
  * 处理服务端和客户端共有的逻辑，如配置加载、机器注册、创造模式物品栏初始化等。
  */
 public class CommonProxy {
+
+    public void registerDynamoVisual(gregtech.api.interfaces.tileentity.IGregTechTileEntity tile) {}
 
     /**
      * 链路节点覆盖板专用 placer（v1.6.30，替代 CoverRegistry.INTERCEPTS_RIGHT_CLICK_COVER_PLACER）。
@@ -404,6 +407,12 @@ public class CommonProxy {
     public void handleResponseEU(String euStr, long requestToken, Object sourceHandler) {}
 
     public void receiveLinkLossRates(LinkLossRates rates, Object sourceHandler) {}
+
+    public void receiveWirelessStorageSettings(WirelessStorageSettings settings, Object sourceHandler) {}
+
+    public WirelessStorageSettings displayedWirelessStorageSettings() {
+        return WirelessStorageSettings.configured();
+    }
 
     public LinkLossRates displayedLinkLossRates() {
         return LinkLossRates.configured();

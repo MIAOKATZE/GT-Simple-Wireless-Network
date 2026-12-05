@@ -95,6 +95,9 @@ public final class PlatformLinkageContracts {
 
     private static boolean owned(String owner) {
         return owner.startsWith("appeng/") || owner.startsWith("baubles/")
+            || owner.startsWith("crazypants/enderio/")
+            || owner.startsWith("com/enderio/core/")
+            || owner.startsWith("cofh/api/energy/")
             || owner.startsWith("com/recursive_pineapple/matter_manipulator/")
             || owner.startsWith("mcp/mobius/waila/")
             || owner.startsWith("com/mitchej123/hodgepodge/")

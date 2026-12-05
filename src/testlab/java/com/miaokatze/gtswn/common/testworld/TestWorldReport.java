@@ -95,6 +95,7 @@ public final class TestWorldReport {
         Result(String id) {
             this.id = id;
             boolean clientServer = "device.paged_client".equals(id) || "quantum.safety_client".equals(id)
+                || "storage.wireless_client".equals(id)
                 || QuantumNativePartsClientScenario.ID.equals(id)
                 || QuantumMultiplayerScenario.isClientCase(id);
             this.lane = clientServer ? "client-server" : "server";

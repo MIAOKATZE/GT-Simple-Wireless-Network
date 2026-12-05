@@ -8,7 +8,7 @@ PROFILE = 'quantum.safety_client'
 
 
 def actor_ops(profile, actor, actor_uuid):
-    return [] if profile in (PROFILE, 'quantum.native_parts_client', 'eu.link_dynamo_client') else [
+    return [] if profile in (PROFILE, 'quantum.native_parts_client', 'eu.link_dynamo_client', 'storage.wireless_client') else [
         {'uuid': actor_uuid, 'name': actor, 'level': 2, 'bypassesPlayerLimit': False}]
 
 

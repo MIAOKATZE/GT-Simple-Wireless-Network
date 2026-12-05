@@ -13,9 +13,11 @@ import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.items.WirelessEnergyTap;
+import com.miaokatze.gtswn.common.storage.WirelessStorageKind;
 import com.miaokatze.gtswn.common.util.AuthoredTooltips;
 import com.miaokatze.gtswn.common.util.DeviceTooltip;
 import com.miaokatze.gtswn.common.util.DeviceTooltipOrder;
+import com.miaokatze.gtswn.register.WirelessStorageBlocks;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
@@ -31,6 +33,12 @@ public class DeviceTooltipHandler {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.itemStack;
+        WirelessStorageKind storage = WirelessStorageBlocks.kind(stack);
+        if (storage != null) {
+            NativeTooltipPage page = AuthoredTooltips.page(stack, storage.name(), Collections.emptyList());
+            if (page != null) page.appendTo(stack, event.toolTip);
+            return;
+        }
         String id = authoredId(stack);
         if (id == null) return;
         if (stack.getItem() instanceof ItemMachines) {

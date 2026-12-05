@@ -6,6 +6,7 @@ package com.miaokatze.gtswn.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.world.World;
 import net.minecraftforge.client.event.DrawBlockHighlightEvent;
 import net.minecraftforge.client.event.MouseEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
@@ -15,6 +16,7 @@ import org.lwjgl.input.Keyboard;
 
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry;
+import com.miaokatze.gtswn.common.storage.WirelessLinkStatus;
 import com.miaokatze.gtswn.network.GTSWNPacketHandler;
 import com.miaokatze.gtswn.network.PacketQuantumIncorporation;
 import com.miaokatze.gtswn.network.PacketRequestQuantumInfo;
@@ -25,6 +27,10 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 
 /** Client-only Alt gestures. No world scan: only the pointed block is tested. */
 public final class QuantumIncorporationClientHandler {
+
+    private World lastInfoWorld;
+    private long lastInfoTick;
+    private int lastInfoX, lastInfoY, lastInfoZ, lastInfoSide;
 
     public static void receiveMigrationResult(long session, int result) {
         QuantumMigrationCharge.receiveResult(session, result);
@@ -56,12 +62,28 @@ public final class QuantumIncorporationClientHandler {
         }
     }
 
-    private static boolean requestEmptyHandInfo(Minecraft mc, int x, int y, int z) {
-        if (mc.thePlayer == null || mc.currentScreen != null
+    private boolean requestEmptyHandInfo(Minecraft mc, int x, int y, int z, int side) {
+        if (mc.theWorld == null || mc.thePlayer == null
+            || mc.currentScreen != null
             || mc.thePlayer.getHeldItem() != null
-            || !isAltDown()
-            || !QuantumIncorporationClientState.registered(mc.theWorld, x, y, z)) return false;
-        GTSWNPacketHandler.NETWORK.sendToServer(new PacketRequestQuantumInfo(x, y, z));
+            || !isAltDown()) return false;
+        boolean wireless = WirelessLinkStatus.target(mc.theWorld.getTileEntity(x, y, z), side) != null;
+        if (!wireless && !QuantumIncorporationClientState.registered(mc.theWorld, x, y, z)) return false;
+        int querySide = wireless ? side : -1;
+        long tick = mc.theWorld.getTotalWorldTime();
+        if (mc.theWorld == lastInfoWorld && tick == lastInfoTick
+            && x == lastInfoX
+            && y == lastInfoY
+            && z == lastInfoZ
+            && querySide == lastInfoSide) return true;
+        lastInfoWorld = mc.theWorld;
+        lastInfoTick = tick;
+        lastInfoX = x;
+        lastInfoY = y;
+        lastInfoZ = z;
+        lastInfoSide = querySide;
+        GTSWNPacketHandler.NETWORK.sendToServer(
+            wireless ? new PacketRequestQuantumInfo(x, y, z, side) : new PacketRequestQuantumInfo(x, y, z));
         return true;
     }
 
@@ -76,7 +98,7 @@ public final class QuantumIncorporationClientHandler {
         Minecraft mc = Minecraft.getMinecraft();
         MovingObjectPosition pointed = mc.objectMouseOver;
         if (pointed != null && pointed.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK
-            && requestEmptyHandInfo(mc, pointed.blockX, pointed.blockY, pointed.blockZ)) {
+            && requestEmptyHandInfo(mc, pointed.blockX, pointed.blockY, pointed.blockZ, pointed.sideHit)) {
             event.setCanceled(true);
             return;
         }
@@ -96,7 +118,7 @@ public final class QuantumIncorporationClientHandler {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onInteract(PlayerInteractEvent event) {
         if (!event.world.isRemote || event.action != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK) return;
-        if (requestEmptyHandInfo(Minecraft.getMinecraft(), event.x, event.y, event.z)) {
+        if (requestEmptyHandInfo(Minecraft.getMinecraft(), event.x, event.y, event.z, event.face)) {
             event.setCanceled(true);
             return;
         }
@@ -112,6 +134,7 @@ public final class QuantumIncorporationClientHandler {
     @SubscribeEvent
     public void onTick(TickEvent.ClientTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
+            if (lastInfoWorld != Minecraft.getMinecraft().theWorld) lastInfoWorld = null;
             TerminalRevealCharge.tick();
             QuantumMigrationCharge.tick();
         }
