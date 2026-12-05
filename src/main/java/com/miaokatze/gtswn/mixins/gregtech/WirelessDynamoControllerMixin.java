@@ -41,20 +41,20 @@ public abstract class WirelessDynamoControllerMixin {
         return dynamo instanceof WirelessLinkDynamoHatch ? 4L : original.call(dynamo);
     }
 
-    @ModifyExpressionValue(
+    @WrapOperation(
         method = "addEnergyOutputMultipleDynamos",
         at = @At(
             value = "INVOKE",
             target = "Lgregtech/api/metatileentity/implementations/MTEHatchDynamo;maxAmperesOut()J"),
         require = 1,
         allow = 1)
-    private long gtswn$ordinaryCapacity(long amperage, @Local(name = "aDynamo") MTEHatchDynamo dynamo,
+    private long gtswn$ordinaryCapacity(MTEHatchDynamo dynamo, Operation<Long> original,
         @Local(name = "aVoltage") long voltage, @Share("hasLink") LocalBooleanRef hasLink,
         @Share("capacity") LocalLongRef capacity) {
-        return gtswn$recordCapacity(dynamo, amperage, voltage, hasLink, capacity);
+        return gtswn$recordCapacity(dynamo, original.call(dynamo), voltage, hasLink, capacity);
     }
 
-    @ModifyExpressionValue(
+    @WrapOperation(
         method = "addEnergyOutputMultipleDynamos",
         at = @At(
             value = "INVOKE",
@@ -62,10 +62,9 @@ public abstract class WirelessDynamoControllerMixin {
             ordinal = 0),
         require = 1,
         allow = 1)
-    private long gtswn$exoticCapacity(long amperage, @Local(name = "aDynamo") MTEHatch dynamo,
-        @Local(name = "aVoltage") long voltage, @Share("hasLink") LocalBooleanRef hasLink,
-        @Share("capacity") LocalLongRef capacity) {
-        return gtswn$recordCapacity(dynamo, amperage, voltage, hasLink, capacity);
+    private long gtswn$exoticCapacity(MTEHatch dynamo, Operation<Long> original, @Local(name = "aVoltage") long voltage,
+        @Share("hasLink") LocalBooleanRef hasLink, @Share("capacity") LocalLongRef capacity) {
+        return gtswn$recordCapacity(dynamo, original.call(dynamo), voltage, hasLink, capacity);
     }
 
     @Unique
@@ -88,7 +87,7 @@ public abstract class WirelessDynamoControllerMixin {
         return hasLink.get() ? capacity.get() : original;
     }
 
-    @ModifyExpressionValue(
+    @WrapOperation(
         method = "addEnergyOutputMultipleDynamos",
         slice = @Slice(
             from = @At(
@@ -97,10 +96,11 @@ public abstract class WirelessDynamoControllerMixin {
         at = @At(value = "INVOKE", target = "Lgregtech/api/metatileentity/implementations/MTEHatch;maxEUOutput()J"),
         require = 2,
         allow = 2)
-    private long gtswn$distribute(long voltage, @Local(name = "aDynamo") MTEHatch dynamo,
-        @Local(argsOnly = true) long offered, @Local(name = "leftToInject") LocalLongRef left,
-        @Share("hasLink") LocalBooleanRef hasLink, @Share("distributed") LocalLongRef distributed,
-        @Share("wirelessAccepted") LocalBooleanRef wirelessAccepted) {
+    private long gtswn$distribute(MTEHatch dynamo, Operation<Long> original, @Local(argsOnly = true) long offered,
+        @Local(name = "leftToInject") LocalLongRef left, @Share("hasLink") LocalBooleanRef hasLink,
+        @Share("distributed") LocalLongRef distributed, @Share("wirelessAccepted") LocalBooleanRef wirelessAccepted) {
+        // Both loops reuse the name aDynamo. Use the actual call receiver, which always belongs to this iteration.
+        long voltage = original.call(dynamo);
         if (!hasLink.get()) return voltage;
         long booked = distributed.get();
         long remaining = offered > booked ? offered - booked : 0L;

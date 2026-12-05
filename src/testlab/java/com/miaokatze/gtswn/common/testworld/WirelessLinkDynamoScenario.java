@@ -24,8 +24,11 @@ import com.miaokatze.gtswn.config.Config;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
+import gregtech.api.enums.TierEU;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchDynamo;
+import gregtech.api.recipe.RecipeMaps;
+import gregtech.api.util.GTRecipe;
 import gregtech.common.misc.WirelessNetworkManager;
 import gregtech.common.tileentities.machines.multi.MTELargeCombustionEngine;
 import gregtech.common.tileentities.machines.multi.MTELargeNeutralizationEngine;
@@ -86,6 +89,8 @@ final class WirelessLinkDynamoScenario implements TestScenario {
         Config.wirelessLinkDynamoSyncIntervalTicks = DEFAULT_INTERVAL;
         Config.secondaryUplinkLossEU = .10F;
         Config.uplinkLossEU = .25F;
+        checkAssemblerRecipe(ctx, 0);
+        checkAssemblerRecipe(ctx, 1);
         buildCombustion(ctx);
         testNeutralizer(ctx);
         testMixedOutputs(ctx);
@@ -116,6 +121,22 @@ final class WirelessLinkDynamoScenario implements TestScenario {
         periodBaseline = balance(owner);
         period.setStoredEU(100);
         prevTimer = period.getTimer();
+    }
+
+    private static void checkAssemblerRecipe(TestContext ctx, int terminalMode) {
+        GTRecipe recipe = RecipeMaps.assemblerRecipes.findRecipeQuery()
+            .items(GTSWNItemList.Wireless_Energy_Tap.getWithDamage(1, terminalMode), ItemList.Hatch_Energy_LV.get(1))
+            .voltage(TierEU.LV)
+            .find();
+        demand(
+            ctx,
+            recipe != null && recipe.mDuration == 600
+                && recipe.mEUt == TierEU.RECIPE_LV
+                && recipe.mOutputs.length == 1
+                && recipe.mOutputs[0].stackSize == 1
+                && recipe.mOutputs[0].isItemEqual(GTSWNItemList.Wireless_Link_Dynamo_Hatch.get(1)),
+            "The registered LV assembler recipe accepts terminal mode " + terminalMode
+                + " and produces one hatch in 600 ticks");
     }
 
     private BaseMetaTileEntity machine(TestContext ctx, int x, int y, int z, ItemStack stack, UUID id) {

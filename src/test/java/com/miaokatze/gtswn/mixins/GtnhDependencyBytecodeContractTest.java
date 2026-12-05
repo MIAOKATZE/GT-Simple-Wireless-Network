@@ -10,6 +10,7 @@ import java.io.InputStream;
 import org.junit.Test;
 import org.spongepowered.asm.lib.ClassReader;
 import org.spongepowered.asm.lib.Opcodes;
+import org.spongepowered.asm.lib.Type;
 import org.spongepowered.asm.lib.tree.AbstractInsnNode;
 import org.spongepowered.asm.lib.tree.ClassNode;
 import org.spongepowered.asm.lib.tree.LocalVariableNode;
@@ -141,6 +142,29 @@ public class GtnhDependencyBytecodeContractTest {
             }
         }
         return false;
+    }
+
+    @Test
+    public void dynamoIdentityComesFromTheInvokedReceiverInEachLoop() throws Exception {
+        ClassNode hooks = read("com/miaokatze/gtswn/mixins/gregtech/WirelessDynamoControllerMixin");
+        String hatch = "gregtech/api/metatileentity/implementations/MTEHatch";
+        int checked = 0;
+        for (MethodNode handler : hooks.methods) {
+            String receiver;
+            switch (handler.name) {
+                case "gtswn$ordinaryCapacity" -> receiver = hatch + "Dynamo";
+                case "gtswn$exoticCapacity", "gtswn$distribute" -> receiver = hatch;
+                default -> {
+                    continue;
+                }
+            }
+            // Forge can move the second loop's aDynamo into a different frame slot despite the identical LVT name.
+            Type[] args = Type.getArgumentTypes(handler.desc);
+            assertEquals("L" + receiver + ";", args[0].getDescriptor());
+            assertEquals("Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;", args[1].getDescriptor());
+            checked++;
+        }
+        assertEquals(3, checked);
     }
 
     @Test

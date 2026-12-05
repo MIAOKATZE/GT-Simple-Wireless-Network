@@ -79,7 +79,7 @@ Four dedicated Baubles types provide **8 slots: 1 Monitor + 1 Link + 1 Device + 
 
 Taking a terminal moves the held item to an empty inventory slot; it is refused if no space is available. One outstanding return record tracks the same item in its original hotbar slot. Return requires selecting that slot and an empty origin Baubles slot; switching away and back is allowed. Moving, dropping or replacing the item invalidates that return path.
 
-## 无线链路终端与覆盖板 / Wireless Energy Tap & Covers
+## 无线链路终端与覆盖板 / Wireless Network Link Terminal & Covers
 
 <p align="center"><img src="images/Wireless_Link_Nodes_Showcase.png" alt="链路终端与覆盖板 / Energy Tap and Covers" width="600"></p>
 
@@ -108,7 +108,7 @@ The purple Power node uploads as soon as its buffer fills. Hover over the termin
 
 在 LV 组装机中用 **1 个无线网络链路终端和 1 个 LV 能源仓**组装 600 tick（30 秒）。把新仓装进发电机的普通或多安动力仓位，就能将发出的 EU 送到仓主的无线电网。空手右击仓面可设置工作电流，按「保存」生效。「恢复默认」回到 2,147,483,647 A。仓体六面均关闭有线输出，链路终端也无法在上面安装节点。
 
-Combine **one Wireless Energy Tap and one LV Energy Hatch** in an LV Assembler for 600 ticks (30 seconds). Place the hatch in a regular or multi-amp dynamo position to send generated EU to the owner's wireless grid. Right-click it with an empty hand, enter a current and press **Save**. **Restore default** sets it to 2,147,483,647 A. The hatch has no wired output and does not accept a link node.
+Combine **one Wireless Network Link Terminal and one LV Energy Hatch** in an LV Assembler for 600 ticks (30 seconds). Place the hatch in a regular or multi-amp dynamo position to send generated EU to the owner's wireless grid. Right-click it with an empty hand, enter a current and press **Save**. **Restore default** sets it to 2,147,483,647 A. The hatch has no wired output and does not accept a link node.
 
 默认每 **1600 tick（80 秒）**上传一次。满仓、拆除或破坏时立即结算。按默认 **10% 次级上行损耗**，1000 EU 到账 900 EU。服务器可以在 `config/gtswn/gtswn_network.cfg` 中通过 `WirelessLinkDynamoSyncIntervalTicks` 调整周期。`SecondaryUplinkLossEU` 和 `SecondaryDownlinkLossEU` 分别设置特殊设备的次级上下行损耗，默认均为 0.10。
 
