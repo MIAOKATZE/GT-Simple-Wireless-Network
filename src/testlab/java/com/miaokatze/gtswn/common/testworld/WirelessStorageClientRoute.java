@@ -20,6 +20,13 @@ public final class WirelessStorageClientRoute {
         QUANTUM = 25, DENSE = -28;
     public static final int PARTICLE_Y = 65, PARTICLE_Z = 16, PARTICLE_HATCH = 0, PARTICLE_LV = 2, PARTICLE_HV = -2;
     public static final String RUN = "GTSWN_StorageRun", INDEX = "GTSWN_StorageStep";
+    public static final int REVIEW_HATCH_TICKS = 1601, REVIEW_NODE_TICKS = 613;
+    public static final int ENERGY_COVER_SLOT = 0, POWER_COVER_SLOT = 5;
+
+    public static int reviewStorageSlot(int type) {
+        return type == 0 ? 1 : type == 1 ? 7 : type;
+    }
+
     public static final List<Step> STEPS;
 
     static {
@@ -71,7 +78,11 @@ public final class WirelessStorageClientRoute {
         steps.add(new Step("world-top-bank", "top", BANK, Y, Z, ForgeDirection.UP, "", ""));
         steps.add(new Step("world-top-vibrant", "top", VIBRANT, Y, Z, ForgeDirection.UP, "", ""));
         steps.add(new Step("world-top-dense", "top", DENSE, Y, Z, ForgeDirection.UP, "", ""));
+        steps.add(new Step("login-tooltip-settings", "snapshot", AE, Y, Z, ForgeDirection.UP, "", ""));
+        steps.add(new Step("legacy-tooltip-settings", "snapshot", AE, Y, Z, ForgeDirection.UP, "", ""));
+        steps.add(new Step("current-tooltip-settings", "snapshot", AE, Y, Z, ForgeDirection.UP, "", ""));
         steps.add(new Step("inventory-items", "items", AE, Y, Z, ForgeDirection.UP, "", ""));
+        steps.add(new Step("restored-tooltip-settings", "snapshot", AE, Y, Z, ForgeDirection.UP, "", ""));
         steps.add(new Step("world-top-bank-output", "port", BANK, Y, Z, ForgeDirection.UP, "", ""));
         steps.add(new Step("world-top-bank-disabled", "port", BANK, Y, Z, ForgeDirection.UP, "", ""));
         steps.add(

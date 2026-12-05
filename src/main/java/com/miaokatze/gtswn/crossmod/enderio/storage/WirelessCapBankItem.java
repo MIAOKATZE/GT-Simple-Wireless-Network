@@ -3,12 +3,18 @@
 
 package com.miaokatze.gtswn.crossmod.enderio.storage;
 
+import java.util.List;
+
 import net.minecraft.block.Block;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
 import com.miaokatze.gtswn.common.storage.WirelessStoragePlacement;
+import com.miaokatze.gtswn.common.util.WirelessDeviceTooltip;
 import com.miaokatze.gtswn.register.CreativeTabManager;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import crazypants.enderio.machine.capbank.BlockItemCapBank;
 
 public final class WirelessCapBankItem extends BlockItemCapBank implements WirelessStoragePlacement.Item {
@@ -16,6 +22,13 @@ public final class WirelessCapBankItem extends BlockItemCapBank implements Wirel
     public WirelessCapBankItem(Block block) {
         super(block);
         setCreativeTab(CreativeTabManager.CREATIVE_TAB);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void addInformation(ItemStack stack, EntityPlayer player, List<String> lines, boolean advanced) {
+        super.addInformation(stack, player, lines, advanced);
+        WirelessDeviceTooltip.addStorage(stack, lines);
     }
 
     @Override

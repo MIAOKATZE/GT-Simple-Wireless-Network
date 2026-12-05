@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,8 +57,21 @@ public final class AuthoredTooltips {
     public static NativeTooltipPage page(ItemStack stack, String id, List<String> liveState) {
         Map<String, JsonObject> catalog = catalog();
         if (catalog == null || !catalog.containsKey(id)) return null;
-        JsonObject tiers = catalog.get(id);
         NativeTooltipPage page = NativeTooltipPage.forItem(stack);
+        populate(page, id, catalog.get(id), liveState, false);
+        return page;
+    }
+
+    /** The prose and two-action table bind to separate text spans in the final inventory tooltip. */
+    public static TooltipTable wirelessControls(String id, NativeTooltipPage prose) {
+        Map<String, JsonObject> catalog = catalog();
+        if (catalog == null || !catalog.containsKey(id)) return null;
+        return populate(prose, id, catalog.get(id), Collections.emptyList(), true);
+    }
+
+    private static TooltipTable populate(NativeTooltipPage page, String id, JsonObject tiers, List<String> liveState,
+        boolean separateControls) {
+        TooltipTable controls = null;
         if (!tiers.has("detail")) page.twoTiers();
         String tier = page.tier()
             .name()
@@ -88,22 +102,31 @@ public final class AuthoredTooltips {
                 case "table":
                     List<List<String>> rows = new ArrayList<>();
                     for (JsonElement row : block.getAsJsonArray("rows")) rows.add(strings(row.getAsJsonArray()));
-                    TooltipTable table = TooltipTable.of("", strings(block.getAsJsonArray("columns")), rows)
+                    List<String> columns = strings(block.getAsJsonArray("columns"));
+                    boolean lossHeader = block.has("headerBinding") && "link-loss".equals(
+                        block.get("headerBinding")
+                            .getAsString());
+                    if (lossHeader) Collections.replaceAll(columns, "{loss}", LinkLossTooltip.loss(id));
+                    TooltipTable table = TooltipTable.of("", columns, rows)
                         .withInputIcons();
                     for (int column = 0; column < table.headers()
                         .size(); column++) {
                         table = table.align(column, TooltipTable.Alignment.LEFT);
                     }
-                    page.block(table);
+                    if (!lossHeader) page.block(table);
+                    else if (separateControls) controls = table;
+                    else {
+                        page.line(columns.get(0));
+                        for (List<String> row : rows) page.input(row.get(0));
+                    }
                     break;
                 case "dynamic":
                     String binding = block.get("binding")
                         .getAsString();
-                    if ("link-loss".equals(binding)) page.line(LinkLossTooltip.forPage(id));
-                    else if ("hatch-cycle".equals(binding)) page.line(LinkLossTooltip.hatchCycle());
-                    else if ("storage-loss".equals(binding)) page.line(LinkLossTooltip.secondaryDownlink());
-                    else if ("storage-cycle".equals(binding) || "storage-cost".equals(binding))
-                        page.line(LinkLossTooltip.storageLine(id, binding));
+                    if ("link-loss".equals(binding) || "storage-loss".equals(binding))
+                        page.line(LinkLossTooltip.loss(id));
+                    else if ("wireless-cycle".equals(binding))
+                        page.line(LinkLossTooltip.cycle(id, "quick".equals(tier)));
                     else if ("live-state".equals(binding)) {
                         for (String line : liveState) if (!line.isEmpty()) page.line(line);
                     } else throw new IllegalStateException("Unknown tooltip binding: " + block);
@@ -112,7 +135,7 @@ public final class AuthoredTooltips {
                     throw new IllegalStateException("Unknown tooltip block: " + block);
             }
         }
-        return page;
+        return controls;
     }
 
     private static List<String> strings(JsonArray array) {

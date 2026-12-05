@@ -35,6 +35,8 @@ import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry;
 import com.miaokatze.gtswn.config.Config;
+import com.miaokatze.gtswn.network.PacketSyncWirelessStorageSettings;
+import com.miaokatze.gtswn.network.WirelessStorageLegacyPeer;
 
 import appeng.api.AEApi;
 import cpw.mods.fml.common.eventhandler.EventPriority;
@@ -59,6 +61,9 @@ public final class WirelessStorageClientFixture implements TestScenario {
     private NBTTagCompound backup;
     private Container previous;
     private int index, serverUses, nativeOpens;
+    private int originalHatchTicks, originalNodeTicks;
+    private boolean changedPeriods;
+    private ItemStack[] savedHotbar;
     private boolean observing, quantum, overlap, anchor;
     private NBTTagCompound binding;
     private int[] floor;
@@ -86,6 +91,10 @@ public final class WirelessStorageClientFixture implements TestScenario {
         floor = null;
         observing = quantum = overlap = anchor = false;
         index = -1;
+        savedHotbar = null;
+        changedPeriods = false;
+        originalHatchTicks = Config.wirelessLinkDynamoSyncIntervalTicks;
+        originalNodeTicks = Config.interactionRateTicks;
         placed.clear();
         for (Object value : MinecraftServer.getServer()
             .getConfigurationManager().playerEntityList) {
@@ -338,6 +347,30 @@ public final class WirelessStorageClientFixture implements TestScenario {
         removeFloor(ctx);
         index = next;
         Step step = STEPS.get(next);
+        if ("snapshot".equals(step.action())) {
+            if ("login-tooltip-settings".equals(step.name())) {
+                prepareReviewHotbar(ctx);
+            } else if ("legacy-tooltip-settings".equals(step.name())) {
+                changedPeriods = true;
+                Config.wirelessLinkDynamoSyncIntervalTicks = REVIEW_HATCH_TICKS;
+                Config.interactionRateTicks = REVIEW_NODE_TICKS;
+                WirelessStorageLegacyPeer.sendTo(actor);
+            } else if ("current-tooltip-settings".equals(step.name())) {
+                PacketSyncWirelessStorageSettings.sendTo(actor);
+            } else if ("restored-tooltip-settings".equals(step.name())) {
+                restorePeriods();
+            }
+            NBTTagCompound marker = actor.inventory.mainInventory[8].getTagCompound();
+            marker.setInteger("hatchPeriod", Config.wirelessLinkDynamoSyncIntervalTicks);
+            marker.setInteger("nodePeriod", Config.interactionRateTicks);
+            ctx.event(
+                "wireless_tooltip_periods",
+                step.name() + " hatch="
+                    + Config.wirelessLinkDynamoSyncIntervalTicks
+                    + ", node="
+                    + Config.interactionRateTicks
+                    + ", cell/dense/bank/vibrant=41/23/61/83");
+        }
         if ("place".equals(step.action())) {
             if (overlap && step.x() == AE) {
                 QuantumIncorporationRegistry.get(ctx.world())
@@ -352,6 +385,10 @@ public final class WirelessStorageClientFixture implements TestScenario {
             TestWorldFixtures.place(ctx.world(), step.x(), Y - 1, Z, Blocks.stone, 0);
         }
         if ("port".equals(step.action())) {
+            if (savedHotbar != null) {
+                System.arraycopy(savedHotbar, 0, actor.inventory.mainInventory, 0, savedHotbar.length);
+                savedHotbar = null;
+            }
             TileCapBank bank = (TileCapBank) ctx.world()
                 .getTileEntity(BANK, Y, Z);
             IoMode before = bank.getIoMode(ForgeDirection.UP);
@@ -419,6 +456,58 @@ public final class WirelessStorageClientFixture implements TestScenario {
         actor.sendContainerToPlayer(actor.inventoryContainer);
     }
 
+    /** Supply the review stacks after all placement inputs, keeping them away from automatic hotbar refills. */
+    private void prepareReviewHotbar(TestContext ctx) {
+        savedHotbar = new ItemStack[8];
+        for (int slot = 0; slot < savedHotbar.length; slot++)
+            savedHotbar[slot] = ItemStack.copyItemStack(actor.inventory.mainInventory[slot]);
+        int[] positions = { AE, DENSE, BANK, VIBRANT };
+        for (int type = 0; type < positions.length; type++) {
+            long capacity = WirelessStorageFixtures.capacity(
+                ctx.world()
+                    .getTileEntity(positions[type], Y, Z));
+            int stored = (int) (capacity / 2);
+            ItemStack charged = WirelessStorageRecipes
+                .find(WirelessStorageRecipes.terminal(0, 1), WirelessStorageFixtures.original(type, stored)).mOutputs[0]
+                    .copy();
+            require(
+                ctx,
+                stored > 0 && WirelessStorageFixtures.itemEnergy(charged) == stored,
+                "Native review hotbar slot " + reviewStorageSlot(type) + " type " + type + " stores " + stored);
+            actor.inventory.mainInventory[reviewStorageSlot(type)] = charged;
+        }
+        actor.inventory.mainInventory[4] = GTSWNItemList.Wireless_Link_Dynamo_Hatch.get(1);
+        actor.inventory.mainInventory[ENERGY_COVER_SLOT] = GTSWNItemList.GTswn_Cover_Energy_Wireless.get(1);
+        actor.inventory.mainInventory[POWER_COVER_SLOT] = GTSWNItemList.GTswn_Cover_Dynamo_Wireless.get(1);
+        actor.inventory.markDirty();
+        for (int slot = 0; slot < savedHotbar.length; slot++) {
+            if (slot == 6) continue;
+            var nativeSlot = actor.inventoryContainer.getSlotFromInventory(actor.inventory, slot);
+            actor.sendSlotContents(actor.inventoryContainer, nativeSlot.slotNumber, nativeSlot.getStack());
+            ItemStack stack = nativeSlot.getStack();
+            ctx.event(
+                "wireless_tooltip_slot",
+                "hotbar=" + slot
+                    + ", containerSlot="
+                    + nativeSlot.slotNumber
+                    + ", item="
+                    + cpw.mods.fml.common.registry.GameRegistry.findUniqueIdentifierFor(stack.getItem())
+                    + "@"
+                    + stack.getItemDamage()
+                    + ", NBT="
+                    + stack.getTagCompound());
+        }
+    }
+
+    private void restorePeriods() {
+        if (!changedPeriods) return;
+        Config.wirelessLinkDynamoSyncIntervalTicks = originalHatchTicks;
+        Config.interactionRateTicks = originalNodeTicks;
+        changedPeriods = false;
+        if (com.miaokatze.gtswn.common.util.PlayerRequestQueue.isOnline(actor))
+            PacketSyncWirelessStorageSettings.sendTo(actor);
+    }
+
     private void removeFloor(TestContext ctx) {
         if (floor != null && ctx.world()
             .getBlock(floor[0], floor[1], floor[2]) == Blocks.stone) ctx.world()
@@ -431,6 +520,12 @@ public final class WirelessStorageClientFixture implements TestScenario {
         if (observing) MinecraftForge.EVENT_BUS.unregister(this);
         observing = false;
         try {
+            restorePeriods();
+            require(
+                ctx,
+                Config.wirelessLinkDynamoSyncIntervalTicks == originalHatchTicks
+                    && Config.interactionRateTicks == originalNodeTicks,
+                "Original server hatch and node periods restored");
             if (quantum) QuantumIncorporationRegistry.get(ctx.world())
                 .remove(ctx.world(), QUANTUM, Y, Z, actor);
             if (overlap) QuantumIncorporationRegistry.get(ctx.world())

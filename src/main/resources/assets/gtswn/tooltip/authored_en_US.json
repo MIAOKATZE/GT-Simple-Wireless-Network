@@ -1239,79 +1239,55 @@
         "common": [
           {
             "type": "line",
-            "text": "§bGrid → machine§r: continuously supplies EU from the machine owner's wireless grid."
+            "text": "Install with a Wireless Network Link Terminal in Energy Link mode."
           },
           {
             "type": "line",
-            "text": "Supply rate = voltage × current. Installation sets voltage; adjustable current starts at §e0.1 A§r."
+            "text": "Draws from the machine owner’s wireless network"
           },
           {
             "type": "line",
-            "text": "By default, refills every §e30 s§r with a §e15%§r surcharge. Interval and loss are configurable."
+            "text": "to power the machine."
           },
           {
-            "type": "warning",
-            "text": "The grid must cover the whole refill and loss. No partial draw; power stops when the buffer runs dry."
-          },
-          {
-            "type": "divider"
+            "type": "dynamic",
+            "binding": "wireless-cycle"
           },
           {
             "type": "table",
+            "headerBinding": "link-loss",
             "columns": [
-              "Action",
-              "Effect"
+              "{loss}"
             ],
             "rows": [
               [
-                "Energy-mode terminal: [right:RMB] machine",
-                "Fit a link; remove existing link"
+                "Empty hand: [key-right:§eShift + right-click§r] to adjust amperage."
               ],
               [
-                "Empty hand [key-right:Alt+RMB] on the cover",
-                "View parameters and remaining EU"
-              ],
-              [
-                "Empty hand: [key-right:Shift+RMB] cover",
-                "Set current and item/fluid input"
-              ],
-              [
-                "Screwdriver: [right:RMB] cover",
-                "Toggle item/fluid input on this face"
+                "Empty hand: [key-right:§eAlt + right-click§r] to check the buffer."
               ]
             ]
-          },
-          {
-            "type": "line",
-            "text": "Removal returns remaining EU to the owner's grid after uplink loss."
-          },
-          {
-            "type": "line",
-            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
-            "role": "credit"
           }
         ],
         "quick": [
           {
-            "type": "line",
-            "text": "§bGrid → machine§r: draws from the machine owner's wireless grid."
+            "type": "dynamic",
+            "binding": "wireless-cycle"
           },
           {
-            "type": "line",
-            "text": "Fit with an energy-mode terminal. Empty-hand [key-right:Shift+RMB] cover to set current."
-          },
-          {
-            "type": "warning",
-            "text": "Must cover full refill and loss; default downlink surcharge §e15%§r."
-          },
-          {
-            "type": "line",
-            "text": "Use [key-right:Alt+RMB] with an empty hand to see the buffer and next refill."
-          },
-          {
-            "type": "line",
-            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
-            "role": "credit"
+            "type": "table",
+            "headerBinding": "link-loss",
+            "columns": [
+              "{loss}"
+            ],
+            "rows": [
+              [
+                "Empty hand: [key-right:§eShift + right-click§r] to adjust amperage."
+              ],
+              [
+                "Empty hand: [key-right:§eAlt + right-click§r] to check the buffer."
+              ]
+            ]
           }
         ]
       }
@@ -1322,75 +1298,51 @@
         "common": [
           {
             "type": "line",
-            "text": "§dMachine → grid§r: sends machine output to its owner's wireless grid."
+            "text": "Install with a Wireless Network Link Terminal in Power Link mode."
           },
           {
             "type": "line",
-            "text": "Draws at output voltage up to both the set current and native output limit; preserves minimum reserve."
+            "text": "Sends machine output to the machine owner’s wireless network."
           },
           {
-            "type": "line",
-            "text": "Uploads every §e30 s§r with §ano uplink loss§r by default. Both are configurable."
-          },
-          {
-            "type": "divider"
+            "type": "dynamic",
+            "binding": "wireless-cycle"
           },
           {
             "type": "table",
+            "headerBinding": "link-loss",
             "columns": [
-              "Action",
-              "Effect"
+              "{loss}"
             ],
             "rows": [
               [
-                "Dynamo-mode terminal: [right:RMB] machine",
-                "Fit a link; remove existing link"
+                "Empty hand: [key-right:§eShift + right-click§r] to set the amperage limit."
               ],
               [
-                "Empty hand [key-right:Alt+RMB] on the cover",
-                "View buffer and next upload time"
-              ],
-              [
-                "Empty hand: [key-right:Shift+RMB] cover",
-                "Set current and item/fluid input"
-              ],
-              [
-                "Screwdriver: [right:RMB] cover",
-                "Toggle item/fluid input on this face"
+                "Empty hand: [key-right:§eAlt + right-click§r] to check the buffer."
               ]
             ]
-          },
-          {
-            "type": "line",
-            "text": "This face stops supplying EU to cables. Removal settles remaining EU after uplink loss."
-          },
-          {
-            "type": "line",
-            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
-            "role": "credit"
           }
         ],
         "quick": [
           {
-            "type": "line",
-            "text": "§dMachine → grid§r: sends output to the machine owner's grid."
+            "type": "dynamic",
+            "binding": "wireless-cycle"
           },
           {
-            "type": "line",
-            "text": "Fit with a dynamo-mode terminal. Empty-hand [key-right:Shift+RMB] cover to set the current limit."
-          },
-          {
-            "type": "line",
-            "text": "Uploads every §e30 s§r by default; this face stops supplying EU to cables."
-          },
-          {
-            "type": "line",
-            "text": "Use [key-right:Alt+RMB] with an empty hand to see the buffer and next upload."
-          },
-          {
-            "type": "line",
-            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
-            "role": "credit"
+            "type": "table",
+            "headerBinding": "link-loss",
+            "columns": [
+              "{loss}"
+            ],
+            "rows": [
+              [
+                "Empty hand: [key-right:§eShift + right-click§r] to set the amperage limit."
+              ],
+              [
+                "Empty hand: [key-right:§eAlt + right-click§r] to check the buffer."
+              ]
+            ]
           }
         ]
       }
@@ -2112,47 +2064,51 @@
         "common": [
           {
             "type": "line",
-            "text": "Sends generated EU to the hatch owner's wireless grid."
-          },
-          {
-            "type": "dynamic",
-            "binding": "hatch-cycle"
-          },
-          {
-            "type": "dynamic",
-            "binding": "link-loss"
+            "text": "Fits standard and multi-amp dynamo slots."
           },
           {
             "type": "line",
-            "text": "With an empty hand, [right:RMB] sets current and [key-right:Alt+RMB] shows the buffer and next upload."
+            "text": "Sends generator output to the hatch owner’s wireless network."
           },
           {
-            "type": "line",
-            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
-            "role": "credit"
+            "type": "dynamic",
+            "binding": "wireless-cycle"
+          },
+          {
+            "type": "table",
+            "headerBinding": "link-loss",
+            "columns": [
+              "{loss}"
+            ],
+            "rows": [
+              [
+                "Empty hand: [right:§eright-click§r] to adjust amperage."
+              ],
+              [
+                "Empty hand: [key-right:§eAlt + right-click§r] to check the buffer."
+              ]
+            ]
           }
         ],
         "quick": [
           {
-            "type": "line",
-            "text": "Sends generated EU to the hatch owner's wireless grid."
-          },
-          {
             "type": "dynamic",
-            "binding": "hatch-cycle"
+            "binding": "wireless-cycle"
           },
           {
-            "type": "dynamic",
-            "binding": "link-loss"
-          },
-          {
-            "type": "line",
-            "text": "With an empty hand, [right:RMB] sets current and [key-right:Alt+RMB] shows the buffer and next upload."
-          },
-          {
-            "type": "line",
-            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
-            "role": "credit"
+            "type": "table",
+            "headerBinding": "link-loss",
+            "columns": [
+              "{loss}"
+            ],
+            "rows": [
+              [
+                "Empty hand: [right:§eright-click§r] to adjust amperage."
+              ],
+              [
+                "Empty hand: [key-right:§eAlt + right-click§r] to check the buffer."
+              ]
+            ]
           }
         ]
       }
@@ -2163,67 +2119,37 @@
         "common": [
           {
             "type": "line",
-            "text": "Supplies AE to your ME network."
+            "text": "Recharges only from the device owner’s wireless network."
           },
           {
             "type": "dynamic",
-            "binding": "storage-cycle"
+            "binding": "wireless-cycle"
+          },
+          {
+            "type": "line",
+            "text": "If funds run short, it waits. Keeps its charge when removed."
           },
           {
             "type": "dynamic",
             "binding": "storage-loss"
           },
           {
-            "type": "dynamic",
-            "binding": "storage-cost"
-          },
-          {
             "type": "line",
-            "text": "Your grid must cover the entire refill."
-          },
-          {
-            "type": "line",
-            "text": "The dropped cell keeps its remaining AE."
-          },
-          {
-            "type": "line",
-            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
-          },
-          {
-            "type": "line",
-            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
-            "role": "credit"
+            "text": "Empty hand: [key-right:§eAlt + right-click§r] to check charge."
           }
         ],
         "quick": [
           {
-            "type": "line",
-            "text": "Supplies AE to your ME network."
-          },
-          {
             "type": "dynamic",
-            "binding": "storage-cycle"
+            "binding": "wireless-cycle"
           },
           {
             "type": "dynamic",
             "binding": "storage-loss"
           },
           {
-            "type": "dynamic",
-            "binding": "storage-cost"
-          },
-          {
             "type": "line",
-            "text": "The dropped cell keeps its remaining AE."
-          },
-          {
-            "type": "line",
-            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
-          },
-          {
-            "type": "line",
-            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
-            "role": "credit"
+            "text": "Empty hand: [key-right:§eAlt + right-click§r] to check charge."
           }
         ]
       }
@@ -2234,67 +2160,37 @@
         "common": [
           {
             "type": "line",
-            "text": "Supplies your ME network with eight times the capacity of a Wireless Link Energy Cell."
+            "text": "Recharges only from the device owner’s wireless network."
           },
           {
             "type": "dynamic",
-            "binding": "storage-cycle"
+            "binding": "wireless-cycle"
+          },
+          {
+            "type": "line",
+            "text": "If funds run short, it waits. Keeps its charge when removed."
           },
           {
             "type": "dynamic",
             "binding": "storage-loss"
           },
           {
-            "type": "dynamic",
-            "binding": "storage-cost"
-          },
-          {
             "type": "line",
-            "text": "Your grid must cover the entire refill."
-          },
-          {
-            "type": "line",
-            "text": "The dropped cell keeps its remaining AE."
-          },
-          {
-            "type": "line",
-            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
-          },
-          {
-            "type": "line",
-            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
-            "role": "credit"
+            "text": "Empty hand: [key-right:§eAlt + right-click§r] to check charge."
           }
         ],
         "quick": [
           {
-            "type": "line",
-            "text": "Supplies your ME network with eight times the capacity of a Wireless Link Energy Cell."
-          },
-          {
             "type": "dynamic",
-            "binding": "storage-cycle"
+            "binding": "wireless-cycle"
           },
           {
             "type": "dynamic",
             "binding": "storage-loss"
           },
           {
-            "type": "dynamic",
-            "binding": "storage-cost"
-          },
-          {
             "type": "line",
-            "text": "The dropped cell keeps its remaining AE."
-          },
-          {
-            "type": "line",
-            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
-          },
-          {
-            "type": "line",
-            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
-            "role": "credit"
+            "text": "Empty hand: [key-right:§eAlt + right-click§r] to check charge."
           }
         ]
       }
@@ -2305,71 +2201,57 @@
         "common": [
           {
             "type": "line",
-            "text": "Powers RF devices and charges items in its inventory."
+            "text": "Recharges only from the device owner’s wireless network."
           },
           {
             "type": "dynamic",
-            "binding": "storage-cycle"
+            "binding": "wireless-cycle"
+          },
+          {
+            "type": "line",
+            "text": "Adjacent wireless capacitor banks of the same tier and owner"
+          },
+          {
+            "type": "line",
+            "text": "refill together."
+          },
+          {
+            "type": "line",
+            "text": "If funds run short, the group waits."
+          },
+          {
+            "type": "line",
+            "text": "Each bank keeps its share when removed."
           },
           {
             "type": "dynamic",
             "binding": "storage-loss"
           },
           {
-            "type": "dynamic",
-            "binding": "storage-cost"
-          },
-          {
             "type": "line",
-            "text": "Your grid must cover the entire refill."
-          },
-          {
-            "type": "line",
-            "text": "Joins wireless banks of the same tier placed by the same player."
-          },
-          {
-            "type": "line",
-            "text": "A removed bank keeps its share of the stored RF."
-          },
-          {
-            "type": "line",
-            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
-          },
-          {
-            "type": "line",
-            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
-            "role": "credit"
+            "text": "Empty hand: [key-right:§eAlt + right-click§r] to check charge."
           }
         ],
         "quick": [
           {
             "type": "line",
-            "text": "Powers RF devices and charges items in its inventory."
+            "text": "Adjacent wireless capacitor banks of the same tier and owner"
+          },
+          {
+            "type": "line",
+            "text": "refill together."
           },
           {
             "type": "dynamic",
-            "binding": "storage-cycle"
+            "binding": "wireless-cycle"
           },
           {
             "type": "dynamic",
             "binding": "storage-loss"
           },
           {
-            "type": "dynamic",
-            "binding": "storage-cost"
-          },
-          {
             "type": "line",
-            "text": "A removed bank keeps its share of the stored RF."
-          },
-          {
-            "type": "line",
-            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
-          },
-          {
-            "type": "line",
-            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
-            "role": "credit"
+            "text": "Empty hand: [key-right:§eAlt + right-click§r] to check charge."
           }
         ]
       }
@@ -2380,71 +2262,57 @@
         "common": [
           {
             "type": "line",
-            "text": "Powers RF devices and charges items in its inventory."
+            "text": "Recharges only from the device owner’s wireless network."
           },
           {
             "type": "dynamic",
-            "binding": "storage-cycle"
+            "binding": "wireless-cycle"
+          },
+          {
+            "type": "line",
+            "text": "Adjacent wireless capacitor banks of the same tier and owner"
+          },
+          {
+            "type": "line",
+            "text": "refill together."
+          },
+          {
+            "type": "line",
+            "text": "If funds run short, the group waits."
+          },
+          {
+            "type": "line",
+            "text": "Each bank keeps its share when removed."
           },
           {
             "type": "dynamic",
             "binding": "storage-loss"
           },
           {
-            "type": "dynamic",
-            "binding": "storage-cost"
-          },
-          {
             "type": "line",
-            "text": "Your grid must cover the entire refill."
-          },
-          {
-            "type": "line",
-            "text": "Joins wireless banks of the same tier placed by the same player."
-          },
-          {
-            "type": "line",
-            "text": "A removed bank keeps its share of the stored RF."
-          },
-          {
-            "type": "line",
-            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
-          },
-          {
-            "type": "line",
-            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
-            "role": "credit"
+            "text": "Empty hand: [key-right:§eAlt + right-click§r] to check charge."
           }
         ],
         "quick": [
           {
             "type": "line",
-            "text": "Powers RF devices and charges items in its inventory."
+            "text": "Adjacent wireless capacitor banks of the same tier and owner"
+          },
+          {
+            "type": "line",
+            "text": "refill together."
           },
           {
             "type": "dynamic",
-            "binding": "storage-cycle"
+            "binding": "wireless-cycle"
           },
           {
             "type": "dynamic",
             "binding": "storage-loss"
           },
           {
-            "type": "dynamic",
-            "binding": "storage-cost"
-          },
-          {
             "type": "line",
-            "text": "A removed bank keeps its share of the stored RF."
-          },
-          {
-            "type": "line",
-            "text": "Use [key-right:Alt+RMB] with an empty hand for charge, loss and refill time."
-          },
-          {
-            "type": "line",
-            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
-            "role": "credit"
+            "text": "Empty hand: [key-right:§eAlt + right-click§r] to check charge."
           }
         ]
       }

@@ -19,19 +19,28 @@ import java.util.Properties;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StringTranslate;
+import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 import org.junit.Test;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.miaokatze.gtswn.client.DeviceTooltipHandler;
+import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
+import com.miaokatze.gtswn.common.items.GTSwnCoverDynamoWireless;
+import com.miaokatze.gtswn.common.items.GTSwnCoverEnergyWireless;
 import com.miaokatze.gtswn.common.items.WirelessEnergyTap;
+import com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch;
 import com.miaokatze.gtswn.common.storage.WirelessStorageSettings;
-import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.main.CommonProxy;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 import com.miaokatze.miaokatzecore.api.tooltip.TooltipPages;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
+
+import gregtech.api.GregTechAPI;
+import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
+import gregtech.common.blocks.ItemMachines;
 
 /** Exercise every authored page through the Core fallback bridge without a client renderer. */
 public class AuthoredTooltipsTest {
@@ -49,20 +58,25 @@ public class AuthoredTooltipsTest {
             .getDeclaredMethod("addObjectRaw", int.class, String.class, Object.class);
         register.setAccessible(true);
         register.invoke(Item.itemRegistry, 31251, "gtswn_tooltip_test:authored", item);
-        LinkLossRates originalRates = LinkLossRates.configured();
+        Item energy = new GTSwnCoverEnergyWireless(), power = new GTSwnCoverDynamoWireless();
+        ItemMachines gt = new ItemMachines(null);
+        register.invoke(Item.itemRegistry, 31252, "gtswn_tooltip_test:energy", energy);
+        register.invoke(Item.itemRegistry, 31253, "gtswn_tooltip_test:power", power);
+        register.invoke(Item.itemRegistry, 31254, "gtswn_tooltip_test:gt", gt);
         CommonProxy originalProxy = GTSimpleWirelessNetwork.proxy;
         try {
             GTSimpleWirelessNetwork.proxy = new CommonProxy() {
 
                 @Override
                 public WirelessStorageSettings displayedWirelessStorageSettings() {
-                    return new WirelessStorageSettings(80, 100, 120, 140, 160, 5, 4);
+                    return new WirelessStorageSettings(83, 1, 121, 141, 161, 5, 4, 607);
+                }
+
+                @Override
+                public LinkLossRates displayedLinkLossRates() {
+                    return new LinkLossRates(.175f, .325f, .0625f, 1.75f);
                 }
             };
-            Config.uplinkLossEU = 0.175f;
-            Config.downlinkLossEU = 0.325f;
-            Config.secondaryUplinkLossEU = 0.0625f;
-            Config.secondaryDownlinkLossEU = 1.75f;
             for (String locale : new String[] { "zh_CN", "en_US" }) {
                 Properties messages = new Properties();
                 try (InputStreamReader reader = new InputStreamReader(
@@ -101,38 +115,13 @@ public class AuthoredTooltipsTest {
                         assertTrue(id, page.appendTo(stack, lines));
                         assertEquals("Native title", lines.get(0));
                         assertEquals("Other mod: charge 321 EU", lines.get(1));
-                        assertEquals(id, DeviceTooltip.addedByLine(), lines.get(lines.size() - 1));
-                        if (id.startsWith("Wireless_Energy_Tap") || id.equals("Wireless_Link_Dynamo_Hatch")) {
-                            assertDisplayedLoss(id, lines);
-                        }
-                        if (id.endsWith("ENERGY_CELL") || id.endsWith("CAPACITOR_BANK")) {
-                            assertTrue(id, lines.contains(LinkLossTooltip.secondaryDownlink()));
-                            boolean zh = "zh_CN".equals(locale);
-                            boolean cell = id.endsWith("ENERGY_CELL");
-                            String placement = zh ? "放下时从你的无线电网补满" : "on placement, then every";
-                            String drop = zh ? cell ? "带走剩余 AE" : "分得的 RF"
-                                : cell ? "keeps its remaining AE" : "keeps its share of the stored RF";
-                            assertTrue(
-                                id,
-                                lines.stream()
-                                    .anyMatch(line -> line.contains(placement)));
-                            assertTrue(
-                                id,
-                                lines.stream()
-                                    .anyMatch(line -> line.contains(drop)));
-                            assertTrue(
-                                id,
-                                LinkLossTooltip.secondaryDownlink()
-                                    .contains("175%"));
-                            String cost = id.endsWith("ENERGY_CELL") ? "110 EU" : "248 EU";
-                            assertTrue(
-                                id,
-                                lines.stream()
-                                    .anyMatch(line -> line.contains(cost)));
-                            assertTrue(
-                                id,
-                                lines.stream()
-                                    .anyMatch(line -> line.contains("Alt")));
+                        if (id.endsWith("ENERGY_CELL") || id.endsWith("CAPACITOR_BANK")
+                            || id.startsWith("GTswn_Cover_")
+                            || id.equals("Wireless_Link_Dynamo_Hatch")) {
+                            assertWirelessDevice(id, lines, page.tier() == NativeTooltipPage.Tier.QUICK, locale);
+                        } else {
+                            assertEquals(id, DeviceTooltip.addedByLine(), lines.get(lines.size() - 1));
+                            if (id.startsWith("Wireless_Energy_Tap")) assertTapLoss(id, lines);
                         }
                         if (id.equals("Portable_Wireless_Network_Monitor") || id.equals("Device_Info_Terminal")
                             || id.equals("ME_Network_Quantum_Terminal")) {
@@ -148,35 +137,155 @@ public class AuthoredTooltipsTest {
                         assertTrue(NativeTooltipPage.act(TooltipPages.identity(stack), NativeTooltipPage.Action.TIER));
                     }
                 }
+                assertPendingConnection();
+                assertForgeTooltip(new ItemStack(energy), "GTswn_Cover_Energy_Wireless", null);
+                assertForgeTooltip(new ItemStack(power), "GTswn_Cover_Dynamo_Wireless", null);
+                assertForgeHatchTooltip(gt);
             }
         } finally {
             GTSimpleWirelessNetwork.proxy = originalProxy;
-            Config.uplinkLossEU = originalRates.uplink;
-            Config.downlinkLossEU = originalRates.downlink;
-            Config.secondaryUplinkLossEU = originalRates.secondaryUplink;
-            Config.secondaryDownlinkLossEU = originalRates.secondaryDownlink;
             StringTranslate.replaceWith(original);
         }
     }
 
-    private static void assertDisplayedLoss(String id, List<String> rich) {
+    private static void assertTapLoss(String id, List<String> rich) {
         List<String> plain = new ArrayList<>();
-        String percent;
-        if (id.equals("Wireless_Link_Dynamo_Hatch")) {
-            plain.addAll(Arrays.asList(LinkLossTooltip.hatchDescription()));
-            percent = "6.25%";
-        } else {
-            boolean output = id.endsWith(":output");
-            WirelessEnergyTap tap = new WirelessEnergyTap();
-            ItemStack stack = new ItemStack(tap);
-            stack.stackTagCompound = new net.minecraft.nbt.NBTTagCompound();
-            stack.stackTagCompound.setBoolean("OutputMode", output);
-            tap.addInformation(stack, null, plain, false);
-            percent = output ? "17.5%" : "32.5%";
-        }
-        String rate = LinkLossTooltip.forPage(id);
-        assertTrue(id, rate.contains(percent));
+        boolean output = id.endsWith(":output");
+        WirelessEnergyTap tap = new WirelessEnergyTap();
+        ItemStack stack = new ItemStack(tap);
+        stack.stackTagCompound = new net.minecraft.nbt.NBTTagCompound();
+        stack.stackTagCompound.setBoolean("OutputMode", output);
+        tap.addInformation(stack, null, plain, false);
+        String rate = LinkLossTooltip.loss(id);
+        assertTrue(id, rate.contains(output ? "17.5%" : "32.5%"));
         assertEquals(id, 1, java.util.Collections.frequency(plain, rate));
         assertEquals(id, 1, java.util.Collections.frequency(rich, rate));
+    }
+
+    private static void assertWirelessDevice(String id, List<String> rich, boolean quick, String locale) {
+        int ticks = switch (id) {
+            case "ENERGY_CELL" -> 1;
+            case "CAPACITOR_BANK" -> 121;
+            case "VIBRANT_CAPACITOR_BANK" -> 141;
+            case "DENSE_ENERGY_CELL" -> 161;
+            case "Wireless_Link_Dynamo_Hatch" -> 83;
+            default -> 607;
+        };
+        String percent = switch (id) {
+            case "Wireless_Link_Dynamo_Hatch" -> "6.25%";
+            case "GTswn_Cover_Energy_Wireless" -> "32.5%";
+            case "GTswn_Cover_Dynamo_Wireless" -> "17.5%";
+            default -> "175%";
+        };
+        String cycle = LinkLossTooltip.cycle(id, quick);
+        String unit = locale.equals("zh_CN") || ticks == 1 ? "tick" : "ticks";
+        assertTrue(cycle, cycle.contains("§e" + ticks + "§r " + unit));
+        if (locale.equals("en_US") && ticks == 1) assertFalse(cycle, cycle.contains("ticks"));
+        String rate = LinkLossTooltip.loss(id);
+        assertTrue(rate, rate.contains(percent));
+        assertTrue(id, rich.contains(cycle));
+        assertTrue(
+            id,
+            rich.stream()
+                .anyMatch(line -> line.contains(rate)));
+        List<String> plain = Arrays.asList(WirelessDeviceTooltip.description(id, quick));
+        assertEquals(id, 1, java.util.Collections.frequency(plain, rate));
+        assertEquals(id, 1, java.util.Collections.frequency(plain, cycle));
+        assertTrue(
+            id,
+            plain.stream()
+                .anyMatch(line -> line.contains("Alt")));
+        assertTrue(
+            id,
+            rich.stream()
+                .anyMatch(line -> line.contains("Alt")));
+    }
+
+    private static void assertPendingConnection() {
+        CommonProxy previous = GTSimpleWirelessNetwork.proxy;
+        try {
+            GTSimpleWirelessNetwork.proxy = new CommonProxy() {
+
+                @Override
+                public WirelessStorageSettings displayedWirelessStorageSettings() {
+                    return null;
+                }
+
+                @Override
+                public LinkLossRates displayedLinkLossRates() {
+                    return null;
+                }
+            };
+            for (String id : new String[] { "ENERGY_CELL", "Wireless_Link_Dynamo_Hatch", "GTswn_Cover_Energy_Wireless",
+                "GTswn_Cover_Dynamo_Wireless" }) {
+                assertTrue(
+                    id,
+                    LinkLossTooltip.loss(id)
+                        .contains("…"));
+                assertTrue(
+                    id,
+                    LinkLossTooltip.cycle(id, false)
+                        .contains("…"));
+            }
+        } finally {
+            GTSimpleWirelessNetwork.proxy = previous;
+        }
+    }
+
+    private static void assertForgeHatchTooltip(ItemMachines gt) throws Exception {
+        int meta = GregTechAPI.METATILEENTITIES.length - 1;
+        ItemStack stack = new ItemStack(gt, 1, meta);
+        GTSWNItemList entry = GTSWNItemList.Wireless_Link_Dynamo_Hatch;
+        Field registered = GTSWNItemList.class.getDeclaredField("mStack");
+        Field unset = GTSWNItemList.class.getDeclaredField("mHasNotBeenSet");
+        registered.setAccessible(true);
+        unset.setAccessible(true);
+        Object oldStack = registered.get(entry);
+        boolean oldUnset = unset.getBoolean(entry);
+        IMetaTileEntity oldTile = GregTechAPI.METATILEENTITIES[meta];
+        try {
+            // Use the production description without registering a machine outside GT's load phase.
+            Class<?> unsafe = Class.forName("sun.misc.Unsafe");
+            Field field = unsafe.getDeclaredField("theUnsafe");
+            field.setAccessible(true);
+            WirelessLinkDynamoHatch hatch = (WirelessLinkDynamoHatch) unsafe.getMethod("allocateInstance", Class.class)
+                .invoke(field.get(null), WirelessLinkDynamoHatch.class);
+            GregTechAPI.METATILEENTITIES[meta] = hatch;
+            entry.set(stack);
+            assertForgeTooltip(stack, entry.name(), hatch);
+            List<String> structure = Arrays.asList("GT structure title", "GT structure information", "[LSHIFT]");
+            List<String> eventLines = new ArrayList<>(structure);
+            new DeviceTooltipHandler().onTooltip(new ItemTooltipEvent(stack, null, eventLines, false));
+            assertEquals(structure, eventLines);
+        } finally {
+            registered.set(entry, oldStack);
+            unset.setBoolean(entry, oldUnset);
+            GregTechAPI.METATILEENTITIES[meta] = oldTile;
+        }
+    }
+
+    private static void assertForgeTooltip(ItemStack stack, String id, WirelessLinkDynamoHatch hatch) {
+        for (int tier = 0; tier < 2; tier++) {
+            List<String> lines = new ArrayList<>(Arrays.asList("Native item title", "Third-party prefix"));
+            if (hatch == null) stack.getItem()
+                .addInformation(stack, null, lines, false);
+            else lines.addAll(Arrays.asList(hatch.getDescription()));
+            lines.add("Native capacity: 9.22e18 EU");
+            lines.add("Third-party suffix");
+            new DeviceTooltipHandler().onTooltip(new ItemTooltipEvent(stack, null, lines, false));
+            String loss = LinkLossTooltip.loss(id);
+            assertEquals(
+                id + lines,
+                1,
+                lines.stream()
+                    .filter(line -> line.contains(loss))
+                    .count());
+            assertTrue(id, lines.contains(LinkLossTooltip.cycle(id, tier == 1)));
+            assertEquals("Native item title", lines.get(0));
+            assertEquals("Third-party prefix", lines.get(1));
+            assertTrue(id, lines.contains("Native capacity: 9.22e18 EU"));
+            assertTrue(id, lines.contains("Third-party suffix"));
+            assertTrue(id, NativeTooltipPage.act(TooltipPages.identity(stack), NativeTooltipPage.Action.TIER));
+        }
     }
 }

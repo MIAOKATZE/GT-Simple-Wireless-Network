@@ -97,9 +97,9 @@ Connect machines to the cross-dimensional wireless EU grid. Shift+right-click sw
 | 扳手左击 + Shift / Wrench-left-click + Shift | 拆除全部覆盖板 / Remove all covers |
 | 扳手左击 + Alt / Wrench-left-click + Alt | 静默清除链路节点，其他覆盖板沿用原行为 / Silently clear link nodes; other covers retain normal behavior |
 
-机器区块须加载。能源模式从缓存供电；动力模式收集发电机输出，阻止覆盖面重复向真实导线供电。默认每 **600 tick / 30s** 与电网交互，损耗**下行 15%、上行 0%**，可在 `gtswn_network.cfg` 修改；拆除不掉落节点，剩余缓存按上行损耗退回电网。
+机器所在的区块须加载。能源节点从机器拥有者的无线电网补电，动力节点把机器输出的 EU 存入机器拥有者的电网，并阻止覆盖面向线缆重复送电。两种节点默认每 **600 tick** 同步，默认损耗为**下行 15%、上行 0%**。`gtswn_network.cfg` 可以调整周期和损耗。拆下节点时没有节点掉落物，缓存中的余电按上行损耗退回电网。
 
-Machine chunks must stay loaded. Energy powers from buffer; Power collects generator output and blocks duplicate cable output on that face. Default grid interval: **600 ticks / 30s**; losses: **15% down, 0% up**, configurable in `gtswn_network.cfg`. Removal drops no node and refunds the buffer with uplink loss.
+Keep the machine's chunk loaded. The Energy node draws from the machine owner's wireless grid. The Power node sends machine output to that grid and blocks duplicate cable output on the covered face. Both default to a **600-tick** interval, with **15% downlink loss and 0% uplink loss**. You can change these settings in `gtswn_network.cfg`. Removing a node drops no item and returns its remaining buffer to the grid with uplink loss.
 
 紫色动力节点的缓存一满就会上传。将鼠标移到链路终端上，可查看当前模式在本服务器使用的上行或下行损耗。
 
@@ -117,13 +117,13 @@ The hatch uses the LV casing shown here when placed on its own. Once the generat
 
 Alt + right-click any face with an empty hand to check the buffer, working amperage, uplink loss and time until the next scheduled upload. The hatch emits purple particles at the density selected for Energy Link Nodes.
 
-在 LV 组装机中用 **1 个无线网络链路终端和 1 个 LV 能源仓**组装 600 tick（30 秒）。把新仓装进发电机的普通或多安动力仓位，就能将发出的 EU 送到仓主的无线电网。空手右击仓面可设置工作电流，按「保存」生效。「恢复默认」回到 2,147,483,647 A。仓体六面均关闭有线输出，链路终端也无法在上面安装节点。
+在 LV 组装机中用 **1 个无线网络链路终端和 1 个 LV 能源仓**组装 600 tick。把新仓装进发电机的普通或多安动力仓位，就能将发出的 EU 送到动力仓拥有者的无线电网。空手右击仓面可设置工作电流，按「保存」生效。「恢复默认」回到 2,147,483,647 A。仓体六面均关闭有线输出，链路终端也无法在上面安装节点。
 
-Combine **one Wireless Network Link Terminal and one LV Energy Hatch** in an LV Assembler for 600 ticks (30 seconds). Place the hatch in a regular or multi-amp dynamo position to send generated EU to the owner's wireless grid. Right-click it with an empty hand, enter a current and press **Save**. **Restore default** sets it to 2,147,483,647 A. The hatch has no wired output and does not accept a link node.
+Combine **one Wireless Network Link Terminal and one LV Energy Hatch** in an LV Assembler for 600 ticks. Place the hatch in a regular or multi-amp dynamo slot to send generated EU to the hatch owner's wireless grid. Right-click it with an empty hand, enter a current and press **Save**. **Restore default** sets it to 2,147,483,647 A. The hatch has no wired output and does not accept a link node.
 
-默认每 **1600 tick（80 秒）**上传一次。满仓、拆除或破坏时立即结算。按默认 **10% 次级上行损耗**，1000 EU 到账 900 EU。服务器可以在 `config/gtswn/gtswn_network.cfg` 中通过 `WirelessLinkDynamoSyncIntervalTicks` 调整周期。`SecondaryUplinkLossEU` 和 `SecondaryDownlinkLossEU` 分别设置特殊设备的次级上下行损耗，默认均为 0.10。
+默认每 **1600 tick** 上传一次，满仓、拆除或破坏时立即上传。服务器可以在 `config/gtswn/gtswn_network.cfg` 中通过 `WirelessLinkDynamoSyncIntervalTicks` 调整周期。`SecondaryUplinkLossEU` 和 `SecondaryDownlinkLossEU` 分别设置次级上行和下行损耗，默认均为 10%。
 
-The hatch uploads every **1,600 ticks (80 seconds)** by default. A full buffer, dismantling or destruction triggers an immediate upload. With the default **10% secondary uplink loss**, 1,000 EU credits 900 EU. Server owners can set the interval with `WirelessLinkDynamoSyncIntervalTicks` in `config/gtswn/gtswn_network.cfg`. The separate `SecondaryUplinkLossEU` and `SecondaryDownlinkLossEU` settings both default to 0.10.
+The hatch uploads every **1600 ticks** by default. A full buffer, dismantling or destruction triggers an immediate upload. Server owners can set the interval with `WirelessLinkDynamoSyncIntervalTicks` in `config/gtswn/gtswn_network.cfg`. Both `SecondaryUplinkLossEU` and `SecondaryDownlinkLossEU` default to 10%.
 
 <p align="center"><img src="images/Wireless_Tap_Grid_Energy.png" alt="能源模式辅助线 / Energy grid" width="290"> <img src="images/Wireless_Tap_Grid_Power.png" alt="动力模式辅助线 / Power grid" width="290"><br><em>GT 机器九宫格：能源黄、动力紫 / GT machine 3×3 grid: Energy yellow, Power purple</em></p>
 
@@ -136,7 +136,7 @@ The hatch uploads every **1,600 ticks (80 seconds)** by default. A full buffer, 
 
 <p align="center"><img src="images/v2.1.85/wireless-link-storage.png" alt="从左到右为无线链路能量元件、致密能量元件、电容库、谐振电容库 / Left to right: Wireless Link Energy Cell, Dense Energy Cell, Capacitor Bank, and Vibrant Capacitor Bank" width="780"></p>
 
-在 LV 组装机中放入 **1 个无线网络链路终端**和下表原件，加工 600 tick（30 秒）。终端两种模式均可使用，原件中的电量会保留。升级电容库前先取出充电槽中的物品。
+在 LV 组装机中放入 **1 个无线网络链路终端**和下表原件，加工 600 tick。终端两种模式均可使用，原件中的电量会保留。升级电容库前先取出充电槽中的物品。
 
 In an LV Assembler, combine **one Wireless Network Link Terminal** in either mode with one of the parts below for 600 ticks. The upgrade carries over stored power. Empty the capacitor bank's charging slots first.
 
@@ -147,17 +147,17 @@ In an LV Assembler, combine **one Wireless Network Link Terminal** in either mod
 | 无线链路电容库 / Wireless Link Capacitor Bank | Ender IO 电容库 / Capacitor Bank | 向设备或导管供 RF / Supplies RF to machines and conduits |
 | 无线链路谐振电容库 / Wireless Link Vibrant Capacitor Bank | Ender IO 谐振电容库 / Vibrant Capacitor Bank | 更大的 RF 容量与输出 / Higher RF capacity and output |
 
-放下设备时，它会保留物品里的电，立即尝试用**本次放置者**的无线 EU 补满，此后默认每 **500 tick（25 秒）**再补一次。已满时跳过，余额不足时保留现有电量和账户余额。同一玩家相邻放置的同档无线电容库共享 RF，新库接入时按全组缺口只扣一笔。拆回设备，物品带走剩余电量，拆除不会把电传回无线网。成组电容库只带走被拆那一块应分的 RF，其余留在组内。
+放下设备的玩家成为设备拥有者。设备保留原有电量，并立即从**设备拥有者的无线电网**尝试补满，此后默认每 **500 tick** 补电。已满时跳过，余额不足就等下一轮。等级和拥有者都相同的无线电容库，相邻时按整组缺口补电。拆下设备可带走余电，成组电容库只带走被拆那一块的份额。
 
-Placing a device keeps the charge in the item and immediately tries to fill the rest from **the new placer's** wireless EU account. It tries again every **500 ticks (25 seconds)** by default. A full device costs nothing. If there isn't enough EU for the whole refill, both balances stay as they are. Adjacent wireless banks of the same tier share RF when placed by the same player. Adding a bank buys one refill for the whole group's shortfall. Picking up a device keeps its charge in the item. A bank takes its share of the group's RF and leaves the rest in place. Picking it up transfers no energy to the wireless network.
+Placing a device makes you its owner. It keeps its charge and immediately tries to fill the rest from **the device owner's wireless grid**, then tops up every **500 ticks** by default. A full device skips the refill. If the grid cannot cover the refill, it waits for the next cycle. Adjacent wireless banks with the same owner and tier refill as a group. Picking up a device keeps its charge. A bank taken from a group carries its share of the stored RF.
 
 这些设备通过线缆向外供电，物品状态也只能放电。空手 **Alt＋右击任意面**可查看储量、次级下行损耗和下次补电时间。
 
 Cables can draw power from these devices, and the items can discharge. **Alt + right-click any face with an empty hand** to check the charge, secondary downlink loss and time to the next refill.
 
-次级下行损耗默认 10%。若服务器设为每 EU 可换 2 AE 或 3.6 RF，补入 200 AE 或 360 RF 都扣 110 EU。费用按整次缺口计算，最后向上取整到 EU。服主可在 `config/gtswn/gtswn_network.cfg` 中分别设置四种设备的周期。
+悬停可查看服务器设置的补电周期和次级下行损耗，默认损耗为 10%。服主可在 `config/gtswn/gtswn_network.cfg` 中分别设置四种设备的周期。
 
-The default secondary downlink surcharge is 10%. At 2 AE or 3.6 RF per EU, a refill of 200 AE or 360 RF costs 110 EU. The total cost rounds up once, to whole EU. Server owners can set each period in `config/gtswn/gtswn_network.cfg`.
+Hover over a device to see the server's refill interval and secondary downlink loss. The default loss is 10%. Server owners can set each device's interval separately in `config/gtswn/gtswn_network.cfg`.
 
 | 设备 / Device | 同步间隔配置（tick） / Refill interval (ticks) |
 |---|---|

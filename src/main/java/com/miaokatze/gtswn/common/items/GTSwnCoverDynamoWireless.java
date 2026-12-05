@@ -9,7 +9,11 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
-import com.miaokatze.gtswn.common.util.DeviceTooltip;
+import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
+import com.miaokatze.gtswn.common.util.WirelessDeviceTooltip;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * GTswn 无线动力覆盖板物品（输出模式）
@@ -24,15 +28,8 @@ public class GTSwnCoverDynamoWireless extends Item {
     }
 
     @Override
+    @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, EntityPlayer player, List<String> lines, boolean advanced) {
-        DeviceTooltip.state(lines);
-        DeviceTooltip.add(lines, "gtswn.tooltip.cover.dynamo.state", "gtswn.tooltip.cover.item_state");
-        DeviceTooltip.description(lines, "gtswn.tooltip.cover.dynamo.description", "gtswn.tooltip.cover.configuration");
-        DeviceTooltip.controls(
-            lines,
-            "gtswn.tooltip.cover.usage.terminal",
-            "gtswn.tooltip.cover.usage.status",
-            "gtswn.tooltip.cover.usage.gui");
-        DeviceTooltip.finish(lines);
+        WirelessDeviceTooltip.add(stack, GTSWNItemList.GTswn_Cover_Dynamo_Wireless.name(), lines);
     }
 }
