@@ -3,7 +3,7 @@
 
 package com.miaokatze.gtswn.recipe;
 
-import static com.miaokatze.gtswn.common.api.enums.GTSWNItemList.Wireless_Energy_Tap;
+import static com.miaokatze.gtswn.common.api.enums.GTSWNItemList.Wireless_Link_Anchor;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -23,6 +23,7 @@ import gregtech.api.enums.GTValues;
 import gregtech.api.enums.TierEU;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipe;
+import gregtech.api.util.GTUtility;
 
 public final class WirelessStorageRecipes {
 
@@ -37,7 +38,7 @@ public final class WirelessStorageRecipes {
             .energyCell()
             .maybeStack(1)
             .orNull();
-        if (cell != null) register(cell, new ItemStack(WirelessStorageBlocks.energyCell));
+        if (cell != null) register(cell, new ItemStack(WirelessStorageBlocks.energyCell), 8);
         ItemStack dense = AEApi.instance()
             .definitions()
             .blocks()
@@ -45,19 +46,22 @@ public final class WirelessStorageRecipes {
             .maybeStack(1)
             .orNull();
         if (dense != null && WirelessStorageBlocks.denseEnergyCell != null)
-            register(dense, new ItemStack(WirelessStorageBlocks.denseEnergyCell));
+            register(dense, new ItemStack(WirelessStorageBlocks.denseEnergyCell), 32);
         if (WirelessStorageBlocks.capacitorBank == null) return;
         Block nativeBank = GameRegistry.findBlock("EnderIO", "blockCapBank");
         if (nativeBank == null) return;
         for (int meta = 2; meta <= 3; meta++) {
-            register(new ItemStack(nativeBank, 1, meta), new ItemStack(WirelessStorageBlocks.capacitorBank, 1, meta));
+            register(
+                new ItemStack(nativeBank, 1, meta),
+                new ItemStack(WirelessStorageBlocks.capacitorBank, 1, meta),
+                meta == 2 ? 8 : 32);
         }
     }
 
-    private static void register(ItemStack source, ItemStack output) {
+    private static void register(ItemStack source, ItemStack output, int anchorCount) {
         WirelessStorageKind kind = WirelessStorageBlocks.kind(output);
         GTValues.RA.stdBuilder()
-            .itemInputs(Wireless_Energy_Tap.getWildcard(1), source)
+            .itemInputs(Wireless_Link_Anchor.get(anchorCount), source)
             .itemOutputs(output)
             .duration(600)
             .eut(TierEU.RECIPE_LV)
@@ -72,21 +76,20 @@ public final class WirelessStorageRecipes {
 
     /** Bind the actual inputs before GT computes parallelism, consumes items or records a recipe lock. */
     public static GTRecipe bindInputs(GTRecipe template, ItemStack[] items, WirelessStorageKind kind) {
-        ItemStack terminal = null, source = null;
+        ItemStack anchor = null, source = null;
         for (ItemStack stack : items) {
             if (stack == null || stack.stackSize <= 0) continue;
-            if (terminal == null && stack.getItem() == Wireless_Energy_Tap.getItem()) terminal = stack;
-            if (source == null && stack.getItem() == template.mInputs[1].getItem()
-                && stack.getItemDamage() == template.mInputs[1].getItemDamage()
-                && (kind.isAe() || hasEmptyChargeSlots(stack))) source = stack;
-            if (terminal != null && source != null) break;
+            if (anchor == null && stack.isItemEqual(template.mInputs[0])) anchor = stack;
+            if (source == null && stack.isItemEqual(template.mInputs[1]) && (kind.isAe() || hasEmptyChargeSlots(stack)))
+                source = stack;
+            if (anchor != null && source != null) break;
         }
-        if (source == null || terminal == null) return null;
+        if (source == null || anchor == null) return null;
         GTRecipe result = template.copy();
         result.isNBTSensitive = true;
         result.mCanBeBuffered = false;
-        result.mInputs[0] = one(terminal);
-        result.mInputs[1] = one(source);
+        result.mInputs[0] = GTUtility.copyAmount(template.mInputs[0].stackSize, anchor);
+        result.mInputs[1] = GTUtility.copyAmount(1, source);
         if (kind.isAe()) {
             IAEItemPowerStorage cell = (IAEItemPowerStorage) source.getItem();
             double max = cell.getAEMaxPower(source);
@@ -100,12 +103,6 @@ public final class WirelessStorageRecipes {
         } else {
             BankCharge.copy(source, result.mOutputs[0]);
         }
-        return result;
-    }
-
-    private static ItemStack one(ItemStack stack) {
-        ItemStack result = stack.copy();
-        result.stackSize = 1;
         return result;
     }
 

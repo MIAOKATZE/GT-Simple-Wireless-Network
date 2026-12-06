@@ -468,8 +468,7 @@ public final class WirelessStorageClientFixture implements TestScenario {
                     .getTileEntity(positions[type], Y, Z));
             int stored = (int) (capacity / 2);
             ItemStack charged = WirelessStorageRecipes
-                .find(WirelessStorageRecipes.terminal(0, 1), WirelessStorageFixtures.original(type, stored)).mOutputs[0]
-                    .copy();
+                .conversion(type, WirelessStorageFixtures.original(type, stored)).mOutputs[0].copy();
             require(
                 ctx,
                 stored > 0 && WirelessStorageFixtures.itemEnergy(charged) == stored,

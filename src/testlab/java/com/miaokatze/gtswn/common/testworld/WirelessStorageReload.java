@@ -78,13 +78,11 @@ final class WirelessStorageReload implements TestScenario {
             owner = fresh;
             fund(owner, BigInteger.ZERO);
             FakePlayer actor = TestWorldFixtures.player(ctx.world(), owner);
-            ItemStack dense = WirelessStorageRecipes
-                .find(WirelessStorageRecipes.terminal(1, 1), original(1, 15_999_999)).mOutputs[0];
+            ItemStack dense = WirelessStorageRecipes.conversion(1, original(1, 15_999_999)).mOutputs[0];
             place(ctx, 12, Y, 14, dense.copy(), actor);
             for (int i = 0; i < 3; i++) {
                 int charge = i == 1 ? 24_999_999 : 25_000_000;
-                ItemStack output = WirelessStorageRecipes
-                    .find(WirelessStorageRecipes.terminal(0, 1), original(3, charge)).mOutputs[0];
+                ItemStack output = WirelessStorageRecipes.conversion(3, original(3, charge)).mOutputs[0];
                 place(ctx, 15 + i, Y, 14, output.copy(), actor);
             }
             TestWorldFixtures.place(ctx.world(), 14, Y, 12, Blocks.chest, 2);

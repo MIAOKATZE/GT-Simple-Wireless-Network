@@ -11,6 +11,10 @@ import static com.miaokatze.gtswn.common.api.enums.GTSWNItemList.Portable_Wirele
 import static com.miaokatze.gtswn.common.api.enums.GTSWNItemList.Quantum_Incorporation_Anchor;
 import static com.miaokatze.gtswn.common.api.enums.GTSWNItemList.TestCoin;
 import static com.miaokatze.gtswn.common.api.enums.GTSWNItemList.Wireless_Energy_Tap;
+import static com.miaokatze.gtswn.common.api.enums.GTSWNItemList.Wireless_Link_Anchor;
+
+import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.item.Item;
 
 /**
  * 物品注册器
@@ -30,6 +34,10 @@ public class ItemRegistrar {
             .setAndRegister(com.miaokatze.gtswn.common.items.ItemQuantumIncorporationAnchor::new);
         com.miaokatze.gtswn.common.api.enums.GTSWNItemList.Network_Teleport_Anchor
             .setAndRegister(com.miaokatze.gtswn.common.items.ItemNetworkTeleportAnchor::new);
+        Wireless_Link_Anchor.setAndRegister(
+            () -> new Item().setUnlocalizedName("WirelessLinkAnchor_GTswn")
+                .setTextureName("gtswn:Wireless_Link_Anchor")
+                .setCreativeTab(CreativeTabs.tabMisc));
         registerDeviceInfoTerminal();
         registerWirelessEnergyTap();
         registerGTswnCoverEnergyWireless();

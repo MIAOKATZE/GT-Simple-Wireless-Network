@@ -2013,6 +2013,7 @@ gtswn.device.filter.owner.1=Self
 gtswn.device.filter.owner.2=Others
 gtswn.device.filter.owner.3=Unknown
 item.NetworkTeleportAnchor_GTswn.name=Network Teleport Anchor
+item.WirelessLinkAnchor_GTswn.name=Wireless Link Anchor
 gtswn.tooltip.teleport_anchor.count=Count: %s
 gtswn.tooltip.teleport_anchor.1=Consumed by device terminal travel, one per trip, before experience levels.
 gtswn.tooltip.teleport_anchor.2=Preload in the device terminal supply settings or carry in the main inventory. Your terminals share your reserve.

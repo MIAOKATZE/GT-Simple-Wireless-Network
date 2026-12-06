@@ -12,6 +12,7 @@ import static com.miaokatze.gtswn.common.api.enums.GTSWNItemList.Portable_Wirele
 import static com.miaokatze.gtswn.common.api.enums.GTSWNItemList.Quantum_Incorporation_Anchor;
 import static com.miaokatze.gtswn.common.api.enums.GTSWNItemList.Wireless_Energy_Monitor;
 import static com.miaokatze.gtswn.common.api.enums.GTSWNItemList.Wireless_Energy_Tap;
+import static com.miaokatze.gtswn.common.api.enums.GTSWNItemList.Wireless_Link_Anchor;
 import static com.miaokatze.gtswn.common.api.enums.GTSWNItemList.Wireless_Link_Dynamo_Hatch;
 import static gregtech.api.util.GTRecipeConstants.AssemblyLine;
 import static gregtech.api.util.GTRecipeConstants.RESEARCH_ITEM;
@@ -59,7 +60,16 @@ public class CraftingRecipes {
         registerQuantumIncorporationAnchorRecipe();
         registerNetworkTeleportAnchorRecipe();
         GTValues.RA.stdBuilder()
-            .itemInputs(Wireless_Energy_Tap.getWildcard(1), ItemList.Hatch_Energy_LV.get(1))
+            .itemInputs(
+                Quantum_Incorporation_Anchor.get(1),
+                Network_Teleport_Anchor.get(1),
+                ItemList.Field_Generator_LV.get(1))
+            .itemOutputs(Wireless_Link_Anchor.get(1))
+            .duration(200)
+            .eut(TierEU.RECIPE_LV)
+            .addTo(RecipeMaps.assemblerRecipes);
+        GTValues.RA.stdBuilder()
+            .itemInputs(Wireless_Link_Anchor.get(16), ItemList.Hatch_Energy_LV.get(1))
             .itemOutputs(Wireless_Link_Dynamo_Hatch.get(1))
             .duration(600)
             .eut(TierEU.RECIPE_LV)

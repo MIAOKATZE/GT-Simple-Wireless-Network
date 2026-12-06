@@ -114,8 +114,7 @@ public final class WirelessStoragePlacementCheck {
     }
 
     private static ItemStack upgraded(int type, int charge) {
-        return WirelessStorageRecipes.find(WirelessStorageRecipes.terminal(0, 1), original(type, charge)).mOutputs[0]
-            .copy();
+        return WirelessStorageRecipes.conversion(type, original(type, charge)).mOutputs[0].copy();
     }
 
     private void click(int x, ItemStack stack) {

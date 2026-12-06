@@ -2013,6 +2013,7 @@ gtswn.device.filter.owner.1=本人
 gtswn.device.filter.owner.2=他人
 gtswn.device.filter.owner.3=未知
 item.NetworkTeleportAnchor_GTswn.name=网络传送锚点
+item.WirelessLinkAnchor_GTswn.name=无线链路锚点
 gtswn.tooltip.teleport_anchor.count=数量：%s
 gtswn.tooltip.teleport_anchor.1=用于设备信息终端传送，每次消耗1个，优先于经验等级。
 gtswn.tooltip.teleport_anchor.2=可在设备终端设置的供料页预装，或放在主背包；预装储备由本人共享。
