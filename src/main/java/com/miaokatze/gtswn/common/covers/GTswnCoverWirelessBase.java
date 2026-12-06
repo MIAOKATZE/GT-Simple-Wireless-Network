@@ -42,6 +42,7 @@ import com.miaokatze.gtswn.network.NodeRevealRequestQueue;
 import com.miaokatze.gtswn.network.PacketLinkNodeInstalled;
 import com.miaokatze.gtswn.register.TextureManager;
 
+import codegt.mui2.v7.modules.ReadoutMagnitude;
 import codegt.mui2.v7.modules.V8ControlSurfaces;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
@@ -426,11 +427,12 @@ public abstract class GTswnCoverWirelessBase extends Cover {
                     GtswnV9
                         .readout(
                             "wireless_cover.reading." + id,
-                            () -> Long.toString(value.getLongValue()),
+                            () -> ReadoutMagnitude.compact(value.getLongValue()),
                             unit,
                             () -> coverText(id) + " " + value.getLongValue() + " " + unit,
                             211,
-                            28)
+                            28,
+                            true)
                         .pos(118, y));
             }
 

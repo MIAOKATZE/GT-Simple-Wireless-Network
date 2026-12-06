@@ -14,7 +14,7 @@
 | 前置 / Requirement | 版本 / Version |
 | --- | --- |
 | GTNH | 2.9.0 – 2.9.2 |
-| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.0+ |
+| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.3+ |
 
 客户端和服务端都要安装 Core 普通运行包。本版配套 Core 1.0.2。
 

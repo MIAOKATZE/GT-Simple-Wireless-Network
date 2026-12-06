@@ -109,7 +109,7 @@ dependencies {
 
 // Keep the default compile dependency aligned with the Forge minimum and runtime download metadata.
 dependencies {
-    def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.0"
+    def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.3"
     def coreDevJar = project.findProperty("miaokatzeCoreDevJar")
     def coreTestlabDevJar = project.findProperty("miaokatzeCoreTestlabDevJar")
     if (coreDevJar) {

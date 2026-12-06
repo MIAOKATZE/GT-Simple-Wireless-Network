@@ -25,6 +25,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
+import com.miaokatze.gtswn.common.gui.EnergyReadoutFormat;
 import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
 import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.common.machine.base.MTEMonitor;
@@ -783,11 +784,12 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
             GtswnV9
                 .readout(
                     "wireless_monitor.reading." + row,
-                    () -> displayNumber(reading.get(), unit),
+                    () -> EnergyReadoutFormat.numeric(displayNumber(reading.get(), unit), unit, 183, 28),
                     unit,
                     () -> currentReading(reading.get()),
                     183,
-                    28)
+                    28,
+                    true)
                 .pos(100, y));
         readings.child(
             GtswnV9

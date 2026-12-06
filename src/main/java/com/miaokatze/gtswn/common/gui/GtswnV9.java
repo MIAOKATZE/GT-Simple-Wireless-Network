@@ -102,15 +102,22 @@ public final class GtswnV9 {
     /** Shared for live energy readings and counters. Empty values leave the glass dark and show the live status. */
     public static ParentWidget<?> readout(String name, Supplier<String> number, String unit, Supplier<String> caption,
         int width, int height) {
+        return readout(name, number, unit, caption, width, height, false);
+    }
+
+    public static ParentWidget<?> readout(String name, Supplier<String> number, String unit, Supplier<String> caption,
+        int width, int height, boolean faceTooltip) {
         ParentWidget<?> result = new ParentWidget<>().name(name)
             .size(width, height);
-        result.child(
-            new VfdSegmentDisplay(SKIN, name + ".value").value(number)
-                .unit(() -> unit)
-                .size(width, height)
-                .setEnabledIf(
-                    widget -> !number.get()
-                        .isEmpty()));
+        VfdSegmentDisplay display = new VfdSegmentDisplay(SKIN, name + ".value").value(number)
+            .unit(() -> unit)
+            .size(width, height)
+            .setEnabledIf(
+                widget -> !number.get()
+                    .isEmpty());
+        if (faceTooltip) display.tooltip(tooltip -> tooltip.addLine(IKey.dynamic(caption)))
+            .tooltipAutoUpdate(true);
+        result.child(display);
         result.child(
             label(name + ".status", caption, 1, 0, width - 2, height)
                 .background(V8ControlSurfaces.texture(SKIN, Surface.INSET))

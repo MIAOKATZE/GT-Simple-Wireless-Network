@@ -324,7 +324,16 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
         body.child(label(() -> tr("gtswn.gui.terminal.level") + ": " + player.experienceLevel, 10, 56, 404));
         body.child(label(() -> tr("gtswn.gui.terminal.team") + ": " + container.team(), 10, 78, 404));
         body.child(
-            GtswnV9.readout("link.balance", container::balance, "EU", () -> "EU " + container.balance(), 196, 31)
+            GtswnV9
+                .readout(
+                    "link.balance",
+                    () -> EnergyReadoutFormat.numeric(container.balance(), "EU", 196, 31),
+                    "EU",
+                    () -> container.balance()
+                        .isEmpty() ? tr("gtswn.ui.v9.wait") : "EU " + container.balance(),
+                    196,
+                    31,
+                    true)
                 .pos(214, 15));
         return body;
     }

@@ -20,6 +20,7 @@ import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtswn.client.PortableMonitorClientCache;
 import com.miaokatze.gtswn.client.PortableMonitorSelection;
 import com.miaokatze.gtswn.client.PortablePanelView;
+import com.miaokatze.gtswn.common.gui.EnergyReadoutFormat;
 import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.common.hud.MonitorBindings;
 import com.miaokatze.gtswn.common.items.PortableWirelessNetworkMonitor;
@@ -30,6 +31,7 @@ import com.miaokatze.miaoui.widget.MiaoButton;
 import codegt.mui2.v7.modules.EmptyTelemetryState;
 import codegt.mui2.v7.modules.EquipmentMaterialRow;
 import codegt.mui2.v7.modules.EquipmentMaterialRow.StatusTone;
+import codegt.mui2.v7.modules.VfdSegmentDisplay;
 
 /** Remote content viewer plus all client HUD preferences. Shared screen configuration stays on site. */
 public final class GuiPortableMonitor extends GtswnMuiScreen {
@@ -273,47 +275,151 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
         add(41, panelWidth - 98, footer + 1, 26, "−");
         add(42, panelWidth - 69, footer + 1, 26, "+");
         add(43, panelWidth - 40, footer + 1, 26, "1:1");
-        String summary = historySummary(source, view);
-        ParentWidget<?> readout = GtswnV9.band("portable.readout", 10, 82, inner, 17);
-        readout.child(
-            GtswnV9.label("portable.summary", () -> summary, 4, 0, inner - 8, 17)
-                .tooltip(tooltip -> {
-                    tooltip.addLine(IKey.str(summary));
-                    if (source != null && tab == 0 && !source.window.isEmpty())
-                        tooltip.addLine(IKey.lang("gtswn.network_info.screen.history", source.window));
-                    if (view != null && tab == 0 && !view.energySeriesAvailable())
-                        tooltip.addLine(IKey.str(tr("graph.precision")));
-                }));
-        content.child(readout);
+        int chartTop = buildHistoryReadout(source, view, stale, inner);
         content.child(
             history.refresh(source, view, tab, stale)
-                .pos(10, 102)
-                .size(inner, bodyBottom - 102));
+                .pos(10, chartTop)
+                .size(inner, bodyBottom - chartTop));
     }
 
-    private String historySummary(PacketSyncPortableMonitor.Panel source, PortablePanelView view) {
-        if (view == null) return tr("graph.history");
-        for (PacketSyncPortableMonitor.Row row : source.rows) {
-            if (tab == 0 && row.kind == 0) {
-                List<String> readings = new ArrayList<>(3);
-                if (view.isShowBriefEnergy()) {
-                    String exact = source.currentEnergy.isEmpty() ? row.amount : source.currentEnergy;
-                    readings.add(PortableMonitorClientCache.amount(exact, source.displayMode) + " EU");
+    private int buildHistoryReadout(PacketSyncPortableMonitor.Panel source, PortablePanelView view, boolean stale,
+        int inner) {
+        if (view != null && !stale) {
+            for (PacketSyncPortableMonitor.Row row : source.rows) {
+                if (tab == 0 && row.kind == 0) {
+                    boolean storage = view.isShowBriefEnergy();
+                    boolean rates = view.isShowBriefStatus();
+                    if (storage || rates) return energyReadouts(source, row, storage, rates, inner);
+                    break;
                 }
-                if (view.isShowBriefStatus()) {
-                    readings.add(
-                        tr("graph.instant") + " "
-                            + PortableMonitorClientCache.rate(row.rate, "EU/t", source.displayMode));
-                    readings.add(
-                        tr("graph.average") + " "
-                            + PortableMonitorClientCache.rate(row.average, "EU/t", source.displayMode));
+                if (tab == 1 && (row.kind == 1 || row.kind == 2) && row.key.equals(source.chartKey)) {
+                    aeReadouts(source, row, inner);
+                    return 102;
                 }
-                if (!readings.isEmpty()) return String.join("  §r|  ", readings);
-            } else if (tab == 1 && row.key.equals(source.chartKey)) {
-                return PortableMonitorClientCache.viewerRowText(row, source.displayMode);
             }
         }
-        return tr("graph.history");
+        String caption = tr("graph.history");
+        ParentWidget<?> strip = GtswnV9.band("portable.readout", 10, 82, inner, 17);
+        strip.child(
+            GtswnV9.label("portable.summary", () -> caption, 4, 0, inner - 8, 17)
+                .tooltip(t -> {
+                    t.addLine(IKey.str(caption));
+                    if (source != null) t.addLine(IKey.lang("gtswn.network_info.screen.history", source.window));
+                }));
+        content.child(strip);
+        return 102;
+    }
+
+    private int energyReadouts(PacketSyncPortableMonitor.Panel source, PacketSyncPortableMonitor.Row row,
+        boolean storage, boolean rates, int inner) {
+        int count = (storage ? 1 : 0) + (rates ? 2 : 0);
+        int gap = inner < 448 ? 4 : 6;
+        int width = (inner - (count - 1) * gap) / count;
+        int x = (inner - count * width - (count - 1) * gap) / 2;
+        ParentWidget<?> strip = new ParentWidget<>().name("portable.energy-readouts")
+            .pos(10, 82)
+            .size(inner, 36);
+        if (storage) {
+            String exact = source.currentEnergy.isEmpty() ? row.amount : source.currentEnergy;
+            energyMeter(
+                strip,
+                "energy",
+                tr("readout.storage"),
+                PortableMonitorClientCache.amount(exact, source.displayMode),
+                exact,
+                x,
+                width);
+            x += width + gap;
+        }
+        if (rates) {
+            String instant = rateNumber(row.rate, source.displayMode);
+            String average = rateNumber(row.average, source.displayMode);
+            energyMeter(strip, "instant", tr("readout.instant_eu"), instant, instant, x, width);
+            energyMeter(strip, "average", tr("readout.average_eu"), average, average, x + width + gap, width);
+        }
+        content.child(strip);
+        return 121;
+    }
+
+    private static void energyMeter(ParentWidget<?> strip, String slot, String label, String amount, String exact,
+        int x, int width) {
+        String name = "portable.eu." + slot;
+        strip.child(GtswnV9.label(name + ".label", () -> label, x + 2, 0, width - 4, 11));
+        String face = EnergyReadoutFormat.numeric(amount, "", width, 24);
+        strip.child(
+            new VfdSegmentDisplay(GtswnV9.SKIN, name).value(() -> face)
+                .pos(x, 12)
+                .size(width, 24)
+                .tooltip(t -> t.addLine(IKey.str(label + "  " + exact)))
+                .tooltipAutoUpdate(true));
+    }
+
+    private void aeReadouts(PacketSyncPortableMonitor.Panel source, PacketSyncPortableMonitor.Row row, int inner) {
+        ParentWidget<?> strip = GtswnV9.band("portable.ae-readouts", 10, 79, inner, 22);
+        int meterWidth = Math.min(144, inner / 4);
+        int labelWidth = Math.min(54, inner / 8);
+        int groupWidth = labelWidth + 2 + meterWidth;
+        int start = inner - 9 - 2 * groupWidth;
+        boolean fluid = row.kind == 2;
+        String unit = fluid ? "mB/min" : tr("readout.items_per_minute");
+        boolean sampled = !row.amount.isEmpty() && !row.amount.equals("...");
+        String stock = sampled
+            ? PortableMonitorClientCache.amount(row.amount, source.displayMode) + " "
+                + (fluid ? "mB" : tr("readout.items"))
+            : tr("readout.sampling");
+        strip.child(
+            GtswnV9.label("portable.ae.material", () -> row.name, 5, 0, start - 9, 11)
+                .tooltip(t -> t.addLine(IKey.str(row.name))));
+        strip.child(
+            GtswnV9.label("portable.ae.stock", () -> stock, 5, 11, start - 9, 11)
+                .tooltip(t -> t.addLine(IKey.str(stock))));
+        aeMeter(
+            strip,
+            "instant",
+            tr("graph.instant"),
+            tr("readout.net_now"),
+            unit,
+            sampled,
+            row.rate,
+            source.displayMode,
+            start,
+            labelWidth,
+            meterWidth);
+        aeMeter(
+            strip,
+            "average",
+            tr("readout.average_short"),
+            tr("readout.net_average"),
+            unit,
+            sampled,
+            row.average,
+            source.displayMode,
+            start + groupWidth + 6,
+            labelWidth,
+            meterWidth);
+        content.child(strip);
+    }
+
+    private static void aeMeter(ParentWidget<?> strip, String slot, String title, String detail, String unit,
+        boolean sampled, double value, int mode, int x, int labelWidth, int meterWidth) {
+        String name = "portable.ae." + slot;
+        String face = sampled ? EnergyReadoutFormat.numeric(rateNumber(value, mode), "", meterWidth, 22) : "--";
+        String exact = sampled && Double.isFinite(value) ? (value > 0 ? "+" : "") + java.math.BigDecimal.valueOf(value)
+            .stripTrailingZeros()
+            .toPlainString() : "--";
+        strip.child(GtswnV9.label(name + ".label", () -> title, x, 0, labelWidth, 11));
+        strip.child(GtswnV9.label(name + ".unit", () -> unit, x, 11, labelWidth, 11));
+        strip.child(
+            new VfdSegmentDisplay(GtswnV9.SKIN, name).value(() -> face)
+                .pos(x + labelWidth + 2, 0)
+                .size(meterWidth, 22)
+                .tooltip(t -> t.addLine(IKey.str(detail + "  " + exact + " " + unit)))
+                .tooltipAutoUpdate(true));
+    }
+
+    private static String rateNumber(double value, int mode) {
+        return Double.isFinite(value) ? GtswnV9.plain(PortableMonitorClientCache.rate(value, "", mode))
+            .trim() : "--";
     }
 
     private void buildStock(PacketSyncPortableMonitor.Panel source, PortablePanelView view, boolean stale, int inner,

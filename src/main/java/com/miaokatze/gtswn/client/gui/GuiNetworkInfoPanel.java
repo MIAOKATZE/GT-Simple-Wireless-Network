@@ -28,6 +28,7 @@ import com.cleanroommc.modularui.value.StringValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
+import com.miaokatze.gtswn.common.gui.EnergyReadoutFormat;
 import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.common.panel.NetworkChartStyle;
 import com.miaokatze.gtswn.common.panel.WindowLabel;
@@ -140,7 +141,7 @@ public class GuiNetworkInfoPanel extends GtswnMuiScreen {
         content.child(GtswnV9.band("panel.tools", 8, 47, 414, 51));
         content.child(GtswnV9.band("panel.body", 8, 100, 414, 174));
         content.child(
-            GtswnV9.readout("panel.eu.reading", this::gridEnergy, "EU", this::gridEnergyCaption, 196, 30)
+            GtswnV9.readout("panel.eu.reading", this::gridEnergy, "EU", this::gridEnergyCaption, 196, 30, true)
                 .pos(220, 107)
                 .setEnabledIf(widget -> currentTab() == 0 && !palettePage));
         content.child(
@@ -806,14 +807,27 @@ public class GuiNetworkInfoPanel extends GtswnMuiScreen {
         return lastKnownTab >= 0 ? lastKnownTab : panel.getCurrentTab();
     }
 
+    private BigInteger lastReadoutEu;
+    private int lastReadoutMode;
+    private String lastReadoutText;
+
     private String gridEnergy() {
-        return panel.getCachedSamples()
-            .isEmpty() ? "" : formatEU(panel.getCachedEu(), panel.getDisplayMode());
+        if (panel.getCachedSamples()
+            .isEmpty()) return "";
+        BigInteger amount = panel.getCachedEu();
+        int mode = panel.getDisplayMode();
+        if (!amount.equals(lastReadoutEu) || mode != lastReadoutMode) {
+            lastReadoutText = EnergyReadoutFormat.network(formatEU(amount, mode), amount, mode, 196, 30);
+            lastReadoutEu = amount;
+            lastReadoutMode = mode;
+        }
+        return lastReadoutText;
     }
 
     private String gridEnergyCaption() {
-        String energy = gridEnergy();
-        return StatCollector.translateToLocalFormatted("gtswn.network_info.energy", energy.isEmpty() ? "—" : energy);
+        String exact = panel.getCachedSamples()
+            .isEmpty() ? "—" : FormatUtil.formatNormal(panel.getCachedEu());
+        return StatCollector.translateToLocalFormatted("gtswn.network_info.energy", exact);
     }
 
     private TextFieldWidget addField(int x, int y, int w, String value) {
