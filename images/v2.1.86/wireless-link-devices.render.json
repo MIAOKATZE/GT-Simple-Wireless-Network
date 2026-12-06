@@ -1,0 +1,172 @@
+{
+  "tag": "v2.1.86",
+  "commit": "b5561de091c48a7ea9f31768a5a389f907fdd24f",
+  "renderer": {
+    "repository": "MIAOKATZE/GT-MinecraftStructureRenderer",
+    "entry": "SourceModels.preview (WebGL)",
+    "commit": "5b6402e9a22b99f136bb366a882ff40e03c2eed9"
+  },
+  "camera": {
+    "yawDegrees": 35,
+    "pitchDegrees": 25,
+    "front": "south (screen left)",
+    "right": "east (screen right)",
+    "top": "up",
+    "size": [
+      704,
+      704
+    ]
+  },
+  "state": {
+    "hatchCasing": "LV, unpainted",
+    "energyCellChargeAE": 0,
+    "eachCapacitorBankChargeRF": 5000000,
+    "capacitorBank": "single placed block, south-facing level gauge, top port NONE",
+    "wirelessPanelFrameZeroBased": 19
+  },
+  "jars": {
+    "gtswn": {
+      "name": "gtswn-v2.1.86.jar",
+      "sha256": "e3997b7bd4801598bd787a696547275437ce3478573113d62b54a08e97d0d11a"
+    },
+    "gregtech": {
+      "name": "gregtech-5.09.54.277.jar",
+      "sha256": "1d65fd14b71becbf9a2b65b955d7f451c9782258aa13f24516f8912679c78803"
+    },
+    "appliedenergistics2": {
+      "name": "appliedenergistics2-rv3-beta-1104-GTNH.jar",
+      "sha256": "b75e8eef374eb9e0139e72491ab603fd15b1507dd0f856417badef3954081303"
+    },
+    "enderio": {
+      "name": "EnderIO-2.10.55.jar",
+      "sha256": "c0b323b1e4245c223e9352cbd2a4913908d22730c10fb0b2e6de819e8aab18d8"
+    }
+  },
+  "textures": {
+    "assets/gtswn/textures/blocks/wireless_link_dynamo_front.png": {
+      "source": "gtswn-v2.1.86.jar",
+      "sha256": "3149b7fced6ac38a804ad6161bc43d2b26109f8a01d9d0c971ea4007cbfd3929"
+    },
+    "assets/gtswn/textures/blocks/wireless_link_dynamo_front.png.mcmeta": {
+      "source": "gtswn-v2.1.86.jar",
+      "sha256": "49fc4624f6d61129d531f982ca66b24219ed1716c8e736e0b11f34a9a68250ea"
+    },
+    "assets/gregtech/textures/blocks/iconsets/MACHINE_LV_SIDE.png": {
+      "source": "gregtech-5.09.54.277.jar",
+      "sha256": "38aa96d075ef09335cd4b477ed31e108528fa0a5ce91d981541749026f451dfe"
+    },
+    "assets/gregtech/textures/blocks/iconsets/MACHINE_LV_TOP.png": {
+      "source": "gregtech-5.09.54.277.jar",
+      "sha256": "38aa96d075ef09335cd4b477ed31e108528fa0a5ce91d981541749026f451dfe"
+    },
+    "assets/gregtech/textures/blocks/iconsets/MACHINE_LV_BOTTOM.png": {
+      "source": "gregtech-5.09.54.277.jar",
+      "sha256": "38aa96d075ef09335cd4b477ed31e108528fa0a5ce91d981541749026f451dfe"
+    },
+    "assets/appliedenergistics2/textures/blocks/BlockEnergyCell0.png": {
+      "source": "ModernityAdjunct-f1-1.6.zip",
+      "sha256": "e413aa351d11bea6cbf2f919afb5d354af60ff6f68c9f1aed5c37d2a7767ae96"
+    },
+    "assets/appliedenergistics2/textures/blocks/BlockDenseEnergyCell0.png": {
+      "source": "ModernityAdjunct-f1-1.6.zip",
+      "sha256": "d479a1a8776345a9306a8e289f2b1f94c8013eec3fb7ec1e033df29865d6aa77"
+    },
+    "assets/enderio/textures/blocks/capacitorBank.png": {
+      "source": "Modernity-GTNH-2026-08-03-fixed.zip",
+      "sha256": "5639b5c09aeadbbdeba0e2f63ac065fb6e317f613435b268e16c79db7bd23b16"
+    },
+    "assets/enderio/textures/blocks/capacitorBankOverlays.png": {
+      "source": "Modernity-GTNH-2026-08-03-fixed.zip",
+      "sha256": "cc17ad56d19328f3829480b1b0ca70310c19ed97755446a70118686728e7a675"
+    },
+    "assets/enderio/textures/blocks/capacitorBankFillBar.png": {
+      "source": "Modernity-GTNH-2026-08-03-fixed.zip",
+      "sha256": "efdb0a7b6a47e6a7c1f1c74a0ccdec0a266af3d58aeede6bda59ee4ae0e99c1a"
+    },
+    "assets/enderio/textures/blocks/capacitorBankActivatedBorder.png": {
+      "source": "Modernity-GTNH-2026-08-03-fixed.zip",
+      "sha256": "5639b5c09aeadbbdeba0e2f63ac065fb6e317f613435b268e16c79db7bd23b16"
+    },
+    "assets/enderio/textures/blocks/capacitorBankVibrantBorder.png": {
+      "source": "Modernity-GTNH-2026-08-03-fixed.zip",
+      "sha256": "d0bc989154df88e8d9329f13fb73cad1bac823cfb65e025dc925e8ae998a7d53"
+    }
+  },
+  "subjects": {
+    "dynamo-hatch": {
+      "triangles": 12,
+      "geometrySha256": "6ebc5317c3319b9926e8d9521980968506c4c54f6aaf80675763e767b88cf2c7",
+      "rgbaSha256": "3e3fc3fa3b4bdde9fd0537500f2f210de9ffff5ea7e4b85d8f5b70242fa3c570"
+    },
+    "energy-cell": {
+      "triangles": 12,
+      "geometrySha256": "6ebc5317c3319b9926e8d9521980968506c4c54f6aaf80675763e767b88cf2c7",
+      "rgbaSha256": "76aed337e3a97c414f99927556445f788f6ad3cb98a18ed801f6188c1bd27ace"
+    },
+    "dense-energy-cell": {
+      "triangles": 12,
+      "geometrySha256": "6ebc5317c3319b9926e8d9521980968506c4c54f6aaf80675763e767b88cf2c7",
+      "rgbaSha256": "2dd1860f562397c4093b29e07d00f2c99f136171916d13c4b4e0b59ce7916301"
+    },
+    "capacitor-bank": {
+      "triangles": 12,
+      "geometrySha256": "6ebc5317c3319b9926e8d9521980968506c4c54f6aaf80675763e767b88cf2c7",
+      "rgbaSha256": "91d913880ed0a64f1e2fe18d2e67da8ffdedb74d860b6f1948e4504d57606b1e",
+      "capacityRF": 5000000,
+      "metadata": 2,
+      "borderTexture": "enderio:capacitorBankActivatedBorder"
+    },
+    "vibrant-capacitor-bank": {
+      "triangles": 12,
+      "geometrySha256": "6ebc5317c3319b9926e8d9521980968506c4c54f6aaf80675763e767b88cf2c7",
+      "rgbaSha256": "9819e1c3d255551dd26b75ff953ff0229ee9991fed8394eb2001d4122b44aef8",
+      "capacityRF": 25000000,
+      "metadata": 3,
+      "borderTexture": "enderio:capacitorBankVibrantBorder"
+    }
+  },
+  "groups": {
+    "wireless-link-dynamo-hatch.png": {
+      "leftToRight": [
+        "dynamo-hatch"
+      ],
+      "size": [
+        602,
+        644
+      ],
+      "sha256": "4c77cca6a2bfcd3afe57e562b12356e4dee8d41546ffaaf496ec0a4c7fadc196"
+    },
+    "wireless-link-energy-cells.png": {
+      "leftToRight": [
+        "energy-cell",
+        "dense-energy-cell"
+      ],
+      "size": [
+        1218,
+        644
+      ],
+      "sha256": "07dd26d11424461e85cdf878d2a8c9d62cff66f638b82a4b9fd8721e5112817a"
+    },
+    "wireless-link-capacitor-banks.png": {
+      "leftToRight": [
+        "capacitor-bank",
+        "vibrant-capacitor-bank"
+      ],
+      "size": [
+        1218,
+        644
+      ],
+      "sha256": "7748e13f39aa67e4c5f5e9d6b794a754d88c03784e4e3d0dbe97cde98e9fb779"
+    }
+  },
+  "layout": {
+    "objectBoundsInNativeImage": [
+      65,
+      44,
+      639,
+      660
+    ],
+    "paddingPx": 14,
+    "betweenObjectsPx": 42
+  }
+}
