@@ -158,8 +158,7 @@ final class WirelessStorageScenario implements TestScenario {
         }
         for (int i = 0; i < 3; i++) {
             int charge = i == 1 ? 24_999_999 : 25_000_000;
-            ItemStack charged = WirelessStorageRecipes
-                .find(WirelessStorageRecipes.terminal(0, 1), original(3, charge)).mOutputs[0].copy();
+            ItemStack charged = WirelessStorageRecipes.conversion(3, original(3, charge)).mOutputs[0].copy();
             remainder[i] = bank(ctx, 15 + i, 76, 15, charged, first);
         }
         largeOwner = account(ctx, "86-empty");
@@ -382,9 +381,8 @@ final class WirelessStorageScenario implements TestScenario {
         shortStart = ctx.tick();
         for (int i = 0; i < TYPES.length; i++) {
             int type = TYPES[i];
-            ItemStack item = WirelessStorageRecipes.find(
-                WirelessStorageRecipes.terminal(1, 1),
-                original(type, (int) (capacity(devices[i]) - missing[i]))).mOutputs[0].copy();
+            ItemStack item = WirelessStorageRecipes
+                .conversion(type, original(type, (int) (capacity(devices[i]) - missing[i]))).mOutputs[0].copy();
             shortCosts[i] = cost(type, missing[i]);
             fund(shortOwners[i], shortCosts[i].subtract(BigInteger.ONE));
             shortDevices[i] = place(ctx, 2 + 4 * i, Y, 22, item, TestWorldFixtures.player(ctx.world(), shortOwners[i]));

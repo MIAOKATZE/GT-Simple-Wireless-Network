@@ -117,11 +117,11 @@ The hatch uses the LV casing shown here when placed on its own. Once the generat
 
 Alt + right-click any face with an empty hand to see the buffer, operating voltage and amperage, uplink loss and ticks until the next upload. The hatch emits purple particles at the density selected for Energy Link Nodes.
 
-在 LV 组装机中用 **1 个无线网络链路终端和 1 个 LV 能源仓**组装 600 tick。把新仓装进发电机的普通或多安动力仓位，就能将发出的 EU 送到动力仓拥有者的无线电网。能量只向电网上传，六面均无有线输出，链路终端也无法在上面安装节点。
+在 LV 组装机中放入 **1 个量子并入锚点、1 个网络传送锚点和 1 个 LV 力场发生器**，加工 200 tick 得到 **1 个蓝色的无线链路锚点**。用 **16 个无线链路锚点和 1 个 LV 能源仓**再组装 600 tick，即可制成无线链路动力仓。把新仓装进发电机的普通或多安动力仓位，就能将发出的 EU 送到动力仓拥有者的无线电网。能量只向电网上传，六面均无有线输出，链路终端也无法在上面安装节点。
 
 空手右击打开 CRT。右侧游标选择工作电压，底部滑条粗调电流，微调游标每拨一次增减 1 A。主屏显示额定功率，下方显示精确电压和电流。按「保存」应用两项设置，「恢复默认」立即回到 MAX、2,147,483,647 A。支持的仓位在验结构时会自动匹配档位。发电时按你保存的规格收电，调得过低可能触发发电机自身的过载保护或爆炸。
 
-Combine **one Wireless Network Link Terminal and one LV Energy Hatch** in an LV Assembler for 600 ticks. Place the hatch in a regular or multi-amp dynamo slot to send generated EU to the hatch owner's wireless grid. The grid is its only output. The hatch has no wired faces and does not accept link nodes.
+In an LV Assembler, combine **one Quantum Incorporation Anchor, one Network Teleport Anchor and one LV Field Generator** for 200 ticks to make **one blue Wireless Link Anchor**. Assemble **16 Wireless Link Anchors and one LV Energy Hatch** for 600 ticks to make the Wireless Link Dynamo Hatch. Place the hatch in a regular or multi-amp dynamo slot to send generated EU to the hatch owner's wireless grid. The grid is its only output. The hatch has no wired faces and does not accept link nodes.
 
 Right-click with an empty hand to open the CRT. Choose a voltage tier with the pointer on the right. Use the lower slider for large amperage changes and nudge the fine pointer for 1 A steps. The screen shows rated power above the exact voltage and current. **Save** applies both settings. **Restore default** immediately returns to MAX and 2,147,483,647 A. The hatch adapts to supported slots during structure checks. During generation, your saved settings apply. Setting them too low can trip the generator's overload protection or cause an explosion.
 
@@ -140,16 +140,16 @@ The hatch uploads every **1600 ticks** by default. A full buffer, dismantling or
 
 <p align="center"><img src="images/v2.1.85/wireless-link-storage.png" alt="从左到右为无线链路能量元件、致密能量元件、电容库、谐振电容库 / Left to right: Wireless Link Energy Cell, Dense Energy Cell, Capacitor Bank, and Vibrant Capacitor Bank" width="780"></p>
 
-在 LV 组装机中放入 **1 个无线网络链路终端**和下表原件，加工 600 tick。终端两种模式均可使用，原件中的电量会保留。升级电容库前先取出充电槽中的物品。
+在 LV 组装机中放入 **1 个原件**和下表数量的**无线链路锚点**，加工 600 tick。原件中的电量会保留。升级电容库前先取出充电槽中的物品。
 
-In an LV Assembler, combine **one Wireless Network Link Terminal** in either mode with one of the parts below for 600 ticks. The upgrade carries over stored power. Empty the capacitor bank's charging slots first.
+In an LV Assembler, combine **one storage block** with the number of **Wireless Link Anchors** shown below for 600 ticks. The upgrade carries over stored power. Empty the capacitor bank's charging slots first.
 
-| 设备 / Device | 组装原件 / Assembler input | 用途 / Output |
-|---|---|---|
-| 无线链路能量元件 / Wireless Link Energy Cell | AE2 普通能源元件 / AE2 Energy Cell | 向 ME 网络供电 / Powers an ME network |
-| 无线链路致密能量元件 / Wireless Link Dense Energy Cell | AE2 致密能源元件 / AE2 Dense Energy Cell | 普通版 8 倍的 AE 容量 / Stores 8× as much AE as the standard cell |
-| 无线链路电容库 / Wireless Link Capacitor Bank | Ender IO 电容库 / Capacitor Bank | 向设备或导管供 RF / Supplies RF to machines and conduits |
-| 无线链路谐振电容库 / Wireless Link Vibrant Capacitor Bank | Ender IO 谐振电容库 / Vibrant Capacitor Bank | 更大的 RF 容量与输出 / Higher RF capacity and output |
+| 设备 / Device | 组装原件 / Assembler input | 蓝锚点 / Anchors | 用途 / Output |
+|---|---|---:|---|
+| 无线链路能量元件 / Wireless Link Energy Cell | AE2 普通能源元件 / AE2 Energy Cell | 8 | 向 ME 网络供电 / Powers an ME network |
+| 无线链路致密能量元件 / Wireless Link Dense Energy Cell | AE2 致密能源元件 / AE2 Dense Energy Cell | 32 | 普通版 8 倍的 AE 容量 / Stores 8× as much AE as the standard cell |
+| 无线链路电容库 / Wireless Link Capacitor Bank | Ender IO 电容库 / Capacitor Bank | 8 | 向设备或导管供 RF / Supplies RF to machines and conduits |
+| 无线链路谐振电容库 / Wireless Link Vibrant Capacitor Bank | Ender IO 谐振电容库 / Vibrant Capacitor Bank | 32 | 更大的 RF 容量与输出 / Higher RF capacity and output |
 
 放下设备的玩家成为设备拥有者。设备保留原有电量，并立即从**设备拥有者的无线电网**尝试补满，此后默认每 **500 tick** 补电。已满时跳过，余额不足就等下一轮。等级和拥有者都相同的无线电容库，相邻时按整组缺口补电。拆下设备可带走余电，成组电容库只带走被拆那一块的份额。
 
