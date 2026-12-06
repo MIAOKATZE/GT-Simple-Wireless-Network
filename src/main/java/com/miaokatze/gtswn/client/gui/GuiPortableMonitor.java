@@ -348,6 +348,7 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
         String face = EnergyReadoutFormat.numeric(amount, "", width, 24);
         strip.child(
             new VfdSegmentDisplay(GtswnV9.SKIN, name).value(() -> face)
+                .unit(() -> "")
                 .pos(x, 12)
                 .size(width, 24)
                 .tooltip(t -> t.addLine(IKey.str(label + "  " + exact)))
@@ -411,6 +412,7 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
         strip.child(GtswnV9.label(name + ".unit", () -> unit, x, 11, labelWidth, 11));
         strip.child(
             new VfdSegmentDisplay(GtswnV9.SKIN, name).value(() -> face)
+                .unit(() -> "")
                 .pos(x + labelWidth + 2, 0)
                 .size(meterWidth, 22)
                 .tooltip(t -> t.addLine(IKey.str(detail + "  " + exact + " " + unit)))
