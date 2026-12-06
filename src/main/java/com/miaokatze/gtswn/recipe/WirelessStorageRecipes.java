@@ -76,20 +76,17 @@ public final class WirelessStorageRecipes {
 
     /** Bind the actual inputs before GT computes parallelism, consumes items or records a recipe lock. */
     public static GTRecipe bindInputs(GTRecipe template, ItemStack[] items, WirelessStorageKind kind) {
-        ItemStack anchor = null, source = null;
+        boolean hasAnchor = false;
+        ItemStack source = null;
         for (ItemStack stack : items) {
             if (stack == null || stack.stackSize <= 0) continue;
-            if (anchor == null && stack.isItemEqual(template.mInputs[0])) anchor = stack;
+            if (stack.isItemEqual(template.mInputs[0])) hasAnchor = true;
             if (source == null && stack.isItemEqual(template.mInputs[1]) && (kind.isAe() || hasEmptyChargeSlots(stack)))
                 source = stack;
-            if (anchor != null && source != null) break;
+            if (hasAnchor && source != null) break;
         }
-        if (source == null || anchor == null) return null;
-        GTRecipe result = template.copy();
-        result.isNBTSensitive = true;
-        result.mCanBeBuffered = false;
-        result.mInputs[0] = GTUtility.copyAmount(template.mInputs[0].stackSize, anchor);
-        result.mInputs[1] = GTUtility.copyAmount(1, source);
+        if (source == null || !hasAnchor) return null;
+        GTRecipe result = new SourceBoundRecipe(template, source);
         if (kind.isAe()) {
             IAEItemPowerStorage cell = (IAEItemPowerStorage) source.getItem();
             double max = cell.getAEMaxPower(source);
@@ -104,6 +101,35 @@ public final class WirelessStorageRecipes {
             BankCharge.copy(source, result.mOutputs[0]);
         }
         return result;
+    }
+
+    private static final class SourceBoundRecipe extends GTRecipe {
+
+        private SourceBoundRecipe(GTRecipe template, ItemStack source) {
+            super(
+                false,
+                new ItemStack[] { template.getRepresentativeInput(0), GTUtility.copyAmount(1, source) },
+                new ItemStack[] { template.getOutput(0) },
+                template.mSpecialItems,
+                template.mInputChances,
+                template.mOutputChances,
+                template.mFluidInputChances,
+                template.mFluidOutputChances,
+                template.mFluidInputs,
+                template.mFluidOutputs,
+                template.mDuration,
+                template.mEUt,
+                template.mSpecialValue);
+            isNBTSensitive = true;
+            mCanBeBuffered = false;
+        }
+
+        @Override
+        protected RecipeItemInput[] buildItemInputCache() {
+            // GT consults the same two matchers for parallel counts and for the actual deduction.
+            return new RecipeItemInput[] { new RecipeItemInput(mInputs[0], false),
+                new RecipeItemInput(mInputs[1], true) };
+        }
     }
 
     private static boolean hasEmptyChargeSlots(ItemStack bank) {

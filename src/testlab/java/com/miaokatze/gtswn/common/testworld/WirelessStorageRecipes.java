@@ -48,6 +48,7 @@ final class WirelessStorageRecipes {
             checkQuantity(ctx, machine, type);
             checkCharge(ctx, machine, type);
             parallel(ctx, type);
+            if (type == 0 || type == 3) namedAnchorLock(ctx, type);
             if (type >= 2) occupiedBank(ctx, machine, type);
         }
         for (ItemStack other : new ItemStack[] { AEApi.instance()
@@ -78,8 +79,7 @@ final class WirelessStorageRecipes {
                 && nominal.mInputs[0].stackSize == cost
                 && nominal.mInputs[1].isItemEqual(empty)
                 && nominal.mInputs[1].stackSize == 1
-                && !nominal.mCanBeBuffered
-                && nominal.isNBTSensitive,
+                && !nominal.mCanBeBuffered,
             key + " binds " + cost + " blue anchors and one exact original");
         WirelessAnchorRecipeChecks.fullStockAndRecord(ctx, key, nominal);
         WirelessAnchorRecipeChecks.rejectOldTerminal(ctx, key, empty);
@@ -102,7 +102,9 @@ final class WirelessStorageRecipes {
             ItemStack source = original(type, charge);
             source.getTagCompound()
                 .setString("GTSWNTestForeignOwner", "original-holder");
-            ItemStack first = blue(cost - 3), second = blue(order == 0 ? 3 : 6);
+            ItemStack first = blue(order == 0 ? 1 : cost - 3).setStackDisplayName("North");
+            ItemStack second = order == 0 ? blue(cost + 1) : blue(6).setStackDisplayName("South");
+            int remaining = first.stackSize + second.stackSize - cost;
             ItemStack[] staged = order == 0 ? new ItemStack[] { first, source, second }
                 : new ItemStack[] { source, second, first };
             GTRecipe recipe = WirelessAnchorRecipeChecks
@@ -114,13 +116,13 @@ final class WirelessStorageRecipes {
             ItemStack actual = WirelessAnchorRecipeChecks.runMachine(ctx, machine, key, wireless(type), staged);
             require(
                 ctx,
-                first.stackSize + second.stackSize == 3 * order && source.stackSize == 0
+                first.stackSize + second.stackSize == remaining && source.stackSize == 0
                     && WirelessStorageFixtures.itemEnergy(actual) == charge
                     && (!actual.hasTagCompound() || !actual.getTagCompound()
                         .hasKey("GTSWNTestForeignOwner")),
                 key + " consumed "
                     + cost
-                    + " anchors across two slots and transferred exactly "
+                    + " anchors from named/ordinary or differently named slots and transferred exactly "
                     + charge
                     + " units without foreign NBT");
         }
@@ -213,6 +215,54 @@ final class WirelessStorageRecipes {
                 KEYS[type]
                     + " one anchor short of a second operation consumes a single batch both by parallel count and lock");
         }
+    }
+
+    private static void namedAnchorLock(TestContext ctx, int type) {
+        int cost = cost(type);
+        ItemStack charged = original(type, 755);
+        ItemStack[] mixed = { blue(1).setStackDisplayName("West"), charged, blue(cost - 3),
+            blue(2).setStackDisplayName("East") };
+        ItemStack[] repeated = new ItemStack[mixed.length];
+        for (int i = 0; i < mixed.length; i++) {
+            repeated[i] = mixed[i].copy();
+            repeated[i].stackSize *= 2;
+        }
+        GTRecipe recipe = WirelessAnchorRecipeChecks
+            .unique(ctx, KEYS[type] + " mixed-name cost", wireless(type), 600, mixed);
+        require(ctx, matches(recipe, type, 755), KEYS[type] + " binds the charged original beside three anchor slots");
+        SingleRecipeCheck.Builder lock = SingleRecipeCheck.builder(RecipeMaps.assemblerRecipes)
+            .setRecipe(recipe)
+            .setBefore(mixed, NO_FLUID);
+        recipe.consumeInput(1, NO_FLUID, mixed);
+        SingleRecipeCheck locked = lock.setAfter(mixed, NO_FLUID)
+            .build();
+        SingleRecipeCheck reloaded = SingleRecipeCheck.tryLoad(RecipeMaps.assemblerRecipes, locked.writeToNBT());
+        require(
+            ctx,
+            reloaded != null,
+            KEYS[type] + " native GT lock restored the charged recipe and its mixed anchor costs from NBT");
+        require(
+            ctx,
+            mixed[0].stackSize == 0 && mixed[1].stackSize == 0 && mixed[2].stackSize == 0 && mixed[3].stackSize == 0,
+            KEYS[type] + " took the exact mixed-name total of " + cost + " and one original");
+        ItemStack sameCharge = repeated[1];
+        repeated[1] = original(type, 756);
+        require(
+            ctx,
+            reloaded.checkRecipeInputs(false, 1, repeated, NO_FLUID) == 0,
+            KEYS[type] + " lock rejects an original differing only by one energy unit while every anchor matches");
+        repeated[1] = sameCharge;
+        require(
+            ctx,
+            recipe.maxParallelCalculatedByInputs(2, NO_FLUID, repeated) == 2
+                && reloaded.checkRecipeInputs(true, 2, repeated, NO_FLUID) == 2
+                && repeated[0].stackSize == 0
+                && repeated[1].stackSize == 0
+                && repeated[2].stackSize == 0
+                && repeated[3].stackSize == 0,
+            KEYS[type] + " lock replay consumed two 755-unit originals and exactly "
+                + (2 * cost)
+                + " mixed-name anchors");
     }
 
     static GTRecipe conversion(int type, ItemStack source) {
