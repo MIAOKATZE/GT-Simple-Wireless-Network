@@ -3,12 +3,22 @@
 
 package com.miaokatze.gtswn.common.machine;
 
+import static com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil.formatNumber;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.StatCollector;
+import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.cleanroommc.modularui.factory.PosGuiData;
@@ -24,19 +34,25 @@ import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import gregtech.api.enums.GTValues;
 import gregtech.api.enums.Textures;
 import gregtech.api.enums.VoltageIndex;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
+import gregtech.api.interfaces.tileentity.IGregTechDeviceInformation;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.common.misc.WirelessNetworkManager;
+import mcp.mobius.waila.api.IWailaConfigHandler;
+import mcp.mobius.waila.api.IWailaDataAccessor;
 import tectech.thing.metaTileEntity.hatch.MTEHatchDynamoMulti;
 
 @IMetaTileEntity.SkipGenerateDescription
 @IMetaTileEntity.SkipGenerateName
 public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
 
-    private static final String AMPERAGE_KEY = "gtswnWorkingAmperage";
+    private int workingVoltageTier = VoltageIndex.MAX;
+    private final Set<MTEMultiBlockBase> observedControllers = Collections.newSetFromMap(new WeakHashMap<>());
 
     private final WirelessDynamoBuffer buffer = new WirelessDynamoBuffer() {
 
@@ -88,12 +104,52 @@ public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
         return Amperes;
     }
 
+    public int getWorkingVoltageTier() {
+        return workingVoltageTier;
+    }
+
+    @Override
+    public long getOutputTier() {
+        return workingVoltageTier;
+    }
+
+    @Override
+    public long maxEUOutput() {
+        return GTValues.V[workingVoltageTier];
+    }
+
     public void setWorkingAmperage(int value) {
-        int amperage = Math.max(1, value);
-        if (Amperes != amperage) {
-            Amperes = amperage;
-            markDirty();
+        setWorkingSettings(workingVoltageTier, Math.max(1, value));
+    }
+
+    public static boolean acceptsWorkingSettings(int tier, int amperage) {
+        return WirelessDynamoSettings.accepts(tier, amperage);
+    }
+
+    public void setWorkingSettings(int tier, int amperage) {
+        if (!acceptsWorkingSettings(tier, amperage) || (tier == workingVoltageTier && amperage == Amperes)) return;
+        IGregTechTileEntity tile = getBaseMetaTileEntity();
+        if (tile != null && tile.getWorld() != null && !tile.isServerSide()) return;
+        workingVoltageTier = tier;
+        Amperes = amperage;
+        markDirty();
+        if (!isValid() || tile.getWorld() == null) return;
+        for (var it = observedControllers.iterator(); it.hasNext();) {
+            MTEMultiBlockBase controller = it.next();
+            if (controller.mMachine && controller.isValid()
+                && controller.getBaseMetaTileEntity()
+                    .getWorld() == tile.getWorld()
+                && controller instanceof WirelessDynamoControllerAccess access
+                && access.gtswn$containsWirelessDynamo(this)) {
+                controller.setStructureUpdateTime(1);
+            } else {
+                it.remove();
+            }
         }
+    }
+
+    public void observeController(MTEMultiBlockBase controller) {
+        if (controller instanceof WirelessDynamoControllerAccess) observedControllers.add(controller);
     }
 
     @Override
@@ -104,19 +160,57 @@ public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
     @Override
     public void saveNBTData(NBTTagCompound tag) {
         super.saveNBTData(tag);
-        tag.setInteger(AMPERAGE_KEY, getWorkingAmperage());
+        new WirelessDynamoSettings(workingVoltageTier, getWorkingAmperage()).write(tag, false);
     }
 
     @Override
     public void loadNBTData(NBTTagCompound tag) {
         super.loadNBTData(tag);
-        Amperes = tag.hasKey(AMPERAGE_KEY, 3) ? Math.max(1, tag.getInteger(AMPERAGE_KEY)) : Integer.MAX_VALUE;
+        WirelessDynamoSettings settings = WirelessDynamoSettings.read(tag);
+        workingVoltageTier = settings.tier();
+        Amperes = settings.amperage();
     }
 
     @Override
     public void setItemNBT(NBTTagCompound tag) {
         super.setItemNBT(tag);
-        if (getWorkingAmperage() != Integer.MAX_VALUE) tag.setInteger(AMPERAGE_KEY, getWorkingAmperage());
+        new WirelessDynamoSettings(workingVoltageTier, getWorkingAmperage()).write(tag, true);
+    }
+
+    @Override
+    public void getWailaNBTData(EntityPlayerMP player, TileEntity tile, NBTTagCompound tag, World world, int x, int y,
+        int z) {
+        super.getWailaNBTData(player, tile, tag, world, x, y, z);
+        tag.setInteger(WirelessDynamoSettings.VOLTAGE_TIER_KEY, workingVoltageTier);
+    }
+
+    @Override
+    public void getWailaBody(ItemStack stack, List<String> lines, IWailaDataAccessor accessor,
+        IWailaConfigHandler config) {
+        super.getWailaBody(stack, lines, accessor, config);
+        // The parent appends its fixed-tier throughput after the general GT lines.
+        lines.remove(lines.size() - 1);
+        NBTTagCompound tag = accessor.getNBTData();
+        if (!tag.hasKey("amperage", 4)) return;
+        for (String line : workingInformation(WirelessDynamoSettings.readTier(tag), tag.getLong("amperage"))) {
+            lines.add(IGregTechDeviceInformation.decode(line));
+        }
+    }
+
+    @Override
+    public String[] getInfoData() {
+        return workingInformation(workingVoltageTier, getWorkingAmperage());
+    }
+
+    private static String[] workingInformation(int tier, long amperage) {
+        long voltage = GTValues.V[tier];
+        return new String[] {
+            IGregTechDeviceInformation.encode(
+                "gtswn.link_dynamo.working_rating",
+                GTValues.VN[tier],
+                formatNumber(voltage),
+                formatNumber(amperage)),
+            IGregTechDeviceInformation.encode("gt.tileentity.throughput", formatNumber(voltage * amperage)) };
     }
 
     @Override

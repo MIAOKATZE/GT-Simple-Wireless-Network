@@ -76,7 +76,7 @@
         "存入动力仓拥有者的无线电网。",
         "每 {ticks} tick 上传。满仓或拆除时立即上传。",
         "次级上行损耗 {loss}",
-        "空手 右击 调整电流",
+        "空手 右击 调整工作电压和电流",
         "空手 Alt＋右击 查看缓存",
         "容量：9.22e18 EU"
       ],
@@ -84,7 +84,7 @@
         "无线链路动力仓",
         "每 {ticks} tick 上传，满仓或拆除立即上传。",
         "次级上行损耗 {loss}",
-        "空手 右击 调整电流",
+        "空手 右击 调整工作电压和电流",
         "空手 Alt＋右击 查看缓存",
         "容量：9.22e18 EU"
       ],
@@ -202,7 +202,7 @@
         "Sends generator output to the hatch owner’s wireless network.",
         "Uploads every {ticks} ticks, or immediately when full or removed.",
         "Secondary uplink loss {loss}",
-        "Empty hand: right-click to adjust amperage.",
+        "Empty hand: right-click to adjust operating voltage and amperage.",
         "Empty hand: Alt + right-click to check the buffer.",
         "Capacity: 9.22e18 EU"
       ],
@@ -210,7 +210,7 @@
         "Wireless Link Dynamo Hatch",
         "Uploads every {ticks} ticks, when full, or when removed.",
         "Secondary uplink loss {loss}",
-        "Empty hand: right-click to adjust amperage.",
+        "Empty hand: right-click to adjust operating voltage and amperage.",
         "Empty hand: Alt + right-click to check the buffer.",
         "Capacity: 9.22e18 EU"
       ],

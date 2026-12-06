@@ -44,8 +44,17 @@ import cpw.mods.fml.relauncher.ReflectionHelper;
 /** Reads real registered stacks using each installed language, and captures the inventory under the cursor. */
 public final class WirelessStorageItemCheck implements IContainerTooltipHandler {
 
-    private static final WirelessTooltipReview[] ITEMS = WirelessTooltipReview.values();
-    private static final int PAGE_COUNT = 4 * ITEMS.length;
+    private final WirelessTooltipReview[] items;
+    private final int hatchTicks;
+
+    WirelessStorageItemCheck() {
+        this(WirelessTooltipReview.values(), WirelessTooltipReview.HATCH.ticks);
+    }
+
+    WirelessStorageItemCheck(WirelessTooltipReview[] items, int hatchTicks) {
+        this.items = items;
+        this.hatchTicks = hatchTicks;
+    }
 
     private final Map<String, Object> report = new LinkedHashMap<>();
     private final Map<String, Object> painted = new LinkedHashMap<>();
@@ -110,13 +119,13 @@ public final class WirelessStorageItemCheck implements IContainerTooltipHandler 
             GuiContainerManager.getManager(gui).instanceTooltipHandlers.add(this);
             MinecraftForge.EVENT_BUS.register(this);
         }
-        if (stage == PAGE_COUNT) {
+        if (stage == 4 * items.length) {
             restore(mc);
             return true;
         }
         check(mc.currentScreen == gui, "Inventory preview closed");
-        String lang = stage < 2 * ITEMS.length ? "zh_CN" : "en_US";
-        WirelessTooltipReview item = ITEMS[stage / 2 % ITEMS.length];
+        String lang = stage < 2 * items.length ? "zh_CN" : "en_US";
+        WirelessTooltipReview item = items[stage / 2 % items.length];
         expectedTier = stage % 2 == 0 ? Tier.COMMON : Tier.QUICK;
         int slot = item.slot;
         if (!lang.equals(
@@ -175,7 +184,7 @@ public final class WirelessStorageItemCheck implements IContainerTooltipHandler 
         if (!report.containsKey(name)) {
             List<String> lines = WirelessTooltipReview.read(mc, target);
             report.put(name, lines);
-            item.verify(lang, expectedTier, lines);
+            item.verify(lang, expectedTier, lines, item == WirelessTooltipReview.HATCH ? hatchTicks : item.ticks);
             expectedPage = NativeTooltipPage.document(TooltipPages.identity(target));
             check(
                 expectedPage != null && expectedPage.compact && expectedPage.tier == expectedTier,
@@ -351,7 +360,7 @@ public final class WirelessStorageItemCheck implements IContainerTooltipHandler 
     }
 
     boolean allRendered() {
-        return painted.size() == PAGE_COUNT && report.size() == PAGE_COUNT;
+        return painted.size() == 4 * items.length && report.size() == 4 * items.length;
     }
 
     Map<String, Object> renderedBounds() {

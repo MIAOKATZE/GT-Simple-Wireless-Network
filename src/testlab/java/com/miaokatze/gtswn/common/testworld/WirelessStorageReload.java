@@ -11,14 +11,18 @@ import java.util.UUID;
 
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraftforge.common.util.FakePlayer;
 
+import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
+import com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch;
 import com.miaokatze.gtswn.common.storage.WirelessStorageStatus;
 
 import crazypants.enderio.machine.capbank.TileCapBank;
+import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.common.misc.GlobalEnergyWorldSavedData;
 import gregtech.common.misc.GlobalVariableStorage;
 import gregtech.common.misc.spaceprojects.SpaceProjectManager;
@@ -84,6 +88,9 @@ final class WirelessStorageReload implements TestScenario {
                 place(ctx, 15 + i, Y, 14, output.copy(), actor);
             }
             TestWorldFixtures.place(ctx.world(), 14, Y, 12, Blocks.chest, 2);
+            BaseMetaTileEntity kept = TestWorldFixtures
+                .machine(ctx.world(), 10, Y, 14, GTSWNItemList.Wireless_Link_Dynamo_Hatch.get(1), owner);
+            ((WirelessLinkDynamoHatch) kept.getMetaTileEntity()).setWorkingSettings(0, Integer.MAX_VALUE - 1);
         }
         chest = (TileEntityChest) ctx.world()
             .getTileEntity(14, Y, 12);
@@ -127,6 +134,54 @@ final class WirelessStorageReload implements TestScenario {
                     + record.getString("businessRun")
                     + " savedBalance="
                     + record.getString("balance"));
+        }
+        BaseMetaTileEntity persisted = (BaseMetaTileEntity) ctx.world()
+            .getTileEntity(10, Y, 14);
+        require(
+            ctx,
+            persisted != null && persisted.getMetaTileEntity() instanceof WirelessLinkDynamoHatch hatch
+                && hatch.getWorkingVoltageTier() == 0
+                && hatch.getWorkingAmperage() == Integer.MAX_VALUE - 1
+                && owner.equals(persisted.getOwnerUuid()),
+            "Owned GT hatch retained explicit ULV and 2147483646 A "
+                + (verify ? "after a separate JVM reopened the world" : "before closing the first JVM"));
+        if (!verify) {
+            BaseMetaTileEntity source = TestWorldFixtures
+                .machine(ctx.world(), 11, Y, 12, GTSWNItemList.Wireless_Link_Dynamo_Hatch.get(1), owner);
+            ((WirelessLinkDynamoHatch) source.getMetaTileEntity()).setWorkingSettings(1, 2);
+            chest.setInventorySlotContents(
+                1,
+                source.getDrops()
+                    .get(0));
+            ctx.world()
+                .setBlockToAir(11, Y, 12);
+            chest.markDirty();
+        } else {
+            ItemStack saved = chest.getStackInSlot(1);
+            require(
+                ctx,
+                saved != null && saved.isItemEqual(GTSWNItemList.Wireless_Link_Dynamo_Hatch.get(1))
+                    && ctx.world()
+                        .isAirBlock(11, Y, 12)
+                    && ((ItemBlock) saved.getItem()).placeBlockAt(
+                        saved,
+                        TestWorldFixtures.player(ctx.world(), owner),
+                        ctx.world(),
+                        11,
+                        Y,
+                        12,
+                        2,
+                        .5F,
+                        .5F,
+                        .5F,
+                        0),
+                "The second JVM placed the exact persisted native GT dismantle drop from chest slot 1");
+            WirelessLinkDynamoHatch placed = (WirelessLinkDynamoHatch) ((BaseMetaTileEntity) ctx.world()
+                .getTileEntity(11, Y, 12)).getMetaTileEntity();
+            require(
+                ctx,
+                placed.getWorkingVoltageTier() == 1 && placed.getWorkingAmperage() == 2,
+                "Stored GT drop retained LV and 2 A across the restart");
         }
     }
 
@@ -206,6 +261,13 @@ final class WirelessStorageReload implements TestScenario {
             !GlobalVariableStorage.GlobalEnergy.containsKey(owner)
                 && !SpaceProjectManager.spaceTeams.containsKey(owner),
             "Restored the exact original absence of the persisted account and GT team");
-        if (chest != null) chest.setInventorySlotContents(0, null);
+        if (chest != null) {
+            chest.setInventorySlotContents(0, null);
+            chest.setInventorySlotContents(1, null);
+        }
+        ctx.world()
+            .setBlockToAir(10, Y, 14);
+        ctx.world()
+            .setBlockToAir(11, Y, 12);
     }
 }

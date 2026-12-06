@@ -2082,7 +2082,7 @@
             ],
             "rows": [
               [
-                "Empty hand: [right:§eright-click§r] to adjust amperage."
+                "Empty hand: [right:§eright-click§r] to adjust operating voltage and amperage."
               ],
               [
                 "Empty hand: [key-right:§eAlt + right-click§r] to check the buffer."
@@ -2103,7 +2103,7 @@
             ],
             "rows": [
               [
-                "Empty hand: [right:§eright-click§r] to adjust amperage."
+                "Empty hand: [right:§eright-click§r] to adjust operating voltage and amperage."
               ],
               [
                 "Empty hand: [key-right:§eAlt + right-click§r] to check the buffer."

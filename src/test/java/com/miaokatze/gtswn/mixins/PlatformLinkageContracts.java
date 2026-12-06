@@ -36,7 +36,7 @@ public final class PlatformLinkageContracts {
     private final String release;
     private final Map<String, ClassNode> platform = new HashMap<>();
     private final List<String> failures = new ArrayList<>();
-    private int references, selectors;
+    private int references, selectors, dynamoSites;
 
     private PlatformLinkageContracts(String release) {
         this.release = release;
@@ -46,16 +46,31 @@ public final class PlatformLinkageContracts {
         PlatformLinkageContracts contract = new PlatformLinkageContracts(args[0]);
         for (String path : args[2].split(File.pathSeparator)) {
             try (JarFile jar = new JarFile(path)) {
+                // GT ships different controller bytecode for Java 17, 21 and 25. Testlab boots Java 26.
+                boolean gtMultiRelease = new File(path).getName()
+                    .startsWith("GT5-Unofficial-")
+                    && jar.getManifest() != null
+                    && "true".equalsIgnoreCase(
+                        jar.getManifest()
+                            .getMainAttributes()
+                            .getValue("Multi-Release"));
+                Map<String, Integer> selectedLevels = new HashMap<>();
                 java.util.Enumeration<java.util.jar.JarEntry> entries = jar.entries();
                 while (entries.hasMoreElements()) {
                     java.util.jar.JarEntry entry = entries.nextElement();
-                    if (entry.getName()
-                        .startsWith("META-INF/")
-                        || entry.getName()
-                            .equals("module-info.class"))
-                        continue;
-                    if (!entry.getName()
-                        .endsWith(".class")) continue;
+                    String name = entry.getName();
+                    if (!name.endsWith(".class")) continue;
+                    int level = 0;
+                    if (name.startsWith("META-INF/")) {
+                        String prefix = "META-INF/versions/";
+                        if (!gtMultiRelease || !name.startsWith(prefix)) continue;
+                        int slash = name.indexOf('/', prefix.length());
+                        level = Integer.parseInt(name.substring(prefix.length(), slash));
+                        if (level < 9 || level > 26) continue;
+                        name = name.substring(slash + 1);
+                    }
+                    if (name.equals("module-info.class") || level < selectedLevels.getOrDefault(name, 0)) continue;
+                    if (level > 0) selectedLevels.put(name, level);
                     try (InputStream in = jar.getInputStream(entry)) {
                         ClassNode type = read(in);
                         contract.platform.put(type.name, type);
@@ -76,7 +91,7 @@ public final class PlatformLinkageContracts {
             }
         }
         if (!contract.failures.isEmpty()) throw new AssertionError(String.join("\n", contract.failures));
-        if (contract.references < 100 || contract.selectors < 10)
+        if (contract.references < 100 || contract.selectors < 10 || contract.dynamoSites < 10)
             throw new AssertionError("Incomplete platform coverage");
         System.out.println(
             "GTNH " + args[0]
@@ -84,7 +99,9 @@ public final class PlatformLinkageContracts {
                 + contract.references
                 + " external member links and "
                 + contract.selectors
-                + " Mixin selectors verified; no game/GL execution");
+                + " Mixin selectors and "
+                + contract.dynamoSites
+                + " wireless dynamo injection sites verified; no game/GL execution");
     }
 
     private static ClassNode read(InputStream in) throws Exception {
@@ -104,6 +121,10 @@ public final class PlatformLinkageContracts {
             || owner.startsWith("com/gtnewhorizon/structurelib/")
             || owner.startsWith("com/gtnewhorizons/modularui/")
             || owner.startsWith("gregtech/")
+            || owner.startsWith("gtPlusPlus/")
+            || owner.startsWith("tectech/")
+            || owner.startsWith("kekztech/")
+            || owner.startsWith("goodgenerator/")
             || owner.startsWith("bartworks/")
             || owner.startsWith("betterquesting/")
             || owner.startsWith("com/cleanroommc/modularui/")
@@ -231,8 +252,58 @@ public final class PlatformLinkageContracts {
                         if (access == null && "2.9.0".equals(release)) continue;
                     }
                     if (access == null) failures.add(source + " Mixin selector missing: " + owner + "." + selector);
+                    if (access != null && source.startsWith("com/miaokatze/gtswn/mixins/gregtech/WirelessDynamo")) {
+                        checkDynamoSites(type(owner), name, desc, annotation);
+                    }
                 }
             }
+        }
+    }
+
+    private void checkDynamoSites(ClassNode controller, String method, String descriptor, AnnotationNode injection) {
+        Object at = annotationValue(injection, "at");
+        if (at == null) return;
+        int matches = 0;
+        for (Object value : at instanceof List<?>list ? list : java.util.Collections.singletonList(at)) {
+            AnnotationNode point = (AnnotationNode) value;
+            String target = (String) annotationValue(point, "target");
+            Object kind = annotationValue(point, "value");
+            if (target == null || !("FIELD".equals(kind) || "INVOKE".equals(kind))) return;
+            Integer opcode = (Integer) annotationValue(point, "opcode");
+            Integer ordinal = (Integer) annotationValue(point, "ordinal");
+            int found = 0;
+            for (MethodNode nativeMethod : controller.methods) {
+                if (!nativeMethod.name.equals(method) || (descriptor != null && !descriptor.equals(nativeMethod.desc)))
+                    continue;
+                for (AbstractInsnNode insn : nativeMethod.instructions.toArray()) {
+                    if (opcode != null && opcode >= 0 && insn.getOpcode() != opcode) continue;
+                    if (insn instanceof FieldInsnNode f && target.equals("L" + f.owner + ";" + f.name + ":" + f.desc))
+                        found++;
+                    if (insn instanceof MethodInsnNode m && target.equals("L" + m.owner + ";" + m.name + m.desc))
+                        found++;
+                }
+            }
+            if (found == 0 || (ordinal != null && ordinal >= found)) {
+                failures
+                    .add(controller.name + "." + method + ": missing dynamo site " + target + " ordinal " + ordinal);
+            }
+            matches += ordinal != null && ordinal >= 0 ? 1 : found;
+            dynamoSites++;
+        }
+        Object methods = annotationValue(injection, "method");
+        if (annotationValue(injection, "slice") != null || (methods instanceof List<?>list && list.size() != 1)) return;
+        Integer require = (Integer) annotationValue(injection, "require");
+        Integer allow = (Integer) annotationValue(injection, "allow");
+        if ((require != null && matches < require) || (allow != null && allow > 0 && matches > allow)) {
+            failures.add(
+                controller.name + "."
+                    + method
+                    + ": found "
+                    + matches
+                    + " dynamo sites, expected "
+                    + require
+                    + ".."
+                    + allow);
         }
     }
 

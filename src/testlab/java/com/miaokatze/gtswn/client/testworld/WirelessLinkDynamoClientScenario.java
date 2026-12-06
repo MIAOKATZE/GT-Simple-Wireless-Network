@@ -10,43 +10,57 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.MovementInput;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.ScreenShotHelper;
 import net.minecraft.util.Vec3;
+import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 import com.cleanroommc.modularui.screen.ModularScreen;
-import com.cleanroommc.modularui.value.sync.IntSyncValue;
-import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
+import com.cleanroommc.modularui.value.sync.LongSyncValue;
 import com.google.common.collect.ImmutableMap;
 import com.google.gson.GsonBuilder;
 import com.miaokatze.gtswn.client.LinkNodeVisualHandler;
 import com.miaokatze.gtswn.common.covers.GTswnCoverWirelessBase;
 import com.miaokatze.gtswn.common.covers.GTswn_Cover_DynamoWireless;
+import com.miaokatze.gtswn.common.gui.DynamoRatedPowerFace;
 import com.miaokatze.gtswn.common.items.WirelessEnergyTap;
 import com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch;
+import com.miaokatze.gtswn.common.storage.WirelessStorageSettings;
 import com.miaokatze.gtswn.common.testworld.TestLabIdentity;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 
+import cpw.mods.fml.client.FMLClientHandler;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.relauncher.ReflectionHelper;
+import gregtech.api.enums.GTValues;
+import gregtech.api.interfaces.tileentity.IGregTechDeviceInformation;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.crossmod.waila.GregtechTEWailaDataProvider;
+import mcp.mobius.waila.api.impl.ConfigHandler;
+import mcp.mobius.waila.api.impl.DataAccessorCommon;
+import mcp.mobius.waila.overlay.OverlayRenderer;
+import mcp.mobius.waila.overlay.RayTracing;
 
 /** Registered only by the dedicated-client Testlab adapter. All writes use real player or MUI2 inputs. */
 public final class WirelessLinkDynamoClientScenario {
@@ -55,11 +69,22 @@ public final class WirelessLinkDynamoClientScenario {
         WORLD,
         OPEN,
         INITIAL,
+        MAX_FINE,
+        ULV,
         DRAFT,
+        CANCEL_OPEN,
+        CANCELLED,
+        SAVE_DRAFT,
         SAVED,
         REOPEN,
         READ_BACK,
+        STATUS,
+        STATUS_REPLY,
+        RECONNECT,
+        RELOGIN_OPEN,
+        RELOGIN_READ,
         RESET,
+        HATCH_TOOLTIPS,
         TOOLTIP,
         SWITCH,
         SWITCHED,
@@ -84,6 +109,9 @@ public final class WirelessLinkDynamoClientScenario {
     private final ItemStack[] originalHotbar = new ItemStack[9];
     private boolean registered, prepared, active;
     private Object connection;
+    private ServerData server;
+    private boolean reconnectSent;
+    private WirelessStorageItemCheck itemCheck;
     private UUID actor;
     private int dimension, originalSlot, elapsed, since;
     private double originalX, originalY, originalZ;
@@ -108,6 +136,11 @@ public final class WirelessLinkDynamoClientScenario {
         }
         var player = driver.mc.thePlayer;
         driver.connection = driver.mc.getNetHandler();
+        driver.server = driver.mc.func_147104_D();
+        require(
+            driver.server != null
+                && driver.server.serverIP.equals("127.0.0.1:" + Integer.getInteger("miaotest.host.port")),
+            "Expected this test run's registered localhost SSH endpoint");
         driver.actor = player.getUniqueID();
         driver.dimension = player.dimension;
         driver.originalSlot = player.inventory.currentItem;
@@ -134,6 +167,8 @@ public final class WirelessLinkDynamoClientScenario {
         driver.uses.clear();
         driver.tooltips.clear();
         driver.elapsed = 0;
+        driver.reconnectSent = false;
+        driver.itemCheck = null;
         driver.pendingFrame = null;
         driver.enter(Step.WORLD);
         driver.result.put("status", "RUNNING");
@@ -156,12 +191,34 @@ public final class WirelessLinkDynamoClientScenario {
     public void tick(TickEvent.ClientTickEvent event) {
         if (!active || event.phase != TickEvent.Phase.END) return;
         try {
+            if (++elapsed >= 3600 || elapsed - since >= (step == Step.WORLD || step == Step.RECONNECT ? 1000 : 360))
+                throw new IllegalStateException("Timed out at " + step + " after " + (elapsed - since) + " ticks");
+            if (step == Step.RECONNECT) {
+                if (!reconnectSent && elapsed - since >= 15) {
+                    FMLClientHandler.instance()
+                        .setupServerList();
+                    FMLClientHandler.instance()
+                        .connectToServer(new GuiMainMenu(), server);
+                    reconnectSent = true;
+                }
+                if (reconnectSent && mc.theWorld != null
+                    && mc.thePlayer != null
+                    && mc.getNetHandler() != null
+                    && mc.getNetHandler() != connection
+                    && actor.equals(mc.thePlayer.getUniqueID())
+                    && marker() != null
+                    && "rejoined".equals(marker().getString("GTSWN_LinkDynamoPhase"))) {
+                    connection = mc.getNetHandler();
+                    result.put("freshTcpSessionSameActor", true);
+                    enter(Step.RELOGIN_OPEN);
+                }
+                return;
+            }
             require(
                 mc.theWorld != null && mc.thePlayer != null
                     && mc.getNetHandler() == connection
                     && actor.equals(mc.thePlayer.getUniqueID()),
                 "Actor or connection changed");
-            require(++elapsed < 2400 && elapsed - since < (step == Step.WORLD ? 1000 : 300), "Timed out at " + step);
             NBTTagCompound marker = marker();
             if (marker == null) {
                 if (step == Step.RESTORE && restored())
@@ -179,45 +236,103 @@ public final class WirelessLinkDynamoClientScenario {
                         enter(Step.OPEN);
                     }
                 }
-                case OPEN, REOPEN -> {
-                    if (select(0) && use(0)) enter(step == Step.OPEN ? Step.INITIAL : Step.READ_BACK);
+                case OPEN, CANCEL_OPEN, REOPEN, RELOGIN_OPEN -> {
+                    if (select(0) && use(0)) enter(switch (step) {
+                        case OPEN -> Step.INITIAL;
+                        case CANCEL_OPEN -> Step.CANCELLED;
+                        case REOPEN -> Step.READ_BACK;
+                        default -> Step.RELOGIN_READ;
+                    });
                 }
                 case INITIAL -> {
-                    if (!uiShows(Integer.MAX_VALUE, "2147483647") || !shot("initial")) return;
-                    Map<String, Object> action = UiModularInput.type(mc, mc.currentScreen, control("input"), "64");
-                    require(
-                        Boolean.TRUE.equals(action.get("observedTextMatchesRequest")),
-                        "Native text input failed: " + action);
-                    inputs.add(action);
+                    if (!uiShows(14, Integer.MAX_VALUE, 14, Integer.MAX_VALUE, "4.6 × 10¹⁸") || !shot("initial"))
+                        return;
+                    move("trim_cursor", 0, -1);
+                    enter(Step.MAX_FINE);
+                }
+                case MAX_FINE -> {
+                    if (!uiShows(14, Integer.MAX_VALUE, 14, Integer.MAX_VALUE - 1, "4.6 × 10¹⁸")
+                        || !shot("max-minus-one")) return;
+                    move("slider", 1, -1);
+                    move("tier_cursor", 14, 0);
+                    enter(Step.ULV);
+                }
+                case ULV -> {
+                    if (!uiShows(14, Integer.MAX_VALUE, 0, 1, "8.0 × 10⁰") || !shot("ulv-1a")) return;
+                    move("tier_cursor", 1, 1);
+                    move("trim_cursor", 0, 1);
                     enter(Step.DRAFT);
                 }
                 case DRAFT -> {
-                    if (elapsed - since < 4) return;
-                    require(uiShows(Integer.MAX_VALUE, "64"), "Editing changed the applied current");
-                    if (!shot("draft-64")) return;
+                    if (!uiShows(14, Integer.MAX_VALUE, 1, 2, "6.4 × 10¹") || !shot("unsaved-lv-2a")) return;
+                    mc.thePlayer.closeScreen();
+                    enter(Step.CANCEL_OPEN);
+                }
+                case CANCELLED -> {
+                    if (!uiShows(14, Integer.MAX_VALUE, 14, Integer.MAX_VALUE, "4.6 × 10¹⁸")
+                        || !shot("closed-without-save")) return;
+                    move("tier_cursor", 14, 1);
+                    move("slider", 1, -1);
+                    move("trim_cursor", 0, 1);
+                    enter(Step.SAVE_DRAFT);
+                }
+                case SAVE_DRAFT -> {
+                    if (!uiShows(14, Integer.MAX_VALUE, 1, 2, "6.4 × 10¹")) return;
                     click("save");
                     enter(Step.SAVED);
                 }
                 case SAVED -> {
-                    if (!"set64".equals(phase) || !uiShows(64, "64") || !shot("saved-64")) return;
+                    if (!"savedLV2".equals(phase) || !uiShows(1, 2, 1, 2, "6.4 × 10¹") || !shot("saved-lv-2a")) return;
                     mc.thePlayer.closeScreen();
                     enter(Step.REOPEN);
                 }
                 case READ_BACK -> {
-                    if (!uiShows(64, "64") || !shot("reopened-64")) return;
+                    if (!uiShows(1, 2, 1, 2, "6.4 × 10¹") || !shot("reopened-lv-2a")) return;
+                    mc.thePlayer.closeScreen();
+                    enter(Step.STATUS);
+                }
+                case STATUS -> {
+                    aim(0);
+                    if (elapsed - since < 8 || !lookingAt(0)) return;
+                    if (!readWaila() || !shot("waila-lv-2a")) return;
+                    enter(Step.STATUS_REPLY);
+                    WirelessStorageClientInput.click(mc, true, false, false);
+                }
+                case STATUS_REPLY -> {
+                    if (!result.containsKey("liveRatedStatus") || !shot("status-lv-2a")) return;
+                    enter(Step.RECONNECT);
+                    mc.theWorld.sendQuittingDisconnectingPacket();
+                    mc.loadWorld(null);
+                    mc.displayGuiScreen(new GuiMainMenu());
+                }
+                case RELOGIN_READ -> {
+                    if (!uiShows(1, 2, 1, 2, "6.4 × 10¹") || !shot("relogin-lv-2a")) return;
                     click("default");
                     enter(Step.RESET);
                 }
                 case RESET -> {
-                    if (!"default".equals(phase) || !uiShows(Integer.MAX_VALUE, "2147483647")
+                    if (!"default".equals(phase) || !uiShows(14, Integer.MAX_VALUE, 14, Integer.MAX_VALUE, "4.6 × 10¹⁸")
                         || !shot("restored-default")) return;
                     mc.thePlayer.closeScreen();
+                    itemCheck = new WirelessStorageItemCheck(
+                        new WirelessTooltipReview[] { WirelessTooltipReview.HATCH },
+                        WirelessStorageSettings.client().dynamoIntervalTicks);
+                    result.put("inventoryTooltipBounds", itemCheck.renderedBounds());
+                    result.put("inventoryTooltipRows", itemCheck.observations());
+                    result.put("inventoryHoverTrace", itemCheck.hoverTrace());
+                    enter(Step.HATCH_TOOLTIPS);
+                }
+                case HATCH_TOOLTIPS -> {
+                    if (!itemCheck.tick(mc, this::shot)) return;
+                    require(
+                        itemCheck.allRendered(),
+                        "Four real hatch hover frames required: " + itemCheck.hoverTrace());
                     enter(Step.TOOLTIP);
                 }
                 case TOOLTIP -> {
                     if (!select(1)) return;
                     require(!WirelessEnergyTap.getOutputModeStatic(stack(1)), "Expected an untouched input-mode tap");
-                    readLoss("hatch-uplink", 3, "12[.,]5");
+                    readLoss("hatch-uplink", 4, "12[.,]5");
                     readLoss("tap-downlink", 1, "37[.,]5");
                     originalMovement = mc.thePlayer.movementInput;
                     sneakOverride = new QuantumNativePartsClientCheck.WrenchMovementInput(
@@ -351,7 +466,50 @@ public final class WirelessLinkDynamoClientScenario {
         return UiModularSnapshot.namedPath(mc, mc.currentScreen, PANEL + "." + name);
     }
 
-    private boolean uiShows(int amperes, String text) {
+    @SubscribeEvent
+    public void chat(ClientChatReceivedEvent event) {
+        if (!active || step != Step.STATUS_REPLY
+            || !(event.message instanceof ChatComponentTranslation message)
+            || !"gtswn.link.status.hatch.rated".equals(message.getKey())) return;
+        Object[] args = message.getFormatArgs();
+        if (args.length == 7 && "2".equals(String.valueOf(args[2]))
+            && "12.5%".equals(args[3])
+            && "LV".equals(args[5])
+            && "32".equals(String.valueOf(args[6]))) {
+            result.put("liveRatedStatus", message.getUnformattedText());
+        }
+    }
+
+    private void move(String name, int from, int to) throws ReflectiveOperationException {
+        inputs.add(DynamoCrtClientControls.move(mc, control(name), from, to));
+    }
+
+    private boolean readWaila() {
+        if (!OverlayRenderer.isOverlayVisible() || mc.thePlayer.getHeldItem() != null) return false;
+        DataAccessorCommon accessor = DataAccessorCommon.instance;
+        if (accessor.getTileEntity() != tile(0)) return false;
+        NBTTagCompound synced = accessor.getNBTData();
+        if (synced == null || !synced.hasKey("amperage", 4)
+            || synced.getLong("amperage") != 2
+            || !synced.hasKey("gtswnWorkingVoltageTier", 3)
+            || synced.getInteger("gtswnWorkingVoltageTier") != 1) return false;
+        ItemStack lookedAt = RayTracing.instance()
+            .getTargetStack();
+        if (lookedAt == null) return false;
+        List<String> lines = new GregtechTEWailaDataProvider()
+            .getWailaBody(lookedAt, new ArrayList<>(), accessor, ConfigHandler.instance());
+        String rating = IGregTechDeviceInformation
+            .decode(IGregTechDeviceInformation.encode("gtswn.link_dynamo.working_rating", "LV", "32", "2"));
+        String power = IGregTechDeviceInformation
+            .decode(IGregTechDeviceInformation.encode("gt.tileentity.throughput", "64"));
+        require(
+            java.util.Collections.frequency(lines, rating) == 1 && java.util.Collections.frequency(lines, power) == 1,
+            "Live Waila must display the actual operating LV, 32 V, 2 A and 64 EU/t: " + lines);
+        result.put("liveWaila", lines);
+        return true;
+    }
+
+    private boolean uiShows(int savedTier, int savedAmps, int draftTier, int draftAmps, String power) {
         if (mc.currentScreen == null || !UiModularSnapshot.supports(mc.currentScreen)) return false;
         ModularScreen screen = UiModularSnapshot.wrappedScreen(mc.currentScreen);
         if (!PANEL.equals(
@@ -360,14 +518,31 @@ public final class WirelessLinkDynamoClientScenario {
             || screen.getMainPanel()
                 .isOpening()
             || elapsed - since < 4) return false;
-        String path = control("input");
-        IntSyncValue value = screen.getSyncManager()
+        LongSyncValue value = screen.getSyncManager()
             .getMainPSM()
-            .findSyncHandlerNullable("working_amperage", IntSyncValue.class);
-        return path != null && value != null
-            && value.getIntValue() == amperes
-            && UiModularInput.resolve(screen, path) instanceof TextFieldWidget field
-            && text.equals(field.getText());
+            .findSyncHandlerNullable("working_settings", LongSyncValue.class);
+        if (value == null || !(UiModularInput.resolve(screen, control("crt")) instanceof DynamoRatedPowerFace face))
+            return false;
+        long observed = value.getLongValue();
+        result.put(
+            "lastReading",
+            ImmutableMap.of(
+                "serverTier",
+                (int) (observed >>> 32),
+                "serverA",
+                (int) observed,
+                "power",
+                face.primaryReading(),
+                "voltage",
+                face.voltageReading(),
+                "current",
+                face.currentReading()));
+        return (int) (observed >>> 32) == savedTier && (int) observed == savedAmps
+            && power.equals(face.primaryReading())
+            && String.format(Locale.ROOT, "%,d V", GTValues.V[draftTier])
+                .equals(face.voltageReading())
+            && String.format(Locale.ROOT, "%,d A", draftAmps)
+                .equals(face.currentReading());
     }
 
     private void click(String name) {
@@ -403,6 +578,7 @@ public final class WirelessLinkDynamoClientScenario {
         if (!active || event.phase != TickEvent.Phase.END || mc.theWorld == null || mc.thePlayer == null) return;
         try {
             if (pendingFrame != null) {
+                if (step == Step.HATCH_TOOLTIPS && !itemCheck.rendered(pendingFrame)) return;
                 capture(pendingFrame, ImmutableMap.of());
                 pendingFrame = null;
             } else if (step == Step.WORLD && mc.currentScreen == null
@@ -478,6 +654,7 @@ public final class WirelessLinkDynamoClientScenario {
             .resolve("link-dynamo-" + name + ".png");
         require(Files.isRegularFile(png) && Files.size(png) > 0, "Missing client framebuffer " + name);
         Map<String, Object> data = new LinkedHashMap<>(values);
+        if (mc.currentScreen != null && result.containsKey("lastReading")) data.put("crt", result.get("lastReading"));
         data.put(
             "frame",
             png.toAbsolutePath()
@@ -506,6 +683,7 @@ public final class WirelessLinkDynamoClientScenario {
     private void finish(boolean passed, String detail) {
         active = prepared = false;
         restoreMovement();
+        if (itemCheck != null) itemCheck.restore(mc);
         if (mc.thePlayer != null) {
             mc.thePlayer.rotationYaw = mc.thePlayer.prevRotationYaw = originalYaw;
             mc.thePlayer.rotationPitch = mc.thePlayer.prevRotationPitch = originalPitch;

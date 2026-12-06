@@ -15,6 +15,7 @@ import com.miaokatze.gtswn.common.covers.GTswn_Cover_EnergyWireless;
 import com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch;
 import com.miaokatze.gtswn.config.Config;
 
+import gregtech.api.enums.GTValues;
 import gregtech.api.interfaces.tileentity.ICoverable;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 
@@ -68,12 +69,14 @@ public final class WirelessLinkStatus {
                 (long) interval);
             tell(
                 player,
-                "hatch",
+                "hatch.rated",
                 hatch.getEUVar(),
                 hatch.maxEUStore(),
                 hatch.getWorkingAmperage(),
                 percent(Config.secondaryUplinkLossEU),
-                seconds(remaining));
+                remaining,
+                GTValues.VN[hatch.getWorkingVoltageTier()],
+                hatch.maxEUOutput());
         } else if (target instanceof WirelessStorageStatus storage) {
             WirelessStorageKind kind = storage.wirelessKind();
             tell(
