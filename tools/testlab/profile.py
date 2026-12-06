@@ -11,15 +11,13 @@ CLIENT_JVM = ('-Dmiaotest.host.controller=miaotest.host.GtswnQuantumClient',)
 def extra_changes(root, client, physical):
     from pathlib import Path
     network = Path(root) / 'config/gtswn/gtswn_network.cfg'
-    if not client or not network.is_file():
-        return []
     return [{'path': str(network), 'kind': 'preserve-network-config',
-             'reason': 'Forge rewrites HUD option order on login; restore the registered client bytes after exit'}]
+             'reason': 'Forge can reorder HUD options at startup; restore the instance network config after exit'}]
 
 
 def prepared_bytes(entry, original):
-    if entry['kind'] != 'preserve-network-config' or original is None:
-        raise ValueError('Unknown GTSWN client configuration fixture')
+    if entry['kind'] != 'preserve-network-config':
+        raise ValueError('Unknown GTSWN configuration fixture')
     return original
 
 
