@@ -286,7 +286,8 @@ public final class WirelessStorageClientScenario {
         boolean expected = !step.chat()
             .isEmpty();
         boolean quantum = "quantum".equals(step.chat());
-        String key = quantum ? "gtswn.chat.quantum.info.incorporation" : "gtswn.link.status." + step.chat();
+        String key = quantum ? "gtswn.chat.quantum.info.incorporation"
+            : "gtswn.link.status." + ("hatch".equals(step.chat()) ? "hatch.rated" : step.chat());
         int found = 0, wirelessMessages = 0, incorporation = 0;
         for (ChatComponentTranslation chat : chats) {
             if ("gtswn.chat.quantum.info.incorporation".equals(chat.getKey())) incorporation++;
@@ -334,8 +335,9 @@ public final class WirelessStorageClientScenario {
             case "energy_node" -> "37.5%";
             default -> "25%";
         };
-        check(args.length >= 4 && loss.equals(String.valueOf(args[args.length - 2])), "Wrong server fee " + msg);
-        check(Double.parseDouble(String.valueOf(args[args.length - 1])) >= 0, "Negative due time");
+        int dueIndex = "hatch".equals(step.chat()) ? 4 : args.length - 1;
+        check(args.length > dueIndex && loss.equals(String.valueOf(args[dueIndex - 1])), "Wrong server fee " + msg);
+        check(Double.parseDouble(String.valueOf(args[dueIndex])) >= 0, "Negative due time");
         if ("storage".equals(step.chat())) {
             boolean ae = step.x() == WirelessStorageClientRoute.AE || step.x() == WirelessStorageClientRoute.DENSE;
             long capacity = step.x() == WirelessStorageClientRoute.DENSE ? 16_000_000L
@@ -353,8 +355,13 @@ public final class WirelessStorageClientScenario {
             String.valueOf(Long.MAX_VALUE)
                 .equals(String.valueOf(args[1]))
                 && String.valueOf(Integer.MAX_VALUE)
-                    .equals(String.valueOf(args[2])),
-            "Wrong hatch capacity/current");
+                    .equals(String.valueOf(args[2]))
+                && args.length == 7
+                && "MAX".equals(args[5])
+                && "2147483640".equals(
+                    String.valueOf(args[6])
+                        .replace(",", "")),
+            "Wrong hatch capacity, current or working voltage");
     }
 
     private void verifySnapshot(NBTTagCompound marker) {

@@ -40,14 +40,14 @@ public final class WirelessLinkDynamoClientFixture implements TestScenario {
     public static final String ID = "eu.link_dynamo_client";
     private static final String BACKUP = "GTSWN_LinkDynamoActor_v1";
     private static final String ACQUISITION_HINT = "GTSWNTerminalAcquisitionHint";
-    private static final int[] SLOTS = { 0, 1, 2, 3, 7, 8 };
+    private static final int[] SLOTS = { 0, 1, 2, 4, 7, 8 };
     private static final int Y = 65, Z = 12;
     private EntityPlayerMP actor;
     private BaseMetaTileEntity candidate, normal;
     private NBTTagCompound original;
     private TestEuScope account;
     private int emptyUses, rejected, controlUses, deviceUses;
-    private boolean observing, credited;
+    private boolean observing, credited, logoutObserved;
     private String phase;
 
     @Override
@@ -77,6 +77,7 @@ public final class WirelessLinkDynamoClientFixture implements TestScenario {
         original = null;
         account = null;
         observing = credited = false;
+        logoutObserved = false;
         phase = "";
         emptyUses = rejected = controlUses = deviceUses = 0;
         for (Object value : MinecraftServer.getServer()
@@ -150,7 +151,7 @@ public final class WirelessLinkDynamoClientFixture implements TestScenario {
         ItemStack tool = GTSWNItemList.Wireless_Energy_Tap.get(1);
         actor.inventory.mainInventory[1] = tool;
         actor.inventory.mainInventory[2] = GTSWNItemList.Device_Info_Terminal.get(1);
-        actor.inventory.mainInventory[3] = GTSWNItemList.Wireless_Link_Dynamo_Hatch.get(1);
+        actor.inventory.mainInventory[4] = GTSWNItemList.Wireless_Link_Dynamo_Hatch.get(1);
         ItemStack marker = new ItemStack(Items.paper);
         marker.setTagCompound(new NBTTagCompound());
         marker.stackTagCompound.setString("GTSWN_LinkDynamoRun", ctx.runId());
@@ -192,6 +193,33 @@ public final class WirelessLinkDynamoClientFixture implements TestScenario {
 
     @Override
     public void tick(TestContext ctx) {
+        if ("savedLV2".equals(phase) && !com.miaokatze.gtswn.common.util.PlayerRequestQueue.isOnline(actor)) {
+            if (!logoutObserved) {
+                ctx.event("tcp_logout", "The original player/connection left at server tick " + ctx.tick());
+                logoutObserved = true;
+            }
+            EntityPlayerMP joined = MinecraftServer.getServer()
+                .getConfigurationManager()
+                .func_152612_a(actor.getCommandSenderName());
+            if (joined == null || joined == actor) return;
+            check(
+                ctx,
+                joined.getUniqueID()
+                    .equals(actor.getUniqueID()) && joined.playerNetServerHandler != actor.playerNetServerHandler
+                    && !joined.playerNetServerHandler.netManager.isLocalChannel()
+                    && joined.theItemInWorldManager.getGameType() == WorldSettings.GameType.SURVIVAL
+                    && !joined.canCommandSenderUseCommand(2, "gtswn")
+                    && QuantumSafetyClientScenario.persisted(joined)
+                        .getCompoundTag(BACKUP)
+                        .getString("run")
+                        .equals(ctx.runId()),
+                "Fresh native TCP player logged in with the original identity, permission and persisted recovery marker");
+            actor = joined;
+            QuantumSafetyClientScenario.transfer(actor, ctx.world(), 1.5, Y, 9.25, 0, 0);
+            actor.inventory.currentItem = 0;
+            actor.playerNetServerHandler.sendPacket(new S09PacketHeldItemChange(0));
+            step(ctx, "rejoined");
+        }
         checkActor();
         WirelessLinkDynamoHatch hatch = (WirelessLinkDynamoHatch) candidate.getMetaTileEntity();
         if (!credited && ctx.tick() >= 40) {
@@ -208,11 +236,20 @@ public final class WirelessLinkDynamoClientFixture implements TestScenario {
             actor.inventory.mainInventory[8].stackTagCompound.setBoolean("GTSWN_LinkDynamoCredited", true);
             sync();
         }
-        if ("ready".equals(phase) && hatch.getWorkingAmperage() == 64) {
-            check(ctx, emptyUses >= 1, "Server observed the real empty-hand open before setting 64 A");
-            step(ctx, "set64");
-        } else if ("set64".equals(phase) && hatch.getWorkingAmperage() == Integer.MAX_VALUE) {
-            check(ctx, emptyUses >= 2, "Server observed second open before restoring the default working current");
+        int tier = hatch.getWorkingVoltageTier(), amps = hatch.getWorkingAmperage();
+        if ("ready".equals(phase) && (tier != 14 || amps != Integer.MAX_VALUE)) {
+            check(
+                ctx,
+                emptyUses >= 2 && tier == 1 && amps == 2,
+                "After an unsaved close and second open the only committed transition was MAX/max to LV/2 A");
+            step(ctx, "savedLV2");
+        } else if ("savedLV2".equals(phase)) {
+            checkStable(tier == 1 && amps == 2, "Unchanged LV/2 before reconnect");
+        } else if ("rejoined".equals(phase) && (tier != 1 || amps != 2)) {
+            check(
+                ctx,
+                logoutObserved && emptyUses >= 4 && tier == 14 && amps == Integer.MAX_VALUE,
+                "After re-login and a new empty-hand open one reset restored both operating values");
             step(ctx, "default");
         } else if ("default".equals(phase)
             && normal.getCoverAtSide(ForgeDirection.NORTH) instanceof GTswn_Cover_DynamoWireless) {
@@ -235,7 +272,8 @@ public final class WirelessLinkDynamoClientFixture implements TestScenario {
                         + controlUses
                         + ", device="
                         + deviceUses);
-                ctx.pass("Native GUI current, restore, both terminal paths and actual owner credit witnessed on TCP");
+                ctx.pass(
+                    "Native CRT voltage and current, re-login, reset, both terminal paths and owner credit on TCP");
             }
     }
 
@@ -255,6 +293,10 @@ public final class WirelessLinkDynamoClientFixture implements TestScenario {
         if (!com.miaokatze.gtswn.common.util.PlayerRequestQueue.isOnline(actor)
             || actor.canCommandSenderUseCommand(2, "gtswn"))
             throw new IllegalStateException("The original non-OP TCP actor is required");
+    }
+
+    private static void checkStable(boolean condition, String detail) {
+        if (!condition) throw new IllegalStateException(detail);
     }
 
     private static void check(TestContext ctx, boolean condition, String evidence) {

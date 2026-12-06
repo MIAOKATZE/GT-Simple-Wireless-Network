@@ -8,6 +8,20 @@ CLIENT_JVMS = 2
 CLIENT_SOURCES = ('tools/testlab/client_qa/GtswnQuantumClient.java', 'tools/testlab/client_qa/GtswnNativePartsClient.java')
 CLIENT_JVM = ('-Dmiaotest.host.controller=miaotest.host.GtswnQuantumClient',)
 
+def extra_changes(root, client, physical):
+    from pathlib import Path
+    network = Path(root) / 'config/gtswn/gtswn_network.cfg'
+    if not client or not network.is_file():
+        return []
+    return [{'path': str(network), 'kind': 'preserve-network-config',
+             'reason': 'Forge rewrites HUD option order on login; restore the registered client bytes after exit'}]
+
+
+def prepared_bytes(entry, original):
+    if entry['kind'] != 'preserve-network-config' or original is None:
+        raise ValueError('Unknown GTSWN client configuration fixture')
+    return original
+
 
 def client_mode(args, config, preparing, blockers):
     mode = args.case if args.case in ('quantum.safety_client', 'quantum.native_parts_client', 'eu.link_dynamo_client', 'storage.wireless_client') else 'device.paged_client'

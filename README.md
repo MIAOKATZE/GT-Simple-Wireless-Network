@@ -111,15 +111,19 @@ The purple Power node uploads as soon as its buffer fills. Hover over the termin
 
 图中是单独放置时的 LV 机壳。发电机成型后，仓体会换成所在仓位的机壳纹理，正面仍显示紫色灯阵。
 
-空手按住 Alt 右击任意面，可查看缓存、工作电流、上行损耗和定时上传倒计时。仓面的紫色粒子与链路节点（能源）共用粒子密度设置。
+空手按住 Alt 右击任意面，可查看缓存、工作电压和电流、上行损耗，以及距下次上传还有多少 tick。仓面的紫色粒子与链路节点（能源）共用粒子密度设置。
 
 The hatch uses the LV casing shown here when placed on its own. Once the generator forms, the hatch takes on the surrounding casing texture and keeps its purple front panel.
 
-Alt + right-click any face with an empty hand to check the buffer, working amperage, uplink loss and time until the next scheduled upload. The hatch emits purple particles at the density selected for Energy Link Nodes.
+Alt + right-click any face with an empty hand to see the buffer, operating voltage and amperage, uplink loss and ticks until the next upload. The hatch emits purple particles at the density selected for Energy Link Nodes.
 
-在 LV 组装机中用 **1 个无线网络链路终端和 1 个 LV 能源仓**组装 600 tick。把新仓装进发电机的普通或多安动力仓位，就能将发出的 EU 送到动力仓拥有者的无线电网。空手右击仓面可设置工作电流，按「保存」生效。「恢复默认」回到 2,147,483,647 A。仓体六面均关闭有线输出，链路终端也无法在上面安装节点。
+在 LV 组装机中用 **1 个无线网络链路终端和 1 个 LV 能源仓**组装 600 tick。把新仓装进发电机的普通或多安动力仓位，就能将发出的 EU 送到动力仓拥有者的无线电网。能量只向电网上传，六面均无有线输出，链路终端也无法在上面安装节点。
 
-Combine **one Wireless Network Link Terminal and one LV Energy Hatch** in an LV Assembler for 600 ticks. Place the hatch in a regular or multi-amp dynamo slot to send generated EU to the hatch owner's wireless grid. Right-click it with an empty hand, enter a current and press **Save**. **Restore default** sets it to 2,147,483,647 A. The hatch has no wired output and does not accept a link node.
+空手右击打开 CRT。右侧游标选择工作电压，底部滑条粗调电流，微调游标每拨一次增减 1 A。主屏显示额定功率，下方显示精确电压和电流。按「保存」应用两项设置，「恢复默认」立即回到 MAX、2,147,483,647 A。支持的仓位在验结构时会自动匹配档位。发电时按你保存的规格收电，调得过低可能触发发电机自身的过载保护或爆炸。
+
+Combine **one Wireless Network Link Terminal and one LV Energy Hatch** in an LV Assembler for 600 ticks. Place the hatch in a regular or multi-amp dynamo slot to send generated EU to the hatch owner's wireless grid. The grid is its only output. The hatch has no wired faces and does not accept link nodes.
+
+Right-click with an empty hand to open the CRT. Choose a voltage tier with the pointer on the right. Use the lower slider for large amperage changes and nudge the fine pointer for 1 A steps. The screen shows rated power above the exact voltage and current. **Save** applies both settings. **Restore default** immediately returns to MAX and 2,147,483,647 A. The hatch adapts to supported slots during structure checks. During generation, your saved settings apply. Setting them too low can trip the generator's overload protection or cause an explosion.
 
 默认每 **1600 tick** 上传一次，满仓、拆除或破坏时立即上传。服务器可以在 `config/gtswn/gtswn_network.cfg` 中通过 `WirelessLinkDynamoSyncIntervalTicks` 调整周期。`SecondaryUplinkLossEU` 和 `SecondaryDownlinkLossEU` 分别设置次级上行和下行损耗，默认均为 10%。
 

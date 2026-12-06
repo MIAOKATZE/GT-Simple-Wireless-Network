@@ -117,6 +117,10 @@ enum WirelessTooltipReview {
     }
 
     void verify(String language, Tier tier, List<String> actual) {
+        verify(language, tier, actual, ticks);
+    }
+
+    void verify(String language, Tier tier, List<String> actual, int intervalTicks) {
         String page = id() + "-"
             + tier.name()
                 .toLowerCase(Locale.ROOT);
@@ -124,7 +128,7 @@ enum WirelessTooltipReview {
         for (JsonElement element : PAGES.getAsJsonObject(language)
             .getAsJsonArray(page)) {
             String template = element.getAsString();
-            String expected = template.replace("{ticks}", Integer.toString(ticks))
+            String expected = template.replace("{ticks}", Integer.toString(intervalTicks))
                 .replace("{loss}", loss);
             check(
                 joined.contains(plain(expected)),
