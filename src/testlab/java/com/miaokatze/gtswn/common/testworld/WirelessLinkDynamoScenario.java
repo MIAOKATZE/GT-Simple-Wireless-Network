@@ -434,6 +434,13 @@ final class WirelessLinkDynamoScenario implements TestScenario {
         } finally {
             GregTechAPI.sMachineExplosions = explosions;
         }
+        demand(
+            ctx,
+            ctx.world()
+                .isAirBlock(unit.xCoord, unit.yCoord, unit.zCoord),
+            "GT overvoltage also destroyed its registered dynamo");
+        unit = hatch(ctx, -13, 156, -8, owner);
+        wireless = hatch(unit);
         BaseMetaTileEntity tt = machine(ctx, -5, 156, -9, templates.template("MTEActiveTransformer"), owner);
         tt.disableWorking();
         TTMultiblockBase packets = (TTMultiblockBase) tt.getMetaTileEntity();
