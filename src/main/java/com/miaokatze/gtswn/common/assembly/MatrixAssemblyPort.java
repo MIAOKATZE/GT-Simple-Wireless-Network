@@ -152,11 +152,15 @@ public final class MatrixAssemblyPort {
         OrderedAssemblyGroup.structureChecked(member, session, formed);
     }
 
-    public void changed() {
+    public void stateChanged() {
         if (group != null) group.memberChanged();
         member.getBaseMetaTileEntity()
             .markDirty();
-        patternChange = true;
+    }
+
+    public void changed() {
+        stateChanged();
+        if (group == null || group.master() == member) patternChange = true;
     }
 
     public void networkChanged() {

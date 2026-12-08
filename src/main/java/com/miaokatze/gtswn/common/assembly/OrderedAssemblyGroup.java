@@ -217,7 +217,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
                 boolean reloaded = !group.memberSet.containsAll(found);
                 if (reloaded) group.replaceReloadedMembers(found);
                 boolean wasVerified = group.verified;
-                group.verified = group.checkTopology();
+                group.verified = !reloaded && wasVerified && group.verifyScannedTopology() || group.checkTopology();
                 if (group.verified && group.stage == Stage.IDLE) group.reason = "";
                 if (reloaded || !wasVerified || !group.verified || !singleCleanGroup) {
                     group.updateConnections();
@@ -225,7 +225,11 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
                 }
                 group.refreshNetwork();
                 if (group.verified) group.topologyDirty = false;
-                if (wasVerified != group.verified) group.dirty();
+                if (wasVerified != group.verified) {
+                    group.dirty();
+                    group.master.matrixPort()
+                        .changed();
+                }
                 return;
             }
         }
@@ -876,7 +880,11 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         networkChanged();
         for (MatrixAssemblyMember member : members) member.matrixPort()
             .connectionMask(0);
-        if (wasVerified) dirty();
+        if (wasVerified) {
+            dirty();
+            if (isPresent(master)) master.matrixPort()
+                .changed();
+        }
     }
 
     private boolean allEmpty() {
@@ -910,6 +918,39 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         topologyCheckResult = valid;
         if (valid) topologyDirty = false;
         return valid;
+    }
+
+    /** Reuses a fresh BFS component scan in refreshTopology without re-reading all six neighbours per member. */
+    private boolean verifyScannedTopology() {
+        if (master.getBaseMetaTileEntity() == null || master.getBaseMetaTileEntity()
+            .getWorld() == null) return false;
+        long tick = master.getBaseMetaTileEntity()
+            .getWorld()
+            .getTotalWorldTime();
+        long revision = topologyRevision.get();
+        Set<UUID> ids = new HashSet<>();
+        for (int i = 0; i < members.size(); i++) {
+            MatrixAssemblyMember member = members.get(i);
+            IGregTechTileEntity tile = member.getBaseMetaTileEntity();
+            if (!isAlive(member)) return false;
+            int[] expected = memberPositions[i];
+            if (tile.getWorld().provider.dimensionId != memberDimension || expected[0] != tile.getXCoord()
+                || expected[1] != tile.getYCoord()
+                || expected[2] != tile.getZCoord()) return false;
+            if (!ids.add(member.orderedMemberId()) || !memberIds.get(i)
+                .equals(member.orderedMemberId())) return false;
+            if (member.matrixPort()
+                .quarantined())
+                return reject(
+                    member.matrixPort()
+                        .fault());
+        }
+        if (topologyRevision.get() != revision) return false;
+        topologyCheckedTick = tick;
+        topologyCheckedRevision = revision;
+        topologyCheckResult = true;
+        topologyDirty = false;
+        return true;
     }
 
     /** Full bounded geometry/neighbour check, shared by stable reads in this world tick. */
@@ -1107,11 +1148,27 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         if (!accepting()) return false;
         try {
             OrderedPatternLayout.decode(details);
+            ItemStack requested = details.getPattern();
+            MatrixPatternInventory bank = master().matrixPort()
+                .patterns();
+            if (stage != Stage.IDLE && patternSlot >= 0 && patternSlot < MatrixPatternInventory.SIZE) {
+                ItemStack activePattern = bank.getStackInSlot(patternSlot);
+                if (activePattern != null && ItemStack.areItemStacksEqual(activePattern, requested)) {
+                    OrderedPatternLayout layout = acceptedLayout != null
+                        && java.util.Objects.equals(batch, acceptedLayoutBatch)
+                        && ItemStack.areItemStacksEqual(acceptedPattern, activePattern)
+                            ? acceptedLayout
+                            : OrderedPatternLayout.decode(
+                                activePattern,
+                                master().getBaseMetaTileEntity()
+                                    .getWorld());
+                    return acceptInstalled(layout, table, patternSlot);
+                }
+                return reject("different_pattern");
+            }
             for (int i = 0; i < MatrixPatternInventory.SIZE; i++) {
-                ItemStack pattern = master().matrixPort()
-                    .patterns()
-                    .getStackInSlot(i);
-                if (pattern != null && ItemStack.areItemStacksEqual(pattern, details.getPattern())) {
+                ItemStack pattern = bank.getStackInSlot(i);
+                if (pattern != null && ItemStack.areItemStacksEqual(pattern, requested)) {
                     OrderedPatternLayout layout = OrderedPatternLayout.decode(
                         pattern,
                         master().getBaseMetaTileEntity()
@@ -1233,12 +1290,13 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
 
     @Override
     public boolean acceptsNativeCandidate(NativeAssemblySession nativeSession, RecipeAssemblyLine recipe) {
-        if (!validateNativeState(nativeSession)) return false;
         OrderedAssemblyGroup owner = isMirror() ? mirrorSource : this;
+        if (owner == null || owner.stage != Stage.STAGED || !owner.sharedFailure.isEmpty()) return false;
         try {
             // GT already selected this candidate from its own research sources. The independent
             // provider checks only its accepted pattern, not the research catalogue or uniqueness.
             if (!AssemblyRecipeMatch.matchesCandidate(owner.acceptedLayout(), recipe)) return false;
+            if (!validateNativeState(nativeSession)) return false;
             // Only the immediate synchronous consumption callback may affect this exact batch.
             nativeOwner = owner;
             nativeBatch = owner.batch;
@@ -1571,9 +1629,9 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
 
     private void dirty() {
         for (MatrixAssemblyMember member : members) if (isPresent(member)) member.matrixPort()
-            .changed();
+            .stateChanged();
         if (isMirror() && mirrorSource != null && isPresent(mirrorSource.master)) mirrorSource.master.matrixPort()
-            .changed();
+            .stateChanged();
     }
 
     private static NBTTagList saveDiagnosticAmounts(long[] amounts) {
