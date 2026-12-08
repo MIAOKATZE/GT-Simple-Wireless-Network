@@ -148,11 +148,9 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         if (group != null) {
             if (group.verified) {
                 if (group.master() != caller) return;
-                if (!group.topologyDirty && group.allMembersAlive()) {
-                    if (tick % PERIODIC_RECHECK_TICKS != 0) return;
-                } else if (tick % 20 != 0) {
-                    return;
-                }
+                long interval = group.topologyDirty ? 20L : PERIODIC_RECHECK_TICKS;
+                if (tick % interval != 0) return;
+                if (!group.topologyDirty && group.allMembersAlive() && tick % PERIODIC_RECHECK_TICKS != 0) return;
             } else {
                 if (group.master() != caller && !group.topologyDirty) return;
                 long interval = group.topologyDirty ? 20L : UNVERIFIED_TOPOLOGY_RECHECK_TICKS;
@@ -425,6 +423,21 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
 
     public MatrixAssemblyMember master() {
         return master;
+    }
+
+    boolean isVerified() {
+        return verified;
+    }
+
+    boolean canMemberSleep(MatrixAssemblyMember member) {
+        if (!verified || topologyDirty || networkDirty) return false;
+        if (member != master) return true;
+        return stage == Stage.IDLE && !refunding;
+    }
+
+    void wakeMaster() {
+        if (master != null) master.matrixPort()
+            .wake();
     }
 
     public boolean isMirror() {
@@ -1628,9 +1641,9 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
     }
 
     private void dirty() {
-        for (MatrixAssemblyMember member : members) if (isPresent(member)) member.matrixPort()
+        for (MatrixAssemblyMember member : members) if (isAlive(member)) member.matrixPort()
             .stateChanged();
-        if (isMirror() && mirrorSource != null && isPresent(mirrorSource.master)) mirrorSource.master.matrixPort()
+        if (isMirror() && mirrorSource != null && isAlive(mirrorSource.master)) mirrorSource.master.matrixPort()
             .stateChanged();
     }
 

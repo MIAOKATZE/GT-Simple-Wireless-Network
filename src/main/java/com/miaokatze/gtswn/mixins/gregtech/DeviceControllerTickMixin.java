@@ -47,7 +47,7 @@ public abstract class DeviceControllerTickMixin {
     @Unique
     private void gtswn$monitoringWrapperOnly$SeeSelfTimeForMonitoringCost(IMetaTileEntity controller,
         IGregTechTileEntity tile, long tick) {
-        if (!tile.isServerSide()) {
+        if (!tile.isServerSide() || !DeviceFlowMonitor.hasTracked()) {
             controller.onPostTick(tile, tick);
             return;
         }

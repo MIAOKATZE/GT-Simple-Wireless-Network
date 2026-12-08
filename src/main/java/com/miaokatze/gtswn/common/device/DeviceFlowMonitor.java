@@ -23,6 +23,7 @@ public final class DeviceFlowMonitor {
     private static final BigInteger LONG_MAX = BigInteger.valueOf(Long.MAX_VALUE);
     private static final BigInteger NEGATIVE_LONG_MAX = LONG_MAX.negate();
     private static final Map<Object, Reading> TRACKED = new IdentityHashMap<>();
+    private static volatile boolean hasTracked;
     private static long now;
     private static Object serverIdentity;
     private static Thread serverThread;
@@ -142,16 +143,18 @@ public final class DeviceFlowMonitor {
     public static void tick(Object server, long tick) {
         if (serverIdentity != server || tick < now) {
             TRACKED.clear();
+            hasTracked = false;
             DeviceScanManager.clear();
             current = null;
             serverIdentity = server;
             serverThread = Thread.currentThread();
         }
         now = tick;
-        if (tick % 20 == 0) {
+        if (tick % 20 == 0 && !TRACKED.isEmpty()) {
             Iterator<Reading> iterator = TRACKED.values()
                 .iterator();
             while (iterator.hasNext()) if (iterator.next().expires < tick) iterator.remove();
+            hasTracked = !TRACKED.isEmpty();
         }
     }
 
@@ -171,8 +174,13 @@ public final class DeviceFlowMonitor {
                 }
             }
             TRACKED.put(controller, reading);
+            hasTracked = true;
         } else reading.expires = Math.max(reading.expires, now + ttlTicks);
         return reading;
+    }
+
+    public static boolean hasTracked() {
+        return hasTracked;
     }
 
     /** A temporary dashboard observer survives an ordinary terminal removing its own observation. */
@@ -184,6 +192,7 @@ public final class DeviceFlowMonitor {
 
     public static void clear() {
         TRACKED.clear();
+        hasTracked = false;
         current = null;
         serverIdentity = null;
         serverThread = null;
@@ -194,7 +203,10 @@ public final class DeviceFlowMonitor {
 
     public static void forget(Object controller) {
         Reading reading = TRACKED.get(controller);
-        if (reading == null || reading.readOnlyExpires < now) TRACKED.remove(controller);
+        if (reading == null || reading.readOnlyExpires < now) {
+            TRACKED.remove(controller);
+            hasTracked = !TRACKED.isEmpty();
+        }
     }
 
     public static Reading enter(Object controller) {
