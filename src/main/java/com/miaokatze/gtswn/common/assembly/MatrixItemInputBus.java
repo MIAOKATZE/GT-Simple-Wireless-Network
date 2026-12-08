@@ -32,6 +32,10 @@ import appeng.api.networking.IGridNode;
 import appeng.api.networking.crafting.ICraftingPatternDetails;
 import appeng.api.networking.crafting.ICraftingProvider;
 import appeng.api.networking.crafting.ICraftingProviderHelper;
+import appeng.api.networking.events.MENetworkBootingStatusChange;
+import appeng.api.networking.events.MENetworkChannelsChanged;
+import appeng.api.networking.events.MENetworkEventSubscribe;
+import appeng.api.networking.events.MENetworkPowerStatusChange;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.util.AECableType;
 import appeng.api.util.DimensionalCoord;
@@ -288,6 +292,14 @@ public final class MatrixItemInputBus extends MTEHatchInputBus implements Matrix
     }
 
     @Override
+    public boolean isElectric() {
+        return false;
+    }
+
+    @Override
+    public void onPreTick(IGregTechTileEntity tile, long timer) {}
+
+    @Override
     public void onPostTick(IGregTechTileEntity tile, long timer) {
         if (tile.isServerSide()) {
             updateSlots();
@@ -425,6 +437,21 @@ public final class MatrixItemInputBus extends MTEHatchInputBus implements Matrix
         matrix.networkChanged();
     }
 
+    @MENetworkEventSubscribe
+    public void onPowerStatusChange(MENetworkPowerStatusChange event) {
+        matrix.networkChanged();
+    }
+
+    @MENetworkEventSubscribe
+    public void onChannelsChanged(MENetworkChannelsChanged event) {
+        matrix.networkChanged();
+    }
+
+    @MENetworkEventSubscribe
+    public void onBootingStatusChange(MENetworkBootingStatusChange event) {
+        matrix.networkChanged();
+    }
+
     @Override
     public void securityBreak() {}
 
@@ -442,7 +469,7 @@ public final class MatrixItemInputBus extends MTEHatchInputBus implements Matrix
     @Override
     public void onMachineBlockUpdate() {
         super.onMachineBlockUpdate();
-        matrix.topologyChanged();
+        matrix.networkChanged();
     }
 
     @Override

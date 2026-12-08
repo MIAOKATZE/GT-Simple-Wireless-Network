@@ -115,6 +115,7 @@ public final class MatrixAssemblyPort {
         getProxy().setFlags(nextMaster ? new GridFlags[] { GridFlags.REQUIRE_CHANNEL } : new GridFlags[0]);
         refreshConnectionSides();
         if (rebuild && !member.matrixMirror()) getProxy().onReady();
+        wake();
     }
 
     public AENetworkProxy getProxy() {
@@ -160,32 +161,65 @@ public final class MatrixAssemblyPort {
 
     public void changed() {
         stateChanged();
-        if (group == null || group.master() == member) patternChange = true;
+        if (group == null || group.master() == member) {
+            patternChange = true;
+            wake();
+        } else {
+            group.wakeMaster();
+        }
     }
 
     public void networkChanged() {
-        if (group != null) group.networkChanged();
+        if (group != null) {
+            group.networkChanged();
+            group.wakeMaster();
+        }
         changed();
     }
 
+    private boolean supportsTickSleep() {
+        return member.getBaseMetaTileEntity() instanceof gregtech.api.metatileentity.BaseMetaTileEntity bmte
+            && bmte.getWorld() != null
+            && bmte.getWorld().loadedTileEntityList != null;
+    }
+
+    void wake() {
+        if (supportsTickSleep())
+            ((gregtech.api.metatileentity.BaseMetaTileEntity) member.getBaseMetaTileEntity()).enableTicking();
+    }
+
+    private void sleepIfIdle(long tick) {
+        if (tick < 20 || !supportsTickSleep()) return;
+        if (group == null || !group.canMemberSleep(member)) return;
+        if (group.master() == member && patternChange) return;
+        ((gregtech.api.metatileentity.BaseMetaTileEntity) member.getBaseMetaTileEntity()).tryDisableTicking();
+    }
+
     public void tick(long tick) {
+        if (group != null && group.isVerified() && group.master() != member) {
+            sleepIfIdle(tick);
+            return;
+        }
         OrderedAssemblyGroup.topologyTick(member, tick);
         if (group != null && group.master() == member) group.tick();
-        boolean active = !member.matrixMirror() && getProxy().isActive();
-        if (active != wasActive) {
-            wasActive = active;
-            patternChange = true;
-            if (group != null) group.networkChanged();
-        }
-        if (patternChange && !member.matrixMirror() && tick % 10 == 0 && getProxy().isReady()) {
-            try {
-                getProxy().getGrid()
-                    .postEvent(new MENetworkCraftingPatternChange((ICraftingProvider) member, node()));
-                patternChange = false;
-            } catch (GridAccessException ignored) {
-                // Disconnected grids have no crafting cache to notify. Retain the pending event.
+        if (group == null || group.master() == member) {
+            boolean active = !member.matrixMirror() && getProxy().isActive();
+            if (active != wasActive) {
+                wasActive = active;
+                patternChange = true;
+                if (group != null) group.networkChanged();
+            }
+            if (patternChange && !member.matrixMirror() && tick % 10 == 0 && getProxy().isReady()) {
+                try {
+                    getProxy().getGrid()
+                        .postEvent(new MENetworkCraftingPatternChange((ICraftingProvider) member, node()));
+                    patternChange = false;
+                } catch (GridAccessException ignored) {
+                    // Disconnected grids have no crafting cache to notify. Retain the pending event.
+                }
             }
         }
+        sleepIfIdle(tick);
     }
 
     public boolean busy() {
