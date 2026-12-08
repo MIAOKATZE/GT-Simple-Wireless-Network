@@ -61,12 +61,17 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         QUARANTINED
     }
 
+    private static final long PERIODIC_RECHECK_TICKS = 100L;
+    private static final long UNVERIFIED_TOPOLOGY_RECHECK_TICKS = 40L;
+
     private NativeAssemblySession session;
     private boolean nativeBound;
     private MatrixAssemblyMember master;
     private final List<MatrixAssemblyMember> items;
     private final List<MatrixAssemblyMember> fluids;
     private List<MatrixAssemblyMember> members;
+    private Set<MatrixAssemblyMember> memberSet = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    private boolean mirrorGroup;
     private final List<UUID> memberIds = new ArrayList<>();
     private int[][] memberPositions;
     private final int memberDimension;
@@ -117,8 +122,11 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         .newSetFromMap(new IdentityHashMap<>());
     private long mirrorCheckedTick = Long.MIN_VALUE;
     private long mirrorSourceEpoch;
+    private long mirrorTopologyRevision = Long.MIN_VALUE;
+    private long mirrorSourceTopologyRevision = Long.MIN_VALUE;
     private long topologyCheckedTick = Long.MIN_VALUE;
     private boolean topologyCheckResult;
+    private boolean topologyDirty = true;
     private final java.util.concurrent.atomic.AtomicLong topologyRevision = new java.util.concurrent.atomic.AtomicLong();
     private long topologyCheckedRevision = Long.MIN_VALUE;
 
@@ -133,24 +141,34 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         restore(ledger);
     }
 
-    /** Only a bounded local component is inspected, once per second by its master. Never loads chunks. */
+    /** Only a bounded local component is inspected; clean verified groups only run a low-frequency fallback. */
     public static void topologyTick(MatrixAssemblyMember caller, long tick) {
         OrderedAssemblyGroup group = caller.matrixPort()
             .group();
-        if (tick % 20 != 0 || group != null && group.verified && group.master() != caller) return;
+        if (group != null) {
+            if (group.verified) {
+                if (group.master() != caller) return;
+                if (!group.topologyDirty && group.allMembersAlive()) {
+                    if (tick % PERIODIC_RECHECK_TICKS != 0) return;
+                } else if (tick % 20 != 0) {
+                    return;
+                }
+            } else {
+                if (group.master() != caller && !group.topologyDirty) return;
+                long interval = group.topologyDirty ? 20L : UNVERIFIED_TOPOLOGY_RECHECK_TICKS;
+                if (tick % interval != 0) return;
+            }
+        } else if (tick % UNVERIFIED_TOPOLOGY_RECHECK_TICKS != 0) {
+            return;
+        }
         refreshTopology(caller);
-        group = caller.matrixPort()
-            .group();
-        if (group == null || group.master() != caller) return;
-
     }
 
     public static void refreshTopology(MatrixAssemblyMember caller) {
-        if (caller.matrixPort()
-            .group() != null)
-            caller.matrixPort()
-                .group()
-                .topologyChanged();
+        OrderedAssemblyGroup callerGroup = caller.matrixPort()
+            .group();
+        boolean callerWasClean = callerGroup != null && callerGroup.verified && !callerGroup.topologyDirty;
+        if (callerGroup != null) callerGroup.topologyChanged();
         IGregTechTileEntity origin = caller.getBaseMetaTileEntity();
         if (origin == null || origin.getWorld() == null || origin.isClientSide() || !isPresent(caller)) return;
         List<MatrixAssemblyMember> found = new ArrayList<>();
@@ -169,6 +187,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
                 .group();
             if (group != null) previous.add(group);
         }
+        boolean singleCleanGroup = previous.size() == 1 && previous.contains(callerGroup) && callerWasClean;
         for (OrderedAssemblyGroup group : previous) group.topologyChanged();
         List<MatrixAssemblyMember> items = new ArrayList<>();
         List<MatrixAssemblyMember> fluids = new ArrayList<>();
@@ -195,13 +214,17 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
             OrderedAssemblyGroup group = previous.iterator()
                 .next();
             if (group.samePersistentMembers(items, fluids)) {
-                if (!group.members.containsAll(found)) group.replaceReloadedMembers(found);
+                boolean reloaded = !group.memberSet.containsAll(found);
+                if (reloaded) group.replaceReloadedMembers(found);
                 boolean wasVerified = group.verified;
                 group.verified = group.checkTopology();
                 if (group.verified && group.stage == Stage.IDLE) group.reason = "";
-                group.updateConnections();
-                group.networkChanged();
+                if (reloaded || !wasVerified || !group.verified || !singleCleanGroup) {
+                    group.updateConnections();
+                    group.networkChanged();
+                }
                 group.refreshNetwork();
+                if (group.verified) group.topologyDirty = false;
                 if (wasVerified != group.verified) group.dirty();
                 return;
             }
@@ -260,6 +283,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         if (group.verified && group.stage == Stage.IDLE) group.reason = "";
         group.updateConnections();
         group.refreshNetwork();
+        if (group.verified) group.topologyDirty = false;
     }
 
     public static void structureChecked(MatrixAssemblyMember caller, NativeAssemblySession session, boolean formed) {
@@ -343,8 +367,16 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         List<MatrixAssemblyMember> nextMembers = new ArrayList<>(items);
         nextMembers.addAll(fluids);
         members = nextMembers;
+        Set<MatrixAssemblyMember> nextMemberSet = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        boolean hasMirror = false;
         memberIds.clear();
-        for (MatrixAssemblyMember member : members) memberIds.add(member.orderedMemberId());
+        for (MatrixAssemblyMember member : members) {
+            nextMemberSet.add(member);
+            if (member.matrixMirror()) hasMirror = true;
+            memberIds.add(member.orderedMemberId());
+        }
+        memberSet = nextMemberSet;
+        mirrorGroup = hasMirror;
         memberPositions = positions(members);
     }
 
@@ -392,8 +424,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
     }
 
     public boolean isMirror() {
-        for (MatrixAssemblyMember member : members) if (member.matrixMirror()) return true;
-        return false;
+        return mirrorGroup;
     }
 
     List<MatrixAssemblyMember> physicalMembers() {
@@ -434,8 +465,15 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
     /** Geometry/identity changes invalidate read certificates; ordinary stock decrements do not. */
     void topologyChanged() {
         topologyRevision.incrementAndGet();
+        topologyDirty = true;
         topologyCheckedTick = Long.MIN_VALUE;
         mirrorCheckedTick = Long.MIN_VALUE;
+        invalidateMirrorConsumers();
+    }
+
+    private void invalidateMirrorConsumers() {
+        if (mirrorConsumers == null || mirrorConsumers.isEmpty()) return;
+        for (OrderedAssemblyGroup consumer : mirrorConsumers) consumer.mirrorCheckedTick = Long.MIN_VALUE;
     }
 
     /** Public writes and native consumption recheck every physical member, even within the same tick. */
@@ -458,16 +496,25 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
 
     private boolean refreshMirror() {
         if (!isMirror()) return true;
+        if (master.getBaseMetaTileEntity() == null || master.getBaseMetaTileEntity()
+            .getWorld() == null) return false;
         long tick = master.getBaseMetaTileEntity()
             .getWorld()
             .getTotalWorldTime();
-        if (mirrorCheckedTick == tick && verified
+        if (mirrorCheckedTick != Long.MIN_VALUE && tick >= mirrorCheckedTick
+            && tick - mirrorCheckedTick < PERIODIC_RECHECK_TICKS
+            && verified
+            && !topologyDirty
             && !networkDirty
+            && topologyRevision.get() == mirrorTopologyRevision
             && mirrorSource != null
             && mirrorSource.verified
+            && !mirrorSource.topologyDirty
             && !mirrorSource.networkDirty
             && mirrorSource.epoch == mirrorSourceEpoch
-            && isPresent(mirrorSource.master)) return true;
+            && mirrorSource.topologyRevision.get() == mirrorSourceTopologyRevision
+            && allMembersAlive()
+            && isAlive(mirrorSource.master)) return true;
         mirrorMembers = null;
         mirrorSource = null;
         if (!verified || !checkTopology()) return false;
@@ -520,16 +567,22 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         }
         mirrorReason = "";
         mirrorSourceEpoch = source.epoch;
+        mirrorTopologyRevision = topologyRevision.get();
+        mirrorSourceTopologyRevision = source.topologyRevision.get();
         mirrorCheckedTick = tick;
         return true;
     }
 
     private static List<MatrixAssemblyMember> mappedOrder(List<MatrixAssemblyMember> source,
         Map<MatrixAssemblyMember, MatrixAssemblyMember> mapping) {
-        List<MatrixAssemblyMember> result = new ArrayList<>();
-        for (MatrixAssemblyMember original : source)
-            for (Map.Entry<MatrixAssemblyMember, MatrixAssemblyMember> entry : mapping.entrySet())
-                if (entry.getValue() == original) result.add(entry.getKey());
+        Map<MatrixAssemblyMember, MatrixAssemblyMember> reverse = new IdentityHashMap<>(mapping.size());
+        for (Map.Entry<MatrixAssemblyMember, MatrixAssemblyMember> entry : mapping.entrySet())
+            reverse.put(entry.getValue(), entry.getKey());
+        List<MatrixAssemblyMember> result = new ArrayList<>(source.size());
+        for (MatrixAssemblyMember original : source) {
+            MatrixAssemblyMember mapped = reverse.get(original);
+            if (mapped != null) result.add(mapped);
+        }
         return result;
     }
 
@@ -568,7 +621,9 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         long tick = master.getBaseMetaTileEntity()
             .getWorld()
             .getTotalWorldTime();
-        if (!networkDirty && networkCheckedTick == tick) return;
+        if (!networkDirty && networkCheckedTick != Long.MIN_VALUE
+            && tick >= networkCheckedTick
+            && tick - networkCheckedTick < PERIODIC_RECHECK_TICKS) return;
         networkCheckedTick = tick;
         networkDirty = false;
         Set<IGridNode> nodes = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
@@ -840,13 +895,20 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
             .getWorld()
             .getTotalWorldTime();
         long revision = topologyRevision.get();
-        if (topologyCheckedTick == tick && topologyCheckedRevision == revision) return topologyCheckResult;
+        if (topologyCheckedRevision == revision && topologyCheckedTick != Long.MIN_VALUE
+            && tick >= topologyCheckedTick) {
+            if (topologyCheckedTick == tick) return topologyCheckResult;
+            if (topologyCheckResult && !topologyDirty
+                && tick - topologyCheckedTick < PERIODIC_RECHECK_TICKS
+                && allMembersAlive()) return true;
+        }
         boolean valid = checkTopologyNow();
         // A GT notification during validation must not be overwritten by a newly cached result.
         if (topologyRevision.get() != revision) return false;
         topologyCheckedTick = tick;
         topologyCheckedRevision = revision;
         topologyCheckResult = valid;
+        if (valid) topologyDirty = false;
         return valid;
     }
 
@@ -859,9 +921,10 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
             MatrixAssemblyMember member = members.get(i);
             IGregTechTileEntity tile = member.getBaseMetaTileEntity();
             if (!isPresent(member)) return reject("member_unloaded");
-            if (tile.getWorld().provider.dimensionId != memberDimension || !Arrays
-                .equals(memberPositions[i], new int[] { tile.getXCoord(), tile.getYCoord(), tile.getZCoord() }))
-                return reject("member_replaced");
+            int[] expected = memberPositions[i];
+            if (tile.getWorld().provider.dimensionId != memberDimension || expected[0] != tile.getXCoord()
+                || expected[1] != tile.getYCoord()
+                || expected[2] != tile.getZCoord()) return reject("member_replaced");
             if (!ids.add(member.orderedMemberId())) return reject("duplicate_identity");
             if (!memberIds.get(i)
                 .equals(member.orderedMemberId())) return reject("member_replaced");
@@ -872,7 +935,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
                         .fault());
             for (ForgeDirection face : ForgeDirection.VALID_DIRECTIONS) {
                 MatrixAssemblyMember other = neighbour(tile, face);
-                if (other != null && !members.contains(other)) return reject("topology_changed");
+                if (other != null && !memberSet.contains(other)) return reject("topology_changed");
             }
         }
         return true;
@@ -929,6 +992,16 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         return neighbour instanceof IGregTechTileEntity gt
             && gt.getMetaTileEntity() instanceof MatrixAssemblyMember member
             && member.getBaseMetaTileEntity() == gt ? member : null;
+    }
+
+    private static boolean isAlive(MatrixAssemblyMember member) {
+        IGregTechTileEntity tile = member.getBaseMetaTileEntity();
+        return tile != null && tile.getWorld() != null && !tile.isDead() && tile.getMetaTileEntity() == member;
+    }
+
+    private boolean allMembersAlive() {
+        for (MatrixAssemblyMember member : members) if (!isAlive(member)) return false;
+        return true;
     }
 
     static boolean isPresent(MatrixAssemblyMember member) {
@@ -1239,32 +1312,39 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
 
     /** Refresh before intake/edit as native consumers may decrement real objects without a setter callback. */
     private void refreshBatch() {
-        if (isMirror() || !verified || refunding || !checkTopology()) return;
-        if ((stage == Stage.STAGED || stage == Stage.RUNNING || stage == Stage.LOCAL_FINISHED)
-            && sharedFailure.isEmpty()
-            && allEmpty()) {
-            stage = Stage.IDLE;
-            batch = null;
-            acceptedLayout = null;
-            acceptedLayoutBatch = null;
-            acceptedPattern = null;
-            recipeKey = "";
-            patternSlot = -1;
-            genericInput = false;
-            sharedRuns.clear();
-            reason = "";
-            epoch++;
-            dirty();
-        }
+        if (isMirror() || !verified || refunding) return;
+        if ((stage != Stage.STAGED && stage != Stage.RUNNING && stage != Stage.LOCAL_FINISHED)
+            || !sharedFailure.isEmpty()
+            || !allEmpty()) return;
+        if (!checkTopology()) return;
+        stage = Stage.IDLE;
+        batch = null;
+        acceptedLayout = null;
+        acceptedLayoutBatch = null;
+        acceptedPattern = null;
+        recipeKey = "";
+        patternSlot = -1;
+        genericInput = false;
+        sharedRuns.clear();
+        reason = "";
+        epoch++;
+        dirty();
     }
 
     public void tick() {
         if (!verified) return;
-        if (isMirror()) refreshMirror();
-        else {
-            refreshBatch();
-            refreshNetwork();
+        if (isMirror()) {
+            refreshMirror();
+            return;
         }
+        refreshBatch();
+        if (!networkDirty && networkCheckedTick != Long.MIN_VALUE && isAlive(master)) {
+            long tick = master.getBaseMetaTileEntity()
+                .getWorld()
+                .getTotalWorldTime();
+            if (tick >= networkCheckedTick && tick - networkCheckedTick < PERIODIC_RECHECK_TICKS) return;
+        }
+        refreshNetwork();
     }
 
     /** Transfer only actual unconsumed contents. AE CPU jobs are not cancelled by this action. */
