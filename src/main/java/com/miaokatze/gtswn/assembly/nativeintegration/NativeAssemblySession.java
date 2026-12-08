@@ -43,6 +43,7 @@ public final class NativeAssemblySession {
     private NBTBase unknownIdentity;
     private List<OrderedAssemblyMember> previousMembers = Collections.emptyList();
     private NativeAssemblyBinding checkingBinding;
+    private long checkValidatedTick = Long.MIN_VALUE;
     private NativeAssemblyBinding runningBinding;
     private RecipeAssemblyLine candidate;
     private int[] candidateItemAmounts;
@@ -148,6 +149,7 @@ public final class NativeAssemblySession {
     /** Called before native ME maps or input callbacks can observe an unisolated table. */
     public boolean beginCheck() {
         checkingBinding = null;
+        checkValidatedTick = Long.MIN_VALUE;
         candidate = null;
         candidateItemAmounts = null;
         if (!usesOrderedMembers()) return true;
@@ -194,15 +196,26 @@ public final class NativeAssemblySession {
         checkingBinding = binding;
         if (!binding.validateNativeState(this)) return reject("assembly_not_ready");
         blockedReason = "";
+        checkValidatedTick = currentWorldTick();
         return true;
+    }
+
+    private long currentWorldTick() {
+        return controller.getBaseMetaTileEntity() != null && controller.getBaseMetaTileEntity()
+            .getWorld() != null ? controller.getBaseMetaTileEntity()
+                .getWorld()
+                .getTotalWorldTime() : Long.MIN_VALUE;
     }
 
     /** The one native candidate gate. A null result retains the original candidate-loop continue. */
     public int[] matchCandidate(ArrayList<MTEHatchInputBus> buses, RecipeAssemblyLine recipe) {
         if (!usesOrderedMembers()) return RecipeAssemblyLine.getItemConsumptionAmountArray(buses, recipe);
         candidate = null;
-        if (buses != controller.mInputBusses || !validateInputTable()
-            || !checkingBinding.acceptsNativeCandidate(this, recipe)) return null;
+        if (buses != controller.mInputBusses) return null;
+        boolean reuseValidated = checkingBinding != null && checkValidatedTick != Long.MIN_VALUE
+            && checkValidatedTick == currentWorldTick();
+        if (!reuseValidated && !validateInputTable()) return null;
+        if (!checkingBinding.acceptsNativeCandidate(this, recipe)) return null;
         NativeAssemblySession previous = NativeAssemblyAdapter.enter(this);
         try {
             int[] requirements = RecipeAssemblyLine.getItemConsumptionAmountArray(buses, recipe);
