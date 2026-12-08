@@ -124,6 +124,69 @@ public class MatrixTopologyTest {
     }
 
     @Test
+    public void idleTicksAvoidRepeatedWorldTileLookupsAndStillReactToChanges() throws Exception {
+        Fixture fixture = new Fixture();
+        List<MatrixAssemblyMember> members = new ArrayList<>();
+        for (int i = 0; i < 16; i++) members.add(fixture.add(false, i, 64, 0));
+        for (int i = 0; i < 4; i++) members.add(fixture.add(true, i, 64, 1));
+        OrderedAssemblyGroup.refreshTopology(members.get(0));
+        OrderedAssemblyGroup group = members.get(0)
+            .matrixPort()
+            .group();
+        new Graph(fixture).external(members.get(0));
+        group.tick();
+
+        List<MatrixAssemblyMember> mirrorMembers = new ArrayList<>();
+        mirrorMembers.add(fixture.add(false, 0, 64, 20, true));
+        for (int i = 1; i < 16; i++) mirrorMembers.add(fixture.add(false, i, 64, 20));
+        for (int i = 0; i < 4; i++) mirrorMembers.add(fixture.add(true, i, 64, 21));
+        OrderedAssemblyGroup.refreshTopology(mirrorMembers.get(0));
+        OrderedAssemblyGroup mirrorGroup = mirrorMembers.get(0)
+            .matrixPort()
+            .group();
+        assertTrue(
+            mirrorMembers.get(0)
+                .matrixPort()
+                .bindMirror(
+                    members.get(0)
+                        .matrixPort()
+                        .copySource()));
+        mirrorGroup.tick();
+
+        fixture.world.tileReads = 0;
+        for (long t = 1; t < 100; t++) {
+            fixture.world.worldTime = t;
+            for (MatrixAssemblyMember member : members) {
+                OrderedAssemblyGroup.topologyTick(member, t);
+                if (group.master() == member) group.tick();
+            }
+            for (MatrixAssemblyMember member : mirrorMembers) {
+                OrderedAssemblyGroup.topologyTick(member, t);
+                if (mirrorGroup.master() == member) mirrorGroup.tick();
+            }
+        }
+        assertEquals(
+            "Clean idle source and mirror groups must not scan world tiles every tick",
+            0,
+            fixture.world.tileReads);
+
+        fixture.world.worldTime = 100;
+        OrderedAssemblyGroup.topologyTick(group.master(), 100);
+        group.tick();
+        assertTrue("Periodic fallback at tick 100 must recheck topology", fixture.world.tileReads > 0);
+
+        fixture.world.tileReads = 0;
+        fixture.world.worldTime = 101;
+        ((MatrixItemInputBus) members.get(0)).onMachineBlockUpdate();
+        assertTrue(group.topologyValid());
+        assertTrue("Neighbor update must immediately invalidate cached topology", fixture.world.tileReads > 0);
+
+        fixture.world.tileReads = 0;
+        mirrorGroup.tick();
+        assertTrue("Source topology change must invalidate mirror consumer cache", fixture.world.tileReads > 0);
+    }
+
+    @Test
     public void sameTickTopologyEventsRevokeReadCertificatesAndWritesCheckFreshMembers() throws Exception {
         Fixture fixture = new Fixture();
         List<MatrixAssemblyMember> members = fixture.items(false);
@@ -2314,6 +2377,7 @@ public class MatrixTopologyTest {
         Map<String, TileEntity> tiles;
         Set<String> unloaded;
         int tileReads;
+        long worldTime;
 
         private FixtureWorld() {
             super(null, (ISaveHandler) null, "fixture", 0, (WorldSettings) null, (Profiler) null);
@@ -2326,7 +2390,7 @@ public class MatrixTopologyTest {
 
         @Override
         public long getTotalWorldTime() {
-            return 0;
+            return worldTime;
         }
 
         @Override

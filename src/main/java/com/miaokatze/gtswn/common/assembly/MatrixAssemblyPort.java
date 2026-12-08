@@ -171,6 +171,7 @@ public final class MatrixAssemblyPort {
         if (active != wasActive) {
             wasActive = active;
             patternChange = true;
+            if (group != null) group.networkChanged();
         }
         if (patternChange && !member.matrixMirror() && tick % 10 == 0 && getProxy().isReady()) {
             try {
