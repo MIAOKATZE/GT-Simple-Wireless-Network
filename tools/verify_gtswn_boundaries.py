@@ -65,20 +65,25 @@ def main(argv: list[str] | None = None) -> int:
         for f in findings:
             print(f"[ERROR] {f.rule} {f.path}: {f.message}")
         return 1
-    print("GTSWN_BOUNDARIES_OK")
     if args.with_mod_lint:
-        for parent in [repo.parent, *repo.parents]:
-            ml = parent / "tools" / "mod_lint.py"
-            if ml.is_file():
-                py = shutil.which("python") or shutil.which("python3") or sys.executable
-                rc = subprocess.run([py, "-B", "-X", "utf8", str(ml), "--repo", str(repo), "--check-lang-copy"]).returncode
-                if rc != 0:
-                    return rc
-                bqs = sorted((repo / "src/main/resources").rglob("bqquests/Quests/**/*.json"))
-                cl = parent / "tools" / "player_copy_lint.py"
-                if bqs and cl.is_file():
-                    return subprocess.run([py, "-B", "-X", "utf8", str(cl), "--carrier", "bq", *[str(q) for q in bqs]]).returncode
-                break
+        ml = next((parent / "tools" / "mod_lint.py" for parent in [repo.parent, *repo.parents] if (parent / "tools" / "mod_lint.py").is_file()), None)
+        if ml is None:
+            print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/mod_lint.py was not found")
+            return 2
+        py = shutil.which("python") or shutil.which("python3") or sys.executable
+        rc = subprocess.run([py, "-B", "-X", "utf8", str(ml), "--repo", str(repo), "--check-lang-copy"]).returncode
+        if rc != 0:
+            return rc
+        bqs = sorted((repo / "src/main/resources").rglob("bqquests/Quests/**/*.json"))
+        if bqs:
+            cl = ml.parent / "player_copy_lint.py"
+            if not cl.is_file():
+                print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/player_copy_lint.py was not found")
+                return 2
+            rc = subprocess.run([py, "-B", "-X", "utf8", str(cl), "--carrier", "bq", *[str(q) for q in bqs]]).returncode
+            if rc != 0:
+                return rc
+    print("GTSWN_BOUNDARIES_OK")
     return 0
 
 
