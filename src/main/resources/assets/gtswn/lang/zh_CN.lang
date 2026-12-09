@@ -481,7 +481,7 @@ gtswn.device.chat.teleport.no_xp=§c[设备终端] 没有可用传送锚点，�
 ## 简易无线网络
 
 betterquesting.questline.R1RXTgAAAAAAAAAAAAAAAQ.name=§3§l简易无线网络§r
-betterquesting.questline.R1RXTgAAAAAAAAAAAAAAAQ.desc=厂房铺得再远，也不用拖满地电线和 AE 缆线。%n§6§l无线供电§r：用链路终端给机器隔空接电，配监视器与信息屏随时盯电网余量。%n§3§l远程 ME§r：从量子终端起步，把远端机器与 AE 设备直接拉回主网。%n§2§l有序矩阵供料§r：普通 ME 线接矩阵仓室，让装配线和多方块按位精准收料。
+betterquesting.questline.R1RXTgAAAAAAAAAAAAAAAQ.desc=厂房铺得再远，也不用拖满地电线和 AE 缆线。%n§6§l无线供电§r：用链路终端给机器隔空接电，配监视器与信息屏随时盯电网余量。%n§3§l远程 ME§r：从量子终端起步，把远端机器与 AE 设备直接拉回主网。%n§5§l有序矩阵供料§r：普通 ME 线接矩阵仓室，让装配线和多方块按位精准收料。
 betterquesting.quest.R1RXTgAAAAAAAAAAAAAAAQ.name=§3§l给新厂房无痛接线§r
 betterquesting.quest.R1RXTgAAAAAAAAAAAAAAAQ.desc=车间越铺越大，拉电线、牵 ME 线和给多方块排输入仓都开始头疼？这章四路工具彼此独立，按眼下最卡脖子的那条直接起步就行：%n%n§6§l1. 无线供电与监控§r：拿链路终端隔空接电，开工前先摆监视器盯紧电网余额。%n§6§l2. 远程量子 ME§r：拿量子终端绑定通电的 ME 控制器，远端工位不再拉超长线缆。%n§6§l3. 矩阵有序供料§r：从普通 ME 网接矩阵物品仓，专治装配线按位投料。
 betterquesting.quest.R1RXTgAAAAAAAAAAAAAAAg.name=先盯紧电网余量

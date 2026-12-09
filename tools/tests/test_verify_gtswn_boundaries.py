@@ -51,6 +51,37 @@ class Tests(unittest.TestCase):
             (Path(td) / "NOTICE.md").unlink()
             self.assertIn("legal.missing_file", {f.rule for f in v.verify_gtswn_repo(Path(td))})
 
+    def test_missing_dependencies_gradle(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _mk(root)
+            (root / "dependencies.gradle").unlink()
+            self.assertIn("deps.missing_file", {f.rule for f in v.verify_gtswn_repo(root)})
+
+    def test_missing_core_default_in_dependencies(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _mk(root)
+            (root / "dependencies.gradle").write_text("dependencies {}\n", encoding="utf-8")
+            self.assertIn("deps.missing_core_default", {f.rule for f in v.verify_gtswn_repo(root)})
+
+    def test_missing_mod_java(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _mk(root)
+            (root / "src/main/java/com/miaokatze/gtswn/main/GTSimpleWirelessNetwork.java").unlink()
+            self.assertIn("mod_annotation.missing_mod_file", {f.rule for f in v.verify_gtswn_repo(root)})
+
+    def test_missing_core_dep_in_mod_annotation(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _mk(root)
+            (root / "src/main/java/com/miaokatze/gtswn/main/GTSimpleWirelessNetwork.java").write_text(
+                '@Mod(dependencies = "required-before:gregtech;")\n',
+                encoding="utf-8",
+            )
+            self.assertIn("mod_annotation.missing_core_dep", {f.rule for f in v.verify_gtswn_repo(root)})
+
     def test_with_mod_lint_missing_tools_fails(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td) / "standalone"
@@ -120,18 +151,89 @@ class Tests(unittest.TestCase):
             root = Path(td)
             tools = root / "tools"
             tools.mkdir()
+            log = root / "copy_lint_calls.txt"
             (tools / "mod_lint.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
-            (tools / "player_copy_lint.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            (tools / "player_copy_lint.py").write_text(
+                "import pathlib, sys\n"
+                f"with pathlib.Path({str(log)!r}).open('a', encoding='utf-8') as f:\n"
+                "    f.write(' '.join(sys.argv[1:]) + '\\n')\n"
+                "sys.exit(0)\n",
+                encoding="utf-8",
+            )
             repo = root / "gtswn"
             repo.mkdir()
             _mk(repo)
-            bq = repo / "src/main/resources/assets/gtswn/bqquests/Quests/q1.json"
+            bq = repo / "src/main/resources/assets/gtswn/bqquests/Quests/SubChapter/q1.json"
             bq.parent.mkdir(parents=True, exist_ok=True)
             bq.write_text("{}\n", encoding="utf-8")
+            ql = repo / "src/main/resources/assets/gtswn/bqquests/QuestLines/LineA/QuestLine.json"
+            ql.parent.mkdir(parents=True, exist_ok=True)
+            ql.write_text("{}\n", encoding="utf-8")
+            tt = repo / "src/main/resources/assets/gtswn/tooltip/authored_en_US.json"
+            tt.parent.mkdir(parents=True, exist_ok=True)
+            tt.write_text("{}\n", encoding="utf-8")
             rc, out, err = _run_main(["--repo", str(repo), "--with-mod-lint"])
             self.assertEqual(rc, 0)
             self.assertIn("GTSWN_BOUNDARIES_OK", out)
             self.assertEqual(err, "")
+            calls = log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(calls), 2)
+            self.assertIn("--carrier bq", calls[0])
+            self.assertIn("q1.json", calls[0])
+            self.assertIn("QuestLine.json", calls[0])
+            self.assertIn("--carrier ui", calls[1])
+            self.assertIn("authored_en_US.json", calls[1])
+
+    def test_with_mod_lint_fails_when_player_copy_lint_missing_for_questline_only(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tools = root / "tools"
+            tools.mkdir()
+            (tools / "mod_lint.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            repo = root / "gtswn"
+            repo.mkdir()
+            _mk(repo)
+            ql = repo / "src/main/resources/assets/gtswn/bqquests/QuestLines/LineA/QuestLine.json"
+            ql.parent.mkdir(parents=True, exist_ok=True)
+            ql.write_text("{}\n", encoding="utf-8")
+            rc, out, err = _run_main(["--repo", str(repo), "--with-mod-lint"])
+            self.assertEqual(rc, 2)
+            self.assertNotIn("GTSWN_BOUNDARIES_OK", out)
+            self.assertIn("player_copy_lint.py", err)
+
+    def test_with_mod_lint_fails_when_player_copy_lint_missing_for_tooltip_only(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tools = root / "tools"
+            tools.mkdir()
+            (tools / "mod_lint.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            repo = root / "gtswn"
+            repo.mkdir()
+            _mk(repo)
+            tt = repo / "src/main/resources/assets/gtswn/tooltip/authored_zh_CN.json"
+            tt.parent.mkdir(parents=True, exist_ok=True)
+            tt.write_text("{}\n", encoding="utf-8")
+            rc, out, err = _run_main(["--repo", str(repo), "--with-mod-lint"])
+            self.assertEqual(rc, 2)
+            self.assertNotIn("GTSWN_BOUNDARIES_OK", out)
+            self.assertIn("player_copy_lint.py", err)
+
+    def test_with_mod_lint_propagates_tooltip_copy_lint_nonzero(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tools = root / "tools"
+            tools.mkdir()
+            (tools / "mod_lint.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            (tools / "player_copy_lint.py").write_text("import sys; sys.exit(7)\n", encoding="utf-8")
+            repo = root / "gtswn"
+            repo.mkdir()
+            _mk(repo)
+            tt = repo / "src/main/resources/assets/gtswn/tooltip/authored_en_US.json"
+            tt.parent.mkdir(parents=True, exist_ok=True)
+            tt.write_text("{}\n", encoding="utf-8")
+            rc, out, _ = _run_main(["--repo", str(repo), "--with-mod-lint"])
+            self.assertEqual(rc, 7)
+            self.assertNotIn("GTSWN_BOUNDARIES_OK", out)
 
 
 if __name__ == "__main__":

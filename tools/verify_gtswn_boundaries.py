@@ -6,7 +6,6 @@ import argparse
 from dataclasses import dataclass
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 
@@ -38,16 +37,24 @@ def verify_gtswn_repo(repo: Path) -> list[GtswnFinding]:
             findings.append(GtswnFinding("gradle.wrong_mod_id", "gradle.properties", "modId must be gtswn"))
     deps_f = repo / "dependencies.gradle"
     core_ver = ""
-    if deps_f.is_file():
+    if not deps_f.is_file():
+        findings.append(GtswnFinding("deps.missing_file", "dependencies.gradle", "Missing dependencies.gradle"))
+    else:
         m = re.search(r'findProperty\("miaokatzeCoreVersion"\)\s*\?:\s*"([^"]+)"', deps_f.read_text(encoding="utf-8", errors="replace"))
-        if m:
+        if not m:
+            findings.append(GtswnFinding("deps.missing_core_default", "dependencies.gradle", "miaokatzeCoreVersion default missing"))
+        else:
             core_ver = m.group(1)
-    if core_ver:
-        mod_j = repo / "src/main/java/com/miaokatze/gtswn/main/GTSimpleWirelessNetwork.java"
-        if mod_j.is_file():
-            m2 = re.search(r"required-after:miaokatzecore@\[([^,\]]+),", mod_j.read_text(encoding="utf-8", errors="replace"))
-            if m2 and m2.group(1) != core_ver:
-                findings.append(GtswnFinding("mod_annotation.core_version_drift", "src/main/java/com/miaokatze/gtswn/main/GTSimpleWirelessNetwork.java", f"@Mod '{m2.group(1)}' != deps '{core_ver}'"))
+    mod_j_rel = "src/main/java/com/miaokatze/gtswn/main/GTSimpleWirelessNetwork.java"
+    mod_j = repo / mod_j_rel
+    if not mod_j.is_file():
+        findings.append(GtswnFinding("mod_annotation.missing_mod_file", mod_j_rel, "Missing GTSimpleWirelessNetwork.java"))
+    else:
+        m2 = re.search(r"required-after:miaokatzecore@\[([^,\]]+),", mod_j.read_text(encoding="utf-8", errors="replace"))
+        if not m2:
+            findings.append(GtswnFinding("mod_annotation.missing_core_dep", mod_j_rel, "@Mod dependencies missing required-after:miaokatzecore@[X,)"))
+        elif core_ver and m2.group(1) != core_ver:
+            findings.append(GtswnFinding("mod_annotation.core_version_drift", mod_j_rel, f"@Mod '{m2.group(1)}' != deps '{core_ver}'"))
     for rel in REQUIRED_LEGAL_FILES:
         if not (repo / rel).is_file():
             findings.append(GtswnFinding("legal.missing_file", rel, f"Missing {rel}"))
@@ -81,15 +88,27 @@ def main(argv: list[str] | None = None) -> int:
         rc = subprocess.run([py, "-B", "-X", "utf8", str(tools_dir / "mod_lint.py"), "--repo", str(repo), "--check-lang-copy"]).returncode
         if rc != 0:
             return rc
-        bqs = sorted((repo / "src/main/resources").rglob("bqquests/Quests/**/*.json"))
-        if bqs:
+        bq_root = repo / "src/main/resources/assets/gtswn/bqquests"
+        bqs = sorted(
+            [
+                *(bq_root / "Quests").rglob("*.json"),
+                *(bq_root / "QuestLines").rglob("QuestLine.json"),
+            ]
+        )
+        tooltips = sorted((repo / "src/main/resources/assets/gtswn/tooltip").glob("*.json"))
+        if bqs or tooltips:
             cl = tools_dir / "player_copy_lint.py"
             if not cl.is_file():
                 print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/player_copy_lint.py was not found", file=sys.stderr)
                 return 2
-            rc = subprocess.run([py, "-B", "-X", "utf8", str(cl), "--carrier", "bq", *[str(q) for q in bqs]]).returncode
-            if rc != 0:
-                return rc
+            if bqs:
+                rc = subprocess.run([py, "-B", "-X", "utf8", str(cl), "--carrier", "bq", *[str(q) for q in bqs]]).returncode
+                if rc != 0:
+                    return rc
+            if tooltips:
+                rc = subprocess.run([py, "-B", "-X", "utf8", str(cl), "--carrier", "ui", *[str(t) for t in tooltips]]).returncode
+                if rc != 0:
+                    return rc
     print("GTSWN_BOUNDARIES_OK")
     return 0
 
