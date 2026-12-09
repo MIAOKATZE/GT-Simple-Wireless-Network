@@ -54,6 +54,13 @@ def verify_gtswn_repo(repo: Path) -> list[GtswnFinding]:
     return findings
 
 
+def _find_codegt_tools(repo: Path) -> Path | None:
+    for parent in repo.parents:
+        if (parent / "tools" / "mod_lint.py").is_file():
+            return parent / "tools"
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[1]))
@@ -63,22 +70,22 @@ def main(argv: list[str] | None = None) -> int:
     findings = verify_gtswn_repo(repo)
     if findings:
         for f in findings:
-            print(f"[ERROR] {f.rule} {f.path}: {f.message}")
+            print(f"[ERROR] {f.rule} {f.path}: {f.message}", file=sys.stderr)
         return 1
     if args.with_mod_lint:
-        ml = next((parent / "tools" / "mod_lint.py" for parent in [repo.parent, *repo.parents] if (parent / "tools" / "mod_lint.py").is_file()), None)
-        if ml is None:
-            print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/mod_lint.py was not found")
+        tools_dir = _find_codegt_tools(repo)
+        if tools_dir is None:
+            print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/mod_lint.py was not found", file=sys.stderr)
             return 2
-        py = shutil.which("python") or shutil.which("python3") or sys.executable
-        rc = subprocess.run([py, "-B", "-X", "utf8", str(ml), "--repo", str(repo), "--check-lang-copy"]).returncode
+        py = sys.executable
+        rc = subprocess.run([py, "-B", "-X", "utf8", str(tools_dir / "mod_lint.py"), "--repo", str(repo), "--check-lang-copy"]).returncode
         if rc != 0:
             return rc
         bqs = sorted((repo / "src/main/resources").rglob("bqquests/Quests/**/*.json"))
         if bqs:
-            cl = ml.parent / "player_copy_lint.py"
+            cl = tools_dir / "player_copy_lint.py"
             if not cl.is_file():
-                print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/player_copy_lint.py was not found")
+                print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/player_copy_lint.py was not found", file=sys.stderr)
                 return 2
             rc = subprocess.run([py, "-B", "-X", "utf8", str(cl), "--carrier", "bq", *[str(q) for q in bqs]]).returncode
             if rc != 0:
