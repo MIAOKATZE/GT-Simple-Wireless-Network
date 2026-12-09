@@ -96,7 +96,6 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
     private final Set<MTEMultiBlockBase> controllerClaims = java.util.Collections
         .newSetFromMap(new IdentityHashMap<>());
     private MTEMultiBlockBase inputController;
-    private boolean controllerConflict;
     private int[] machinePosition;
     private UUID networkOrigin;
     private int externalConnections;
@@ -150,7 +149,6 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
                 if (group.master() != caller) return;
                 long interval = group.topologyDirty ? 20L : PERIODIC_RECHECK_TICKS;
                 if (tick % interval != 0) return;
-                if (!group.topologyDirty && group.allMembersAlive() && tick % PERIODIC_RECHECK_TICKS != 0) return;
             } else {
                 if (group.master() != caller && !group.topologyDirty) return;
                 long interval = group.topologyDirty ? 20L : UNVERIFIED_TOPOLOGY_RECHECK_TICKS;
@@ -295,7 +293,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         if (group == null) return;
         if (!formed) {
             if (group.session == null && group.inputController == session.controller()) group.session = session;
-            if (group.session == session) group.revokeNativeBinding();
+            if (group.session == session) group.nativeBound = false;
             return;
         }
         group.bindNative(session);
@@ -321,7 +319,6 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         controllerClaims.removeIf(controller -> !NativeAssemblyAdapter.isLive(controller));
         inputController = controllerClaims.size() == 1 ? controllerClaims.iterator()
             .next() : null;
-        controllerConflict = false;
         if (inputController != null) {
             IGregTechTileEntity tile = inputController.getBaseMetaTileEntity();
             machinePosition = new int[] { tile.getWorld().provider.dimensionId, tile.getXCoord(), tile.getYCoord(),
@@ -331,7 +328,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
 
     private void bindNative(NativeAssemblySession next) {
         if (!verified) {
-            revokeNativeBinding();
+            nativeBound = false;
             return;
         }
         // This optional binding only arranges this controller's inputs. It cannot reject the storage group.
@@ -344,10 +341,6 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
                 .getExtendedFacing();
         }
         reason = previousReason;
-    }
-
-    private void revokeNativeBinding() {
-        nativeBound = false;
     }
 
     private boolean nativeLayoutMatches(NativeAssemblySession next) {
@@ -749,14 +742,17 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         mirrorCheckedTick = Long.MIN_VALUE;
     }
 
+    private boolean hasActiveStorageState() {
+        return verified && checkTopology()
+            && !refunding
+            && stage != Stage.QUARANTINED
+            && stage != Stage.REFUNDING
+            && stage != Stage.NATIVE_ABORTED;
+    }
+
     /** Storage access is independent of every downstream machine and its research/progress. */
     public boolean permitsMachineWork() {
-        if (!verified || !checkTopology()
-            || refunding
-            || stage == Stage.QUARANTINED
-            || stage == Stage.REFUNDING
-            || stage == Stage.NATIVE_ABORTED) return false;
-        return isMirror() ? refreshMirror() && mirrorSource.supplyReady() : supplyReady();
+        return isMirror() ? hasActiveStorageState() && refreshMirror() && mirrorSource.supplyReady() : supplyReady();
     }
 
     boolean permitsOrdinaryInput() {
@@ -766,11 +762,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
     }
 
     private boolean supplyReady() {
-        if (!verified || !checkTopology()
-            || refunding
-            || stage == Stage.QUARANTINED
-            || stage == Stage.REFUNDING
-            || stage == Stage.NATIVE_ABORTED) return false;
+        if (!hasActiveStorageState()) return false;
         refreshNetwork();
         return networkReason.isEmpty();
     }
@@ -1175,7 +1167,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
                                 activePattern,
                                 master().getBaseMetaTileEntity()
                                     .getWorld());
-                    return acceptInstalled(layout, table, patternSlot);
+                    return acceptInstalledVerified(layout, table, patternSlot, false);
                 }
                 return reject("different_pattern");
             }
@@ -1186,7 +1178,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
                         pattern,
                         master().getBaseMetaTileEntity()
                             .getWorld());
-                    return acceptInstalled(layout, table, i);
+                    return acceptInstalledVerified(layout, table, i, false);
                 }
             }
             return reject("pattern_not_installed");
@@ -1199,15 +1191,20 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
     }
 
     private boolean acceptInstalled(OrderedPatternLayout layout, InventoryCrafting table, int slot) {
-        if (!accepting()) return false;
+        return accepting() && acceptInstalledVerified(layout, table, slot, true);
+    }
+
+    private boolean acceptInstalledVerified(OrderedPatternLayout layout, InventoryCrafting table, int slot,
+        boolean verifyPattern) {
         long intakeEpoch = epoch;
         OrderedPatternLayout.Payload payload;
         try {
-            if (stage != Stage.IDLE && (patternSlot < 0 || !ItemStack.areItemStacksEqual(
-                master.matrixPort()
-                    .patterns()
-                    .getStackInSlot(patternSlot),
-                layout.pattern()))) return reject("different_pattern");
+            if (verifyPattern && stage != Stage.IDLE
+                && (patternSlot < 0 || !ItemStack.areItemStacksEqual(
+                    master.matrixPort()
+                        .patterns()
+                        .getStackInSlot(patternSlot),
+                    layout.pattern()))) return reject("different_pattern");
             payload = layout.validateTable(table);
             String capacityReason = capacityReason(layout);
             if (!capacityReason.isEmpty()) return reject(capacityReason);
@@ -1244,7 +1241,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
             }
             fluidCopies.add(next);
         }
-        if (!prepareMutationAccess() || !accepting() || intakeEpoch != epoch) return false;
+        if (!prepareMutationAccess() || intakeEpoch != epoch) return false;
         UUID nextBatch = batch == null ? UUID.randomUUID() : batch;
         if (acceptedLayout == null || !nextBatch.equals(acceptedLayoutBatch)) {
             acceptedLayout = layout;
@@ -1614,7 +1611,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
                 && !tag.hasKey("sharedRuns")
                 && (machinePosition == null || controllerId != null
                     || stage == Stage.RUNNING && sharedRuns.isEmpty()
-                    || stage == Stage.LOCAL_FINISHED && !tag.hasKey("sharedRuns")
+                    || stage == Stage.LOCAL_FINISHED
                     || stage == Stage.NATIVE_ABORTED))
                 throw new IllegalArgumentException("invalid_saved_data");
             // Known legacy running records describe downstream work, not ownership of remaining stock.

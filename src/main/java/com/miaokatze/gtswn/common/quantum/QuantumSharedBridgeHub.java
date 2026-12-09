@@ -88,12 +88,7 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
         public IGridNode target() {
             if (!hub.liveUplink() || !(hub.target.getMachine() instanceof TileEntity)) return null;
             TileEntity controller = (TileEntity) hub.target.getMachine();
-            World world = controller.getWorldObj();
-            return world != null && !controller.isInvalid()
-                && world.blockExists(controller.xCoord, controller.yCoord, controller.zCoord)
-                && world.getTileEntity(controller.xCoord, controller.yCoord, controller.zCoord) == controller
-                    ? hub.target
-                    : null;
+            return isLoadedController(controller, controller.getWorldObj()) ? hub.target : null;
         }
 
         public boolean live() {
@@ -210,6 +205,12 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
             && key.getZ() == owner.getAnchorZ();
     }
 
+    private static boolean isLoadedController(TileEntity controller, World world) {
+        return world != null && !controller.isInvalid()
+            && world.blockExists(controller.xCoord, controller.yCoord, controller.zCoord)
+            && world.getTileEntity(controller.xCoord, controller.yCoord, controller.zCoord) == controller;
+    }
+
     public static Branch join(TileEntityNetworkQuantumNode owner, IGridNode center, IGridNode anchor)
         throws FailedConnection {
         String generation = owner.getAnchorGeneration();
@@ -219,13 +220,10 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
         }
         TileEntity controller = (TileEntity) anchor.getMachine();
         World world = controller.getWorldObj();
-        if (world == null || world.provider.dimensionId != owner.getAnchorDim()
+        if (!isLoadedController(controller, world) || world.provider.dimensionId != owner.getAnchorDim()
             || controller.xCoord != owner.getAnchorX()
             || controller.yCoord != owner.getAnchorY()
             || controller.zCoord != owner.getAnchorZ()
-            || controller.isInvalid()
-            || !world.blockExists(controller.xCoord, controller.yCoord, controller.zCoord)
-            || world.getTileEntity(controller.xCoord, controller.yCoord, controller.zCoord) != controller
             || !QuantumControllerRegistry.get(world)
                 .isCurrentController(
                     world,
@@ -245,15 +243,18 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
         Branch present = hub.members.get(owner);
         hub.editing = true;
         try {
-            if (!hub.liveUplink() || hub.target != anchor) hub.open(owner, center, anchor);
+            boolean opened = !hub.liveUplink() || hub.target != anchor;
+            if (opened) hub.open(owner, center, anchor);
             if (present != null) {
                 if (present.center != center || !present.live()) throw new SecurityConnectionException();
                 return present;
             }
-            QuantumSecurityFailure failure = owner.sharedBridgeAuthorization(center, hub.node);
-            if (failure != QuantumSecurityFailure.NONE) {
-                hub.denied(owner, failure);
-                throw new SecurityConnectionException();
+            if (!opened) {
+                QuantumSecurityFailure failure = owner.sharedBridgeAuthorization(center, hub.node);
+                if (failure != QuantumSecurityFailure.NONE) {
+                    hub.denied(owner, failure);
+                    throw new SecurityConnectionException();
+                }
             }
             if (!preservesMemberNativePermission(center, hub.node)) {
                 hub.denied(owner, QuantumSecurityFailure.BUILD_REQUIRED);
@@ -333,9 +334,7 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
         try {
             IGridConnection edge = AEApi.instance()
                 .createGridConnection(center, hub.node);
-            if (!reciprocal(edge) || hub.liveUplink()
-                || !QuantumSharedColdAdmission
-                    .permitted(owner, center, hub.node, QuantumSharedColdAdmission.dormantAnchor(owner))) {
+            if (!reciprocal(edge) || hub.liveUplink()) {
                 if (hub.members.isEmpty()) keepPivot(center, hub.node, edge);
                 else keepPivot(hub.node, center, edge);
                 destroy(edge);

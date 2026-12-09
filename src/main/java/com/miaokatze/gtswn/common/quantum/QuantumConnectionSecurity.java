@@ -51,12 +51,7 @@ public final class QuantumConnectionSecurity {
 
     public static boolean bypassesNativeCheck(IGridNode first, IGridNode second) {
         if (!isQuantumHost(first) && !isQuantumHost(second)) return false;
-        return bypassesNativeCheck(first, second, new Context());
-    }
-
-    private static boolean bypassesNativeCheck(IGridNode first, IGridNode second, Context context) {
-        if (!isQuantumHost(first) && !isQuantumHost(second)) return false;
-        return localOverride(first, second, context);
+        return localOverride(first, second, new Context());
     }
 
     public static void clearConnections() {
@@ -293,7 +288,7 @@ public final class QuantumConnectionSecurity {
                 continue;
             }
             context.beginAuthorization();
-            if (!bypassesNativeCheck(edge.a(), edge.b(), context)) {
+            if (!localOverride(edge.a(), edge.b(), context)) {
                 previous.add(edge);
                 BYPASSED.remove(edge);
             }
@@ -348,9 +343,13 @@ public final class QuantumConnectionSecurity {
         return scope != null && allowsLocalScope(scope, first, second, context);
     }
 
+    private static boolean isLocalScopeExempt(Scope own, Context context) {
+        return own.world != null && !QuantumTerminalAccess.networkSafetyIdentity(own.world, own.x, own.y, own.z)
+            .isEmpty() && (!Config.quantumSafetyEnabled || !context.safetyEnabled(own));
+    }
+
     private static boolean allowsLocalScope(Scope own, IGridNode first, IGridNode second, Context context) {
-        if (own.world == null || QuantumTerminalAccess.networkSafetyIdentity(own.world, own.x, own.y, own.z)
-            .isEmpty() || Config.quantumSafetyEnabled && context.safetyEnabled(own)) return false;
+        if (!isLocalScopeExempt(own, context)) return false;
         // A local connection starts with two endpoints and one anchor. Provider sets grow for larger networks.
         Inventory local = context.localInventory(3);
         context.collect(first, local);
@@ -364,8 +363,7 @@ public final class QuantumConnectionSecurity {
             if (own.sameNetwork(other)) continue;
             if (other.world == null || Config.quantumSafetyEnabled && context.safetyEnabled(other)) return false;
         }
-        return !QuantumTerminalAccess.networkSafetyIdentity(own.world, own.x, own.y, own.z)
-            .isEmpty() && (!Config.quantumSafetyEnabled || !context.safetyEnabled(own));
+        return isLocalScopeExempt(own, context);
     }
 
     private static Scope scope(IGridHost host) {

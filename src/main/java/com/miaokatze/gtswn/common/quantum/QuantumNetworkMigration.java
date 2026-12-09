@@ -60,13 +60,11 @@ public final class QuantumNetworkMigration {
         boolean wasOpen = QuantumTerminalSecurityHints
             .isOpen(plan.sourceWorld, plan.source[1], plan.source[2], plan.source[3]);
         QuantumMigrationJournal journal = QuantumMigrationJournal.get(targetWorld);
-        QuantumControllerRegistry sourceRegistry = QuantumControllerRegistry.get(plan.sourceWorld);
-        QuantumControllerRegistry targetRegistry = QuantumControllerRegistry.get(targetWorld);
+        QuantumControllerRegistry sourceRegistry = plan.sourceRegistry;
+        QuantumControllerRegistry targetRegistry = plan.targetRegistry;
         int color = QuantumNetworkColorRegistry.get(plan.sourceWorld)
             .color(plan.source[1], plan.source[2], plan.source[3]);
-        QuantumControllerRegistry.CanonicalAnchor sourceAnchor = sourceRegistry
-            .canonicalAnchor(QuantumControllerRegistry.pack(plan.source[1], plan.source[2], plan.source[3]));
-        if (sourceAnchor == null) return false;
+        QuantumControllerRegistry.CanonicalAnchor sourceAnchor = plan.sourceAnchor;
         Set<Long> bindingMembers = sourceRegistry.migrationBindingMembers(plan.sourceMembers);
 
         // Commit durable binding intent before disconnecting bridges or updating terminal cursors.
@@ -204,6 +202,8 @@ public final class QuantumNetworkMigration {
         if (!sourceRegistry.isQuantized(sourcePosition)
             || !sourceRegistry.isCurrentController(sourceWorld, sourcePosition))
             return fail(player, "gtswn.chat.quantum.migration_source_invalid");
+        QuantumControllerRegistry.CanonicalAnchor sourceAnchor = sourceRegistry.canonicalAnchor(sourcePosition);
+        if (sourceAnchor == null) return fail(player, "gtswn.chat.quantum.migration_source_invalid");
         Set<Long> sourceMembers = sourceRegistry.registeredStructure(sourcePosition);
         if (!isCandidate(targetWorld, x, y, z)) return fail(player, "gtswn.chat.quantum.migration_target_invalid");
         TileEntity target = targetWorld.getTileEntity(x, y, z);
@@ -246,10 +246,10 @@ public final class QuantumNetworkMigration {
         QuantumSecurityPreflight.Inspection preflight = QuantumSecurityPreflight.inspect(targetWorld, targetMembers);
         if (!preflight.safe) return fail(player, preflight.failure.key());
         String fromKey = null, toKey = null;
-        boolean protectedSource = Config.quantumSafetyEnabled
-            && QuantumTerminalAccess.isNetworkSafetyEnabled(sourceWorld, source[1], source[2], source[3]);
+        boolean protectedSource = QuantumTerminalAccess
+            .isSecurityRequired(sourceWorld, source[1], source[2], source[3]);
         boolean protectedDestination = protectedSource
-            || Config.quantumSafetyEnabled && QuantumTerminalAccess.isNetworkSafetyEnabled(targetWorld, x, y, z);
+            || QuantumTerminalAccess.isSecurityRequired(targetWorld, x, y, z);
         if (protectedDestination) {
             QuantumSecurityFailure failure = preflight.enablingFailure();
             if (failure != QuantumSecurityFailure.NONE) return fail(player, failure.key());
@@ -269,7 +269,16 @@ public final class QuantumNetworkMigration {
         }
         if (QuantumMigrationJournal.get(targetWorld)
             .currentSequence() == Long.MAX_VALUE) return fail(player, "gtswn.chat.quantum.migration_target_invalid");
-        return new Plan(sourceWorld, source, sourceMembers, targetMembers, fromKey, toKey);
+        return new Plan(
+            sourceWorld,
+            source,
+            sourceRegistry,
+            targetRegistry,
+            sourceAnchor,
+            sourceMembers,
+            targetMembers,
+            fromKey,
+            toKey);
     }
 
     /** OFF retains the existing short circuit; ON authorizes each actual source grid once before mutation. */
@@ -328,13 +337,19 @@ public final class QuantumNetworkMigration {
 
         final WorldServer sourceWorld;
         final int[] source;
+        final QuantumControllerRegistry sourceRegistry, targetRegistry;
+        final QuantumControllerRegistry.CanonicalAnchor sourceAnchor;
         final Set<Long> sourceMembers, targetMembers;
         final String fromKey, toKey;
 
-        Plan(WorldServer sourceWorld, int[] source, Set<Long> sourceMembers, Set<Long> targetMembers, String fromKey,
-            String toKey) {
+        Plan(WorldServer sourceWorld, int[] source, QuantumControllerRegistry sourceRegistry,
+            QuantumControllerRegistry targetRegistry, QuantumControllerRegistry.CanonicalAnchor sourceAnchor,
+            Set<Long> sourceMembers, Set<Long> targetMembers, String fromKey, String toKey) {
             this.sourceWorld = sourceWorld;
             this.source = source;
+            this.sourceRegistry = sourceRegistry;
+            this.targetRegistry = targetRegistry;
+            this.sourceAnchor = sourceAnchor;
             this.sourceMembers = sourceMembers;
             this.targetMembers = targetMembers;
             this.fromKey = fromKey;

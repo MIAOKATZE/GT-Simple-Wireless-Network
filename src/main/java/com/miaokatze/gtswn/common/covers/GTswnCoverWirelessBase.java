@@ -198,12 +198,18 @@ public abstract class GTswnCoverWirelessBase extends Cover {
     @Override
     protected void readDataFromNbt(NBTBase nbt) {
         allowInput = !(nbt instanceof NBTTagCompound tag) || !tag.hasKey("allowInput") || tag.getBoolean("allowInput");
+        if (nbt instanceof NBTTagCompound tag) {
+            if (tag.hasKey("storedEU")) this.storedEU = tag.getLong("storedEU");
+            if (tag.hasKey("configured")) this.configured = tag.getBoolean("configured");
+        }
     }
 
     @Override
     protected NBTBase saveDataToNbt() {
         NBTTagCompound tag = new NBTTagCompound();
         tag.setBoolean("allowInput", allowInput);
+        tag.setLong("storedEU", storedEU);
+        tag.setBoolean("configured", configured);
         return tag;
     }
 
@@ -244,19 +250,26 @@ public abstract class GTswnCoverWirelessBase extends Cover {
                 .equals(machine.getOwnerUuid());
     }
 
+    private boolean updateInputAllowed(EntityPlayer player, boolean allowed) {
+        if (!canConfigureInput(player)) return false;
+        if (allowInput != allowed) {
+            allowInput = allowed;
+            getTile().markDirty();
+        }
+        return true;
+    }
+
     final void setInputAllowed(EntityPlayer player, boolean allowed) {
-        if (!canConfigureInput(player) || allowInput == allowed) return;
-        allowInput = allowed;
-        getTile().markDirty();
+        updateInputAllowed(player, allowed);
     }
 
     @Override
     public final void onCoverScrewdriverClick(EntityPlayer player, float x, float y, float z) {
-        if (!canConfigureInput(player)) return;
-        setInputAllowed(player, !allowInput);
-        player.addChatMessage(
-            new ChatComponentTranslation(
-                allowInput ? "gtswn.chat.cover.input_allowed" : "gtswn.chat.cover.input_blocked"));
+        if (updateInputAllowed(player, !allowInput)) {
+            player.addChatMessage(
+                new ChatComponentTranslation(
+                    allowInput ? "gtswn.chat.cover.input_allowed" : "gtswn.chat.cover.input_blocked"));
+        }
     }
 
     @Override
@@ -478,14 +491,13 @@ public abstract class GTswnCoverWirelessBase extends Cover {
         unregisterFromNodeRegistry();
         host.markDirty();
         if (this.storedEU > 0) {
-            ICoverable tileEntity = coveredTile.get();
-            UUID owner = getOwner(tileEntity);
+            UUID owner = getOwner(host);
             if (owner != null) {
                 long actualAdded = CoverMaths.afterUplinkLoss(this.storedEU, Config.uplinkLossEU);
                 if (actualAdded > 0) {
                     boolean committed = addEUToGlobalEnergyMap(owner, actualAdded);
-                    if (DebugTestGate.probesActive() && tileEntity instanceof TileEntity) BusinessDiagnostics.at(
-                        (TileEntity) tileEntity,
+                    if (DebugTestGate.probesActive() && host instanceof TileEntity) BusinessDiagnostics.at(
+                        (TileEntity) host,
                         Type.EU_UPLINK,
                         "source=removal;bufferEU=" + storedEU
                             + ";networkEU="

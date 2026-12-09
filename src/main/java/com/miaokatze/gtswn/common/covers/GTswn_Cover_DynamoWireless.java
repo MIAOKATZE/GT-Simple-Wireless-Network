@@ -17,7 +17,6 @@ import com.miaokatze.gtswn.common.performance.PerformanceAudit;
 import com.miaokatze.gtswn.common.util.CoverMaths;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.common.util.LaserHatchUtil;
-import com.miaokatze.gtswn.common.util.SaturatingLong;
 import com.miaokatze.gtswn.config.Config;
 
 import gregtech.api.covers.CoverContext;
@@ -70,9 +69,6 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
             amperageConfigured = tag.hasKey("amperageDecimal");
             amperage = CoverMaths.restoredAmperage(tag.getDouble("amperageDecimal"));
             tickBudget.restore(tag.getDouble("fractionalEU"));
-            // storedEU / configured 已由基类字段持有，这里直接读写（NBT 顺序无关）
-            if (tag.hasKey("storedEU")) this.storedEU = tag.getLong("storedEU");
-            if (tag.hasKey("configured")) this.configured = tag.getBoolean("configured");
             if (tag.hasKey("ticksSinceLastUpload")) this.ticksSinceLastUpload = tag.getLong("ticksSinceLastUpload");
         }
     }
@@ -94,8 +90,6 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
         NBTTagCompound tag = (NBTTagCompound) super.saveDataToNbt();
         if (amperageConfigured) tag.setDouble("amperageDecimal", amperage);
         tag.setDouble("fractionalEU", tickBudget.remainder());
-        tag.setLong("storedEU", storedEU);
-        tag.setBoolean("configured", configured);
         tag.setLong("ticksSinceLastUpload", ticksSinceLastUpload);
         return tag;
     }
@@ -136,10 +130,7 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
         boolean filledThisTick = false;
         if (outputV > 0 && outputA > 0) {
             long currentEU = bmte.getStoredEUuncapped();
-            long minStoredEU = 0L;
-            if (bmte.getMetaTileEntity() instanceof MetaTileEntity mte) {
-                minStoredEU = mte.getMinimumStoredEU();
-            }
+            long minStoredEU = laserMte instanceof MetaTileEntity mte ? mte.getMinimumStoredEU() : 0L;
             long availableEU = currentEU > minStoredEU ? currentEU - Math.max(0, minStoredEU) : 0;
             if (availableEU > 0 && this.storedEU < CAPACITY) {
                 long budget = tickBudget.peek(outputV, amperageConfigured ? Math.min(amperage, outputA) : outputA);
@@ -147,9 +138,7 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
                 long euToTake = Math.min(CAPACITY - this.storedEU, Math.min(availableEU, budget));
                 if (budget == 0) tickBudget.commit();
                 if (euToTake > 0 && bmte.decreaseStoredEU(euToTake, true)) {
-                    // B2-06：饱和累加防回绕（复刻 MTEWirelessEnergyMonitor.safeAddStep 同式）——
-                    // 名义电容对齐：理论上 ~90 天连续满输出会溢出 long
-                    this.storedEU = safeAdd(this.storedEU, euToTake);
+                    this.storedEU += euToTake;
                     filledThisTick = this.storedEU == CAPACITY;
                     tickBudget.commit();
                 }
@@ -207,14 +196,6 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
     public void configure() {
         this.configured = true;
         this.storedEU = 0L;
-    }
-
-    /**
-     * 缓冲池饱和加法（B2-06）：相加溢出时钳制到 long 上界，防止回绕。
-     * 与 {@code MTEWirelessEnergyMonitor.safeAddStep}（SWN-BUG-04）同式。
-     */
-    private static long safeAdd(long value, long step) {
-        return SaturatingLong.add(value, step);
     }
 
     private long hostAmperage() {

@@ -76,14 +76,11 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
     protected void readDataFromNbt(NBTBase nbt) {
         super.readDataFromNbt(nbt);
         if (nbt instanceof NBTTagCompound tag) {
-            // storedEU / configured 已由基类字段持有，这里直接读写（NBT 顺序无关）
             if (tag.hasKey("voltage")) this.voltage = tag.getInteger("voltage");
             this.amperage = CoverMaths.restoredAmperage(
                 tag.hasKey("amperageDecimal") ? tag.getDouble("amperageDecimal") : tag.getInteger("amperage"));
             tickBudget.restore(tag.getDouble("fractionalEU"));
             this.capacity = CoverMaths.bufferCapacity(voltage, amperage);
-            if (tag.hasKey("storedEU")) this.storedEU = tag.getLong("storedEU");
-            if (tag.hasKey("configured")) this.configured = tag.getBoolean("configured");
             if (tag.hasKey("ticksSinceLastRefill")) this.ticksSinceLastRefill = tag.getLong("ticksSinceLastRefill");
         }
     }
@@ -108,8 +105,6 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
         tag.setDouble("amperageDecimal", amperage);
         tag.setDouble("fractionalEU", tickBudget.remainder());
         tag.setLong("capacity", capacity);
-        tag.setLong("storedEU", storedEU);
-        tag.setBoolean("configured", configured);
         tag.setLong("ticksSinceLastRefill", ticksSinceLastRefill);
         return tag;
     }

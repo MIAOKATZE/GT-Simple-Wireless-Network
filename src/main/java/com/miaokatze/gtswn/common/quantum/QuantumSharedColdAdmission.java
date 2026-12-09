@@ -53,13 +53,14 @@ public final class QuantumSharedColdAdmission {
         boolean safe = true;
 
         void add(IGridNode node) {
-            if (!safe || node == null || !(node.getMachine() instanceof ISecurityProvider)) return;
-            if (node.getMachine()
-                .getClass() != TileSecurity.class) {
+            if (!safe || node == null) return;
+            IGridHost machine = node.getMachine();
+            if (!(machine instanceof ISecurityProvider)) return;
+            if (machine.getClass() != TileSecurity.class) {
                 safe = false;
                 return;
             }
-            TileEntity tile = (TileEntity) (Object) node.getMachine();
+            TileEntity tile = (TileEntity) (Object) machine;
             if (tile.isInvalid() || node.getGrid() == null
                 || loadedTile(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord) != tile
                 || ((IGridHost) tile).getGridNode(ForgeDirection.UNKNOWN) != node

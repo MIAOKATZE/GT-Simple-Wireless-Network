@@ -5,6 +5,8 @@ plugins {
 
 // JUnit entry points use *Test; avoid extracting large mod JARs to inspect fixture superclasses.
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    useJUnitPlatform()
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
     isScanForTestClasses = false
     include("**/*Test.class")
     providers.gradleProperty("testlabCatalogOutput").orNull?.let { systemProperty("gtswn.testlab.catalog", it) }
