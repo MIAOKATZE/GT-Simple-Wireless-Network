@@ -50,11 +50,38 @@ def verify_gtswn_repo(repo: Path) -> list[GtswnFinding]:
     if not mod_j.is_file():
         findings.append(GtswnFinding("mod_annotation.missing_mod_file", mod_j_rel, "Missing GTSimpleWirelessNetwork.java"))
     else:
-        m2 = re.search(r"required-after:miaokatzecore@\[([^,\]]+),", mod_j.read_text(encoding="utf-8", errors="replace"))
+        mod_src = mod_j.read_text(encoding="utf-8", errors="replace")
+        m2 = re.search(r"required-after:miaokatzecore@\[([^,\]]+),", mod_src)
         if not m2:
             findings.append(GtswnFinding("mod_annotation.missing_core_dep", mod_j_rel, "@Mod dependencies missing required-after:miaokatzecore@[X,)"))
         elif core_ver and m2.group(1) != core_ver:
             findings.append(GtswnFinding("mod_annotation.core_version_drift", mod_j_rel, f"@Mod '{m2.group(1)}' != deps '{core_ver}'"))
+        if not re.search(r"required-before:gregtech\b", mod_src):
+            findings.append(GtswnFinding("mod_annotation.missing_gregtech_order", mod_j_rel, "@Mod dependencies missing required-before:gregtech"))
+        if not re.search(r"required-after:appliedenergistics2\b", mod_src):
+            findings.append(GtswnFinding("mod_annotation.missing_ae2_dep", mod_j_rel, "@Mod dependencies missing required-after:appliedenergistics2"))
+    if core_ver:
+        readme = repo / "README.md"
+        if not readme.is_file():
+            findings.append(GtswnFinding("readme.missing_file", "README.md", "Missing README.md"))
+        else:
+            r_text = readme.read_text(encoding="utf-8", errors="replace")
+            rm_vers = re.findall(
+                r"(?:\[MIAOKATZE[- ]Core\]\([^)]+\)(?:\s*\|\s*|\s+)|MIAOKATZE[- ]Core\s+|Core\s+)(\d+\.\d+\.\d+)",
+                r_text,
+            )
+            if not rm_vers:
+                findings.append(GtswnFinding("readme.missing_core_version", "README.md", "README.md missing MIAOKATZE Core version reference"))
+            else:
+                for ver in sorted(set(rm_vers)):
+                    if ver != core_ver:
+                        findings.append(
+                            GtswnFinding(
+                                "readme.core_version_drift",
+                                "README.md",
+                                f"README.md states Core {ver}, but dependencies.gradle defaults to {core_ver}",
+                            )
+                        )
     for rel in REQUIRED_LEGAL_FILES:
         if not (repo / rel).is_file():
             findings.append(GtswnFinding("legal.missing_file", rel, f"Missing {rel}"))

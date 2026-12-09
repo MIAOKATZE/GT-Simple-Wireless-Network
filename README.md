@@ -16,9 +16,9 @@
 | GTNH | 2.9.0 – 2.9.2 |
 | [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.3+ |
 
-客户端和服务端都要安装 Core 普通运行包。本版配套 Core 1.0.2。
+客户端和服务端都要安装 Core 普通运行包。本版配套 Core 1.0.3。
 
-Install the ordinary Core JAR on both the client and the server. This version is paired with Core 1.0.2.
+Install the ordinary Core JAR on both the client and the server. This version is paired with Core 1.0.3.
 
 为 GTNH 提供 **无线 EU 传输、能源与设备监控、ME 量子接入**，通过工厂模式与自定义仪表盘集中查看；无线与监控设备可在 LV 阶段制作，矩阵编组仓室为 LuV 等级。
 
