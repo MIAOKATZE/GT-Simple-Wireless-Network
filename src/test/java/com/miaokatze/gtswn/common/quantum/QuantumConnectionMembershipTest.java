@@ -32,7 +32,7 @@ public class QuantumConnectionMembershipTest {
     @Test
     public void nodeAndIncorporationRequireEveryActualEndpointEvenDuringPartialRemoval() throws Exception {
         Endpoint local = new Endpoint(), relay = new Endpoint(), target = new Endpoint();
-        IGrid grid = new QuantumConnectionSecurityContextTest.Grid(true).grid;
+        IGrid grid = new QuantumSecurityTestFixtures.Grid(true).grid;
         local.grid = relay.grid = target.grid = grid;
         Edge connection = new Edge(local.node, relay.node), anchor = new Edge(relay.node, target.node);
         QuantumConnectionMembership.add(local.edges, connection, local.node);
@@ -40,7 +40,7 @@ public class QuantumConnectionMembershipTest {
         QuantumConnectionMembership.add(relay.edges, anchor, relay.node);
         QuantumConnectionMembership.add(target.edges, anchor, target.node);
         TileEntityNetworkQuantumNode node = new TileEntityNetworkQuantumNode();
-        node.setWorldObj(QuantumConnectionSecurityContextTest.world());
+        node.setWorldObj(QuantumSecurityTestFixtures.world());
         AENetworkProxy proxy = new AENetworkProxy(node, "proxy", null, true);
         field(AENetworkProxy.class, "node").set(proxy, local.node);
         field(TileEntityNetworkQuantumNode.class, "gridProxy").set(node, proxy);

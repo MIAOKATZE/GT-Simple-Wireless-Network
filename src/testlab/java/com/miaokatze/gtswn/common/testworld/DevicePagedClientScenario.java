@@ -192,11 +192,7 @@ final class DevicePagedClientScenario implements TestScenario {
         return field(target, target.getClass(), name);
     }
 
-    private static Object field(Object target, Class<?> type, String name) throws Exception {
-        Field field = type.getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(target);
-    }
+    private static Object field(Object target, Class<?> type, String name) throws Exception { return TestWorldScenarioOps.readField(target, type, name); }
 
     public void cleanup(TestContext ctx) {
         active = null;

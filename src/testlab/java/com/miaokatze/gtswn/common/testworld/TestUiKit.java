@@ -77,12 +77,7 @@ public final class TestUiKit {
             .register(new TestUiKit());
     }
 
-    private static NBTTagCompound persistent(EntityPlayer player) {
-        NBTTagCompound data = player.getEntityData();
-        if (!data.hasKey(EntityPlayer.PERSISTED_NBT_TAG, 10))
-            data.setTag(EntityPlayer.PERSISTED_NBT_TAG, new NBTTagCompound());
-        return data.getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG);
-    }
+    private static NBTTagCompound persistent(EntityPlayer player) { return persistedTag(player); }
 
     public static boolean hasBackup(EntityPlayer player) {
         return player != null && player.getEntityData()
@@ -151,7 +146,7 @@ public final class TestUiKit {
             NBTTagCompound entry = new NBTTagCompound();
             entry.setInteger("Slot", slot);
             ItemStack stack = player.inventory.mainInventory[slot];
-            if (stack != null) entry.setTag("Stack", stack.writeToNBT(new NBTTagCompound()));
+            if (stack != null) entry.setTag("Stack", snapshot(stack));
             originals.appendTag(entry);
         }
         backup.setTag("Originals", originals);
@@ -164,8 +159,7 @@ public final class TestUiKit {
         ItemStack[] kit = { portable, device, quantum };
         for (ItemStack stack : kit) {
             if (stack == null) throw new IllegalStateException("UI kit item is not registered");
-            if (!stack.hasTagCompound()) stack.setTagCompound(new NBTTagCompound());
-            stack.stackTagCompound.setBoolean(MARKER, true);
+            tagOf(stack).setBoolean(MARKER, true);
         }
         portable.stackTagCompound.setBoolean(PortableWirelessNetworkMonitor.NBT_INITIALIZED, true);
         portable.stackTagCompound.setString(
@@ -176,8 +170,7 @@ public final class TestUiKit {
         MonitorBindings.ensureId(portable);
         for (int slot = 0; slot < kit.length; slot++) player.inventory.mainInventory[slot] = kit[slot];
         ItemStack link = GTSWNItemList.Wireless_Energy_Tap.get(1);
-        if (!link.hasTagCompound()) link.setTagCompound(new NBTTagCompound());
-        link.stackTagCompound.setBoolean(MARKER, true);
+        tagOf(link).setBoolean(MARKER, true);
         player.inventory.mainInventory[3] = link;
         player.inventory.mainInventory[4] = null;
         backup.setBoolean("Granted", true);
@@ -216,7 +209,7 @@ public final class TestUiKit {
         NBTTagCompound original = new NBTTagCompound();
         original.setInteger("Slot", 0);
         if (player.inventory.mainInventory[0] != null)
-            original.setTag("Stack", player.inventory.mainInventory[0].writeToNBT(new NBTTagCompound()));
+            original.setTag("Stack", snapshot(player.inventory.mainInventory[0]));
         originals.appendTag(original);
         backup.setTag("Originals", originals);
         backup.setBoolean("PagedOnly", true);
@@ -249,7 +242,7 @@ public final class TestUiKit {
             // Scope metadata was saved before fixture/binding creation. Recover only these exact new keys.
             cleanupScope(player, persistent.getCompoundTag(BACKUP));
             ItemStack cursor = player.inventory.getItemStack();
-            if (cursor != null && !isKit(cursor)) recovery.appendTag(cursor.writeToNBT(new NBTTagCompound()));
+            if (cursor != null && !isKit(cursor)) recovery.appendTag(snapshot(cursor));
             player.inventory.setItemStack(null);
             player.closeScreen();
             NBTTagCompound backup = persistent.getCompoundTag(BACKUP);
@@ -266,7 +259,7 @@ public final class TestUiKit {
                     int slot = entry.getInteger("Slot");
                     if (slot < 0 || slot >= 5) throw new IllegalStateException("Invalid UI kit backup slot");
                     ItemStack displaced = player.inventory.mainInventory[slot];
-                    if (displaced != null) recovery.appendTag(displaced.writeToNBT(new NBTTagCompound()));
+                    if (displaced != null) recovery.appendTag(snapshot(displaced));
                     player.inventory.mainInventory[slot] = entry.hasKey("Stack", 10)
                         ? ItemStack.loadItemStackFromNBT(entry.getCompoundTag("Stack"))
                         : null;
@@ -279,7 +272,7 @@ public final class TestUiKit {
         for (int index = 0; index < recovery.tagCount(); index++) {
             ItemStack stack = ItemStack.loadItemStackFromNBT(recovery.getCompoundTagAt(index));
             if (stack != null && !player.inventory.addItemStackToInventory(stack))
-                remaining.appendTag(stack.writeToNBT(new NBTTagCompound()));
+                remaining.appendTag(snapshot(stack));
         }
         if (remaining.tagCount() == 0) persistent.removeTag(OVERFLOW);
         else persistent.setTag(OVERFLOW, remaining);

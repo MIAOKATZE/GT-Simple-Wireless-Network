@@ -271,8 +271,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                     + " sameContainer="
                     + (held != null && member.openContainer == held)
                     + " sameHost="
-                    + (terminalHost != null && ctx.world()
-                        .getTileEntity(TERMINAL_CENTER, Y, Z) == terminalHost)
+                    + (terminalHost != null && ctx.world().getTileEntity(TERMINAL_CENTER, Y, Z) == terminalHost)
                     + " faceActive="
                     + active(faceNode)
                     + " reciprocalFaceEdge="
@@ -287,8 +286,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                 if (!active(node(anchor)) || !active(node(station)) || !active(node(wiredPort))) return;
                 ISecurityGrid security = security(grid(node(station)));
                 if (!security.isAvailable() || security.getOwner() != actorId(owner)) return;
-                require(
-                    ctx,
+                require(ctx,
                     NativeSecurityStationSupport.insertCard(ctx, station, owner, memberCard) == null,
                     "Owner adds the member's real biometric card to the source security station");
                 ownerTerminal = bind(ctx, owner);
@@ -300,8 +298,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                     || grid(node(station)) != grid
                     || !security(grid).hasPermission(member, SecurityPermissions.BUILD)) return;
                 terminalCenter = placeCenter(ctx, TERMINAL_CENTER, member, bind(ctx, member));
-                terminalHost = ctx.world()
-                    .getTileEntity(TERMINAL_CENTER, Y, Z);
+                terminalHost = ctx.world().getTileEntity(TERMINAL_CENTER, Y, Z);
                 IPartHost bus = (IPartHost) terminalHost;
                 face = attach(ctx, bus, ForgeDirection.SOUTH, member);
                 ownerFace = attach(ctx, bus, ForgeDirection.NORTH, owner);
@@ -342,8 +339,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                 if (ctx.tick() - since < CONFLICT_TICKS) return;
                 verifyConflict(ctx, storage, remote, grid, "stable_conflict");
                 verifyControllerStock(ctx, grid);
-                require(
-                    ctx,
+                require(ctx,
                     use(ctx, owner, ownerTerminal, 0, Y, false) && quantized(ctx)
                         && ItemNetworkQuantumTerminal.isBound(ownerTerminal),
                     "Only the real owner restores the original controller uplink");
@@ -357,8 +353,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                     || !active(ownerFace.getGridNode())
                     || !active(node(remotePort))) return;
                 IGridConnection restored = QuantumSharedBridgeHub.uplinkFor(relay);
-                require(
-                    ctx,
+                require(ctx,
                     restored != uplink && connected(restored, relay, node(anchor))
                         && !QuantumSharedBridgeHub.standaloneConflicts(grid)
                         && generation.equals(storageCenter.getAnchorGeneration())
@@ -371,8 +366,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                 terminalAction(ctx, "restored", Blocks.stone, localDrive, LOCAL_STOCK, 1);
                 terminalAction(ctx, "restored_upstream", Blocks.cobblestone, upstreamDrive, UPSTREAM_STOCK, 1);
                 monitorExchange(ctx, itemMonitor(grid), held.getActionSource(), localDrive, Blocks.stone, LOCAL_STOCK);
-                require(
-                    ctx,
+                require(ctx,
                     QuantumTerminalAccess.changeNetworkSafety(owner, ownerTerminal, true) == null,
                     "Owner re-enables the authoritative native security provider");
                 move(ctx, Phase.SECURITY);
@@ -387,8 +381,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                 verifyPermissions(ctx, grid);
                 if (suspensionCount == 1) {
                     ItemStack borrowed = ownerTerminal.copy();
-                    require(
-                        ctx,
+                    require(ctx,
                         use(ctx, outsider, borrowed, 0, Y, true) && quantized(ctx)
                             && ItemNetworkQuantumTerminal.isBound(borrowed),
                         "The outsider's real Shift gesture cannot remove the secured uplink");
@@ -398,8 +391,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                     suspend(ctx, storage, remote);
                     return;
                 }
-                require(
-                    ctx,
+                require(ctx,
                     NativeSecurityStationSupport.extractCard(ctx, station, owner, memberCard) != null,
                     "Owner removes only the member's real card");
                 move(ctx, Phase.REVOKE);
@@ -409,8 +401,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                     || grid == null
                     || grid(faceNode) == null
                     || security(grid).hasPermission(member, SecurityPermissions.EXTRACT)) return;
-                require(
-                    ctx,
+                require(ctx,
                     storageCenter.isLinked() && grid(remote) != grid
                         && connected(storageBranch, relay, storage)
                         && connected(uplink, relay, node(anchor))
@@ -424,8 +415,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                 terminalAction(ctx, "member_revoked", Blocks.stone, localDrive, LOCAL_STOCK, 0);
                 exchange(ctx, localPort, owner, localDrive, Blocks.stone, LOCAL_STOCK);
                 verifyWired(ctx, grid, "member_revoked");
-                require(
-                    ctx,
+                require(ctx,
                     NativeSecurityStationSupport.insertCard(ctx, station, owner, memberCard) == null,
                     "Owner restores the exact member card");
                 move(ctx, Phase.REGRANT);
@@ -436,8 +426,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                     || !active(node(remotePort))
                     || !security(grid).hasPermission(member, SecurityPermissions.EXTRACT)) return;
                 IGridConnection restored = QuantumSharedBridgeHub.branchFor(remote);
-                require(
-                    ctx,
+                require(ctx,
                     restored != terminalBranch && connected(restored, relay, remote),
                     "Reauthorization restores only the member's branch with a new reciprocal edge");
                 terminalBranch = restored;
@@ -454,8 +443,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
     }
 
     private void open(TestContext ctx, IGridNode storage, IGridNode remote, IGrid grid) {
-        require(
-            ctx,
+        require(ctx,
             node(station).getGrid() == grid && node(localPort).getGrid() == grid,
             "The real security station and local interface are on the intended grid");
         retainedGrid = grid;
@@ -470,8 +458,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
         faceEdge = edgeBetween(remote, faceNode);
         ownerFaceEdge = edgeBetween(remote, ownerFace.getGridNode());
         interfaceEdge = edgeBetween(remote, node(remotePort));
-        require(
-            ctx,
+        require(ctx,
             remote.getPlayerID() == actorId(member) && ownerFace.getGridNode()
                 .getPlayerID() == actorId(owner) && actorId(owner) != actorId(member),
             "The center and other native face retain distinct player identities");
@@ -492,15 +479,13 @@ final class NativeHeldTerminalScenario implements TestScenario {
     private void suspend(TestContext ctx, IGridNode storage, IGridNode remote) {
         suspensionCount++;
         suspensionTick = serverTick();
-        require(
-            ctx,
+        require(ctx,
             use(ctx, owner, ownerTerminal, 0, Y, true) && !quantized(ctx)
                 && !ItemNetworkQuantumTerminal.isBound(ownerTerminal),
             "Real authorized Shift gesture removes the uplink");
         verifyBranches(ctx, storage, remote, false);
         verifyMounted(ctx, remote);
-        require(
-            ctx,
+        require(ctx,
             grid(storage) == retainedGrid && grid(remote) == retainedGrid
                 && QuantumSharedBridgeHub.standaloneConflicts(retainedGrid)
                 && !uplink.a()
@@ -518,8 +503,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
     }
 
     private void verifyConflict(TestContext ctx, IGridNode storage, IGridNode remote, IGrid grid, String step) {
-        require(
-            ctx,
+        require(ctx,
             conflict(grid) && grid == retainedGrid
                 && grid(remote) == retainedGrid
                 && grid(node(anchor)) != retainedGrid
@@ -529,8 +513,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
             "Powered original remote grid has native controller conflict and the original face cannot meet its channel");
         verifyBranches(ctx, storage, remote, false);
         verifyMounted(ctx, remote);
-        require(
-            ctx,
+        require(ctx,
             terminalBranch.getUsedChannels() == 0 && faceEdge.getUsedChannels() == 0
                 && interfaceEdge.getUsedChannels() == 0,
             "The branch, original face and interface carry no channels");
@@ -541,10 +524,8 @@ final class NativeHeldTerminalScenario implements TestScenario {
     }
 
     private void verifyMounted(TestContext ctx, IGridNode remote) {
-        TileEntity currentHost = ctx.world()
-            .getTileEntity(TERMINAL_CENTER, Y, Z);
-        require(
-            ctx,
+        TileEntity currentHost = ctx.world().getTileEntity(TERMINAL_CENTER, Y, Z);
+        require(ctx,
             currentHost == terminalHost && currentHost instanceof IPartHost,
             "The opening terminal is still mounted to the original loaded host");
         IPartHost bus = (IPartHost) currentHost;
@@ -574,15 +555,13 @@ final class NativeHeldTerminalScenario implements TestScenario {
                 + sameFaces
                 + " reciprocalEdges="
                 + sameEdges);
-        require(
-            ctx,
+        require(ctx,
             sameContainer && sameFaces && sameEdges && grid(faceNode) == grid(remote),
             "The original open native container and both mounted faces keep their original reciprocal center edges");
     }
 
     private void verifyBranches(TestContext ctx, IGridNode storage, IGridNode remote, boolean joined) {
-        require(
-            ctx,
+        require(ctx,
             relay != null && QuantumSharedBridgeHub.isRelay(relay)
                 && QuantumSharedBridgeHub.relayFor(storage) == relay
                 && QuantumSharedBridgeHub.relayFor(remote) == relay
@@ -592,8 +571,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                 && connected(storageBranch, relay, storage)
                 && connected(terminalBranch, relay, remote),
             "Both actual centers keep distinct reciprocal branches on the same native shared relay");
-        require(
-            ctx,
+        require(ctx,
             joined
                 ? QuantumSharedBridgeHub.uplinkFor(relay) == uplink && connected(uplink, relay, node(anchor))
                     && relay.getConnections()
@@ -605,8 +583,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
 
     private void verifyPermissions(TestContext ctx, IGrid grid) {
         ISecurityGrid rights = security(grid);
-        require(
-            ctx,
+        require(ctx,
             rights.isAvailable() && rights.getOwner() == actorId(owner)
                 && rights.hasPermission(member, SecurityPermissions.BUILD)
                 && rights.hasPermission(member, SecurityPermissions.EXTRACT)
@@ -618,8 +595,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
         PlayerSource denied = new PlayerSource(outsider, remotePort);
         var deniedPort = remotePort.getMonitorable(ForgeDirection.NORTH, denied);
         IAEItemStack offered = stack(Blocks.stone, 1);
-        require(
-            ctx,
+        require(ctx,
             deniedPort != remotePort && deniedPort.getItemInventory()
                 .extractItems(stack(Blocks.stone, 1), Actionable.MODULATE, denied) == null
                 && itemMonitor(grid).injectItems(offered, Actionable.MODULATE, denied) == offered
@@ -630,8 +606,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
 
     private void verifyControllerStock(TestContext ctx, IGrid remoteGrid) {
         IGrid controllerGrid = grid(node(anchor));
-        require(
-            ctx,
+        require(ctx,
             controllerGrid != remoteGrid && controllerGrid != wiredGrid
                 && online(controllerGrid)
                 && grid(node(upstreamDrive)) == controllerGrid
@@ -654,8 +629,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
     }
 
     private void verifyWired(TestContext ctx, IGrid grid, String step) {
-        require(
-            ctx,
+        require(ctx,
             wiredGrid != null && wiredGrid != grid
                 && grid(node(wiredDrive)) == wiredGrid
                 && grid(node(wiredPort)) == wiredGrid
@@ -665,8 +639,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
             "The independent physical wired grid stays intact and online");
         IAEItemStack visible = itemMonitor(grid).getStorageList()
             .findPrecise(stack(Blocks.dirt, 1));
-        require(
-            ctx,
+        require(ctx,
             visible == null || visible.getStackSize() == 0,
             "The shared topology cannot see the independent wired stock");
         exchange(ctx, wiredPort, owner, wiredDrive, Blocks.dirt, WIRED_STOCK);
@@ -675,8 +648,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
 
     private void verifySuspendedAccess(TestContext ctx, String step, int tick) {
         IMEMonitor<IAEItemStack> monitor = held.getItemMonitor();
-        require(
-            ctx,
+        require(ctx,
             serverTick() == tick && member.openContainer == held
                 && member.inventory.getItemStack() == null
                 && grid(faceNode) == retainedGrid
@@ -687,31 +659,23 @@ final class NativeHeldTerminalScenario implements TestScenario {
         DriveSnapshot local = DriveSnapshot.capture(localDrive);
         DriveSnapshot upstream = DriveSnapshot.capture(upstreamDrive);
         DriveSnapshot wired = DriveSnapshot.capture(wiredDrive);
-        NBTTagList backpack = member.inventory.writeToNBT(new NBTTagList());
-        boolean windowDenied;
-        boolean monitorDenied;
-        boolean stockUnchanged;
-        boolean backpackUnchanged;
+        NBTTagList backpack = snapshot(member.inventory);
+        boolean windowDenied, monitorDenied, stockUnchanged, backpackUnchanged;
         try {
             windowDenied = probeSuspendedWindow(ctx, step);
             monitorDenied = probeSuspendedMonitor(ctx, step, monitor);
             stockUnchanged = local.unchanged() && upstream.unchanged() && wired.unchanged();
-            backpackUnchanged = member.inventory.writeToNBT(new NBTTagList())
-                .equals(backpack);
+            backpackUnchanged = snapshot(member.inventory).equals(backpack);
         } finally {
             // Undo fixture-owned residue if either half of a blocked transaction reaches a disk on a red run.
             member.inventory.setItemStack(null);
-            if (!member.inventory.writeToNBT(new NBTTagList())
-                .equals(backpack)) member.inventory.readFromNBT(backpack);
+            if (!snapshot(member.inventory).equals(backpack)) member.inventory.readFromNBT(backpack);
             local.restore();
             upstream.restore();
             wired.restore();
         }
-        boolean restored = local.unchanged() && upstream.unchanged()
-            && wired.unchanged()
-            && member.inventory.writeToNBT(new NBTTagList())
-                .equals(backpack)
-            && member.inventory.getItemStack() == null;
+        boolean restored = local.unchanged() && upstream.unchanged() && wired.unchanged()
+            && snapshot(member.inventory).equals(backpack) && member.inventory.getItemStack() == null;
         ctx.event(
             "held_terminal_conservation",
             "phase=" + step
@@ -725,8 +689,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                 + backpackUnchanged
                 + " restored="
                 + restored);
-        require(
-            ctx,
+        require(ctx,
             serverTick() == tick && windowDenied && monitorDenied && stockUnchanged && backpackUnchanged && restored,
             "The original window and native monitor deny extraction and insertion with no inventory change on " + step);
     }
@@ -821,8 +784,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
 
     private void terminalAction(TestContext ctx, String step, Block marker, TileEntity origin, int stock,
         int expected) {
-        require(
-            ctx,
+        require(ctx,
             held != null && member.openContainer == held
                 && member.inventory.getItemStack() == null
                 && physical(origin, marker) == stock,
@@ -832,8 +794,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
         ItemStack taken = member.inventory.getItemStack();
         int count = taken == null ? 0 : taken.stackSize;
         long afterTake = physical(origin, marker);
-        require(
-            ctx,
+        require(ctx,
             afterTake == stock - count
                 && (taken == null || ItemStack.areItemStacksEqual(taken, new ItemStack(marker, 1))),
             "Cursor and physical disk match");
@@ -856,8 +817,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
                 + afterTake
                 + " restored="
                 + restored);
-        require(
-            ctx,
+        require(ctx,
             expected == count && restored == stock && member.inventory.getItemStack() == null,
             "The genuine AE server action returns any taken item to its original disk and matches the expected access");
     }
@@ -870,8 +830,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
     private static void exchange(TestContext ctx, TileInterface port, FakePlayer actor, TileEntity origin, Block marker,
         int stock) {
         PlayerSource source = new PlayerSource(actor, (IActionHost) port);
-        require(
-            ctx,
+        require(ctx,
             port.getMonitorable(ForgeDirection.NORTH, source) == port && physical(origin, marker) == stock,
             "The actor has real access to the expected physical stock through the native interface");
         monitorExchange(ctx, port.getItemInventory(), source, origin, marker, stock);
@@ -881,8 +840,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
         TileEntity origin, Block marker, int stock) {
         require(ctx, physical(origin, marker) == stock, "The monitor starts with the expected physical stock");
         IAEItemStack taken = inventory.extractItems(stack(marker, 1), Actionable.MODULATE, source);
-        require(
-            ctx,
+        require(ctx,
             taken != null && taken.getStackSize() == 1
                 && physical(origin, marker) == stock - 1
                 && inventory.injectItems(taken, Actionable.MODULATE, source) == null
@@ -896,8 +854,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
 
     private ItemStack bind(TestContext ctx, FakePlayer actor) {
         ItemStack terminal = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
-        require(
-            ctx,
+        require(ctx,
             use(ctx, actor, terminal, 0, Y, false) && ItemNetworkQuantumTerminal.isBound(terminal),
             "The actor acquires the legitimate anchor through native item interaction");
         return terminal;
@@ -913,15 +870,11 @@ final class NativeHeldTerminalScenario implements TestScenario {
         try {
             require(ctx, use(ctx, actor, terminal, x, Y - 1, false), "A real bound terminal places the quantum center");
         } finally {
-            TileEntity tile = ctx.world()
-                .getTileEntity(x, Y, Z);
+            TileEntity tile = ctx.world().getTileEntity(x, Y, Z);
             if (QuantumNodePart.find(tile) != null) blocks.add(tile);
         }
-        TileEntityNetworkQuantumNode center = QuantumNodePart.find(
-            ctx.world()
-                .getTileEntity(x, Y, Z));
-        require(
-            ctx,
+        TileEntityNetworkQuantumNode center = quantumCenterAt(ctx.world(), x, Y, Z);
+        require(ctx,
             center != null && center.hasAnchor()
                 && center.getAnchorDim() == ctx.world().provider.dimensionId
                 && center.getAnchorX() == 0
@@ -950,8 +903,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
 
     private static IPart attach(TestContext ctx, IPartHost bus, ForgeDirection side, FakePlayer actor) {
         ItemStack stack = aeStack(aeParts().terminal());
-        require(
-            ctx,
+        require(ctx,
             bus.addPart(stack, side, actor) == side && bus.getPart(side) instanceof ITerminalHost,
             "Actual ME terminal attaches to the native cable host");
         return bus.getPart(side);
@@ -961,8 +913,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
         ItemStack driveItem = aeStack(aeBlocks().drive());
         TileEntity drive = place(ctx, x, z, driveItem, owner);
         ItemStack disk = aeStack(aeItems().cell1k());
-        require(
-            ctx,
+        require(ctx,
             cell(disk).getCellInv()
                 .injectItems(stack(marker, stock), Actionable.MODULATE, new PlayerSource(owner, null)) == null,
             "Write distinguishable exact stock to a native 1k cell");
@@ -976,20 +927,17 @@ final class NativeHeldTerminalScenario implements TestScenario {
         try {
             return TestWorldFixtures.aeOwnedBlock(ctx.world(), x, Y, z, item, actor);
         } finally {
-            TileEntity tile = ctx.world()
-                .getTileEntity(x, Y, z);
+            TileEntity tile = ctx.world().getTileEntity(x, Y, z);
             if (tile != null && ctx.world()
                 .getBlock(x, Y, z) == Block.getBlockFromItem(item.getItem())) blocks.add(tile);
         }
     }
 
     private static void claim(TestContext ctx, int x, int z) {
-        require(
-            ctx,
+        require(ctx,
             ctx.world()
                 .isAirBlock(x, Y, z)
-                && ctx.world()
-                    .getTileEntity(x, Y, z) == null,
+                && ctx.world().getTileEntity(x, Y, z) == null,
             "Empty fixture position " + x + "," + z);
     }
 
@@ -1039,17 +987,14 @@ final class NativeHeldTerminalScenario implements TestScenario {
         for (int index = blocks.size() - 1; index >= 0; index--) {
             TileEntity tile = blocks.get(index);
             try {
-                require(
-                    ctx,
-                    ctx.world()
-                        .getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) == tile,
+                require(ctx,
+                    ctx.world().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) == tile,
                     "Cleanup only removes the exact fixture tiles");
                 if (tile == anchor && quantized(ctx)) {
                     QuantumControllerEventHandler.cancelStructure(ctx.world(), QuantumControllerRegistry.pack(0, Y, Z));
                 }
                 if (tile instanceof AEBaseTile nativeTile) nativeTile.disableDrops();
-                require(
-                    ctx,
+                require(ctx,
                     ctx.world()
                         .setBlockToAir(tile.xCoord, tile.yCoord, tile.zCoord),
                     "Remove the owned tile");
@@ -1060,8 +1005,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
         }
         for (int x : supports) {
             try {
-                require(
-                    ctx,
+                require(ctx,
                     ctx.world()
                         .getBlock(x, Y - 1, Z) == Blocks.stone
                         && ctx.world()

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.client.testworld;
 
+import com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps;
+
 import java.io.File;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
@@ -685,9 +687,7 @@ public final class QuantumSafetyClientCheck {
     }
 
     private static QuantumNetworkData latest() throws Exception {
-        Field field = GuiQuantumTerminal.class.getDeclaredField("latestData");
-        field.setAccessible(true);
-        return (QuantumNetworkData) field.get(null);
+        return (QuantumNetworkData) TestWorldScenarioOps.readStaticField(GuiQuantumTerminal.class, "latestData");
     }
 
     private static void require(boolean condition, String detail) {

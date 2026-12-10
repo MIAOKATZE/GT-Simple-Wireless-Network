@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtswn.common.assembly;
 
+import static com.miaokatze.gtswn.common.assembly.MatrixTopologyFixtures.*;
 import static org.junit.Assert.*;
 
 import java.lang.reflect.Field;
@@ -12,33 +13,17 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.material.Material;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.profiler.Profiler;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentTranslation;
-import net.minecraft.util.IChatComponent;
-import net.minecraft.world.World;
-import net.minecraft.world.WorldProviderSurface;
-import net.minecraft.world.WorldServer;
-import net.minecraft.world.WorldSettings;
-import net.minecraft.world.chunk.IChunkProvider;
-import net.minecraft.world.storage.ISaveHandler;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import org.junit.Test;
@@ -50,24 +35,11 @@ import com.miaokatze.gtswn.common.assembly.pattern.OrderedPatternLayout;
 import com.miaokatze.gtswn.test.FluidRegistryTestBootstrap;
 
 import appeng.api.networking.IGridConnection;
-import appeng.api.networking.IGridNode;
-import appeng.api.networking.crafting.ICraftingPatternDetails;
 import appeng.api.networking.crafting.ICraftingProviderHelper;
-import appeng.api.storage.data.IAEItemStack;
-import appeng.api.storage.data.IAEStack;
-import appeng.me.helpers.AENetworkProxy;
-import appeng.util.ReadOnlyCollection;
-import cpw.mods.fml.common.Loader;
-import gregtech.api.GregTechAPI;
 import gregtech.api.enums.ItemList;
 import gregtech.api.interfaces.IDataCopyable;
-import gregtech.api.interfaces.ITexture;
-import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
-import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
-import gregtech.api.metatileentity.CommonMetaTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
-import gregtech.api.metatileentity.implementations.MTEHatchDataAccess;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
@@ -78,19 +50,7 @@ public class MatrixTopologyTest {
 
     @org.junit.BeforeClass
     public static void initializeHeadlessAePlatform() throws Exception {
-        // AE's real pattern decoder initializes Platform; supply only its optional-mod lookup precondition.
-        Field singleton = field(sun.misc.Unsafe.class, "theUnsafe");
-        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) singleton.get(null);
-        Field instance = field(Loader.class, "instance");
-        Object previous = instance.get(null);
-        try {
-            Object headless = unsafe.allocateInstance(Loader.class);
-            field(Loader.class, "namedMods").set(headless, Collections.emptyMap());
-            instance.set(null, headless);
-            Class.forName("appeng.util.Platform", true, MatrixTopologyTest.class.getClassLoader());
-        } finally {
-            instance.set(null, previous);
-        }
+        MatrixTopologyFixtures.initializeHeadlessAePlatform();
     }
 
     @Test
@@ -99,10 +59,7 @@ public class MatrixTopologyTest {
             Fixture fixture = new Fixture();
             List<MatrixAssemblyMember> members = new ArrayList<>();
             for (int i = 0; i < count; i++) members.add(fixture.add(false, i, 64, 0));
-            OrderedAssemblyGroup.refreshTopology(members.get(0));
-            OrderedAssemblyGroup group = members.get(0)
-                .matrixPort()
-                .group();
+            OrderedAssemblyGroup group = formed(members.get(0));
             new Graph(fixture).external(members.get(0));
             field(OrderedAssemblyGroup.class, "stage").set(group, OrderedAssemblyGroup.Stage.STAGED);
             for (MatrixAssemblyMember member : members) member.matrixSetItem(new ItemStack(new Item(), 10));
@@ -129,10 +86,7 @@ public class MatrixTopologyTest {
         List<MatrixAssemblyMember> members = new ArrayList<>();
         for (int i = 0; i < 16; i++) members.add(fixture.add(false, i, 64, 0));
         for (int i = 0; i < 4; i++) members.add(fixture.add(true, i, 64, 1));
-        OrderedAssemblyGroup.refreshTopology(members.get(0));
-        OrderedAssemblyGroup group = members.get(0)
-            .matrixPort()
-            .group();
+        OrderedAssemblyGroup group = formed(members.get(0));
         new Graph(fixture).external(members.get(0));
         group.tick();
 
@@ -140,10 +94,7 @@ public class MatrixTopologyTest {
         mirrorMembers.add(fixture.add(false, 0, 64, 20, true));
         for (int i = 1; i < 16; i++) mirrorMembers.add(fixture.add(false, i, 64, 20));
         for (int i = 0; i < 4; i++) mirrorMembers.add(fixture.add(true, i, 64, 21));
-        OrderedAssemblyGroup.refreshTopology(mirrorMembers.get(0));
-        OrderedAssemblyGroup mirrorGroup = mirrorMembers.get(0)
-            .matrixPort()
-            .group();
+        OrderedAssemblyGroup mirrorGroup = formed(mirrorMembers.get(0));
         assertTrue(
             mirrorMembers.get(0)
                 .matrixPort()
@@ -190,10 +141,7 @@ public class MatrixTopologyTest {
     public void sameTickTopologyEventsRevokeReadCertificatesAndWritesCheckFreshMembers() throws Exception {
         Fixture fixture = new Fixture();
         List<MatrixAssemblyMember> members = fixture.items(false);
-        OrderedAssemblyGroup.refreshTopology(members.get(0));
-        OrderedAssemblyGroup group = members.get(0)
-            .matrixPort()
-            .group();
+        OrderedAssemblyGroup group = formed(members.get(0));
         new Graph(fixture).external(members.get(0));
         field(OrderedAssemblyGroup.class, "stage").set(group, OrderedAssemblyGroup.Stage.STAGED);
         members.get(0)
@@ -224,16 +172,10 @@ public class MatrixTopologyTest {
     public void acceptedPatternCacheIsTransientAndInvalidReloadDoesNotDiscardStock() throws Exception {
         Fixture fixture = new Fixture();
         List<MatrixAssemblyMember> members = fixture.items(false);
-        OrderedAssemblyGroup.refreshTopology(members.get(0));
-        OrderedAssemblyGroup group = members.get(0)
-            .matrixPort()
-            .group();
+        OrderedAssemblyGroup group = formed(members.get(0));
         new Graph(fixture).external(members.get(0));
         OrderedPatternLayout accepted = layout(5, new int[0]);
-        group.master()
-            .matrixPort()
-            .patterns()
-            .setStackInSlot(0, accepted.pattern());
+        group.master().matrixPort().patterns().setStackInSlot(0, accepted.pattern());
         assertTrue(deliver(group, accepted, 1));
         assertSame(accepted, field(OrderedAssemblyGroup.class, "acceptedLayout").get(group));
         Method acceptedLayout = OrderedAssemblyGroup.class.getDeclaredMethod("acceptedLayout");
@@ -241,9 +183,7 @@ public class MatrixTopologyTest {
         assertSame(accepted, acceptedLayout.invoke(group));
         assertSame(accepted, acceptedLayout.invoke(group));
         NBTTagCompound saved = group.saveLedger();
-        Method restore = OrderedAssemblyGroup.class.getDeclaredMethod("restore", NBTTagCompound.class);
-        restore.setAccessible(true);
-        restore.invoke(group, saved);
+        restoreLedger(group, saved);
         assertNull(field(OrderedAssemblyGroup.class, "acceptedLayout").get(group));
         ItemStack storedPattern = group.master()
             .matrixPort()
@@ -276,16 +216,10 @@ public class MatrixTopologyTest {
         Fixture fixture = new Fixture();
         initializeNativeAssemblyLine(fixture.unsafe);
         List<MatrixAssemblyMember> members = fixture.items(false);
-        OrderedAssemblyGroup.refreshTopology(members.get(0));
-        OrderedAssemblyGroup group = members.get(0)
-            .matrixPort()
-            .group();
+        OrderedAssemblyGroup group = formed(members.get(0));
         new Graph(fixture).external(members.get(0));
         OrderedPatternLayout accepted = layout(5, new int[0]);
-        group.master()
-            .matrixPort()
-            .patterns()
-            .setStackInSlot(0, accepted.pattern());
+        group.master().matrixPort().patterns().setStackInSlot(0, accepted.pattern());
         assertTrue(deliver(group, accepted, 1));
         MTEAssemblyLine controller = new MTEAssemblyLine("matrix_consumption_boundary");
         fixture.attach(controller, 40, 64, 20);
@@ -347,10 +281,7 @@ public class MatrixTopologyTest {
         Fixture fixture = new Fixture();
         initializeNativeAssemblyLine(fixture.unsafe);
         List<MatrixAssemblyMember> members = fixture.items(false);
-        OrderedAssemblyGroup.refreshTopology(members.get(0));
-        OrderedAssemblyGroup group = members.get(0)
-            .matrixPort()
-            .group();
+        OrderedAssemblyGroup group = formed(members.get(0));
         new Graph(fixture).external(members.get(0));
         NBTTagCompound saved = group.saveLedger();
         saved.removeTag("distributionSchema");
@@ -359,9 +290,7 @@ public class MatrixTopologyTest {
             UUID.randomUUID()
                 .toString());
         saved.setIntArray("controllerPosition", new int[] { 0, 20, 64, 20 });
-        Method restore = OrderedAssemblyGroup.class.getDeclaredMethod("restore", NBTTagCompound.class);
-        restore.setAccessible(true);
-        restore.invoke(group, saved);
+        restoreLedger(group, saved);
         MTEAssemblyLine replacement = new MTEAssemblyLine("matrix_replacement");
         fixture.attach(replacement, 40, 64, 20);
         replacement.setExtendedFacing(ExtendedFacing.of(ForgeDirection.NORTH));
@@ -384,21 +313,6 @@ public class MatrixTopologyTest {
         assertFalse(
             group.saveLedger()
                 .hasKey("controller"));
-    }
-
-    private static final class FixtureDataHatch extends MTEHatchDataAccess {
-
-        private final List<RecipeAssemblyLine> recipes;
-
-        private FixtureDataHatch(List<RecipeAssemblyLine> recipes) {
-            super("matrix_data_hatch", 4, new String[0], new ITexture[0][][]);
-            this.recipes = recipes;
-        }
-
-        @Override
-        public List<RecipeAssemblyLine> getAssemblyLineRecipes() {
-            return recipes;
-        }
     }
 
     @Test
@@ -562,58 +476,6 @@ public class MatrixTopologyTest {
                 .getString("reason"));
     }
 
-    private static Method identityIndexMethod(String name) throws Exception {
-        Class<?> index = Class.forName("com.miaokatze.gtswn.assembly.nativeintegration.NativeAssemblyIdentityIndex");
-        Method method = index.getDeclaredMethod(name, NativeAssemblySession.class);
-        method.setAccessible(true);
-        return method;
-    }
-
-    private static NBTTagCompound savedNativeIdentity(UUID id) {
-        NBTTagCompound identity = new NBTTagCompound(), root = new NBTTagCompound();
-        identity.setInteger("schema", 1);
-        identity.setLong("uuidMost", id.getMostSignificantBits());
-        identity.setLong("uuidLeast", id.getLeastSignificantBits());
-        identity.setLong("runSequence", 20);
-        identity.setBoolean("recordedRunning", false);
-        identity.setString("lastNativeEvent", "LOCAL_FINISHED");
-        root.setTag("gtswnOrderedAssemblyController", identity);
-        return root;
-    }
-
-    private static void initializeNativeAssemblyLine(sun.misc.Unsafe unsafe) throws Exception {
-        // Reuse the headless Loader precondition from FluidRegistryTestBootstrap. The real AL's static
-        // structure also requires two nonnull casing blocks, even though this test never scans a structure.
-        Field instance = field(Loader.class, "instance");
-        Object previousLoader = instance.get(null);
-        Block previousSecond = GregTechAPI.sBlockCasings2, previousThird = GregTechAPI.sBlockCasings3;
-        Thread thread = Thread.currentThread();
-        String previousName = thread.getName();
-        try {
-            if (previousLoader == null) {
-                Object headless = unsafe.allocateInstance(Loader.class);
-                field(Loader.class, "namedMods").set(headless, Collections.emptyMap());
-                instance.set(null, headless);
-            }
-            if (previousSecond == null) GregTechAPI.sBlockCasings2 = new Block(Material.iron) {};
-            if (previousThird == null) GregTechAPI.sBlockCasings3 = new Block(Material.iron) {};
-            Field hint = field(com.gtnewhorizon.structurelib.StructureLib.class, "blockHint");
-            Object previousHint = hint.get(null);
-            try {
-                if (previousHint == null) hint.set(null, new Block(Material.iron) {});
-                thread.setName("Server thread");
-                Class.forName(MTEAssemblyLine.class.getName(), true, MatrixTopologyTest.class.getClassLoader());
-            } finally {
-                hint.set(null, previousHint);
-            }
-        } finally {
-            thread.setName(previousName);
-            GregTechAPI.sBlockCasings2 = previousSecond;
-            GregTechAPI.sBlockCasings3 = previousThird;
-            instance.set(null, previousLoader);
-        }
-    }
-
     @Test
     public void anInvalidDownstreamControllerDoesNotRejectStorageOrPatternPreview() throws Exception {
         Fixture fixture = new Fixture();
@@ -660,65 +522,39 @@ public class MatrixTopologyTest {
 
     @Test
     public void horizontalBareColumnsConfigureWithZeroThroughFourFluidsWithoutGrantingNativeAccess() throws Exception {
-        for (boolean alongZ : new boolean[] { false, true }) for (int fluidCount = 0; fluidCount <= 4; fluidCount++) {
-            Fixture fixture = new Fixture();
-            List<MatrixAssemblyMember> items = fixture.items(alongZ);
-            for (int i = 0; i < fluidCount; i++) fixture.add(true, alongZ ? 1 : i, 64, alongZ ? i : 1);
-            OrderedAssemblyGroup.refreshTopology(items.get(3));
-            OrderedAssemblyGroup group = items.get(0)
-                .matrixPort()
-                .group();
-            assertNotNull(group);
-            assertNull(group.session());
-            assertNull(group.diagnosticControllerPosition());
-            assertTrue(group.editable());
-            assertFalse(group.accepting());
-            assertFalse(group.validateNativeState(new NativeAssemblySession(null)));
-            OrderedAssemblyGroup.structureChecked(items.get(0), new NativeAssemblySession(null), false);
-            assertSame(
-                group,
-                items.get(0)
-                    .matrixPort()
-                    .group());
-            assertTrue(group.editable());
-            assertEquals(
-                fluidCount,
-                group.fluidMembers()
-                    .size());
-            for (MatrixAssemblyMember member : fixture.members) {
-                assertSame(
-                    group,
-                    member.matrixPort()
-                        .group());
-                assertFalse(NativeAssemblyAdapter.permitsNativeAccess(member));
-                assertEquals(
-                    fixture.expectedMask(member),
-                    member.matrixPort()
-                        .connectionMask());
-            }
-            group.master()
-                .matrixPort()
-                .patterns()
-                .setStackInSlot(
-                    0,
-                    layout(1, new int[0]).details()
-                        .getPattern());
-            group.provideCrafting(
-                (ICraftingProviderHelper) Proxy.newProxyInstance(
-                    ICraftingProviderHelper.class.getClassLoader(),
-                    new Class<?>[] { ICraftingProviderHelper.class },
-                    (proxy, method, args) -> {
-                        throw new AssertionError("An unformed group must not advertise its stored pattern");
-                    }));
-            NBTTagCompound ledger = group.saveLedger();
-            assertFalse(ledger.hasKey("controller"));
-            assertFalse(ledger.hasKey("controllerPosition"));
-            assertEquals(
-                group.master()
-                    .orderedMemberId()
-                    .toString(),
-                ledger.getString("master"));
+        for (boolean alongZ : new boolean[] { false, true }) for (int fluidCount = 0; fluidCount <= 4; fluidCount++)
+            assertHorizontalBareColumn(alongZ, fluidCount);
+    }
+
+    private static void assertHorizontalBareColumn(boolean alongZ, int fluidCount) throws Exception {
+        Fixture fixture = new Fixture();
+        List<MatrixAssemblyMember> items = fixture.items(alongZ);
+        for (int i = 0; i < fluidCount; i++) fixture.add(true, alongZ ? 1 : i, 64, alongZ ? i : 1);
+        OrderedAssemblyGroup.refreshTopology(items.get(3));
+        OrderedAssemblyGroup group = items.get(0)
+            .matrixPort()
+            .group();
+        assertNotNull(group);
+        assertNull(group.session());
+        assertNull(group.diagnosticControllerPosition());
+        assertTrue(group.editable());
+        assertFalse(group.accepting());
+        assertFalse(group.validateNativeState(new NativeAssemblySession(null)));
+        OrderedAssemblyGroup.structureChecked(items.get(0), new NativeAssemblySession(null), false);
+        assertSame(group, items.get(0).matrixPort().group());
+        assertTrue(group.editable());
+        assertEquals(fluidCount, group.fluidMembers().size());
+        for (MatrixAssemblyMember member : fixture.members) {
+            assertSame(group, member.matrixPort().group());
+            assertFalse(NativeAssemblyAdapter.permitsNativeAccess(member));
+            assertEquals(fixture.expectedMask(member), member.matrixPort().connectionMask());
         }
+        group.master().matrixPort().patterns().setStackInSlot(0, layout(1, new int[0]).details().getPattern());
+        group.provideCrafting(rejectingHelper("An unformed group must not advertise its stored pattern"));
+        NBTTagCompound ledger = group.saveLedger();
+        assertFalse(ledger.hasKey("controller"));
+        assertFalse(ledger.hasKey("controllerPosition"));
+        assertEquals(group.master().orderedMemberId().toString(), ledger.getString("master"));
     }
 
     @Test
@@ -726,35 +562,24 @@ public class MatrixTopologyTest {
         for (boolean fluid : new boolean[] { false, true }) {
             Fixture fixture = new Fixture();
             int count = fluid ? 4 : 16;
-            for (int i = 0; i < count; i++) {
-                MatrixAssemblyMember member = fixture.add(fluid, 0, 64 + i, 0);
-                field(BaseMetaTileEntity.class, "mFacing").set(member.getBaseMetaTileEntity(), ForgeDirection.NORTH);
-            }
+            for (int i = 0; i < count; i++)
+                setFacing(fixture.add(fluid, 0, 64 + i, 0), ForgeDirection.NORTH);
             OrderedAssemblyGroup.refreshTopology(fixture.members.get(count - 1));
-            OrderedAssemblyGroup group = fixture.members.get(0)
-                .matrixPort()
-                .group();
+            OrderedAssemblyGroup group = fixture.members.get(0).matrixPort().group();
             assertNotNull(group);
             assertTrue(group.editable());
             assertNull(group.session());
             assertFalse(group.accepting());
             for (int i = 0; i < count; i++) {
                 MatrixAssemblyMember member = fixture.members.get(i);
-                assertSame(
-                    group,
-                    member.matrixPort()
-                        .group());
+                assertSame(group, member.matrixPort().group());
                 int mask = (i > 0 ? ForgeDirection.DOWN.flag : 0) | (i + 1 < count ? ForgeDirection.UP.flag : 0);
-                assertEquals(
-                    mask,
-                    member.matrixPort()
-                        .connectionMask());
+                assertEquals(mask, member.matrixPort().connectionMask());
                 EnumSet<ForgeDirection> sides = EnumSet.of(ForgeDirection.NORTH);
                 if (i > 0) sides.add(ForgeDirection.DOWN);
                 if (i + 1 < count) sides.add(ForgeDirection.UP);
                 assertEquals(sides, MatrixAssemblyPort.connectionSides(ForgeDirection.NORTH, mask));
-                assertEquals(
-                    (i > 0 ? 8 : 0) | (i + 1 < count ? 4 : 0),
+                assertEquals((i > 0 ? 8 : 0) | (i + 1 < count ? 4 : 0),
                     MatrixAssemblyTextures.faceMask(mask, ForgeDirection.NORTH));
             }
         }
@@ -767,29 +592,19 @@ public class MatrixTopologyTest {
             for (int i = 0; i < 7; i++) fixture.add(false, 0, 64 + i, 0);
             for (int i = 0; i < fluidCount; i++) fixture.add(true, besideX ? 1 : 0, 64 + i * 2, besideX ? 0 : 1);
             OrderedAssemblyGroup.refreshTopology(fixture.members.get(3));
-            OrderedAssemblyGroup group = fixture.members.get(0)
-                .matrixPort()
-                .group();
+            OrderedAssemblyGroup group = fixture.members.get(0).matrixPort().group();
             assertNotNull(group);
             assertTrue(group.editable());
-            assertEquals(
-                fluidCount,
-                group.fluidMembers()
-                    .size());
-            for (MatrixAssemblyMember member : fixture.members) assertEquals(
-                fixture.expectedMask(member),
-                member.matrixPort()
-                    .connectionMask());
+            assertEquals(fluidCount, group.fluidMembers().size());
+            for (MatrixAssemblyMember member : fixture.members)
+                assertEquals(fixture.expectedMask(member), member.matrixPort().connectionMask());
         }
         Fixture fixture = new Fixture();
         MatrixAssemblyMember item = fixture.add(false, 0, 64, 0);
         fixture.add(true, 1, 64, 0);
         fixture.add(true, 1, 65, 0);
         OrderedAssemblyGroup.refreshTopology(item);
-        assertTrue(
-            item.matrixPort()
-                .group()
-                .editable());
+        assertTrue(item.matrixPort().group().editable());
     }
 
     @Test
@@ -820,37 +635,20 @@ public class MatrixTopologyTest {
         for (int i = 0; i < 5; i++) items.add(fixture.add(false, 0, 64 + i, 0));
         for (int i = 0; i < 4; i++) fluids.add(fixture.add(true, 1, 64 + i, 0));
         OrderedAssemblyGroup.refreshTopology(items.get(0));
-        OrderedAssemblyGroup group = items.get(0)
-            .matrixPort()
-            .group();
+        OrderedAssemblyGroup group = items.get(0).matrixPort().group();
         Graph graph = new Graph(fixture);
         IGridConnection top = graph.external(items.get(4));
         assertEquals(1, group.externalConnectionCount());
-        assertSame(
-            items.get(4),
-            group.itemMembers()
-                .get(0));
-        assertSame(
-            fluids.get(3),
-            group.fluidMembers()
-                .get(0));
+        assertSame(items.get(4), group.itemMembers().get(0));
+        assertSame(fluids.get(3), group.fluidMembers().get(0));
         IGridConnection bottom = graph.external(items.get(0));
         assertEquals(2, group.externalConnectionCount());
         assertEquals("multiple_external_connections", group.reason());
-        assertSame(
-            items.get(4),
-            group.itemMembers()
-                .get(0));
+        assertSame(items.get(4), group.itemMembers().get(0));
         graph.remove(top);
         assertEquals(1, group.externalConnectionCount());
-        assertSame(
-            items.get(0),
-            group.itemMembers()
-                .get(0));
-        assertSame(
-            fluids.get(0),
-            group.fluidMembers()
-                .get(0));
+        assertSame(items.get(0), group.itemMembers().get(0));
+        assertSame(fluids.get(0), group.fluidMembers().get(0));
         graph.remove(bottom);
         assertEquals(0, group.externalConnectionCount());
         assertEquals("no_external_connection", group.reason());
@@ -860,15 +658,10 @@ public class MatrixTopologyTest {
     public void aVerticalNativeBindingUsesItsActualAlignmentAndStillChecksEveryMemberFront() throws Exception {
         Fixture fixture = new Fixture();
         ExtendedFacing alignment = ExtendedFacing.NORTH_CLOCKWISE_NONE;
-        for (int i = 0; i < 5; i++) {
-            MatrixAssemblyMember member = fixture.add(false, 0, 64 + i, 0);
-            field(BaseMetaTileEntity.class, "mFacing")
-                .set(member.getBaseMetaTileEntity(), alignment.getRelativeDownInWorld());
-        }
+        for (int i = 0; i < 5; i++)
+            setFacing(fixture.add(false, 0, 64 + i, 0), alignment.getRelativeDownInWorld());
         OrderedAssemblyGroup.refreshTopology(fixture.members.get(0));
-        OrderedAssemblyGroup group = fixture.members.get(0)
-            .matrixPort()
-            .group();
+        OrderedAssemblyGroup group = fixture.members.get(0).matrixPort().group();
         initializeNativeAssemblyLine(fixture.unsafe);
         MTEAssemblyLine controller = new MTEAssemblyLine("matrix_vertical_alignment");
         fixture.attach(controller, 20, 64, 20);
@@ -880,10 +673,7 @@ public class MatrixTopologyTest {
         Method check = OrderedAssemblyGroup.class.getDeclaredMethod("checkNativeBinding");
         check.setAccessible(true);
         assertTrue((Boolean) check.invoke(group));
-        field(BaseMetaTileEntity.class, "mFacing").set(
-            fixture.members.get(2)
-                .getBaseMetaTileEntity(),
-            ForgeDirection.NORTH);
+        setFacing(fixture.members.get(2), ForgeDirection.NORTH);
         assertFalse((Boolean) check.invoke(group));
         assertEquals("member_facing", field(OrderedAssemblyGroup.class, "reason").get(group));
     }
@@ -892,12 +682,8 @@ public class MatrixTopologyTest {
     public void topologyInvalidationAndRecoveryNotifyThePatternCatalogueOnlyOnTransitions() throws Exception {
         Fixture fixture = new Fixture();
         List<MatrixAssemblyMember> items = fixture.items(false);
-        OrderedAssemblyGroup.refreshTopology(items.get(0));
-        OrderedAssemblyGroup group = items.get(0)
-            .matrixPort()
-            .group();
-        MatrixAssemblyPort port = group.master()
-            .matrixPort();
+        OrderedAssemblyGroup group = formed(items.get(0));
+        MatrixAssemblyPort port = group.master().matrixPort();
         Field patternChange = field(MatrixAssemblyPort.class, "patternChange");
         patternChange.setBoolean(port, false);
         group.invalidate("topology_changed");
@@ -923,10 +709,7 @@ public class MatrixTopologyTest {
         Fixture fixture = new Fixture();
         List<MatrixAssemblyMember> items = fixture.items(false);
         MatrixFluidInputHatch fluid = (MatrixFluidInputHatch) fixture.add(true, 0, 64, 1);
-        OrderedAssemblyGroup.refreshTopology(items.get(0));
-        OrderedAssemblyGroup group = items.get(0)
-            .matrixPort()
-            .group();
+        OrderedAssemblyGroup group = formed(items.get(0));
         assertNull(group.session());
         assertFalse(group.accepting());
         Method capacity = OrderedAssemblyGroup.class.getDeclaredMethod("capacityReason", OrderedPatternLayout.class);
@@ -1172,38 +955,14 @@ public class MatrixTopologyTest {
             .matrixPort()
             .group();
         fixture.world.tiles.remove(key(4, 64, 0));
-        java.lang.reflect.Method update = OrderedAssemblyGroup.class.getDeclaredMethod("updateConnections");
-        update.setAccessible(true);
-        update.invoke(group);
-        assertEquals(
-            ForgeDirection.WEST.flag,
-            items.get(3)
-                .matrixPort()
-                .connectionMask());
-        assertEquals(
-            0,
-            items.get(4)
-                .matrixPort()
-                .connectionMask());
-        items.get(2)
-            .matrixPort()
-            .bind(null);
-        update.invoke(group);
-        assertEquals(
-            ForgeDirection.WEST.flag,
-            items.get(1)
-                .matrixPort()
-                .connectionMask());
-        assertEquals(
-            0,
-            items.get(2)
-                .matrixPort()
-                .connectionMask());
-        assertEquals(
-            0,
-            items.get(3)
-                .matrixPort()
-                .connectionMask());
+        updateConnections(group);
+        assertEquals(ForgeDirection.WEST.flag, items.get(3).matrixPort().connectionMask());
+        assertEquals(0, items.get(4).matrixPort().connectionMask());
+        items.get(2).matrixPort().bind(null);
+        updateConnections(group);
+        assertEquals(ForgeDirection.WEST.flag, items.get(1).matrixPort().connectionMask());
+        assertEquals(0, items.get(2).matrixPort().connectionMask());
+        assertEquals(0, items.get(3).matrixPort().connectionMask());
     }
 
     @Test
@@ -1211,69 +970,30 @@ public class MatrixTopologyTest {
         Fixture fixture = new Fixture();
         List<MatrixAssemblyMember> items = fixture.items(false);
         fixture.add(true, 0, 64, 1);
-        OrderedAssemblyGroup.refreshTopology(items.get(0));
-        OrderedAssemblyGroup group = items.get(0)
-            .matrixPort()
-            .group();
+        OrderedAssemblyGroup group = formed(items.get(0));
         Graph graph = new Graph(fixture);
         graph.external(items.get(4));
-        for (MatrixAssemblyMember member : fixture.members) member.matrixPort()
-            .connectionMask(0);
+        for (MatrixAssemblyMember member : fixture.members) member.matrixPort().connectionMask(0);
         int[] callbacks = { 0 };
-        ICraftingProviderHelper helper = (ICraftingProviderHelper) Proxy.newProxyInstance(
-            ICraftingProviderHelper.class.getClassLoader(),
-            new Class<?>[] { ICraftingProviderHelper.class },
-            (proxy, method, args) -> { throw new AssertionError("A bare group cannot advertise a pattern"); });
+        ICraftingProviderHelper helper = rejectingHelper("A bare group cannot advertise a pattern");
         MatrixAssemblyMember first = items.get(0);
-        field(MatrixAssemblyPort.class, "proxy").set(first.matrixPort(), new AENetworkProxy(null, "test", null, true) {
-
-            @Override
-            public IGridNode getNode() {
-                return graph.nodes.get(first).node;
-            }
-
-            @Override
-            public boolean isActive() {
-                return true;
-            }
-
-            @Override
-            public void setValidSides(EnumSet<ForgeDirection> sides) {
+        field(MatrixAssemblyPort.class, "proxy").set(
+            first.matrixPort(),
+            proxyOnSideUpdate(graph.nodes.get(first).node, () -> {
                 callbacks[0]++;
-                first.matrixPort()
-                    .provideCrafting(helper);
-            }
-        });
-        Method update = OrderedAssemblyGroup.class.getDeclaredMethod("updateConnections");
-        update.setAccessible(true);
-        update.invoke(group);
+                first.matrixPort().provideCrafting(helper);
+            }));
+        updateConnections(group);
         assertEquals(1, callbacks[0]);
-        assertSame(
-            items.get(4),
-            group.itemMembers()
-                .get(0));
+        assertSame(items.get(4), group.itemMembers().get(0));
         assertArrayEquals(new int[] { 4, 64, 0 }, group.diagnosticMemberPosition(false, 0));
         assertEquals(
-            items.get(4)
-                .orderedMemberId()
-                .toString(),
-            group.saveLedger()
-                .getTagList("members", 10)
-                .getCompoundTagAt(0)
-                .getString("id"));
-        assertEquals(
-            fixture.members.size(),
-            group.physicalMembers()
-                .size());
+            items.get(4).orderedMemberId().toString(),
+            group.saveLedger().getTagList("members", 10).getCompoundTagAt(0).getString("id"));
+        assertEquals(fixture.members.size(), group.physicalMembers().size());
         for (MatrixAssemblyMember member : fixture.members) {
-            assertSame(
-                group,
-                member.matrixPort()
-                    .group());
-            assertEquals(
-                fixture.expectedMask(member),
-                member.matrixPort()
-                    .connectionMask());
+            assertSame(group, member.matrixPort().group());
+            assertEquals(fixture.expectedMask(member), member.matrixPort().connectionMask());
         }
     }
 
@@ -1282,54 +1002,29 @@ public class MatrixTopologyTest {
         Fixture fixture = new Fixture();
         List<MatrixAssemblyMember> items = fixture.items(false);
         fixture.add(true, 0, 64, 1);
-        OrderedAssemblyGroup.refreshTopology(items.get(0));
-        OrderedAssemblyGroup previous = items.get(0)
-            .matrixPort()
-            .group();
+        OrderedAssemblyGroup previous = formed(items.get(0));
         Graph graph = new Graph(fixture);
         graph.external(items.get(4));
-        for (MatrixAssemblyMember member : fixture.members) member.matrixPort()
-            .connectionMask(0);
+        for (MatrixAssemblyMember member : fixture.members) member.matrixPort().connectionMask(0);
         MatrixAssemblyMember added = fixture.add(false, -1, 64, 0);
         TileEntity addedTile = fixture.world.tiles.remove(key(-1, 64, 0));
         boolean[] rebound = { false };
         MatrixAssemblyMember first = items.get(0);
-        field(MatrixAssemblyPort.class, "proxy").set(first.matrixPort(), new AENetworkProxy(null, "test", null, true) {
-
-            @Override
-            public IGridNode getNode() {
-                return graph.nodes.get(first).node;
-            }
-
-            @Override
-            public boolean isActive() {
-                return true;
-            }
-
-            @Override
-            public void setValidSides(EnumSet<ForgeDirection> sides) {
+        field(MatrixAssemblyPort.class, "proxy").set(
+            first.matrixPort(),
+            proxyOnSideUpdate(graph.nodes.get(first).node, () -> {
                 if (rebound[0]) return;
                 rebound[0] = true;
                 fixture.world.tiles.put(key(-1, 64, 0), addedTile);
                 OrderedAssemblyGroup.refreshTopology(added);
-            }
-        });
-        Method update = OrderedAssemblyGroup.class.getDeclaredMethod("updateConnections");
-        update.setAccessible(true);
-        update.invoke(previous);
-        OrderedAssemblyGroup replacement = first.matrixPort()
-            .group();
+            }));
+        updateConnections(previous);
+        OrderedAssemblyGroup replacement = first.matrixPort().group();
         assertTrue(rebound[0]);
         assertNotSame(previous, replacement);
         for (MatrixAssemblyMember member : fixture.members) {
-            assertSame(
-                replacement,
-                member.matrixPort()
-                    .group());
-            assertEquals(
-                fixture.expectedMask(member),
-                member.matrixPort()
-                    .connectionMask());
+            assertSame(replacement, member.matrixPort().group());
+            assertEquals(fixture.expectedMask(member), member.matrixPort().connectionMask());
         }
     }
 
@@ -1684,31 +1379,19 @@ public class MatrixTopologyTest {
         Fixture fixture = new Fixture();
         List<MatrixAssemblyMember> original = fixture.items(false);
         fixture.add(true, 0, 64, 1);
-        OrderedAssemblyGroup.refreshTopology(original.get(0));
-        OrderedAssemblyGroup source = original.get(0)
-            .matrixPort()
-            .group();
+        OrderedAssemblyGroup source = formed(original.get(0));
         Graph graph = new Graph(fixture);
         graph.external(original.get(4));
         OrderedPatternLayout layout = bufferLayout(new int[] { 0, 1, 1, 2 });
-        source.master()
-            .matrixPort()
-            .patterns()
-            .setStackInSlot(0, layout.pattern());
-        NBTTagCompound address = original.get(0)
-            .matrixPort()
-            .copySource();
+        source.master().matrixPort().patterns().setStackInSlot(0, layout.pattern());
+        NBTTagCompound address = original.get(0).matrixPort().copySource();
         assertNotNull(address);
         assertTrue(source.accepting());
         MatrixAssemblyMember anchor = fixture.add(false, 20, 64, 20, true);
         for (int i = 1; i < 5; i++) fixture.add(false, 20, 64, 20 + i);
         fixture.add(true, 19, 64, 20);
-        OrderedAssemblyGroup.refreshTopology(anchor);
-        OrderedAssemblyGroup destination = anchor.matrixPort()
-            .group();
-        assertTrue(
-            anchor.matrixPort()
-                .bindMirror(address));
+        OrderedAssemblyGroup destination = formed(anchor);
+        assertTrue(anchor.matrixPort().bindMirror(address));
         fixture.controller(destination, 40);
         assertTrue(destination.permitsMachineWork());
         assertTrue(source.accepting());
@@ -1730,72 +1413,41 @@ public class MatrixTopologyTest {
         assertNull(((MatrixItemInputBus) anchor).getGridNode(ForgeDirection.DOWN));
         assertTrue(deliver(source, layout, 2));
         for (int i = 0; i < 4; i++) {
-            MatrixItemInputBus target = (MatrixItemInputBus) destination.itemMembers()
-                .get(i);
-            MatrixItemInputBus owner = (MatrixItemInputBus) source.itemMembers()
-                .get(i);
+            MatrixItemInputBus target = (MatrixItemInputBus) destination.itemMembers().get(i);
+            MatrixItemInputBus owner = (MatrixItemInputBus) source.itemMembers().get(i);
             assertNull(target.matrixItem());
             assertSame(owner.matrixNativeItems(), target.getRealInventory());
             assertSame(owner.matrixNativeItems()[0], target.getFirstStack());
         }
-        MatrixFluidInputHatch targetFluid = (MatrixFluidInputHatch) destination.fluidMembers()
-            .get(0);
+        MatrixFluidInputHatch targetFluid = (MatrixFluidInputHatch) destination.fluidMembers().get(0);
         assertNull(targetFluid.matrixFluidStack());
-        assertSame(
-            source.fluidMembers()
-                .get(0)
-                .matrixNativeFluid(),
-            targetFluid.getFillableStack());
+        assertSame(source.fluidMembers().get(0).matrixNativeFluid(), targetFluid.getFillableStack());
         assertEquals(50, targetFluid.drain(50, true).amount);
-        assertEquals(
-            150,
-            source.fluidMembers()
-                .get(0)
-                .matrixFluidStack().amount);
-        assertFalse(
-            anchor.matrixPort()
-                .clearMirror());
+        assertEquals(150, source.fluidMembers().get(0).matrixFluidStack().amount);
+        assertFalse(anchor.matrixPort().clearMirror());
         IGridConnection extra = graph.external(original.get(0));
         assertFalse(destination.permitsMachineWork());
         assertNull(targetFluid.getFillableStack());
-        assertEquals(
-            150,
-            source.fluidMembers()
-                .get(0)
-                .matrixFluidStack().amount);
+        assertEquals(150, source.fluidMembers().get(0).matrixFluidStack().amount);
         graph.remove(extra);
         assertTrue(destination.permitsMachineWork());
-        original.get(0)
-            .matrixPort()
-            .removed();
+        original.get(0).matrixPort().removed();
         fixture.world.unloaded.add(key(0, 64, 0));
         assertFalse(destination.permitsMachineWork());
-        assertNull(
-            ((MatrixItemInputBus) destination.itemMembers()
-                .get(0)).getFirstStack());
-        assertEquals(
-            2,
-            source.itemMembers()
-                .get(0)
-                .matrixItem().stackSize);
+        assertNull(((MatrixItemInputBus) destination.itemMembers().get(0)).getFirstStack());
+        assertEquals(2, source.itemMembers().get(0).matrixItem().stackSize);
     }
 
     @Test
     public void mirrorHorizontalVerticalRotationKeepsTheCopiedMemberAndEveryTypedOffsetAndFront() throws Exception {
         Fixture fixture = new Fixture();
         List<MatrixAssemblyMember> sourceItems = fixture.items(false);
-        // Asymmetric typed offsets make the rotation unique even though the copied item is the middle member.
         MatrixAssemblyMember firstFluid = fixture.add(true, 0, 64, 1);
         MatrixAssemblyMember secondFluid = fixture.add(true, 3, 64, 1);
-        for (MatrixAssemblyMember member : fixture.members)
-            field(BaseMetaTileEntity.class, "mFacing").set(member.getBaseMetaTileEntity(), ForgeDirection.NORTH);
+        for (MatrixAssemblyMember member : fixture.members) setFacing(member, ForgeDirection.NORTH);
         OrderedAssemblyGroup.refreshTopology(sourceItems.get(2));
-        OrderedAssemblyGroup source = sourceItems.get(0)
-            .matrixPort()
-            .group();
-        NBTTagCompound address = sourceItems.get(2)
-            .matrixPort()
-            .copySource();
+        OrderedAssemblyGroup source = sourceItems.get(0).matrixPort().group();
+        NBTTagCompound address = sourceItems.get(2).matrixPort().copySource();
         assertEquals(1, address.getInteger("schema"));
         List<MatrixAssemblyMember> targets = new ArrayList<>();
         for (int i = 0; i < 5; i++) targets.add(fixture.add(false, 20, 68 + i, 20, i == 2));
@@ -1803,12 +1455,10 @@ public class MatrixTopologyTest {
         MatrixAssemblyMember targetSecondFluid = fixture.add(true, 20, 71, 21);
         targets.add(targetFirstFluid);
         targets.add(targetSecondFluid);
-        for (MatrixAssemblyMember member : targets)
-            field(BaseMetaTileEntity.class, "mFacing").set(member.getBaseMetaTileEntity(), ForgeDirection.NORTH);
+        for (MatrixAssemblyMember member : targets) setFacing(member, ForgeDirection.NORTH);
         MatrixAssemblyMember anchor = targets.get(2);
         OrderedAssemblyGroup.refreshTopology(anchor);
-        OrderedAssemblyGroup destination = anchor.matrixPort()
-            .group();
+        OrderedAssemblyGroup destination = anchor.matrixPort().group();
         assertNotNull(destination);
         MatrixMirrorLink link = new MatrixMirrorLink(address);
         Map<MatrixAssemblyMember, MatrixAssemblyMember> mapping = link.mapping(source, destination, anchor);
@@ -1817,24 +1467,15 @@ public class MatrixTopologyTest {
         assertSame(firstFluid, mapping.get(targetFirstFluid));
         assertSame(secondFluid, mapping.get(targetSecondFluid));
         Map<MatrixAssemblyMember, MatrixAssemblyMember> reverse = MatrixMirrorLink.mapPositions(
-            destination.physicalMembers(),
-            source.physicalMembers(),
-            new int[] { 20, 70, 20 },
-            new int[] { 2, 64, 0 });
+            destination.physicalMembers(), source.physicalMembers(), new int[] { 20, 70, 20 }, new int[] { 2, 64, 0 });
         assertNotNull(reverse);
         for (Map.Entry<MatrixAssemblyMember, MatrixAssemblyMember> pair : mapping.entrySet())
             assertSame(pair.getKey(), reverse.get(pair.getValue()));
-        assertTrue(
-            anchor.matrixPort()
-                .bindMirror(address));
-        assertEquals(
-            address,
-            anchor.matrixPort()
-                .mirrorLink()
-                .save());
-        field(BaseMetaTileEntity.class, "mFacing").set(targetFirstFluid.getBaseMetaTileEntity(), ForgeDirection.EAST);
+        assertTrue(anchor.matrixPort().bindMirror(address));
+        assertEquals(address, anchor.matrixPort().mirrorLink().save());
+        setFacing(targetFirstFluid, ForgeDirection.EAST);
         assertNull(link.mapping(source, destination, anchor));
-        field(BaseMetaTileEntity.class, "mFacing").set(targetFirstFluid.getBaseMetaTileEntity(), ForgeDirection.NORTH);
+        setFacing(targetFirstFluid, ForgeDirection.NORTH);
         assertNull(link.mapping(source, destination, targets.get(1)));
     }
 
@@ -1845,68 +1486,45 @@ public class MatrixTopologyTest {
         MatrixAssemblyMember sourceFluid0 = fixture.add(true, 0, 64, -1);
         MatrixAssemblyMember sourceFluid1 = fixture.add(true, 1, 64, -1);
         new Graph(fixture).external(sourceItems.get(4));
-
         List<MatrixAssemblyMember> targetItems = new ArrayList<>();
         for (int i = 0; i < 5; i++) targetItems.add(fixture.add(false, i, 64, 2, i == 2));
         MatrixAssemblyMember targetFluid0 = fixture.add(true, 0, 64, 3);
         MatrixAssemblyMember targetFluid1 = fixture.add(true, 1, 64, 3);
-        for (MatrixAssemblyMember member : fixture.members)
-            field(BaseMetaTileEntity.class, "mFacing").set(member.getBaseMetaTileEntity(), ForgeDirection.UP);
-        // The gap may contain non-input structure used by both lines. It is not a matrix member.
+        for (MatrixAssemblyMember member : fixture.members) setFacing(member, ForgeDirection.UP);
         for (int i = 0; i < 5; i++) fixture.world.tiles.put(key(i, 64, 1), new TileEntity());
 
         MatrixAssemblyMember anchor = targetItems.get(2);
         OrderedAssemblyGroup.refreshTopology(sourceItems.get(0));
         OrderedAssemblyGroup.refreshTopology(anchor);
-        OrderedAssemblyGroup source = sourceItems.get(0)
-            .matrixPort()
-            .group();
-        OrderedAssemblyGroup destination = anchor.matrixPort()
-            .group();
+        OrderedAssemblyGroup source = sourceItems.get(0).matrixPort().group();
+        OrderedAssemblyGroup destination = anchor.matrixPort().group();
         assertNotNull(source);
         assertNotNull(destination);
         assertNotSame(source, destination);
-        assertEquals(
-            7,
-            source.physicalMembers()
-                .size());
-        assertEquals(
-            7,
-            destination.physicalMembers()
-                .size());
+        assertEquals(7, source.physicalMembers().size());
+        assertEquals(7, destination.physicalMembers().size());
 
         IDataCopyable sourceData = (IDataCopyable) sourceItems.get(2);
         IDataCopyable targetData = (IDataCopyable) anchor;
         NBTTagCompound address = sourceData.getCopiedData(null);
         assertNotNull(address);
         assertEquals(1, address.getInteger("schema"));
-
-        field(BaseMetaTileEntity.class, "mFacing").set(targetFluid0.getBaseMetaTileEntity(), ForgeDirection.DOWN);
+        setFacing(targetFluid0, ForgeDirection.DOWN);
         assertFalse(targetData.pasteCopiedData(null, address));
-        assertNull(
-            anchor.matrixPort()
-                .mirrorLink());
-        field(BaseMetaTileEntity.class, "mFacing").set(targetFluid0.getBaseMetaTileEntity(), ForgeDirection.UP);
-        assertTrue(
-            "The fluid column is on the reflected side, not a rotated arrangement",
+        assertNull(anchor.matrixPort().mirrorLink());
+        setFacing(targetFluid0, ForgeDirection.UP);
+        assertTrue("The fluid column is on the reflected side, not a rotated arrangement",
             targetData.pasteCopiedData(null, address));
-        assertEquals(
-            address,
-            anchor.matrixPort()
-                .mirrorLink()
-                .save());
+        assertEquals(address, anchor.matrixPort().mirrorLink().save());
 
         for (int i = 0; i < 5; i++)
             assertSame(sourceItems.get(i), destination.diagnosticMaterialMember(targetItems.get(i)));
         assertSame(sourceFluid0, destination.diagnosticMaterialMember(targetFluid0));
         assertSame(sourceFluid1, destination.diagnosticMaterialMember(targetFluid1));
-        assertEquals(
-            Arrays.asList(targetItems.get(4), targetItems.get(3), anchor, targetItems.get(1), targetItems.get(0)),
+        assertEquals(Arrays.asList(targetItems.get(4), targetItems.get(3), anchor, targetItems.get(1), targetItems.get(0)),
             destination.itemMembers());
         assertEquals(Arrays.asList(targetFluid1, targetFluid0), destination.fluidMembers());
-        assertTrue(
-            anchor.matrixPort()
-                .clearMirror());
+        assertTrue(anchor.matrixPort().clearMirror());
     }
 
     @Test
@@ -1914,41 +1532,24 @@ public class MatrixTopologyTest {
         Fixture fixture = new Fixture();
         List<MatrixAssemblyMember> sourceItems = fixture.items(false);
         OrderedAssemblyGroup.refreshTopology(sourceItems.get(0));
-        NBTTagCompound address = sourceItems.get(0)
-            .matrixPort()
-            .copySource();
+        NBTTagCompound address = sourceItems.get(0).matrixPort().copySource();
         MatrixAssemblyMember anchor = fixture.add(false, 20, 64, 20, true);
         for (int i = 1; i < 5; i++) fixture.add(false, 20 + i, 64, 20);
         OrderedAssemblyGroup.refreshTopology(anchor);
         anchor.matrixSetItem(new ItemStack(new Item(), 1));
-        assertFalse(
-            anchor.matrixPort()
-                .bindMirror(address));
+        assertFalse(anchor.matrixPort().bindMirror(address));
         assertNotNull(anchor.matrixItem());
         anchor.matrixSetItem(null);
-        assertTrue(
-            anchor.matrixPort()
-                .bindMirror(address));
-        assertTrue(
-            anchor.matrixPort()
-                .clearMirror());
-        field(MatrixAssemblyPort.class, "memberId").set(
-            sourceItems.get(0)
-                .matrixPort(),
-            UUID.randomUUID());
-        assertFalse(
-            anchor.matrixPort()
-                .bindMirror(address));
+        assertTrue(anchor.matrixPort().bindMirror(address));
+        assertTrue(anchor.matrixPort().clearMirror());
+        field(MatrixAssemblyPort.class, "memberId").set(sourceItems.get(0).matrixPort(), UUID.randomUUID());
+        assertFalse(anchor.matrixPort().bindMirror(address));
         NBTTagCompound invalid = (NBTTagCompound) address.copy();
         invalid.setInteger("dimension", 99);
-        assertFalse(
-            anchor.matrixPort()
-                .bindMirror(invalid));
+        assertFalse(anchor.matrixPort().bindMirror(invalid));
         fixture.add(true, 20, 64, 21);
         OrderedAssemblyGroup.refreshTopology(anchor);
-        assertFalse(
-            anchor.matrixPort()
-                .bindMirror(address));
+        assertFalse(anchor.matrixPort().bindMirror(address));
     }
 
     @Test
@@ -1957,29 +1558,16 @@ public class MatrixTopologyTest {
         Fixture fixture = new Fixture();
         List<MatrixAssemblyMember> original = fixture.items(false);
         fixture.add(true, 0, 64, 1);
-        OrderedAssemblyGroup.refreshTopology(original.get(0));
-        OrderedAssemblyGroup source = original.get(0)
-            .matrixPort()
-            .group();
-        Graph graph = new Graph(fixture);
-        graph.external(original.get(0));
+        OrderedAssemblyGroup source = formed(original.get(0));
+        new Graph(fixture).external(original.get(0));
         OrderedPatternLayout a = bufferLayout(new int[] { 0, 1, 1, 2 });
-        source.master()
-            .matrixPort()
-            .patterns()
-            .setStackInSlot(0, a.pattern());
-        NBTTagCompound address = source.master()
-            .matrixPort()
-            .copySource();
+        source.master().matrixPort().patterns().setStackInSlot(0, a.pattern());
+        NBTTagCompound address = source.master().matrixPort().copySource();
         MatrixAssemblyMember anchor = fixture.add(false, 20, 64, 0, true);
         for (int i = 1; i < 5; i++) fixture.add(false, 20 + i, 64, 0);
         fixture.add(true, 20, 64, 1);
-        OrderedAssemblyGroup.refreshTopology(anchor);
-        assertTrue(
-            anchor.matrixPort()
-                .bindMirror(address));
-        OrderedAssemblyGroup mirror = anchor.matrixPort()
-            .group();
+        OrderedAssemblyGroup mirror = formed(anchor);
+        assertTrue(anchor.matrixPort().bindMirror(address));
         assertTrue(deliver(source, a, 2));
         for (MatrixAssemblyMember member : mirror.itemMembers()) {
             MatrixItemInputBus bus = (MatrixItemInputBus) member;
@@ -1988,17 +1576,11 @@ public class MatrixTopologyTest {
             assertNull(member.matrixItem());
         }
         assertFalse(source.editable());
-        MatrixFluidInputHatch fluid = (MatrixFluidInputHatch) mirror.fluidMembers()
-            .get(0);
+        MatrixFluidInputHatch fluid = (MatrixFluidInputHatch) mirror.fluidMembers().get(0);
         assertEquals(200, fluid.drain(ForgeDirection.UP, 200, true).amount);
-        assertNull(
-            source.fluidMembers()
-                .get(0)
-                .matrixFluidStack());
+        assertNull(source.fluidMembers().get(0).matrixFluidStack());
         assertTrue(source.editable());
-        assertTrue(
-            anchor.matrixPort()
-                .clearMirror());
+        assertTrue(anchor.matrixPort().clearMirror());
     }
 
     @Test
@@ -2006,16 +1588,10 @@ public class MatrixTopologyTest {
         Fixture fixture = new Fixture();
         List<MatrixAssemblyMember> items = fixture.items(false);
         fixture.add(true, 0, 64, 1);
-        OrderedAssemblyGroup.refreshTopology(items.get(0));
-        OrderedAssemblyGroup group = items.get(0)
-            .matrixPort()
-            .group();
+        OrderedAssemblyGroup group = formed(items.get(0));
         new Graph(fixture).external(items.get(0));
         OrderedPatternLayout a = bufferLayout(new int[] { 0, 1, 1, 2 });
-        group.master()
-            .matrixPort()
-            .patterns()
-            .setStackInSlot(0, a.pattern());
+        group.master().matrixPort().patterns().setStackInSlot(0, a.pattern());
         assertTrue(deliver(group, a, 1));
         NBTTagCompound ledger = group.saveLedger();
         ledger.removeTag("distributionSchema");
@@ -2028,41 +1604,24 @@ public class MatrixTopologyTest {
         NBTTagList runs = new NBTTagList();
         runs.appendTag(run);
         ledger.setTag("sharedRuns", runs);
-        Method restore = OrderedAssemblyGroup.class.getDeclaredMethod("restore", NBTTagCompound.class);
-        restore.setAccessible(true);
-        restore.invoke(group, ledger);
+        restoreLedger(group, ledger);
         assertEquals(OrderedAssemblyGroup.Stage.STAGED, group.stage());
-        assertEquals(
-            0,
-            group.saveLedger()
-                .getTagList("sharedRuns", 10)
-                .tagCount());
+        assertEquals(0, group.saveLedger().getTagList("sharedRuns", 10).tagCount());
         assertFalse(group.editable());
         for (MatrixAssemblyMember member : group.itemMembers()) member.matrixNativeItems()[0] = null;
-        group.fluidMembers()
-            .get(0)
-            .matrixNativeFluid().amount = 0;
+        group.fluidMembers().get(0).matrixNativeFluid().amount = 0;
         assertTrue("Actual in-place native mutation is noticed before editing", group.editable());
-        assertEquals(
-            2,
-            group.saveLedger()
-                .getInteger("distributionSchema"));
+        assertEquals(2, group.saveLedger().getInteger("distributionSchema"));
         assertEquals(OrderedAssemblyGroup.Stage.IDLE, group.stage());
     }
 
     @Test
     public void abnormalAndUnknownLedgerDataRemainRecoverableRatherThanMigratingToIdle() throws Exception {
         Fixture fixture = new Fixture();
-        List<MatrixAssemblyMember> items = fixture.items(false);
-        OrderedAssemblyGroup.refreshTopology(items.get(0));
-        OrderedAssemblyGroup group = items.get(0)
-            .matrixPort()
-            .group();
-        Method restore = OrderedAssemblyGroup.class.getDeclaredMethod("restore", NBTTagCompound.class);
-        restore.setAccessible(true);
+        OrderedAssemblyGroup group = formed(fixture.items(false).get(0));
         NBTTagCompound saved = group.saveLedger();
         saved.setInteger("distributionSchema", 42);
-        restore.invoke(group, saved);
+        restoreLedger(group, saved);
         assertEquals(OrderedAssemblyGroup.Stage.QUARANTINED, group.stage());
         assertEquals(saved, group.saveLedger());
         assertFalse(group.editable());
@@ -2070,7 +1629,7 @@ public class MatrixTopologyTest {
         abnormal.setInteger("distributionSchema", 2);
         abnormal.setString("stage", "QUARANTINED");
         abnormal.setString("reason", "partial_consumption");
-        restore.invoke(group, abnormal);
+        restoreLedger(group, abnormal);
         assertEquals(OrderedAssemblyGroup.Stage.QUARANTINED, group.stage());
         assertEquals(abnormal, group.saveLedger());
         assertFalse(group.editable());
@@ -2106,354 +1665,5 @@ public class MatrixTopologyTest {
             for (MatrixAssemblyMember member : group.fluidMembers())
                 assertEquals(100, member.matrixFluidStack().amount);
         }
-    }
-
-    private static OrderedPatternLayout bufferLayout(int[] variants) throws Exception {
-        Class<?> fixtures = Class.forName("com.miaokatze.gtswn.common.assembly.pattern.AssemblyPatternFixtures");
-        invoke(fixtures, "initialize", new Class<?>[0]);
-        IAEStack<?>[] inputs = new IAEStack<?>[variants.length + 1];
-        for (int i = 0; i < variants.length; i++) {
-            ItemStack item = (ItemStack) invoke(fixtures, "input", new Class<?>[] { int.class }, 1);
-            item.setItemDamage(variants[i]);
-            inputs[i] = (IAEStack<?>) invoke(fixtures, "item", new Class<?>[] { ItemStack.class }, item);
-        }
-        inputs[variants.length] = (IAEStack<?>) invoke(
-            fixtures,
-            "fluid",
-            new Class<?>[] { net.minecraftforge.fluids.FluidStack.class },
-            FluidRegistryTestBootstrap.water(100));
-        IAEItemStack output = (IAEItemStack) invoke(
-            fixtures,
-            "item",
-            new Class<?>[] { ItemStack.class },
-            invoke(fixtures, "output", new Class<?>[] { int.class }, 1));
-        return OrderedPatternLayout.decode(
-            (ICraftingPatternDetails) invoke(
-                fixtures,
-                "ultimate",
-                new Class<?>[] { IAEStack[].class, IAEItemStack.class },
-                inputs,
-                output));
-    }
-
-    private static boolean deliver(OrderedAssemblyGroup group, OrderedPatternLayout layout, int copies)
-        throws Exception {
-        IAEStack<?>[] inputs = layout.details()
-            .getAEInputs()
-            .clone();
-        for (int i = 0; i < inputs.length; i++) inputs[i] = inputs[i].copy()
-            .setStackSize(inputs[i].getStackSize() * copies);
-        Class<?> fixtures = Class.forName("com.miaokatze.gtswn.common.assembly.pattern.AssemblyPatternFixtures");
-        net.minecraft.inventory.InventoryCrafting table = (net.minecraft.inventory.InventoryCrafting) invoke(
-            fixtures,
-            "table",
-            new Class<?>[] { IAEStack[].class },
-            (Object) inputs);
-        Method accept = OrderedAssemblyGroup.class.getDeclaredMethod(
-            "acceptInstalled",
-            OrderedPatternLayout.class,
-            net.minecraft.inventory.InventoryCrafting.class,
-            int.class);
-        accept.setAccessible(true);
-        return (Boolean) accept.invoke(group, layout, table, 0);
-    }
-
-    private static final class Graph {
-
-        final Fixture fixture;
-        final Map<MatrixAssemblyMember, Endpoint> nodes = new HashMap<>();
-
-        Graph(Fixture fixture) throws Exception {
-            this.fixture = fixture;
-            for (MatrixAssemblyMember member : fixture.members) {
-                Endpoint endpoint = new Endpoint();
-                nodes.put(member, endpoint);
-                field(MatrixAssemblyPort.class, "proxy")
-                    .set(member.matrixPort(), new AENetworkProxy(null, "test", null, true) {
-
-                        @Override
-                        public IGridNode getNode() {
-                            return endpoint.node;
-                        }
-
-                        @Override
-                        public boolean isActive() {
-                            return true;
-                        }
-                    });
-            }
-            for (int i = 1; i < fixture.members.size(); i++)
-                connect(nodes.get(fixture.members.get(i - 1)), nodes.get(fixture.members.get(i)));
-            fixture.members.get(0)
-                .matrixPort()
-                .networkChanged();
-        }
-
-        IGridConnection external(MatrixAssemblyMember member) {
-            IGridConnection edge = connect(nodes.get(member), new Endpoint());
-            member.matrixPort()
-                .networkChanged();
-            return edge;
-        }
-
-        void remove(IGridConnection edge) {
-            for (Endpoint endpoint : nodes.values()) endpoint.edges.remove(edge);
-            fixture.members.get(0)
-                .matrixPort()
-                .networkChanged();
-        }
-
-        int reads() {
-            return nodes.values()
-                .stream()
-                .mapToInt(node -> node.reads)
-                .sum();
-        }
-
-        private static IGridConnection connect(Endpoint left, Endpoint right) {
-            IGridConnection edge = (IGridConnection) Proxy.newProxyInstance(
-                IGridConnection.class.getClassLoader(),
-                new Class<?>[] { IGridConnection.class },
-                (proxy, method, args) -> {
-                    if (method.getName()
-                        .equals("getOtherSide")) return args[0] == left.node ? right.node : left.node;
-                    if (method.getName()
-                        .equals("equals")) return proxy == args[0];
-                    throw new AssertionError(method);
-                });
-            left.edges.add(edge);
-            right.edges.add(edge);
-            return edge;
-        }
-    }
-
-    private static final class Endpoint {
-
-        final List<IGridConnection> edges = new ArrayList<>();
-        int reads;
-        final IGridNode node = (IGridNode) Proxy.newProxyInstance(
-            IGridNode.class.getClassLoader(),
-            new Class<?>[] { IGridNode.class },
-            (proxy, method, args) -> {
-                if (method.getName()
-                    .equals("getConnections")) {
-                    reads++;
-                    return new ReadOnlyCollection<>(edges);
-                }
-                throw new AssertionError(method);
-            });
-    }
-
-    private static final class Fixture {
-
-        final sun.misc.Unsafe unsafe;
-        final FixtureWorld world;
-        final List<MatrixAssemblyMember> members = new ArrayList<>();
-
-        Fixture() throws Exception {
-            Field singleton = field(sun.misc.Unsafe.class, "theUnsafe");
-            unsafe = (sun.misc.Unsafe) singleton.get(null);
-            world = (FixtureWorld) unsafe.allocateInstance(FixtureWorld.class);
-            world.tiles = new HashMap<>();
-            world.unloaded = new HashSet<>();
-            field(World.class, "provider").set(world, new WorldProviderSurface());
-        }
-
-        List<MatrixAssemblyMember> items(boolean alongZ) throws Exception {
-            List<MatrixAssemblyMember> items = new ArrayList<>();
-            for (int i = 0; i < 5; i++) items.add(add(false, alongZ ? 0 : i, 64, alongZ ? i : 0));
-            return items;
-        }
-
-        MatrixAssemblyMember add(boolean fluid, int x, int y, int z) throws Exception {
-            return add(fluid, x, y, z, false);
-        }
-
-        MatrixAssemblyMember add(boolean fluid, int x, int y, int z, boolean mirror) throws Exception {
-            Class<? extends MetaTileEntity> type = fluid ? MatrixFluidInputHatch.class : MatrixItemInputBus.class;
-            MetaTileEntity meta = (MetaTileEntity) unsafe.allocateInstance(type);
-            MatrixAssemblyMember member = (MatrixAssemblyMember) meta;
-            field(type, "mirror").setBoolean(meta, mirror);
-            MatrixAssemblyPort port = new MatrixAssemblyPort(member);
-            field(type, "matrix").set(meta, port);
-            field(CommonMetaTileEntity.class, "mInventory").set(meta, new ItemStack[fluid ? 0 : 1]);
-            field(MatrixAssemblyPort.class, "proxy").set(port, new AENetworkProxy(null, "matrixProxy", null, true) {
-
-                @Override
-                public IGridNode getNode() {
-                    return null;
-                }
-            });
-            attach(meta, x, y, z);
-            members.add(member);
-            return member;
-        }
-
-        void attach(MetaTileEntity meta, int x, int y, int z) {
-            QuietTile tile = new QuietTile();
-            tile.setWorldObj(world);
-            tile.xCoord = x;
-            tile.yCoord = y;
-            tile.zCoord = z;
-            meta.setBaseMetaTileEntity(tile);
-            world.tiles.put(key(x, y, z), tile);
-        }
-
-        MTEMultiBlockBase controller(OrderedAssemblyGroup group, int x) throws Exception {
-            MTEMultiBlockBase controller = new FixtureController();
-            for (MatrixAssemblyMember member : group.itemMembers())
-                controller.mInputBusses.add((MTEHatchInputBus) member);
-            for (MatrixAssemblyMember member : group.fluidMembers())
-                controller.mInputHatches.add((MTEHatchInput) member);
-            attach(controller, x, 64, 20);
-            controller.mMachine = true;
-            OrderedAssemblyGroup.controllerChecked(group.master(), controller, true);
-            return controller;
-        }
-
-        int expectedMask(MatrixAssemblyMember member) {
-            BaseMetaTileEntity tile = (BaseMetaTileEntity) member.getBaseMetaTileEntity();
-            int mask = 0;
-            for (ForgeDirection face : ForgeDirection.VALID_DIRECTIONS) {
-                TileEntity other = world.tiles
-                    .get(key(tile.xCoord + face.offsetX, tile.yCoord + face.offsetY, tile.zCoord + face.offsetZ));
-                if (other instanceof BaseMetaTileEntity gt && gt.getMetaTileEntity() instanceof MatrixAssemblyMember)
-                    mask |= face.flag;
-            }
-            return mask;
-        }
-    }
-
-    private static final class FixturePlayer extends EntityPlayerMP {
-
-        private List<IChatComponent> messages;
-
-        private FixturePlayer() {
-            super(null, null, null, null);
-        }
-
-        @Override
-        public void addChatMessage(IChatComponent message) {
-            messages.add(message);
-        }
-
-        String lastMessageKey() {
-            return ((ChatComponentTranslation) messages.get(messages.size() - 1)).getKey();
-        }
-    }
-
-    /** Ordinary native controller state without the client-only tooltip class initializer. */
-    private static final class FixtureController extends MTEMultiBlockBase {
-
-        FixtureController() {
-            super("matrix_topology_test");
-        }
-
-        @Override
-        public String[] getDescription() {
-            return new String[0];
-        }
-
-        @Override
-        public IMetaTileEntity newMetaEntity(IGregTechTileEntity tile) {
-            return new FixtureController();
-        }
-
-        @Override
-        public ITexture[] getTexture(IGregTechTileEntity tile, ForgeDirection side, ForgeDirection facing, int color,
-            boolean active, boolean redstone) {
-            return new ITexture[0];
-        }
-    }
-
-    private static final class QuietTile extends BaseMetaTileEntity {
-
-        @Override
-        public void markDirty() {}
-    }
-
-    private static final class FixtureWorld extends WorldServer {
-
-        Map<String, TileEntity> tiles;
-        Set<String> unloaded;
-        int tileReads;
-        long worldTime;
-
-        private FixtureWorld() {
-            super(null, (ISaveHandler) null, "fixture", 0, (WorldSettings) null, (Profiler) null);
-        }
-
-        @Override
-        public boolean blockExists(int x, int y, int z) {
-            return !unloaded.contains(key(x, y, z));
-        }
-
-        @Override
-        public long getTotalWorldTime() {
-            return worldTime;
-        }
-
-        @Override
-        public TileEntity getTileEntity(int x, int y, int z) {
-            tileReads++;
-            assertTrue("Topology must not load a missing chunk", blockExists(x, y, z));
-            return tiles.get(key(x, y, z));
-        }
-
-        @Override
-        protected IChunkProvider createChunkProvider() {
-            return null;
-        }
-
-        @Override
-        protected int func_152379_p() {
-            return 0;
-        }
-
-        @Override
-        public Entity getEntityByID(int id) {
-            return null;
-        }
-    }
-
-    private static String key(int x, int y, int z) {
-        return x + ":" + y + ":" + z;
-    }
-
-    private static OrderedPatternLayout layout(int itemCount, int[] fluidAmounts) throws Exception {
-        Class<?> fixtures = Class.forName("com.miaokatze.gtswn.common.assembly.pattern.AssemblyPatternFixtures");
-        invoke(fixtures, "initialize", new Class<?>[0]);
-        IAEStack<?>[] inputs = new IAEStack<?>[itemCount + fluidAmounts.length];
-        for (int i = 0; i < itemCount; i++) {
-            ItemStack stack = (ItemStack) invoke(fixtures, "input", new Class<?>[] { int.class }, Integer.MAX_VALUE);
-            inputs[i] = (IAEStack<?>) invoke(fixtures, "item", new Class<?>[] { ItemStack.class }, stack);
-        }
-        for (int i = 0; i < fluidAmounts.length; i++) inputs[itemCount + i] = (IAEStack<?>) invoke(
-            fixtures,
-            "fluid",
-            new Class<?>[] { net.minecraftforge.fluids.FluidStack.class },
-            FluidRegistryTestBootstrap.water(fluidAmounts[i]));
-        ItemStack output = (ItemStack) invoke(fixtures, "output", new Class<?>[] { int.class }, 1);
-        IAEItemStack result = (IAEItemStack) invoke(fixtures, "item", new Class<?>[] { ItemStack.class }, output);
-        ICraftingPatternDetails details = (ICraftingPatternDetails) invoke(
-            fixtures,
-            "ultimate",
-            new Class<?>[] { IAEStack[].class, IAEItemStack.class },
-            inputs,
-            result);
-        return OrderedPatternLayout.decode(details);
-    }
-
-    private static Object invoke(Class<?> type, String name, Class<?>[] signature, Object... arguments)
-        throws Exception {
-        Method method = type.getDeclaredMethod(name, signature);
-        method.setAccessible(true);
-        return method.invoke(null, arguments);
-    }
-
-    private static Field field(Class<?> type, String name) throws Exception {
-        Field field = type.getDeclaredField(name);
-        field.setAccessible(true);
-        return field;
     }
 }

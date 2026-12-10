@@ -257,8 +257,7 @@ final class NativeFactoryStressScenario implements TestScenario, StressSupplyTil
             aeStack(aeBlocks().energyCellCreative()),
             owner);
         TestWorldFixtures.place(ctx.world(), SOURCE_X, SOURCE_Y, SOURCE_Z, StressSupplyTile.block, 0);
-        supply = (StressSupplyTile) ctx.world()
-            .getTileEntity(SOURCE_X, SOURCE_Y, SOURCE_Z);
+        supply = (StressSupplyTile) ctx.world().getTileEntity(SOURCE_X, SOURCE_Y, SOURCE_Z);
         nodes.add(placeNode(ctx, SOURCE_X + 1, SOURCE_Y, SOURCE_Z));
         TestWorldFixtures.place(ctx.world(), ENTRY_X, ENTRY_Y, ENTRY_Z, Blocks.chest, 2);
         begin(ctx, 1, "BUILD_MACHINES");
@@ -334,8 +333,7 @@ final class NativeFactoryStressScenario implements TestScenario, StressSupplyTil
             BaseMetaTileEntity tile = endpoint.fixture.tile;
             ForgeDirection side = endpoint.fixture.side;
             int x = tile.xCoord + side.offsetX, y = tile.yCoord + side.offsetY, z = tile.zCoord + side.offsetZ;
-            TileEntity existing = ctx.world()
-                .getTileEntity(x, y, z);
+            TileEntity existing = ctx.world().getTileEntity(x, y, z);
             TileEntityNetworkQuantumNode node = QuantumNodePart.find(existing);
             if (node == null) {
                 demand(
@@ -490,8 +488,7 @@ final class NativeFactoryStressScenario implements TestScenario, StressSupplyTil
             owner.inventory.setInventorySlotContents(i + 1, terminals.get(i));
             DeviceTerminalDataStore.ensureActiveTerminal(owner.getUniqueID(), terminalIds.get(i));
         }
-        TileEntityChest chest = (TileEntityChest) ctx.world()
-            .getTileEntity(ENTRY_X, ENTRY_Y, ENTRY_Z);
+        TileEntityChest chest = (TileEntityChest) ctx.world().getTileEntity(ENTRY_X, ENTRY_Y, ENTRY_Z);
         chest.setInventorySlotContents(0, quantumTerminal.copy());
         chest.setInventorySlotContents(1, linkTerminal.copy());
         for (int i = 0; i < terminals.size(); i++) {

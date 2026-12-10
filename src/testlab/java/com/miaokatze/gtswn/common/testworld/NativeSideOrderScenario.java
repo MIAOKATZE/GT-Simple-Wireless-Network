@@ -101,7 +101,7 @@ final class NativeSideOrderScenario implements TestScenario {
         WorldServer world = ctx.world();
         TestWorldFixtures.requireTestWorld(world);
         for (int x : coordinates()) {
-            TestWorldFixtures.require(ctx, world.isAirBlock(x, Y, Z), "Probe coordinate is vacant at x=" + x);
+            require(ctx, world.isAirBlock(x, Y, Z), "Probe coordinate is vacant at x=" + x);
         }
         ownsCoordinates = true;
         stage = 0;
@@ -157,16 +157,14 @@ final class NativeSideOrderScenario implements TestScenario {
                 .5F);
             TestWorldFixtures
                 .require(ctx, ItemNetworkQuantumTerminal.isBound(terminal), "Native terminal bound the anchor");
-            TestWorldFixtures.require(
-                ctx,
+            require(ctx,
                 first.node.getCoreGridNode() == null && late.node.getCoreGridNode() == null,
                 "Both actual hosts are in-world with inactive blank quantum centers");
             bind(ctx, source);
             bind(ctx, first.node);
             installExport(ctx, first);
             installExport(ctx, late);
-            TestWorldFixtures.require(
-                ctx,
+            require(ctx,
                 late.node.getCoreGridNode() == null && late.side.getGridNode() != null,
                 "Late arm added its live side part before its center had a grid node");
             stage = 1;
@@ -192,15 +190,13 @@ final class NativeSideOrderScenario implements TestScenario {
                 .5F,
                 .5F,
                 .5F);
-            TestWorldFixtures.require(
-                ctx,
+            require(ctx,
                 QuantumNodePart.find(late.host) == late.node && !late.node.hasAnchor()
                     && late.host.getPart(FACE) == oldSide,
                 "A normal terminal click left the already installed blank center and its side intact");
             lateTiming.note("binding_call", "actual native MM apply begins");
             NativeCopy.bind(ctx, first, late, owner);
-            TestWorldFixtures.require(
-                ctx,
+            require(ctx,
                 QuantumNodePart.find(late.host) == late.node && late.node.hasAnchor()
                     && late.node.getAnchorX() == CONTROLLER_X
                     && late.host.getPart(FACE) == oldSide,
@@ -238,8 +234,7 @@ final class NativeSideOrderScenario implements TestScenario {
             if (!warmTiming.has("physical_transfer") || !warmTiming.has("attachment_active")
                 || ctx.tick() - phaseTick < OBSERVE_TICKS) return;
             Snapshot placed = Snapshot.read(warm, anchor.getGrid());
-            TestWorldFixtures.require(
-                ctx,
+            require(ctx,
                 placed.success(MARKERS, 0) && warmTiming.has("bridge_live"),
                 "Pre-bound placement has a live bridge and exact passive marker conservation");
             ctx.pass("Native late binding, pre-bound placement and host NBT reload all preserve real item flow");
@@ -250,13 +245,11 @@ final class NativeSideOrderScenario implements TestScenario {
         IGrid grid = anchor.getGrid();
         Snapshot early = Snapshot.read(first, grid), delayed = Snapshot.read(late, grid);
         ctx.event(stage == 3 ? "before_host_reload" : "after_host_reload", "normal=" + early + "; delayed=" + delayed);
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             early.success(MARKERS, 0),
             "Bind-before-side has true bidirectional edge, channels, power and conserved real item transfer");
         if (stage == 3) {
-            TestWorldFixtures.require(
-                ctx,
+            require(ctx,
                 delayed.success(MARKERS, 0),
                 "Side-before-bind through MM restores the same native edge, channels, power and exact marker conservation");
             lateChestBeforeReload = delayed.chest;
@@ -265,8 +258,7 @@ final class NativeSideOrderScenario implements TestScenario {
             late.host = (TileCableBus) TestWorldFixtures.reload(ctx.world(), old);
             late.node = QuantumNodePart.find(late.host);
             IPart restoredSide = late.host.getPart(FACE);
-            TestWorldFixtures.require(
-                ctx,
+            require(ctx,
                 late.host != old && old.isInvalid()
                     && late.node != null
                     && late.node.hasAnchor()
@@ -277,12 +269,10 @@ final class NativeSideOrderScenario implements TestScenario {
             stage = 4;
             return;
         }
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             delayed.success(2 * MARKERS, lateChestBeforeReload),
             "The reloaded center and original filter resume marker transfer with one internal edge");
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             lateTiming.has("bridge_live") && lateTiming.has("attachment_active") && lateTiming.has("physical_transfer"),
             "Late binding has a complete native timing sample");
         startWarmPlacement(ctx, anchor);
@@ -291,8 +281,7 @@ final class NativeSideOrderScenario implements TestScenario {
     }
 
     private void startWarmPlacement(TestContext ctx, IGridNode anchor) throws GridAccessException {
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             anchor != null && anchor.isActive() && driveOnGrid(anchor.getGrid()),
             "Warm placement starts with the actual controller and disk already available");
         warm = new Arm(Items.diamond, placeChest(ctx.world(), WARM_X));
@@ -310,8 +299,7 @@ final class NativeSideOrderScenario implements TestScenario {
         owner.inventory.setInventorySlotContents(slot, terminal);
         TestWorldProbes.addPosition(WARM_X, Y, Z);
         warmTiming.note("placement_call", "native bound-terminal placement begins");
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             owner.theItemInWorldManager.activateBlockOrUseItem(
                 owner,
                 ctx.world(),
@@ -324,11 +312,9 @@ final class NativeSideOrderScenario implements TestScenario {
                 .5F,
                 .5F),
             "A real bound terminal accepts placement at the warm coordinate");
-        TileEntity tile = ctx.world()
-            .getTileEntity(WARM_X, Y, Z);
+        TileEntity tile = ctx.world().getTileEntity(WARM_X, Y, Z);
         warm.node = QuantumNodePart.find(tile);
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             tile instanceof TileCableBus && warm.node != null
                 && warm.node.hasAnchor()
                 && warm.node.getAnchorX() == CONTROLLER_X
@@ -364,8 +350,7 @@ final class NativeSideOrderScenario implements TestScenario {
 
     private void bind(TestContext ctx, TileEntityNetworkQuantumNode node) {
         ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, node, owner);
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             node.hasAnchor() && node.getAnchorX() == CONTROLLER_X,
             "The same bound terminal configured native center at x=" + node.xCoord);
     }
@@ -378,8 +363,7 @@ final class NativeSideOrderScenario implements TestScenario {
 
     private void installExport(TestContext ctx, Arm arm) {
         ItemStack item = aeStack(aeParts().exportBus());
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             arm.host.addPart(item, FACE, owner) == FACE && arm.host.getPart(FACE) instanceof PartSharedItemBus<?>,
             "Actual AE export bus installed on the live host at x=" + arm.node.xCoord);
         arm.side = (PartSharedItemBus<?>) arm.host.getPart(FACE);
@@ -542,14 +526,12 @@ final class NativeSideOrderScenario implements TestScenario {
                 configuration.putAEStackInSlot(0, AEItemStack.create(new ItemStack(sourceArm.marker)));
             }
             NBTTagCompound captured = ((MatterManipulatorCopyData) blueprint).gtswn$getCopyData();
-            TestWorldFixtures.require(
-                ctx,
+            require(ctx,
                 captured != null && captured.getBoolean("node")
                     && captured.getInteger("x") == CONTROLLER_X
                     && captured.getInteger("dim") == world.provider.dimensionId,
                 "Actual MM analyze and clone retained the donor center's binding");
-            TestWorldFixtures.require(
-                ctx,
+            require(ctx,
                 blueprint.ae instanceof AEAnalysisResult ae && ae.mAEParts != null
                     && ae.mAEParts[FACE.ordinal()] != null
                     && ae.mAEParts[ForgeDirection.UNKNOWN.ordinal()] == null,
@@ -570,8 +552,7 @@ final class NativeSideOrderScenario implements TestScenario {
                 case "getZ" -> target.zCoord;
                 case "getTileEntity" -> world.getTileEntity(target.xCoord, target.yCoord, target.zCoord);
                 case "givePlayerItems" -> {
-                TestWorldFixtures.require(
-                    ctx,
+                require(ctx,
                     args.length == 1 && args[0] instanceof ItemStack[]drops && drops.length == 0,
                     "Native MM drop capture finished with no items for the matching copy");
                 yield null;

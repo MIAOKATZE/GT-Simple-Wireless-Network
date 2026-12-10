@@ -73,13 +73,11 @@ final class TerminalBaublesScenario implements TestScenario {
                     + java.util.Arrays.toString(observed.before)
                     + "; output="
                     + java.util.Arrays.toString(observed.after));
-            require(
-                ctx,
+            require(ctx,
                 observed.after.length >= observed.before.length,
                 "Override " + call + " retains every incoming slot");
             for (int index = 0; index < observed.before.length; index++) {
-                require(
-                    ctx,
+                require(ctx,
                     java.util.Objects.equals(observed.before[index], observed.after[index]),
                     "Override " + call
                         + " preserves incoming slot "
@@ -109,8 +107,7 @@ final class TerminalBaublesScenario implements TestScenario {
             player.inventory.setInventorySlotContents(0, stack);
             TerminalBaubles.service(player, PacketTerminalBaubleAction.EQUIP, 0);
             require(ctx, player.getHeldItem() == null, "Equip removes exact held instance " + index);
-            require(
-                ctx,
+            require(ctx,
                 TerminalBaubles.terminals(player)[index] == stack,
                 "Ordered selection includes exact terminal " + index);
         }
@@ -119,8 +116,7 @@ final class TerminalBaublesScenario implements TestScenario {
         require(ctx, ItemDeviceInfoTerminal.readTerminalId(device) != null, "Device equip authors terminal identity");
         TerminalBaubles.service(player, PacketTerminalBaubleAction.SELECT, 0);
         TerminalBaubles.service(player, PacketTerminalBaubleAction.SELECT, 2);
-        require(
-            ctx,
+        require(ctx,
             player.getHeldItem() == null && TerminalBaubles.terminals(player)[0] == monitor
                 && TerminalBaubles.terminals(player)[2] == device,
             "Monitor and device UI selection leave accessories equipped");
@@ -130,26 +126,22 @@ final class TerminalBaublesScenario implements TestScenario {
         for (int i = 0; i < 36; i++) player.inventory.setInventorySlotContents(i, new ItemStack(Items.stick));
         ItemStack held = player.getHeldItem();
         TerminalBaubles.service(player, PacketTerminalBaubleAction.SELECT, 1);
-        require(
-            ctx,
+        require(ctx,
             player.getHeldItem() == held && TerminalBaubles.terminals(player)[1] == link,
             "Full inventory refusal preserves both original stacks");
         player.inventory.setInventorySlotContents(9, null);
         TerminalBaubles.service(player, PacketTerminalBaubleAction.SELECT, 1);
-        require(
-            ctx,
+        require(ctx,
             player.getHeldItem() == link && player.inventory.getStackInSlot(9) == held,
             "Real borrow moves displaced item into free main slot");
         player.inventory.currentItem = 2;
         TerminalBaubles.service(player, PacketTerminalBaubleAction.RETURN, 1);
-        require(
-            ctx,
+        require(ctx,
             player.inventory.getStackInSlot(0) == link && TerminalBaubles.terminals(player)[1] == null,
             "Changing selected hotbar slot cannot return another held stack");
         player.inventory.currentItem = 0;
         TerminalBaubles.service(player, PacketTerminalBaubleAction.RETURN, 1);
-        require(
-            ctx,
+        require(ctx,
             player.getHeldItem() == null && TerminalBaubles.terminals(player)[1] == link,
             "Return restores original exact terminal once");
         TerminalBaubles.service(player, PacketTerminalBaubleAction.RETURN, 1);
@@ -159,14 +151,12 @@ final class TerminalBaublesScenario implements TestScenario {
         player.inventory.setInventorySlotContents(0, null);
         player.inventory.setInventorySlotContents(1, link);
         TerminalBaubles.service(player, PacketTerminalBaubleAction.RETURN, 1);
-        require(
-            ctx,
+        require(ctx,
             player.inventory.getStackInSlot(1) == link && TerminalBaubles.terminals(player)[1] == null,
             "Moved borrowed instance cannot be tracked or returned from another slot");
         player.inventory.currentItem = 1;
         TerminalBaubles.service(player, PacketTerminalBaubleAction.EQUIP, 1);
-        require(
-            ctx,
+        require(ctx,
             player.getHeldItem() == null && TerminalBaubles.terminals(player)[1] == link,
             "Moved terminal can still be equipped normally as a fresh operation");
     }
@@ -179,14 +169,12 @@ final class TerminalBaublesScenario implements TestScenario {
             ItemStack displaced = new ItemStack(Items.stick);
             player.inventory.setInventorySlotContents(0, displaced);
             TerminalBaubles.service(player, PacketTerminalBaubleAction.TAKE, selection);
-            require(
-                ctx,
+            require(ctx,
                 player.getHeldItem() == terminal && baubles.getStackInSlot(origin) == null
                     && player.inventory.getStackInSlot(1) == displaced,
                 "Forced TAKE moves category " + selection + " with normal displacement");
             TerminalBaubles.service(player, PacketTerminalBaubleAction.RETURN, -1);
-            require(
-                ctx,
+            require(ctx,
                 player.getHeldItem() == null && baubles.getStackInSlot(origin) == terminal,
                 "Forced TAKE category " + selection + " returns exact original instance to its original slot");
             player.inventory.setInventorySlotContents(1, null);
@@ -195,8 +183,7 @@ final class TerminalBaublesScenario implements TestScenario {
         for (int selection : new int[] { 0, 2 }) {
             ItemStack terminal = TerminalBaubles.terminals(player)[selection], held = player.getHeldItem();
             TerminalBaubles.service(player, PacketTerminalBaubleAction.TAKE, selection);
-            require(
-                ctx,
+            require(ctx,
                 player.getHeldItem() == held && TerminalBaubles.terminals(player)[selection] == terminal,
                 "Full backpack forced TAKE leaves monitor/device unchanged: " + selection);
         }
@@ -252,12 +239,10 @@ final class TerminalBaublesScenario implements TestScenario {
                             previous = category;
                         }
                         String mode = "old=" + old + ",cols=" + columns + ",scroll=" + scroll;
-                        require(
-                            ctx,
+                        require(ctx,
                             identities,
                             "Display sorting preserves real container/inventory identities: " + mode);
-                        require(
-                            ctx,
+                        require(ctx,
                             oldCoordinates,
                             "Display sorting leaves ordinary slot coordinates unchanged: " + mode);
                         require(ctx, ordered, "Real terminal cells read monitor/link/device/quantum: " + mode);
@@ -271,8 +256,7 @@ final class TerminalBaublesScenario implements TestScenario {
             BaublesConfig.useOldGuiRendering = savedOld;
             actualInventory.setEventHandler(previousHandler);
         }
-        for (int i = 0; i < before.length; i++) require(
-            ctx,
+        for (int i = 0; i < before.length; i++) require(ctx,
             baubles.getStackInSlot(i) == before[i],
             "Display permutations leave actual accessory item at physical index " + i);
     }
@@ -282,23 +266,19 @@ final class TerminalBaublesScenario implements TestScenario {
             "quiver", "gauntlet", "earring", "wings", "unknown", "external", "gtswn_future" };
         for (int target = 0; target < TerminalBaubles.TYPES.length; target++) {
             String slotType = TerminalBaubles.TYPES[target];
-            for (String itemType : ordinaryTypes) require(
-                ctx,
+            for (String itemType : ordinaryTypes) require(ctx,
                 !BaublesConfig.canTypeFitSlot(itemType, slotType),
                 "Transformed Baubles rejects " + itemType + " in " + slotType);
             for (int source = 0; source < TerminalBaubles.TYPES.length; source++) {
-                require(
-                    ctx,
+                require(ctx,
                     BaublesConfig.canTypeFitSlot(TerminalBaubles.TYPES[source], slotType) == (source == target),
                     "Transformed Baubles enforces category isolation in " + slotType);
                 ItemStack candidate = items[source].get(1);
                 for (int slot : dedicated(slotType)) {
-                    require(
-                        ctx,
+                    require(ctx,
                         baubles.isItemValidForSlot(slot, candidate) == (source == target),
                         "Actual inventory enforces terminal category " + source + " -> " + target);
-                    require(
-                        ctx,
+                    require(ctx,
                         new SlotBauble(baubles, slotType, slot, 0, 0).isItemValid(candidate) == (source == target),
                         "Actual GUI slot enforces terminal category " + source + " -> " + target);
                 }
@@ -306,36 +286,30 @@ final class TerminalBaublesScenario implements TestScenario {
             for (BaubleType legacyType : BaubleType.values()) {
                 ItemStack ordinary = new ItemStack(new LegacyBauble(legacyType));
                 for (int slot : dedicated(slotType)) {
-                    require(
-                        ctx,
+                    require(ctx,
                         !baubles.isItemValidForSlot(slot, ordinary),
                         "Actual inventory rejects legacy " + legacyType + " in " + slotType);
-                    require(
-                        ctx,
+                    require(ctx,
                         !new SlotBauble(baubles, slotType, slot, 0, 0).isItemValid(ordinary),
                         "Actual GUI slot rejects legacy " + legacyType + " in " + slotType);
                 }
             }
         }
-        require(
-            ctx,
+        require(ctx,
             BaublesConfig.canTypeFitSlot("universal", "ring") && BaublesConfig.canTypeFitSlot("ring", "ring")
                 && !BaublesConfig.canTypeFitSlot("amulet", "ring"),
             "Ordinary Baubles matching rules remain unchanged");
-        require(
-            ctx,
+        require(ctx,
             BaublesConfig.canTypeFitSlot("universal", "gtswn_future"),
             "Future gtswn-prefixed slots retain ordinary universal behavior");
         for (String type : TerminalBaubles.TYPES) {
-            require(
-                ctx,
+            require(ctx,
                 !BaublesConfig.canTypeFitSlot(type, "ring") && !BaublesConfig.canTypeFitSlot(type, "external"),
                 "Terminal custom types keep ordinary nonmatching slot behavior");
             boolean configuredUniversal = java.util.Arrays
                 .asList(BaublesConfig.getDisplayTypesWithUniversalOverrides(new String[] { type }))
                 .contains("universal");
-            require(
-                ctx,
+            require(ctx,
                 BaublesConfig.canTypeFitSlot(type, "universal") == configuredUniversal,
                 "Terminal custom types preserve configured universal-slot opt-in");
         }

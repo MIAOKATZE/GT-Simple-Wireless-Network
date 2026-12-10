@@ -99,13 +99,11 @@ final class NativeSecurityMatrix {
                 ordinaryMemberBinding(ctx);
                 require(ctx, QuantumTerminalAccess.validate(member, memberTerminal), "Actual BUILD card permits use");
                 require(ctx, !QuantumTerminalAccess.canManage(member, memberTerminal), "BUILD alone cannot manage");
-                require(
-                    ctx,
+                require(ctx,
                     !QuantumTerminalAccess.canChangeNetworkSafety(member, memberTerminal),
                     "BUILD alone cannot control either local mode");
                 require(ctx, QuantumNetworkData.assemble(owner, terminal) != null, "Warm actual owner data cache");
-                require(
-                    ctx,
+                require(ctx,
                     ctx.world()
                         .isAirBlock(REJECT_X, Y, REJECT_Z)
                         && ctx.world()
@@ -121,22 +119,19 @@ final class NativeSecurityMatrix {
                 deny(
                     ctx,
                     "BUILD-only OFF intent",
-                    () -> require(
-                        ctx,
+                    () -> require(ctx,
                         !QuantumTerminalAccess.setNetworkSafety(member, memberTerminal, false),
                         "BUILD cannot turn OFF"));
                 deny(
                     ctx,
                     "BUILD-only ON intent",
-                    () -> require(
-                        ctx,
+                    () -> require(ctx,
                         !QuantumTerminalAccess.setNetworkSafety(member, memberTerminal, true),
                         "BUILD cannot turn ON"));
                 deny(
                     ctx,
                     "BUILD-only migration",
-                    () -> require(
-                        ctx,
+                    () -> require(ctx,
                         !QuantumNetworkMigration.migrate(member, memberTerminal, ctx.world(), 12, Y, 8),
                         "BUILD cannot enter the production migration transaction"));
                 member.setSneaking(true);
@@ -157,8 +152,7 @@ final class NativeSecurityMatrix {
                 requireMemberBridge(ctx);
                 linkedBinding = binding(node);
                 IAEItemStack removed = fixture.extractCard(buildCard);
-                require(
-                    ctx,
+                require(ctx,
                     removed != null && removed.getStackSize() == 1,
                     "Owner revokes the exact real BUILD card while bridge is live");
                 next(ctx, 2);
@@ -166,16 +160,13 @@ final class NativeSecurityMatrix {
             case 2:
                 if (!ready(controller, station) || security().hasPermission(member, SecurityPermissions.BUILD)
                     || node.isLinked()) return;
-                require(
-                    ctx,
+                require(ctx,
                     node.getOfflineReason() == TileEntityNetworkQuantumNode.OfflineReason.NO_PERMISSION,
                     "Natural maintenance disconnects revoked bridge with NO_PERMISSION");
-                require(
-                    ctx,
+                require(ctx,
                     linkedBinding.equals(binding(node)),
                     "Revocation retains anchor, generation and native actor");
-                require(
-                    ctx,
+                require(ctx,
                     QuantumNetworkData.assemble(member, memberTerminal) == null,
                     "Revoked actor cannot obtain owner-warmed cached network data");
                 deny(
@@ -185,8 +176,7 @@ final class NativeSecurityMatrix {
                 deny(
                     ctx,
                     "revoked switch",
-                    () -> require(
-                        ctx,
+                    () -> require(ctx,
                         !QuantumTerminalAccess.setNetworkSafety(member, memberTerminal, false),
                         "Revoked card cannot turn OFF"));
                 require(ctx, fixture.insertCard(buildCard) == null, "Owner re-inserts same actual BUILD card");
@@ -224,22 +214,18 @@ final class NativeSecurityMatrix {
                 return;
             case 5:
                 if (!ready(foreignController, foreignStation)) return;
-                require(
-                    ctx,
+                require(ctx,
                     gridNode(foreignController).getGrid() != gridNode(controller).getGrid(),
                     "Foreign native station remains on an independent real grid");
                 ItemStack foreign = fixture.encodeAt(ctx, terminal, foreignStation, outsider);
                 rejectedInteractions(ctx, "BUILD member with foreign-grid key", member, foreign.copy());
-                require(
-                    ctx,
+                require(ctx,
                     ((ISecurityProvider) foreignStation).getOwner() == actorId(outsider),
                     "Foreign station has its actual outsider owner");
-                require(
-                    ctx,
+                require(ctx,
                     !QuantumTerminalAccess.validate(owner, foreign) && !QuantumTerminalAccess.canManage(owner, foreign),
                     "Foreign encoded key cannot read/manage primary anchor");
-                require(
-                    ctx,
+                require(ctx,
                     !QuantumTerminalAccess.validate(outsider, foreign)
                         && !QuantumTerminalAccess.canManage(outsider, foreign),
                     "Foreign native owner gains no primary-grid authority");
@@ -247,17 +233,14 @@ final class NativeSecurityMatrix {
                 deny(
                     ctx,
                     "foreign owner safety intent",
-                    () -> require(
-                        ctx,
+                    () -> require(ctx,
                         !QuantumTerminalAccess.setNetworkSafety(outsider, foreign, false),
                         "Foreign owner cannot turn primary safety OFF"));
-                require(
-                    ctx,
+                require(ctx,
                     QuantumTerminalAccess.setNetworkSafety(owner, terminal, false),
                     "Native owner turns local mode OFF");
                 outsider.inventory.setInventorySlotContents(0, terminal.copy());
-                require(
-                    ctx,
+                require(ctx,
                     QuantumNetworkData.assemble(outsider, outsider.getHeldItem()) != null,
                     "Local OFF permits ordinary response before ON revokes it");
                 replaceFixtureNode(ctx, outsider.getHeldItem(), outsider);
@@ -271,12 +254,10 @@ final class NativeSecurityMatrix {
                 deny(
                     ctx,
                     "outsider enabling safety",
-                    () -> require(
-                        ctx,
+                    () -> require(ctx,
                         !QuantumTerminalAccess.setNetworkSafety(outsider, outsider.getHeldItem(), true),
                         "Local OFF does not let outsider control the switch"));
-                require(
-                    ctx,
+                require(ctx,
                     QuantumTerminalAccess.setNetworkSafety(owner, terminal, true),
                     "Native owner restores local ON");
                 observeModeEnforcement(ctx);
@@ -284,16 +265,13 @@ final class NativeSecurityMatrix {
                 long responseBucket = ctx.world()
                     .getTotalWorldTime() / 100L;
                 QuantumNetworkData onOwner = QuantumNetworkData.assemble(owner, terminal);
-                require(
-                    ctx,
+                require(ctx,
                     onOwner != null && onOwner.online && !onOwner.managementOnly,
                     "Owner assembles full data after ON invalidated the previous cache");
-                require(
-                    ctx,
+                require(ctx,
                     QuantumNetworkData.assemble(outsider, outsider.getHeldItem()) == null,
                     "Local ON rejects outsider after the owner full response in the same callback");
-                require(
-                    ctx,
+                require(ctx,
                     ctx.world()
                         .getTotalWorldTime() / 100L == responseBucket,
                     "Owner and refused outsider observations share the same natural response bucket");
@@ -306,12 +284,10 @@ final class NativeSecurityMatrix {
                 require(ctx, !node.isLinked(), "Unauthorized actor cannot retain or recreate a bridge while ON");
                 // Edge teardown is synchronous; the reason follows the node's natural maintenance window.
                 if (node.getOfflineReason() != TileEntityNetworkQuantumNode.OfflineReason.NO_PERMISSION) return;
-                require(
-                    ctx,
+                require(ctx,
                     node.getOfflineReason() == TileEntityNetworkQuantumNode.OfflineReason.NO_PERMISSION,
                     "ON removes an existing OFF-exempt unauthorized edge");
-                require(
-                    ctx,
+                require(ctx,
                     linkedBinding.equals(binding(node)),
                     "Mode enforcement does not rewrite unauthorized placer binding");
                 replaceFixtureNode(ctx, memberTerminal, member);
@@ -321,16 +297,14 @@ final class NativeSecurityMatrix {
                 if (!node.isLinked()) return;
                 requireMemberBridge(ctx);
                 IAEItemStack removedBuild = fixture.extractCard(buildCard);
-                require(
-                    ctx,
+                require(ctx,
                     removedBuild != null && removedBuild.getStackSize() == 1,
                     "Owner removes BUILD-only card after its complete regression chain");
                 ItemStack allGrants = fixture.card(member, SecurityPermissions.BUILD);
                 IBiometricCard biometric = (IBiometricCard) allGrants.getItem();
                 for (SecurityPermissions permission : SecurityPermissions.values())
                     biometric.addPermission(allGrants, permission);
-                require(
-                    ctx,
+                require(ctx,
                     fixture.insertCard(allGrants) == null,
                     "Owner inserts actual all-permissions teammate card");
                 next(ctx, 9);
@@ -344,8 +318,7 @@ final class NativeSecurityMatrix {
                     ctx.event("all_native_grants", "actor=" + actorId(member) + "; " + permission.name() + "=true");
                 pairMemberTerminal(ctx);
                 ordinaryMemberBinding(ctx);
-                require(
-                    ctx,
+                require(ctx,
                     QuantumTerminalAccess.canManage(member, memberTerminal)
                         && QuantumTerminalAccess.canChangeNetworkSafety(member, memberTerminal),
                     "Non-owner all-permissions teammate has native management authority as well as ordinary access");
@@ -368,33 +341,27 @@ final class NativeSecurityMatrix {
     }
 
     private void ordinaryMemberBinding(TestContext ctx) {
-        require(
-            ctx,
+        require(ctx,
             !MonitoringProfiles.hasProfileReference(memberTerminal),
             "Positive teammate fixture is not Profile-managed");
-        require(
-            ctx,
+        require(ctx,
             !ItemNetworkQuantumTerminal.isBound(memberTerminal),
             "Member receives encoded terminal without a controller anchor");
-        require(
-            ctx,
+        require(ctx,
             ((ISecurityProvider) station).getOwner() == actorId(owner) && actorId(owner) != actorId(member),
             "Native station owner A is distinct from ordinary BUILD teammate B");
         String describedOwner = memberTerminal.getTagCompound()
             .getString(QuantumTerminalAccess.NBT_OWNER_UUID);
-        require(
-            ctx,
+        require(ctx,
             owner.getUniqueID()
                 .toString()
                 .equals(describedOwner),
             "Handed-off terminal initially describes A, not B");
-        require(
-            ctx,
+        require(ctx,
             Long.toString(((ISecurityProvider) station).getSecurityKey())
                 .equals(((ItemNetworkQuantumTerminal) memberTerminal.getItem()).getEncryptionKey(memberTerminal)),
             "Member terminal was actually encoded by this native security station");
-        require(
-            ctx,
+        require(ctx,
             ctx.world()
                 .canMineBlock(member, 8, Y, 8),
             "Ordinary member passes independent world edit protection");
@@ -402,21 +369,18 @@ final class NativeSecurityMatrix {
         ((ItemNetworkQuantumTerminal) memberTerminal.getItem())
             .onItemUseFirst(memberTerminal, member, ctx.world(), 8, Y, 8, 1, .5f, .5f, .5f);
         int[] anchor = ItemNetworkQuantumTerminal.getAnchor(memberTerminal);
-        require(
-            ctx,
+        require(ctx,
             anchor != null && anchor[0] == ctx.world().provider.dimensionId
                 && anchor[1] == 8
                 && anchor[2] == Y
                 && anchor[3] == 8,
             "Non-OP BUILD teammate actually binds protected controller through production item interaction");
-        require(
-            ctx,
+        require(ctx,
             ((ISecurityProvider) station).getOwner() == actorId(owner)
                 && gridNode(controller).getPlayerID() == actorId(owner),
             "Teammate binding does not transfer native network ownership");
         QuantumNetworkData full = QuantumNetworkData.assemble(member, memberTerminal);
-        require(
-            ctx,
+        require(ctx,
             full != null && full.online
                 && !full.managementOnly
                 && full.networkSafetyEnabled
@@ -442,8 +406,7 @@ final class NativeSecurityMatrix {
         actor.inventory.setInventorySlotContents(0, unbound);
         actor.setSneaking(false);
         try {
-            require(
-                ctx,
+            require(ctx,
                 !QuantumTerminalAccess.canAccessAnchor(actor, unbound, ctx.world(), 8, Y, 8),
                 label + " is denied by clicked-network authority");
             deny(
@@ -453,12 +416,10 @@ final class NativeSecurityMatrix {
                     .onItemUseFirst(unbound, actor, ctx.world(), 8, Y, 8, 1, .5f, .5f, .5f));
             require(ctx, !ItemNetworkQuantumTerminal.isBound(unbound), label + " creates no unauthorized binding");
             actor.inventory.setInventorySlotContents(0, held);
-            require(
-                ctx,
+            require(ctx,
                 QuantumNetworkData.assemble(actor, held) == null,
                 label + " receives no full or management response");
-            require(
-                ctx,
+            require(ctx,
                 ctx.world()
                     .isAirBlock(REJECT_X, Y, REJECT_Z),
                 "Denied node target is empty before actual item interaction");
@@ -467,8 +428,7 @@ final class NativeSecurityMatrix {
                 label + " node interaction",
                 () -> ((ItemNetworkQuantumTerminal) held.getItem())
                     .onItemUseFirst(held, actor, ctx.world(), REJECT_X, Y - 1, REJECT_Z, 1, .5f, .5f, .5f));
-            require(
-                ctx,
+            require(ctx,
                 ctx.world()
                     .isAirBlock(REJECT_X, Y, REJECT_Z),
                 label + " creates no unauthorized node");
@@ -481,9 +441,7 @@ final class NativeSecurityMatrix {
         offEdges.clear();
         try {
             for (String name : new String[] { "connection", "anchorConnection" }) {
-                Field field = TileEntityNetworkQuantumNode.class.getDeclaredField(name);
-                field.setAccessible(true);
-                IGridConnection edge = (IGridConnection) field.get(node);
+                IGridConnection edge = (IGridConnection) readField(node, TileEntityNetworkQuantumNode.class, name);
                 if (edge != null && !offEdges.contains(edge)) offEdges.add(edge);
             }
         } catch (ReflectiveOperationException failure) {
@@ -534,12 +492,10 @@ final class NativeSecurityMatrix {
     }
 
     private void requireMemberBridge(TestContext ctx) {
-        require(
-            ctx,
+        require(ctx,
             node.getNativeOwnerID() == actorId(member),
             "Bridge carries ordinary member's actual native AE actor");
-        require(
-            ctx,
+        require(ctx,
             node.getCoreGridNode()
                 .getGrid() == gridNode(controller).getGrid(),
             "Authorized bridge joins the actual protected controller grid");
@@ -592,12 +548,10 @@ final class NativeSecurityMatrix {
 
     static void assertManagementOnly(TestContext ctx, EntityPlayer actor, ItemStack unpairedOrForeign) {
         QuantumNetworkData data = QuantumNetworkData.assemble(actor, unpairedOrForeign);
-        require(
-            ctx,
+        require(ctx,
             data != null && data.managementOnly && data.online && !data.networkSafetyIdentity.isEmpty(),
             "Native safety manager receives a distinct management-only recovery response");
-        require(
-            ctx,
+        require(ctx,
             data.totalChannels == 0 && data.usedChannels == 0
                 && data.quantumNodeCount == 0
                 && data.incorporationCount == 0
@@ -627,43 +581,32 @@ final class NativeSecurityMatrix {
         }
         Snapshot before = snapshot(ctx);
         action.run();
-        require(
-            ctx,
+        require(ctx,
             before.same(snapshot(ctx)),
             label + " leaves policy, binding, registry/journal, inventories and same-callback AE energy unchanged");
     }
 
     private Snapshot snapshot(TestContext ctx) {
-        NBTTagCompound data = new NBTTagCompound(), controllers = new NBTTagCompound();
-        QuantumControllerRegistry.get(ctx.world())
-            .writeToNBT(controllers);
-        data.setTag("controllers", controllers);
-        data.setLong(
-            "journal",
-            QuantumMigrationJournal.get(ctx.world())
-                .currentSequence());
+        NBTTagCompound data = new NBTTagCompound();
+        data.setTag("controllers", TestWorldScenarioOps.snapshot(QuantumControllerRegistry.get(ctx.world())));
+        data.setLong("journal", QuantumMigrationJournal.get(ctx.world()).currentSequence());
         data.setBoolean("safety", safety(ctx));
-        data.setTag("terminal", terminal.writeToNBT(new NBTTagCompound()));
+        data.setTag("terminal", TestWorldScenarioOps.snapshot(terminal));
         captureBlock(ctx, data, "controllerBlock", 8, Y, 8);
         captureBlock(ctx, data, "rejectedNodeBlock", REJECT_X, Y, REJECT_Z);
         captureBlock(ctx, data, "rejectedGroundBlock", REJECT_X, Y - 1, REJECT_Z);
         if (node != null) {
             data.setTag("nodeBinding", binding(node));
             data.setBoolean("nodeLinked", node.isLinked());
-            data.setString(
-                "nodeReason",
-                node.getOfflineReason()
-                    .name());
+            data.setString("nodeReason", node.getOfflineReason().name());
         }
         NBTTagList inventories = new NBTTagList();
         for (FakePlayer actor : new FakePlayer[] { owner, member, outsider }) {
             NBTTagCompound inventory = new NBTTagCompound();
-            inventory.setTag("slots", actor.inventory.writeToNBT(new NBTTagList()));
+            inventory.setTag("slots", TestWorldScenarioOps.snapshot(actor.inventory));
             inventory.setInteger("selected", actor.inventory.currentItem);
-            if (actor.inventory.getItemStack() != null) inventory.setTag(
-                "cursor",
-                actor.inventory.getItemStack()
-                    .writeToNBT(new NBTTagCompound()));
+            if (actor.inventory.getItemStack() != null)
+                inventory.setTag("cursor", TestWorldScenarioOps.snapshot(actor.inventory.getItemStack()));
             inventories.appendTag(inventory);
         }
         data.setTag("inventories", inventories);
@@ -681,13 +624,8 @@ final class NativeSecurityMatrix {
             "meta",
             ctx.world()
                 .getBlockMetadata(x, y, z));
-        TileEntity tile = ctx.world()
-            .getTileEntity(x, y, z);
-        if (tile != null) {
-            NBTTagCompound state = new NBTTagCompound();
-            tile.writeToNBT(state);
-            block.setTag("tile", state);
-        }
+        TileEntity tile = ctx.world().getTileEntity(x, y, z);
+        if (tile != null) block.setTag("tile", TestWorldScenarioOps.snapshot(tile));
         into.setTag(name, block);
     }
 

@@ -92,10 +92,7 @@ final class TestFixtureAccess {
 
     private static Object field(Object target, String name) {
         try {
-            Field field = target.getClass()
-                .getDeclaredField(name);
-            field.setAccessible(true);
-            return field.get(target);
+            return TestWorldScenarioOps.readField(target, name);
         } catch (ReflectiveOperationException failure) {
             throw new IllegalStateException("Unsupported fixture state: " + name, failure);
         }
@@ -103,9 +100,7 @@ final class TestFixtureAccess {
 
     private static void serialize(TerminalData data, String method, NBTTagCompound nbt) {
         try {
-            java.lang.reflect.Method operation = TerminalData.class.getDeclaredMethod(method, NBTTagCompound.class);
-            operation.setAccessible(true);
-            operation.invoke(data, nbt);
+            TestWorldScenarioOps.declaredMethod(TerminalData.class, method, NBTTagCompound.class).invoke(data, nbt);
         } catch (ReflectiveOperationException failure) {
             throw new IllegalStateException("Unsupported terminal fixture serialization: " + method, failure);
         }

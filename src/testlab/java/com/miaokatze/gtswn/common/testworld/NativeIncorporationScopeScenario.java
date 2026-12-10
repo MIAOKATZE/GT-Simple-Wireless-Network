@@ -100,13 +100,11 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
             .getConfigurationManager().playerEntityList.isEmpty())
             throw new IllegalStateException("Requires existing global safety ON and an otherwise empty server");
         for (int[] p : new int[][] { { X, Y, Z }, { X + 1, Y, Z }, { DX, Y, Z }, { DX, Y, BZ } }) {
-            require(
-                ctx,
+            require(ctx,
                 ctx.world()
                     .isAirBlock(p[0], p[1], p[2]),
                 "Every operation-scope fixture position is empty before first block mutation");
-            require(
-                ctx,
+            require(ctx,
                 noEntry(ctx, p[0], p[1], p[2]),
                 "No reserved scope position has an existing incorporation entry");
         }
@@ -156,8 +154,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
                     || NativeSecurityStationSupport.node(deviceA) == null
                     || NativeSecurityStationSupport.node(deviceB) == null) return;
                 memberCard = NativeSecurityStationSupport.allPermissionsCard(member);
-                require(
-                    ctx,
+                require(ctx,
                     NativeSecurityStationSupport.insertCard(ctx, station, owner, memberCard) == null,
                     "A grants B all real native permissions");
                 ownerTerminal = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
@@ -170,8 +167,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
                 owner.inventory.mainInventory[0] = ownerTerminal;
                 member.inventory.mainInventory[0] = ownerTerminal.copy();
                 outsider.inventory.mainInventory[0] = ownerTerminal.copy();
-                require(
-                    ctx,
+                require(ctx,
                     QuantumTerminalAccess.setNetworkSafety(owner, ownerTerminal, true),
                     "A enables actual native network safety");
                 stage = 1;
@@ -180,8 +176,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
             if (stage == 1) {
                 for (SecurityPermissions permission : SecurityPermissions.values())
                     if (!security().hasPermission(member, permission)) return;
-                require(
-                    ctx,
+                require(ctx,
                     ((ISecurityProvider) station).getOwner() != actorId(member)
                         && QuantumTerminalAccess.validate(member, member.getHeldItem())
                         && !QuantumTerminalAccess.validate(outsider, outsider.getHeldItem()),
@@ -191,8 +186,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
                 return;
             }
             if (stage == 2 && finished(ctx)) {
-                require(
-                    ctx,
+                require(ctx,
                     entry(ctx, Z) != null && entry(ctx, Z).owner()
                         .equals(
                             owner.getUniqueID()
@@ -214,8 +208,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
             }
             if (stage == 31 && finished(ctx)) {
                 assertUnchanged(ctx, "B BUILD-only nonowner removal");
-                require(
-                    ctx,
+                require(ctx,
                     entry(ctx, Z) != null && aIdentity.equals(entry(ctx, Z).identity())
                         && member.messages()
                             .toString()
@@ -226,8 +219,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
                 stage = 32;
             }
             if (stage == 32 && allNativePermissions()) {
-                require(
-                    ctx,
+                require(ctx,
                     NativeSecurityStationSupport.ready(controller, station)
                         && QuantumTerminalAccess.isPairedToNativeGrid(outsider.getHeldItem(), ctx.world(), X, Y, Z)
                         && !security().hasPermission(outsider, SecurityPermissions.BUILD),
@@ -239,8 +231,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
             if (stage == 5 && finished(ctx)) {
                 assertUnchanged(ctx, "C no-card removal");
                 for (String message : outsider.messages()) ctx.event("native_incorporation_no_card_message", message);
-                require(
-                    ctx,
+                require(ctx,
                     outsider.messages()
                         .stream()
                         .anyMatch(message -> message.contains(QuantumSecurityFailure.BUILD_REQUIRED.key()))
@@ -254,16 +245,13 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
                 return;
             }
             if (stage == 4 && finished(ctx)) {
-                require(
-                    ctx,
-                    entry(ctx, Z) == null && deviceA == ctx.world()
-                        .getTileEntity(DX, Y, Z)
+                require(ctx,
+                    entry(ctx, Z) == null && deviceA == ctx.world().getTileEntity(DX, Y, Z)
                         && member.messages()
                             .toString()
                             .contains("gtswn.chat.quantum.incorporation_removed"),
                     "B all-native-grants current network manager actually removes A entry through Handler/Drain");
-                require(
-                    ctx,
+                require(ctx,
                     TerminalSupplyStore.count(owner, TerminalSupplyStore.Kind.ANCHOR) == 2
                         && TerminalSupplyStore.count(member, TerminalSupplyStore.Kind.ANCHOR) == 2,
                     "Manager removal refunds or transfers none of A consumed material to B");
@@ -285,8 +273,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
                 return;
             }
             if (stage == 6 && finished(ctx)) {
-                require(
-                    ctx,
+                require(ctx,
                     entry(ctx, Z) != null && entry(ctx, Z).owner()
                         .equals(
                             owner.getUniqueID()
@@ -302,10 +289,8 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
                 return;
             }
             if (stage == 61 && finished(ctx)) {
-                require(
-                    ctx,
-                    entry(ctx, Z) == null && deviceA == ctx.world()
-                        .getTileEntity(DX, Y, Z)
+                require(ctx,
+                    entry(ctx, Z) == null && deviceA == ctx.world().getTileEntity(DX, Y, Z)
                         && owner.messages()
                             .toString()
                             .contains("gtswn.chat.quantum.incorporation_removed"),
@@ -316,8 +301,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
                 return;
             }
             if (stage == 62 && finished(ctx)) {
-                require(
-                    ctx,
+                require(ctx,
                     entry(ctx, Z) != null && entry(ctx, Z).owner()
                         .equals(
                             owner.getUniqueID()
@@ -329,8 +313,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
                 stage = 63;
             }
             if (stage == 63 && onlyNativePermission(SecurityPermissions.SECURITY) && entry(ctx, Z).isConnected()) {
-                require(
-                    ctx,
+                require(ctx,
                     !QuantumTerminalAccess.validate(member, member.getHeldItem())
                         && QuantumIncorporationRegistry.get(ctx.world())
                             .canManageEntry(ctx.world(), DX, Y, Z, member),
@@ -340,16 +323,13 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
                 return;
             }
             if (stage == 64 && finished(ctx)) {
-                require(
-                    ctx,
-                    entry(ctx, Z) == null && deviceA == ctx.world()
-                        .getTileEntity(DX, Y, Z)
+                require(ctx,
+                    entry(ctx, Z) == null && deviceA == ctx.world().getTileEntity(DX, Y, Z)
                         && member.messages()
                             .toString()
                             .contains("gtswn.chat.quantum.incorporation_removed"),
                     "SECURITY-only noncreator actual packet removes A entry without a BUILD bypass");
-                require(
-                    ctx,
+                require(ctx,
                     TerminalSupplyStore.count(owner, TerminalSupplyStore.Kind.ANCHOR) == 0
                         && TerminalSupplyStore.count(member, TerminalSupplyStore.Kind.ANCHOR) == 2,
                     "SECURITY manager removal neither refunds A anchors nor credits B");
@@ -363,8 +343,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
                 return;
             }
             if (stage == 7 && finished(ctx)) {
-                require(
-                    ctx,
+                require(ctx,
                     entry(ctx, BZ) != null && entry(ctx, BZ).owner()
                         .equals(
                             member.getUniqueID()
@@ -381,10 +360,8 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
                 return;
             }
             if (stage == 9 && finished(ctx)) {
-                require(
-                    ctx,
-                    entry(ctx, BZ) == null && deviceB == ctx.world()
-                        .getTileEntity(DX, Y, BZ)
+                require(ctx,
+                    entry(ctx, BZ) == null && deviceB == ctx.world().getTileEntity(DX, Y, BZ)
                         && member.messages()
                             .toString()
                             .contains("gtswn.chat.quantum.incorporation_removed"),
@@ -413,14 +390,12 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
         QuantumTerminalAccess.synchronize(actor, actor.getHeldItem());
         actor.clearMessages();
         session = new NativePacketCallbackSession(ctx, actor);
-        require(
-            ctx,
+        require(ctx,
             PlayerRequestQueue.isOnline(actor),
             "Synthetic exact actor/session satisfies the untouched production current-connection guard");
         new PacketQuantumIncorporation.Handler()
             .onMessage(new PacketQuantumIncorporation(DX, Y, targetZ, remove), session.context());
-        require(
-            ctx,
+        require(ctx,
             pending().containsKey(actor.getUniqueID()),
             "Actual native Handler enqueues the synthetic actor request; no direct registry operation");
         queuedTick = ctx.tick();
@@ -461,8 +436,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
         if (z == Integer.MIN_VALUE) return;
         QuantumIncorporationRegistry.Entry entry = entry(context, z);
         TileEntity expected = z == Z ? deviceA : deviceB;
-        if (entry != null && expected == context.world()
-            .getTileEntity(DX, Y, z)
+        if (entry != null && expected == context.world().getTileEntity(DX, Y, z)
             && entry.owner()
                 .equals(
                     acting.getUniqueID()
@@ -476,8 +450,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
 
     private boolean finished(TestContext ctx) throws Exception {
         if (ctx.tick() <= queuedTick) return false;
-        require(
-            ctx,
+        require(ctx,
             queued && beforeDrain != null
                 && witnessedTick + 1 == ctx.tick()
                 && !pending().containsKey(acting.getUniqueID()),
@@ -487,8 +460,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
     }
 
     private void assertUnchanged(TestContext ctx, String label) throws Exception {
-        require(
-            ctx,
+        require(ctx,
             negative && beforeDrain.equals(resources(ctx)),
             label
                 + " preserves exact registration/identity/owner/binding, real device, terminal, inventory and integer supplies");
@@ -513,10 +485,8 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
         n.setTag("inventory", acting.inventory.writeToNBT(new NBTTagList()));
         n.setInteger("selected", acting.inventory.currentItem);
         n.setInteger("supply", TerminalSupplyStore.count(acting, TerminalSupplyStore.Kind.ANCHOR));
-        TileEntity a = ctx.world()
-            .getTileEntity(DX, Y, Z),
-            b = ctx.world()
-                .getTileEntity(DX, Y, BZ);
+        TileEntity a = ctx.world().getTileEntity(DX, Y, Z),
+            b = ctx.world().getTileEntity(DX, Y, BZ);
         n.setString("deviceAIdentity", ((QuantumIncorporationIdentity) a).gtswn$getIncorporationIdentity());
         n.setString("deviceBIdentity", ((QuantumIncorporationIdentity) b).gtswn$getIncorporationIdentity());
         n.setInteger(
@@ -542,9 +512,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
 
     @SuppressWarnings("unchecked")
     private static Map<UUID, Object> pending() throws Exception {
-        Field f = PacketQuantumIncorporation.class.getDeclaredField("PENDING");
-        f.setAccessible(true);
-        return (Map<UUID, Object>) f.get(null);
+        return (Map<UUID, Object>) readStaticField(PacketQuantumIncorporation.class, "PENDING");
     }
 
     private void closeSession() {
@@ -580,13 +548,11 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
 
     private void replaceMemberCard(TestContext ctx, ItemStack replacement) {
         IAEItemStack removed = NativeSecurityStationSupport.extractCard(ctx, station, owner, memberCard);
-        require(
-            ctx,
+        require(ctx,
             removed != null && removed.getStackSize() == 1,
             "Owner extracts the exact previous native member card");
         memberCard = replacement;
-        require(
-            ctx,
+        require(ctx,
             NativeSecurityStationSupport.insertCard(ctx, station, owner, memberCard) == null,
             "Owner inserts the next exact native member-role card");
     }
@@ -620,18 +586,15 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
             if (entry != null) {
                 String captured = z == Z ? aIdentity : bIdentity;
                 RecordingActor entryOwner = z == Z ? owner : member;
-                require(
-                    ctx,
+                require(ctx,
                     captured != null && captured.equals(entry.identity())
                         && entry.owner()
                             .equals(
                                 entryOwner.getUniqueID()
                                     .toString())
-                        && expected == ctx.world()
-                            .getTileEntity(DX, Y, z),
+                        && expected == ctx.world().getTileEntity(DX, Y, z),
                     "Cleanup removes only the exact captured run-owned entry identity and device");
-                require(
-                    ctx,
+                require(ctx,
                     QuantumIncorporationRegistry.get(ctx.world())
                         .remove(ctx.world(), DX, Y, z, entryOwner),
                     "Exact captured entry owner performs cleanup removal");
@@ -646,8 +609,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
             actor.inventory.clearInventory(null, -1);
             TerminalSupplyStore.set(actor, TerminalSupplyStore.Kind.ANCHOR, 0);
         }
-        require(
-            ctx,
+        require(ctx,
             MinecraftServer.getServer()
                 .getConfigurationManager().playerEntityList.isEmpty(),
             "Owned synthetic session closed before list restoration; no online actor or session remains");

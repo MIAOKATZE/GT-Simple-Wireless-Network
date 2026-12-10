@@ -796,6 +796,9 @@ public final class TestWorldManager {
     private static void releaseTickets() {
         if (ticketGuard != null) {
             if (ticketGuard.hasActiveHolds()) {
+                for (ChunkCoordIntPair chunk : collectForcedChunksForRelease()) {
+                    ticketGuard.suspendChunk(chunk.chunkXPos, chunk.chunkZPos);
+                }
                 ticketGuard.beginStagedRelease(Integer.MAX_VALUE);
                 ticketGuard.tickStagedRelease();
             } else {

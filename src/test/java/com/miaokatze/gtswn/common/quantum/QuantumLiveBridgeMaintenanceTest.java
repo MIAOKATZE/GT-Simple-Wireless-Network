@@ -25,7 +25,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import org.junit.Test;
 
-import com.miaokatze.gtswn.common.quantum.QuantumConnectionSecurityContextTest.MaintenanceFixture;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.MaintenanceFixture;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
 

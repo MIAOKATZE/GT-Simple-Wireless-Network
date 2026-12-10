@@ -198,7 +198,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         original.setFloat("Yaw", actor.rotationYaw);
         original.setFloat("Pitch", actor.rotationPitch);
         ItemStack old = actor.inventory.mainInventory[0];
-        if (old != null) original.setTag("Stack", old.writeToNBT(new NBTTagCompound()));
+        if (old != null) original.setTag("Stack", snapshot(old));
         persisted(actor).setTag(BACKUP, original.copy());
         save(actor);
         backupWritten = true;
@@ -344,8 +344,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
             allGrantsNode.isLinked() && memberCount(centerEdge) == 2 && memberCount(anchorEdge) == 2,
             "The actor's actual bridge has both reciprocal native edges before station removal");
         require(
-            context.world()
-                .getTileEntity(X + 1, Y, Z) == station && station instanceof AEBaseTile
+            context.world().getTileEntity(X + 1, Y, Z) == station && station instanceof AEBaseTile
                 && !station.isInvalid(),
             "Only the active run-owned native station is removed");
         ProviderOutage check = new ProviderOutage(
@@ -430,13 +429,9 @@ public final class QuantumSafetyClientScenario implements TestScenario {
     }
 
     private NBTTagCompound controllerPolicyNbt() {
-        NBTTagCompound tag = new NBTTagCompound(), controllers = new NBTTagCompound(), policy = new NBTTagCompound();
-        QuantumControllerRegistry.get(context.world())
-            .writeToNBT(controllers);
-        QuantumNetworkSecurityRegistry.get(context.world())
-            .writeToNBT(policy);
-        tag.setTag("controllers", controllers);
-        tag.setTag("policy", policy);
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setTag("controllers", snapshot(QuantumControllerRegistry.get(context.world())));
+        tag.setTag("policy", snapshot(QuantumNetworkSecurityRegistry.get(context.world())));
         return tag;
     }
 
@@ -582,8 +577,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                 "Actual ordinary client C08 bound the previously unbound native-encoded terminal; native owner differs from actor");
         }
         if (stage == -9) {
-            TileEntity candidate = ctx.world()
-                .getTileEntity(NODE_X, NODE_Y, NODE_Z);
+            TileEntity candidate = ctx.world().getTileEntity(NODE_X, NODE_Y, NODE_Z);
             buildNode = QuantumNodePart.find(candidate);
             if (buildNode != null && buildNode.isLinked()) {
                 IGridConnection connection = (IGridConnection) field(buildNode, "connection");
@@ -657,8 +651,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
             writeFixtureReceipt("security-ready");
         }
         if (stage == -4 && allGrantsReadRequest) {
-            TileEntity candidate = ctx.world()
-                .getTileEntity(NODE_X, NODE_Y, ALL_NODE_Z);
+            TileEntity candidate = ctx.world().getTileEntity(NODE_X, NODE_Y, ALL_NODE_Z);
             allGrantsNode = QuantumNodePart.find(candidate);
             if (allGrantsNode != null && allGrantsNode.isLinked()) {
                 IGridConnection edge = (IGridConnection) field(allGrantsNode, "connection");
@@ -879,18 +872,9 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                 "Native revocation denies both BUILD and SECURITY while safety remains ON");
             requireLiveContext();
             terminalAtRevoke = businessTerminalNbt(terminal);
-            controllersAtRevoke = new NBTTagCompound();
-            QuantumControllerRegistry.get(ctx.world())
-                .writeToNBT(controllersAtRevoke);
-            controllersAtRevoke = (NBTTagCompound) controllersAtRevoke.copy();
-            securityAtRevoke = new NBTTagCompound();
-            QuantumNetworkSecurityRegistry.get(ctx.world())
-                .writeToNBT(securityAtRevoke);
-            securityAtRevoke = (NBTTagCompound) securityAtRevoke.copy();
-            providersAtRevoke = new NBTTagCompound();
-            QuantumNetworkSecurityRegistry.providerRegistry(ctx.world())
-                .writeToNBT(providersAtRevoke);
-            providersAtRevoke = (NBTTagCompound) providersAtRevoke.copy();
+            controllersAtRevoke = snapshot(QuantumControllerRegistry.get(ctx.world()));
+            securityAtRevoke = snapshot(QuantumNetworkSecurityRegistry.get(ctx.world()));
+            providersAtRevoke = snapshot(QuantumNetworkSecurityRegistry.providerRegistry(ctx.world()));
             stage = 7;
             writeFixtureReceipt("revoked");
             ctx.event(
@@ -1071,43 +1055,29 @@ public final class QuantumSafetyClientScenario implements TestScenario {
     }
 
     private boolean matchesContext(Object capability, Wire wire) throws Exception {
-        Method matches = capability.getClass()
-            .getDeclaredMethod("matches", EntityPlayerMP.class, ItemStack.class, String.class);
-        matches.setAccessible(true);
-        return Boolean.TRUE.equals(matches.invoke(capability, actor, terminal, wire.identity));
+        return Boolean.TRUE.equals(declaredMethod(capability.getClass(), "matches", EntityPlayerMP.class, ItemStack.class, String.class)
+            .invoke(capability, actor, terminal, wire.identity));
     }
 
     private void unchanged() {
-        NBTTagCompound controllersNow = new NBTTagCompound(), securityNow = new NBTTagCompound(),
-            providersNow = new NBTTagCompound();
-        QuantumControllerRegistry.get(context.world())
-            .writeToNBT(controllersNow);
-        QuantumNetworkSecurityRegistry.get(context.world())
-            .writeToNBT(securityNow);
-        QuantumNetworkSecurityRegistry.providerRegistry(context.world())
-            .writeToNBT(providersNow);
-        require(
-            policy() && !security().hasPermission(actor, SecurityPermissions.SECURITY),
+        NBTTagCompound controllersNow = snapshot(QuantumControllerRegistry.get(context.world()));
+        NBTTagCompound securityNow = snapshot(QuantumNetworkSecurityRegistry.get(context.world()));
+        NBTTagCompound providersNow = snapshot(QuantumNetworkSecurityRegistry.providerRegistry(context.world()));
+        require(policy() && !security().hasPermission(actor, SecurityPermissions.SECURITY),
             "Rejected stale intent preserves policy ON and actor revocation");
         require(
             terminalAtRevoke.equals(businessTerminalNbt(terminal)) && controllersAtRevoke.equals(controllersNow)
-                && securityAtRevoke.equals(securityNow)
-                && providersAtRevoke.equals(providersNow),
+                && securityAtRevoke.equals(securityNow) && providersAtRevoke.equals(providersNow),
             "Terminal and persistent controller/security/provider resource snapshots unchanged after rejection");
         require(
             ((ISecurityProvider) station).getSecurityKey() == stationKey
-                && ((IGridHost) controller).getGridNode(ForgeDirection.UNKNOWN)
-                    .getGrid() == grid
-                && ((IGridHost) station).getGridNode(ForgeDirection.UNKNOWN)
-                    .getGrid() == grid,
+                && grid(controller) == grid && grid(station) == grid,
             "Native station key and grid resource identity unchanged");
     }
 
     static NBTTagCompound businessTerminalNbt(ItemStack terminal) {
-        NBTTagCompound snapshot = (NBTTagCompound) terminal.writeToNBT(new NBTTagCompound())
-            .copy();
-        snapshot.getCompoundTag("tag")
-            .removeTag(PHASE); // Test-only handshake state is not a business resource.
+        NBTTagCompound snapshot = snapshot(terminal);
+        snapshot.getCompoundTag("tag").removeTag(PHASE); // Test-only handshake state is not a business resource.
         return snapshot;
     }
 
@@ -1123,11 +1093,11 @@ public final class QuantumSafetyClientScenario implements TestScenario {
     }
 
     private void require(boolean value, String detail) {
-        TestWorldFixtures.require(context, value, detail);
+        TestWorldScenarioOps.require(context, value, detail);
     }
 
     private void guard(boolean value, String detail) {
-        if (!value) TestWorldFixtures.require(context, false, detail);
+        if (!value) TestWorldScenarioOps.require(context, false, detail);
     }
 
     /** Coordination only. Native ACL, context, transport and unchanged resources are checked independently. */
@@ -1305,20 +1275,9 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         return field(target, target.getClass(), name);
     }
 
-    private static Object field(Object target, Class<?> type, String name) throws Exception {
-        Field f = type.getDeclaredField(name);
-        f.setAccessible(true);
-        return f.get(target);
-    }
+    private static Object field(Object target, Class<?> type, String name) throws Exception { return readField(target, type, name); }
 
-    static NBTTagCompound persisted(EntityPlayer player) {
-        if (!player.getEntityData()
-            .hasKey(EntityPlayer.PERSISTED_NBT_TAG, 10))
-            player.getEntityData()
-                .setTag(EntityPlayer.PERSISTED_NBT_TAG, new NBTTagCompound());
-        return player.getEntityData()
-            .getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG);
-    }
+    static NBTTagCompound persisted(EntityPlayer player) { return persistedTag(player); }
 
     static void save(EntityPlayerMP player) {
         player.worldObj.getSaveHandler()
@@ -1411,7 +1370,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                     ItemStack restored = actor.inventory.mainInventory[0];
                     ctx.check(
                         original.hasKey("Stack", 10) ? restored != null && original.getCompoundTag("Stack")
-                            .equals(restored.writeToNBT(new NBTTagCompound())) : restored == null,
+                            .equals(snapshot(restored)) : restored == null,
                         "Exact original slot restored and durable backup retired");
                     ctx.event(
                         "real_actor_restored",

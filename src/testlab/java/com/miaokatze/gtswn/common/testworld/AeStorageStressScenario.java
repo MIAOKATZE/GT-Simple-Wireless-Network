@@ -236,8 +236,7 @@ final class AeStorageStressScenario implements TestScenario {
 
     private void activateController(TestContext ctx) {
         if (ctx.tick() - stageTick > 600) {
-            require(
-                ctx,
+            require(ctx,
                 false,
                 "Native 196-block 7-cube controller structure becomes online using its creative energy cell");
         }
@@ -254,8 +253,7 @@ final class AeStorageStressScenario implements TestScenario {
             .5f,
             .5f);
         require(ctx, ItemNetworkQuantumTerminal.isBound(terminal), "Native first controller click binds terminal");
-        TileEntityChest entry = (TileEntityChest) ctx.world()
-            .getTileEntity(AeStorageStressLayout.ENTRY_X, AeStorageStressLayout.ENTRY_Y, AeStorageStressLayout.ENTRY_Z);
+        TileEntityChest entry = (TileEntityChest) ctx.world().getTileEntity(AeStorageStressLayout.ENTRY_X, AeStorageStressLayout.ENTRY_Y, AeStorageStressLayout.ENTRY_Z);
         entry.setInventorySlotContents(0, terminal.copy());
         entry.markDirty();
         workload.observed.put("retainedBoundTerminals", 1L);
@@ -350,8 +348,7 @@ final class AeStorageStressScenario implements TestScenario {
         workload.observed.put("initializedFullCells", (long) cursor);
         workload.observed.put("initializedCellItems", initializedItems);
         if (cursor == layout.cells) {
-            require(
-                ctx,
+            require(ctx,
                 initializedItems == layout.cells * 520192L,
                 "Every installed 64k cell initialized to native capacity");
             next(ctx, 5, "network_settle");
@@ -413,12 +410,10 @@ final class AeStorageStressScenario implements TestScenario {
         if (cursor == endpoints.size()) {
             workload.observed.put("drives", (long) drives.size());
             workload.observed.put("meChests", (long) chests.size());
-            require(
-                ctx,
+            require(ctx,
                 activeEndpoints == layout.modules * 4,
                 "All drives, ME chests and interfaces have real active channels");
-            require(
-                ctx,
+            require(ctx,
                 verifiedInterfaceSlots == layout.modules * 2 * 9,
                 "All nine real configuration and stock slots per interface match their requested identities and counts");
             next(ctx, 7, "verify_cells");
@@ -429,8 +424,7 @@ final class AeStorageStressScenario implements TestScenario {
         int limit = Math.min(cells.size(), cursor + VERIFY_PER_TICK);
         for (; cursor < limit; cursor++) {
             TestWorldReport.Cell fact = workload.cells.get(cursor);
-            TileEntity tile = ctx.world()
-                .getTileEntity(fact.x, fact.y, fact.z);
+            TileEntity tile = ctx.world().getTileEntity(fact.x, fact.y, fact.z);
             IInventory host = ((AEBaseInvTile) tile).getInternalInventory();
             ICellInventory<IAEItemStack> inventory = cellInventory(host.getStackInSlot(fact.slot));
             fact.steadyCount = inventory.getStoredItemCount();
@@ -471,13 +465,11 @@ final class AeStorageStressScenario implements TestScenario {
             IAEItemStack request = AEItemStack.create(palette.get((int) roundTrips % palette.size()))
                 .setStackSize(64);
             IAEItemStack extracted = monitor.extractItems(request, Actionable.MODULATE, new PlayerSource(owner, null));
-            require(
-                ctx,
+            require(ctx,
                 extracted != null && extracted.getStackSize() == 64,
                 "Native grid extracts exact 64-item sample");
             IAEItemStack leftover = monitor.injectItems(extracted, Actionable.MODULATE, new PlayerSource(owner, null));
-            require(
-                ctx,
+            require(ctx,
                 leftover == null || leftover.getStackSize() == 0,
                 "Native grid accepts entire extracted sample back");
             roundTrips++;
@@ -498,12 +490,10 @@ final class AeStorageStressScenario implements TestScenario {
         int linked = 0, active = 0;
         for (TileEntityNetworkQuantumNode node : nodes) if (node.isLinked()) linked++;
         for (TileEntity tile : endpoints) if (node(tile) != null && node(tile).isActive()) active++;
-        require(
-            ctx,
+        require(ctx,
             linked == layout.nodes && active == endpoints.size() && powered(grid()),
             "Retained network remains powered, linked and naturally channeled after both observations");
-        require(
-            ctx,
+        require(ctx,
             ((ICraftingGrid) grid().getCache(ICraftingGrid.class)).getCpus()
                 .size() == layout.cpus,
             "All complete native crafting CPU structures remain registered");
@@ -533,8 +523,7 @@ final class AeStorageStressScenario implements TestScenario {
         workload.observed.put("itemTypes", (long) observed);
         require(ctx, observed == layout.itemTypes, "Real grid storage enumerates every selected item identity");
         // Balanced interfaces retain their own stock; every native cell should still be represented in grid storage.
-        require(
-            ctx,
+        require(ctx,
             count(available) >= initializedItems,
             "Real grid storage exposes the initialized full cell workload");
     }

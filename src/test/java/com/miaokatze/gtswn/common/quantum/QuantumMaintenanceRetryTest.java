@@ -3,63 +3,43 @@
 
 package com.miaokatze.gtswn.common.quantum;
 
+import static com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.allocate;
+import static com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.field;
+import static com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.method;
+import static com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.node;
 import static org.junit.Assert.*;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.profiler.Profiler;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.LongHashMap;
-import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldProviderSurface;
 import net.minecraft.world.WorldServer;
-import net.minecraft.world.WorldSettings;
-import net.minecraft.world.chunk.Chunk;
-import net.minecraft.world.chunk.IChunkProvider;
-import net.minecraft.world.gen.ChunkProviderServer;
-import net.minecraft.world.storage.ISaveHandler;
 import net.minecraft.world.storage.MapStorage;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import org.junit.Test;
 
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.Device;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.NativeJoins;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.PartsFixture;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.RetryBus;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.RetryWorld;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.ServerClock;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.TargetController;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode.OfflineReason;
 
-import appeng.api.exceptions.SecurityConnectionException;
-import appeng.api.networking.IGrid;
-import appeng.api.networking.IGridConnection;
-import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
-import appeng.api.parts.IPart;
-import appeng.api.util.AECableType;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
-import appeng.parts.AEBasePart;
-import appeng.parts.CableBusContainer;
-import appeng.tile.networking.TileCableBus;
-import appeng.tile.networking.TileController;
-import appeng.util.ReadOnlyCollection;
 
 public class QuantumMaintenanceRetryTest {
 
@@ -69,7 +49,7 @@ public class QuantumMaintenanceRetryTest {
         int dimension = 37175;
         Map<Integer, WorldServer> worlds = (Map<Integer, WorldServer>) field(DimensionManager.class, "worlds")
             .get(null);
-        FixtureWorld world = (FixtureWorld) allocate(FixtureWorld.class);
+        RetryWorld world = (RetryWorld) allocate(RetryWorld.class);
         world.tile = new Device();
         MapStorage storage = new MapStorage(null);
         storage.setData(QuantumControllerRegistry.DATA_NAME, new QuantumControllerRegistry("unused") {
@@ -110,8 +90,8 @@ public class QuantumMaintenanceRetryTest {
         int dimension = 37176;
         Map<Integer, WorldServer> worlds = (Map<Integer, WorldServer>) field(DimensionManager.class, "worlds")
             .get(null);
-        FixtureWorld anchor = (FixtureWorld) allocate(FixtureWorld.class);
-        FixtureWorld local = (FixtureWorld) allocate(FixtureWorld.class);
+        RetryWorld anchor = (RetryWorld) allocate(RetryWorld.class);
+        RetryWorld local = (RetryWorld) allocate(RetryWorld.class);
         Device device = new Device();
         device.rejectReads = false;
         local.tile = device;
@@ -190,7 +170,7 @@ public class QuantumMaintenanceRetryTest {
 
     @Test
     public void disconnectedEntriesWaitBeforeNativeGettersAndDoNotSpendBudgetOnMissingAnchors() throws Exception {
-        FixtureWorld world = (FixtureWorld) allocate(FixtureWorld.class);
+        RetryWorld world = (RetryWorld) allocate(RetryWorld.class);
         Device tile = new Device();
         world.tile = tile;
         QuantumIncorporationRegistry registry = new QuantumIncorporationRegistry("retry-fixture");
@@ -604,7 +584,7 @@ public class QuantumMaintenanceRetryTest {
         try (ServerClock clock = new ServerClock(); NativeJoins joins = new NativeJoins()) {
             joins.tick(clock, 100);
             joins.activate(joins.local, 1, false);
-            joins.local.tiles.put(1, new FixtureBus());
+            joins.local.tiles.put(1, new RetryBus());
             joins.activate(joins.local, 2, false)
                 .removeFromWorld();
             joins.activate(joins.local, 3, true)
@@ -626,418 +606,5 @@ public class QuantumMaintenanceRetryTest {
             assertTrue(joins.attempts.isEmpty());
             assertTrue(joins.deferred.isEmpty());
         }
-    }
-
-    private static final class NativeJoins implements AutoCloseable {
-
-        private static final int ANCHOR_DIM = 37200;
-        final FixtureWorld anchor = world(ANCHOR_DIM);
-        final FixtureWorld local = world(37201);
-        final FixtureWorld other = world(37202);
-        final Player player = (Player) allocate(Player.class);
-        final List<Integer> attempts = new ArrayList<>();
-        final List<QuantumNodePart> centers = new ArrayList<>();
-        final Map<Integer, WorldServer> previousWorlds = new HashMap<>();
-        final Map<Integer, WorldServer> worlds;
-        final Set<TileEntityNetworkQuantumNode> deferred;
-        final Set<TileEntityNetworkQuantumNode> previousDeferred;
-        final Set<TileEntityNetworkQuantumNode> coldJoins;
-        final Set<TileEntityNetworkQuantumNode> previousColdJoins;
-        final String generation;
-        QuantumSecurityFailure denial = QuantumSecurityFailure.BUILD_REQUIRED;
-        Runnable afterAuthorization = () -> {};
-
-        @SuppressWarnings("unchecked")
-        NativeJoins() throws Exception {
-            TargetController controller = (TargetController) allocate(TargetController.class);
-            TileEntity tile = controller;
-            tile.yCoord = 64;
-            tile.setWorldObj(anchor);
-            anchor.tiles.put(0, tile);
-            controller.proxy = new AENetworkProxy((IGridProxyable) tile, "proxy", null, true);
-            field(AENetworkProxy.class, "node").set(controller.proxy, node((IGridHost) tile, anchor, grid()));
-            controller.proxy.onReady();
-
-            Chunk chunk = new Chunk(anchor, 0, 0);
-            chunk.isChunkLoaded = true;
-            chunk.chunkTileEntityMap.put(new ChunkPosition(0, 64, 0), tile);
-            anchor.theChunkProviderServer = (ChunkProviderServer) allocate(ChunkProviderServer.class);
-            anchor.theChunkProviderServer.loadedChunkHashMap = new LongHashMap();
-            anchor.theChunkProviderServer.loadedChunkHashMap.add(0L, chunk);
-            QuantumControllerRegistry registry = QuantumControllerRegistry.get(anchor);
-            registry.quantize(0, 64, 0);
-            registry.quantize(16, 64, 0);
-            generation = registry.canonicalAnchor(QuantumControllerRegistry.pack(0, 64, 0)).generation;
-
-            worlds = (Map<Integer, WorldServer>) field(DimensionManager.class, "worlds").get(null);
-            deferred = (Set<TileEntityNetworkQuantumNode>) field(TileEntityNetworkQuantumNode.class, "DEFERRED_BRIDGES")
-                .get(null);
-            previousDeferred = new LinkedHashSet<>(deferred);
-            deferred.clear();
-            coldJoins = (Set<TileEntityNetworkQuantumNode>) field(
-                TileEntityNetworkQuantumNode.class,
-                "FIRST_COLD_JOINS").get(null);
-            previousColdJoins = new LinkedHashSet<>(coldJoins);
-            coldJoins.clear();
-            for (FixtureWorld world : new FixtureWorld[] { anchor, local, other }) {
-                previousWorlds.put(world.provider.dimensionId, worlds.put(world.provider.dimensionId, world));
-            }
-        }
-
-        static FixtureWorld world(int dimension) throws Exception {
-            FixtureWorld world = (FixtureWorld) allocate(FixtureWorld.class);
-            world.tiles = new HashMap<>();
-            WorldProviderSurface provider = new WorldProviderSurface();
-            provider.dimensionId = dimension;
-            field(World.class, "provider").set(world, provider);
-            field(World.class, "perWorldStorage").set(world, new MapStorage(null));
-            return world;
-        }
-
-        QuantumNodePart center(FixtureWorld world, int x) throws Exception {
-            FixtureBus host = new FixtureBus();
-            host.setWorldObj(world);
-            host.xCoord = x;
-            host.yCoord = 64;
-            world.tiles.put(x, host);
-            QuantumNodePart part = (QuantumNodePart) allocate(QuantumNodePart.class);
-            TileEntityNetworkQuantumNode tile = new TileEntityNetworkQuantumNode() {
-
-                @Override
-                public boolean isNativeConnectionAuthorized(IGridNode first, IGridNode second) {
-                    assertSame(getCoreGridNode(), first);
-                    assertSame(
-                        ((IGridProxyable) anchor.tiles.get(0)).getProxy()
-                            .getNode(),
-                        second);
-                    attempts.add(x);
-                    sharedBridgeRecordDenial(denial);
-                    if (denial != QuantumSecurityFailure.NONE) return false;
-                    afterAuthorization.run();
-                    return true;
-                }
-            };
-            AENetworkProxy proxy = new AENetworkProxy(part, "part", null, true);
-            field(AENetworkProxy.class, "node").set(proxy, node(part, world, grid()));
-            field(QuantumNodePart.class, "quantumNode").set(part, tile);
-            field(AEBasePart.class, "proxy").set(part, proxy);
-            host.center = part;
-            part.setPartHostInfo(ForgeDirection.UNKNOWN, host.getCableBus(), host);
-            centers.add(part);
-            return part;
-        }
-
-        void bind(QuantumNodePart part, boolean late) {
-            TileEntityNetworkQuantumNode tile = part.quantumNode();
-            if (late) tile.setPlacer(player);
-            tile.setAnchor(ANCHOR_DIM, 0, 64, 0, generation);
-            if (!late) tile.setPlacer(player);
-        }
-
-        QuantumNodePart activate(FixtureWorld world, int x, boolean late) throws Exception {
-            QuantumNodePart part = center(world, x);
-            if (late) part.addToWorld();
-            bind(part, late);
-            if (!late) part.addToWorld();
-            return part;
-        }
-
-        NBTTagCompound savedBinding() throws Exception {
-            QuantumNodePart staged = center(local, 0);
-            bind(staged, false);
-            NBTTagCompound saved = new NBTTagCompound();
-            staged.writeToNBT(saved);
-            saved.setLong("qh", 42L);
-            return saved;
-        }
-
-        QuantumNodePart load(FixtureWorld world, int x, NBTTagCompound saved) throws Exception {
-            QuantumNodePart part = center(world, x);
-            part.readFromNBT(saved);
-            part.addToWorld();
-            return part;
-        }
-
-        void tick(ServerClock clock, int tick) throws Exception {
-            clock.tick(tick);
-            local.tick = tick;
-            other.tick = tick;
-        }
-
-        @Override
-        public void close() {
-            for (QuantumNodePart part : centers) QuantumNetworkColorSync.untrack(part.quantumNode());
-            deferred.clear();
-            deferred.addAll(previousDeferred);
-            coldJoins.clear();
-            coldJoins.addAll(previousColdJoins);
-            previousWorlds.forEach((dimension, world) -> {
-                if (world == null) worlds.remove(dimension);
-                else worlds.put(dimension, world);
-            });
-        }
-    }
-
-    private static final class FixtureBus extends TileCableBus {
-
-        QuantumNodePart center;
-
-        @Override
-        public IPart getPart(ForgeDirection side) {
-            return side == ForgeDirection.UNKNOWN ? center : null;
-        }
-
-        @Override
-        public void markDirty() {}
-    }
-
-    private static final class Player extends EntityPlayerMP {
-
-        private Player() {
-            super(null, null, null, null);
-        }
-
-        @Override
-        public UUID getUniqueID() {
-            return new UUID(0, 1);
-        }
-
-        @Override
-        public String getCommandSenderName() {
-            return "fixture-member";
-        }
-    }
-
-    private static final class PartsFixture {
-
-        final FixtureWorld world = (FixtureWorld) allocate(FixtureWorld.class);
-        final TileEntityNetworkQuantumNode tile = new TileEntityNetworkQuantumNode() {
-
-            @Override
-            protected void connectPartNodes(IGridNode core, IGridNode part) throws SecurityConnectionException {
-                throw new SecurityConnectionException();
-            }
-        };
-        final Map<ForgeDirection, IPart> parts = new EnumMap<>(ForgeDirection.class);
-        final AENetworkProxy proxy = new AENetworkProxy(tile, "proxy", null, true);
-        IGridNode core = node();
-
-        PartsFixture() throws Exception {
-            tile.setWorldObj(world);
-            field(AENetworkProxy.class, "node").set(proxy, core);
-            field(TileEntityNetworkQuantumNode.class, "gridProxy").set(tile, proxy);
-            field(TileEntityNetworkQuantumNode.class, "partContainer").set(tile, new CableBusContainer(tile) {
-
-                @Override
-                public IPart getPart(ForgeDirection side) {
-                    return parts.get(side);
-                }
-            });
-        }
-
-        int[] add(ForgeDirection side) {
-            int[] reads = { 0 };
-            parts.put(
-                side,
-                (IPart) Proxy.newProxyInstance(
-                    IPart.class.getClassLoader(),
-                    new Class<?>[] { IPart.class },
-                    (ignored, called, args) -> {
-                        if (called.getName()
-                            .equals("getGridNode")) {
-                            reads[0]++;
-                            return core;
-                        }
-                        return null;
-                    }));
-            return reads;
-        }
-
-        void tick(ServerClock clock, int tick) throws Exception {
-            world.tick = tick;
-            clock.tick(tick);
-            method(TileEntityNetworkQuantumNode.class, "rewirePartConnections").invoke(tile);
-        }
-    }
-
-    private static IGridNode node() {
-        return node(null, null);
-    }
-
-    private static IGrid grid() {
-        return (IGrid) Proxy.newProxyInstance(
-            IGrid.class.getClassLoader(),
-            new Class<?>[] { IGrid.class },
-            (proxy, called, args) -> null);
-    }
-
-    private static IGridNode node(IGridHost machine, World world) {
-        return node(machine, world, null);
-    }
-
-    private static IGridNode node(IGridHost machine, World world, IGrid grid) {
-        return (IGridNode) Proxy.newProxyInstance(
-            IGridNode.class.getClassLoader(),
-            new Class<?>[] { IGridNode.class },
-            (proxy, called, args) -> {
-                if (called.getName()
-                    .equals("getMachine")) return machine;
-                if (called.getName()
-                    .equals("getWorld")) return world;
-                if (called.getName()
-                    .equals("getGrid")) return grid;
-                if (called.getName()
-                    .equals("getConnections")) return new ReadOnlyCollection<>(new ArrayList<IGridConnection>());
-                if (called.getName()
-                    .equals("equals")) return proxy == args[0];
-                if (called.getName()
-                    .equals("hashCode")) return System.identityHashCode(proxy);
-                return null;
-            });
-    }
-
-    private static final class Device extends TileEntity implements IGridHost {
-
-        int nodeReads;
-        boolean rejectReads = true;
-
-        @Override
-        public IGridNode getGridNode(ForgeDirection side) {
-            nodeReads++;
-            if (rejectReads) throw new AssertionError("Retry window must precede native getters");
-            return null;
-        }
-
-        @Override
-        public AECableType getCableConnectionType(ForgeDirection side) {
-            return AECableType.NONE;
-        }
-
-        @Override
-        public void securityBreak() {}
-    }
-
-    private static final class TargetController extends TileController {
-
-        int nodeReads;
-        AENetworkProxy proxy;
-
-        @Override
-        public AENetworkProxy getProxy() {
-            return proxy;
-        }
-
-        @Override
-        public boolean canBeRotated() {
-            return false;
-        }
-
-        @Override
-        public IGridNode getGridNode(ForgeDirection side) {
-            nodeReads++;
-            return null;
-        }
-    }
-
-    private static final class ServerClock implements AutoCloseable {
-
-        final Field singleton;
-        final Object previous;
-        final MinecraftServer server = (MinecraftServer) allocate(DedicatedServer.class);
-        final long previousBudgetTick = field(TileEntityNetworkQuantumNode.class, "connectBudgetTick").getLong(null);
-        final int previousBudgetCount = field(TileEntityNetworkQuantumNode.class, "connectsThisTick").getInt(null);
-        final long previousIncorporationTick = field(QuantumIncorporationRegistry.class, "budgetTick").getLong(null);
-        final int previousIncorporationCount = field(QuantumIncorporationRegistry.class, "connectionsThisTick")
-            .getInt(null);
-
-        ServerClock() throws Exception {
-            Field found = null;
-            for (Field candidate : MinecraftServer.class.getDeclaredFields()) {
-                if (Modifier.isStatic(candidate.getModifiers()) && candidate.getType() == MinecraftServer.class) {
-                    candidate.setAccessible(true);
-                    found = candidate;
-                }
-            }
-            assertNotNull(found);
-            singleton = found;
-            previous = singleton.get(null);
-            singleton.set(null, server);
-            field(TileEntityNetworkQuantumNode.class, "connectBudgetTick").setLong(null, Long.MIN_VALUE);
-            field(QuantumIncorporationRegistry.class, "budgetTick").setLong(null, Long.MIN_VALUE);
-        }
-
-        void tick(int tick) throws Exception {
-            field(MinecraftServer.class, "tickCounter").setInt(server, tick);
-        }
-
-        @Override
-        public void close() throws Exception {
-            singleton.set(null, previous);
-            field(TileEntityNetworkQuantumNode.class, "connectBudgetTick").setLong(null, previousBudgetTick);
-            field(TileEntityNetworkQuantumNode.class, "connectsThisTick").setInt(null, previousBudgetCount);
-            field(QuantumIncorporationRegistry.class, "budgetTick").setLong(null, previousIncorporationTick);
-            field(QuantumIncorporationRegistry.class, "connectionsThisTick").setInt(null, previousIncorporationCount);
-        }
-    }
-
-    private static final class FixtureWorld extends WorldServer {
-
-        long tick;
-        TileEntity tile;
-        Map<Integer, TileEntity> tiles;
-        int tileReads;
-
-        private FixtureWorld() {
-            super(null, (ISaveHandler) null, "retry-fixture", 0, (WorldSettings) null, (Profiler) null);
-        }
-
-        @Override
-        public long getTotalWorldTime() {
-            return tick;
-        }
-
-        @Override
-        public TileEntity getTileEntity(int x, int y, int z) {
-            tileReads++;
-            return tiles == null ? tile : tiles.get(x);
-        }
-
-        @Override
-        public boolean blockExists(int x, int y, int z) {
-            return true;
-        }
-
-        @Override
-        protected IChunkProvider createChunkProvider() {
-            return null;
-        }
-
-        @Override
-        protected int func_152379_p() {
-            return 0;
-        }
-
-        @Override
-        public Entity getEntityByID(int id) {
-            return null;
-        }
-    }
-
-    private static Field field(Class<?> type, String name) throws Exception {
-        Field field = type.getDeclaredField(name);
-        field.setAccessible(true);
-        return field;
-    }
-
-    private static Method method(Class<?> type, String name, Class<?>... parameters) throws Exception {
-        Method method = type.getDeclaredMethod(name, parameters);
-        method.setAccessible(true);
-        return method;
-    }
-
-    private static Object allocate(Class<?> type) throws Exception {
-        Class<?> unsafe = Class.forName("sun.misc.Unsafe");
-        return unsafe.getMethod("allocateInstance", Class.class)
-            .invoke(field(unsafe, "theUnsafe").get(null), type);
     }
 }

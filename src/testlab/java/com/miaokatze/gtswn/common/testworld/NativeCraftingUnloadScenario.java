@@ -133,8 +133,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
                 .maybeBlock()
                 .get());
         ItemStack cable = aeParts().cableGlass().stack(appeng.api.util.AEColor.Transparent, 1);
-        require(
-            ctx,
+        require(ctx,
             cable != null && ((appeng.api.parts.IPartHost) ordinary).addPart(cable, ForgeDirection.UNKNOWN, owner)
                 == ForgeDirection.UNKNOWN,
             "Ordinary control installs a native glass cable");
@@ -143,8 +142,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
         quantum.pattern = patterns.get(0);
         wired.pattern = quantum.pattern;
         extra = patterns.get(1);
-        require(
-            ctx,
+        require(ctx,
             !extra.output.isSameType(quantum.pattern.output),
             "Two distinct actual recipes contribute pattern providers");
         ctx.event("crafting_actual_native_recipes", "work=" + quantum.pattern.key + " extra=" + extra.key);
@@ -180,8 +178,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
     }
 
     private void remember(TestContext ctx, int x, int z) {
-        require(
-            ctx,
+        require(ctx,
             ctx.world()
                 .isAirBlock(x, Y, z),
             "Owned native crafting fixture coordinate is vacant");
@@ -224,16 +221,14 @@ final class NativeCraftingUnloadScenario implements TestScenario {
             if (phase == 5) {
                 IGridNode restoredAnchor = nativeNode(quantum.controller);
                 IGridConnection restoredUplink = QuantumSharedBridgeHub.uplinkFor(sharedRelay);
-                require(
-                    ctx,
+                require(ctx,
                     sharesBranches() && restoredUplink != originalUplink
                         && connected(restoredUplink, sharedRelay, restoredAnchor)
                         && restoredAnchor.getGrid() == sharedRelay.getGrid()
                         && sharedRelay.getConnections()
                             .size() == 3,
                     "Reload connects one new uplink to the original relay and both retained branches");
-                require(
-                    ctx,
+                require(ctx,
                     wired.crafting() == wired.originalCache,
                     "Unrelated wired network retains the same native crafting cache after reload");
             }
@@ -267,8 +262,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
             || !quantum.ready()
             || !wired.ready()
             || !joined(secondProvider, quantum.grid())) return false;
-        require(
-            ctx,
+        require(ctx,
             quantum.grid() != wired.grid(),
             "Two powered providers share the quantum grid while the real wired control stays independent");
         return true;
@@ -281,8 +275,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
         firstBranch = QuantumSharedBridgeHub.branchFor(first.getCoreGridNode());
         secondBranch = QuantumSharedBridgeHub.branchFor(second.getCoreGridNode());
         originalUplink = QuantumSharedBridgeHub.uplinkFor(sharedRelay);
-        require(
-            ctx,
+        require(ctx,
             sharesBranches() && sharedRelay.getGrid() == originalQuantumGrid
                 && connected(originalUplink, sharedRelay, anchor)
                 && sharedRelay.getConnections()
@@ -293,8 +286,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
         int[] rebuilds = new int[2];
         ICraftingPostPatternChangeListener quantumListener = () -> rebuilds[0]++;
         ICraftingPostPatternChangeListener wiredListener = () -> rebuilds[1]++;
-        Field depth = CraftingGridCache.class.getDeclaredField("pauseRebuilds");
-        depth.setAccessible(true);
+        Field depth = declaredField(CraftingGridCache.class, "pauseRebuilds");
         int before = depth.getInt(null);
         old.addPostPatternChangeListeners(quantumListener);
         wired.originalCache.addPostPatternChangeListeners(wiredListener);
@@ -303,8 +295,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
             QuantumTileLifecycle.unloaded(quantum.controller);
             ctx.operationEnd("crafting.native_controller_preunload", operation);
             int after = depth.getInt(null);
-            require(
-                ctx,
+            require(ctx,
                 before == 0 && before == after
                     && endpoints(originalUplink) == 0
                     && QuantumSharedBridgeHub.uplinkFor(sharedRelay) == null
@@ -320,8 +311,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
                 "crafting_preunload_rebuilds",
                 "quantum=" + rebuilds[0] + " wired=" + rebuilds[1] + " depthBefore=" + before + " depthAfter=" + after);
             // Both crafting providers stay on the surviving grid when the controller uplink goes away.
-            require(
-                ctx,
+            require(ctx,
                 sharedRelay.getGrid()
                     .getCache(ICraftingGrid.class) == old && rebuilds[0] == 0
                     && rebuilds[1] == 0
@@ -329,8 +319,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
                 "The original quantum cache and the independent wired cache keep their providers during uplink loss");
             quantum.controller = TestWorldFixtures.reload(ctx.world(), quantum.controller);
             ctx.event("crafting_tile_reload_rebuilds", "quantumOldCache=" + rebuilds[0] + " wired=" + rebuilds[1]);
-            require(
-                ctx,
+            require(ctx,
                 rebuilds[1] == 0 && wired.crafting() == wired.originalCache,
                 "Reloading the affected controller does not rebuild the independent wired crafting cache");
         } finally {
@@ -451,8 +440,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
             IAEItemStack material = AEItemStack.create(template.material), result = AEItemStack.create(output);
             IAEItemStack[] inputs = nativePattern.getCondensedInputs(), outputs = nativePattern.getCondensedOutputs();
             int count = Integer.bitCount(template.mask);
-            require(
-                ctx,
+            require(ctx,
                 nativePattern.isCraftable() && inputs.length == 1
                     && inputs[0].isSameType(material)
                     && inputs[0].getStackSize() == count
@@ -594,12 +582,10 @@ final class NativeCraftingUnloadScenario implements TestScenario {
         void submitPlan(TestContext ctx) {
             IAEItemStack material = pattern.material.copy()
                 .setStackSize(INPUT);
-            require(
-                ctx,
+            require(ctx,
                 amount(material) == 0 && amount(pattern.output) == 0,
                 name + " starts with inspected empty input/output, so no stored output can satisfy the job");
-            require(
-                ctx,
+            require(ctx,
                 storage().injectItems(material, Actionable.MODULATE, source()) == null,
                 name + " actual drive accepts the exact inputs");
             planning = crafting().beginCraftingJob(ctx.world(), grid(), source(), pattern.output.copy(), null);
@@ -619,8 +605,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
                     .iterator()
                     .next();
                 job = crafting().submitJob(planned, null, cpu, false, source());
-                require(
-                    ctx,
+                require(ctx,
                     job != null && job.isStandalone()
                         && cpu.getGrid() == grid()
                         && cpu.isActive()
@@ -635,8 +620,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
             long ticks = ctx.tick() - submittedAt;
             // AE clears the CPU's standalone link on completion without marking the detached link done.
             if (cpu.getLastCraftingLink() == job) return false;
-            require(
-                ctx,
+            require(ctx,
                 cpu.getLastCraftingLink() == null && cpu.isActive()
                     && cpu.getGrid() == grid()
                     && cpu.getUsedStorage() == 0
@@ -646,12 +630,10 @@ final class NativeCraftingUnloadScenario implements TestScenario {
                 name + " actual native CPU retired this exact standalone work and holds no residual work or material");
             IAEItemStack material = pattern.material.copy();
             long output = amount(pattern.output), remaining = amount(material);
-            require(
-                ctx,
+            require(ctx,
                 output == pattern.output.getStackSize() && remaining == INPUT - pattern.inputCount,
                 name + " native CPU produced exact output and conserved the real inputs");
-            require(
-                ctx,
+            require(ctx,
                 storage().extractItems(pattern.output.copy(), Actionable.MODULATE, source())
                     .getStackSize() == output
                     && storage().extractItems(material.setStackSize(remaining), Actionable.MODULATE, source())

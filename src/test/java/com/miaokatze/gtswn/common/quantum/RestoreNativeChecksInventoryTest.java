@@ -14,10 +14,10 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
-import com.miaokatze.gtswn.common.quantum.QuantumConnectionSecurityContextTest.Controller;
-import com.miaokatze.gtswn.common.quantum.QuantumConnectionSecurityContextTest.Grid;
-import com.miaokatze.gtswn.common.quantum.QuantumConnectionSecurityContextTest.MaintenanceFixture;
-import com.miaokatze.gtswn.common.quantum.QuantumConnectionSecurityContextTest.Provider;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.Controller;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.Grid;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.MaintenanceFixture;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.Provider;
 import com.miaokatze.gtswn.config.Config;
 
 import appeng.api.networking.IGridConnection;
@@ -43,7 +43,7 @@ public class RestoreNativeChecksInventoryTest {
     public void dirtyBatchKeepsLocalEdgesAndRechecksOtherNativeGridByIdentity() throws Exception {
         try (MaintenanceFixture fixture = new MaintenanceFixture(true, 4, 6, true)) {
             Grid otherGrid = new Grid(true, true);
-            Controller other = QuantumConnectionSecurityContextTest.controller(fixture.world, 128, otherGrid);
+            Controller other = QuantumSecurityTestFixtures.controller(fixture.world, 128, otherGrid);
             enable(fixture, 128, false);
             Provider actual = new Provider(true);
             Provider equivalentButForeign = new Provider(true);
@@ -88,7 +88,7 @@ public class RestoreNativeChecksInventoryTest {
     public void nativeLazyGetterReentersStandaloneAclAndDoesNotPoisonBatchInventory() throws Exception {
         try (MaintenanceFixture fixture = new MaintenanceFixture(true, 4, 6, true)) {
             Grid separate = new Grid(true, true);
-            Controller protectedController = QuantumConnectionSecurityContextTest
+            Controller protectedController = QuantumSecurityTestFixtures
                 .controller(fixture.world, 128, separate);
             Provider guarded = new Provider();
             separate.add(guarded.host);

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.client.testworld;
 
+import com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps;
+
 import java.io.File;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
@@ -636,10 +638,7 @@ public final class WirelessLinkDynamoClientScenario {
     }
 
     private static Object field(Object object, String name) throws ReflectiveOperationException {
-        Field field = object.getClass()
-            .getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(object);
+        return TestWorldScenarioOps.readField(object, name);
     }
 
     private void capture(String name, Map<String, Object> values) throws Exception {

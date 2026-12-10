@@ -160,24 +160,20 @@ final class NativeRouteIsolationScenario implements TestScenario {
         switch (stage) {
             case 2:
                 if (!mainPath || !reservePath || leaf.getGrid() != aGrid) return;
-                require(
-                    ctx,
+                require(ctx,
                     aCenter.getGrid() == aGrid && bCenter.getGrid() == bGrid && bDrive.getGrid() == bGrid,
                     "Both real anchored quantum centers remain on their own controller grids");
-                require(
-                    ctx,
+                require(ctx,
                     (PRIMARY[0][0] >> 4) != (PRIMARY[1][0] >> 4) && (BACKUP[2][0] >> 4) != (BACKUP[3][0] >> 4),
                     "Two independent physical routes have actual reciprocal AE edges across different chunks");
-                require(
-                    ctx,
+                require(ctx,
                     aGrid != bGrid && aGrid != cGrid
                         && bGrid != cGrid
                         && aItems != bItems
                         && aItems != cItems
                         && bItems != cItems,
                     "Two native quantum roots and one ordinary wired root possess three independent storage monitors");
-                require(
-                    ctx,
+                require(ctx,
                     cGrid.getMachines(QuantumNodePart.class)
                         .size() == 0,
                     "The third powered network contains only ordinary wired storage");
@@ -196,8 +192,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
                 break;
             case 3:
                 if (!reservePath || leaf.getGrid() != aGrid) return;
-                require(
-                    ctx,
+                require(ctx,
                     !mainPath && aGrid == originalA && aItems == originalAMonitor,
                     "Physical removal of the primary cross-chunk cable selects the reserve without replacing A's native grid");
                 unchangedOthers(ctx, bGrid, cGrid, bItems, cItems);
@@ -210,8 +205,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
                 break;
             case 4:
                 if (leaf.getGrid() == aGrid) return;
-                require(
-                    ctx,
+                require(ctx,
                     !mainPath && !reservePath && leaf.getGrid() != bGrid && leaf.getGrid() != cGrid,
                     "Both physically severed routes leave A's powered storage on a fourth, independent native grid");
                 unchangedOthers(ctx, bGrid, cGrid, bItems, cItems);
@@ -233,8 +227,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
                 break;
             case 5:
                 if (!mainPath || leaf.getGrid() != aGrid) return;
-                require(
-                    ctx,
+                require(ctx,
                     !reservePath && aGrid != bGrid && aGrid != cGrid,
                     "The reinstalled primary cable restores the physical cross-chunk route with its reserve still cut");
                 unchangedOthers(ctx, bGrid, cGrid, bItems, cItems);
@@ -252,8 +245,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
                 accountPhysicalCell(ctx, a, 14, 0, 0);
                 accountPhysicalCell(ctx, b, 0, 29, 0);
                 accountPhysicalCell(ctx, ordinary, 0, 0, 41);
-                require(
-                    ctx,
+                require(ctx,
                     aGrid != bGrid && aGrid != cGrid && bGrid != cGrid,
                     "Both repaired physical routes preserve all three network boundaries");
                 ctx.pass(
@@ -331,13 +323,11 @@ final class NativeRouteIsolationScenario implements TestScenario {
 
     private OwnedFixture reserve(TestContext ctx, int x, int y, int z, Block block, boolean anchor) {
         WorldServer world = ctx.world();
-        require(
-            ctx,
+        require(ctx,
             world.isAirBlock(x, y, z) && world.getTileEntity(x, y, z) == null,
             "The exact fixture coordinate is empty before placement");
         if (anchor) {
-            require(
-                ctx,
+            require(ctx,
                 !QuantumControllerRegistry.get(world)
                     .isQuantized(x, y, z),
                 "The fixture cannot overwrite any prior quantum controller registration");
@@ -390,8 +380,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
         } finally {
             fixture.capture(world);
         }
-        require(
-            ctx,
+        require(ctx,
             glass.stackSize == 0 && fixture.acquired && cablePart(world, x, z) != null,
             "An ordinary AE glass cable is physically placed and consumes its item at " + x + "/" + z);
         TestWorldProbes.addPosition(x, Y, z);
@@ -440,8 +429,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
 
     private void unchangedOthers(TestContext ctx, IGrid bGrid, IGrid cGrid, IMEMonitor<IAEItemStack> bItems,
         IMEMonitor<IAEItemStack> cItems) {
-        require(
-            ctx,
+        require(ctx,
             bGrid == originalB && bItems == originalBMonitor && cGrid == originalOrdinary && cItems == ordinaryMonitor,
             "Every A cable change preserves both independent B and ordinary native grid identities");
     }
@@ -467,8 +455,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
 
     private static void account(TestContext ctx, IItemList<IAEItemStack> inventory, String source, int stone,
         int cobble, int dirt) {
-        require(
-            ctx,
+        require(ctx,
             amount(inventory, MARKERS[0]) == stone && amount(inventory, MARKERS[1]) == cobble
                 && amount(inventory, MARKERS[2]) == dirt,
             source + " has exact isolated stone/cobble/dirt " + stone + "/" + cobble + "/" + dirt);
@@ -481,8 +468,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
 
     private static void inject(TestContext ctx, Network network, IMEMonitor<IAEItemStack> storage, Block marker,
         int amount) {
-        require(
-            ctx,
+        require(ctx,
             storage.injectItems(stack(marker, amount), Actionable.MODULATE, new PlayerSource(network.actor, null))
                 == null,
             "The actual storage accepts the full transfer of " + amount + " " + marker.getUnlocalizedName());
@@ -492,8 +478,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
         int amount) {
         IAEItemStack extracted = storage
             .extractItems(stack(marker, amount), Actionable.MODULATE, new PlayerSource(network.actor, null));
-        require(
-            ctx,
+        require(ctx,
             extracted != null && extracted.getStackSize() == amount && extracted.isSameType(stack(marker, 1)),
             "The actual storage returns the exact " + amount + " " + marker.getUnlocalizedName());
     }
@@ -616,8 +601,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
                     aBranch = QuantumSharedBridgeHub.branchFor(retiring);
                     bBranch = QuantumSharedBridgeHub.branchFor(surviving);
                     uplink = QuantumSharedBridgeHub.uplinkFor(relay);
-                    require(
-                        ctx,
+                    require(ctx,
                         QuantumSharedBridgeHub.relayFor(surviving) == relay && wireless(aBranch, retiring, relay)
                             && wireless(bBranch, surviving, relay)
                             && wireless(uplink, relay, anchor),
@@ -643,8 +627,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
                         || !survivingRoute(world, leaf)) return;
                     retained = anchor.getGrid();
                     retainedItems = monitor(retained);
-                    require(
-                        ctx,
+                    require(ctx,
                         retiring.getGrid() == retained && leaf.getGrid() == retained
                             && physical(retiring, p2, ForgeDirection.WEST)
                             && physical(p2, node(p2Power), ForgeDirection.WEST)
@@ -654,8 +637,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
                     var edges = retiring.getConnections();
                     require(ctx, edges.size() == 3, "A has one shared wireless edge and two physical edges");
                     Iterator<IGridConnection> ordered = edges.iterator();
-                    require(
-                        ctx,
+                    require(ctx,
                         ordered.next() == aBranch && ordered.next() == edgeBetween(retiring, p2)
                             && ordered.next() == edgeBetween(retiring, west),
                         "Native connection order puts the independent P2 edge before the redundant P1 edge");
@@ -670,8 +652,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
                             + (leaf.getGrid() == retained)
                             + " p2Retained="
                             + (p2.getGrid() == retained));
-                    require(
-                        ctx,
+                    require(ctx,
                         survivorIntact(leaf) && p2.getGrid() != retained,
                         "The original grid stays with the controller, shared relay, B and P1 as soon as A is removed");
                     move(ctx, RetirementPhase.RETIRED);
@@ -680,8 +661,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
                     IGridNode leaf = node(a.drive);
                     IGridNode p2 = cableNode(world, P2_X, ROUTE_Z);
                     if (ctx.tick() - changedAt < 10 || !active(leaf) || !active(p2)) return;
-                    require(
-                        ctx,
+                    require(ctx,
                         survivorIntact(leaf) && survivingRoute(world, leaf)
                             && b.center.getCoreGridNode() == surviving
                             && b.center.isLinked()
@@ -691,14 +671,12 @@ final class NativeRouteIsolationScenario implements TestScenario {
                                 .contains(aBranch)
                             && world.isAirBlock(A_X, Y, ROUTE_Z),
                         "The remaining physical path and original shared edges stay online after A is gone");
-                    require(
-                        ctx,
+                    require(ctx,
                         physical(p2, node(p2Power), ForgeDirection.WEST) && p2.getGrid() == node(p2Power).getGrid()
                             && p2.getGrid() != retained
                             && monitor(p2.getGrid()) != retainedItems,
                         "P2 keeps its actual powered cable edge on a separate native grid and monitor");
-                    require(
-                        ctx,
+                    require(ctx,
                         ((IInventory) a.drive).getStackInSlot(0) == stockCell && monitor(retained) == retainedItems,
                         "The remaining grid exposes the original storage monitor and original mounted 1K cell");
                     account(ctx, monitor(p2.getGrid()), 0, 0, 0);
@@ -739,8 +717,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
 
         private void checkRelayReleased(TestContext ctx) {
             if (relay == null) return;
-            require(
-                ctx,
+            require(ctx,
                 relay.getConnections()
                     .size() == 0 && QuantumSharedBridgeHub.relayFor(surviving) == null
                     && QuantumSharedBridgeHub.uplinkFor(relay) == null,
@@ -752,8 +729,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
             try {
                 actor.inventory.setInventorySlotContents(0, actorSlot);
                 actor.setPosition(actorPosition.xCoord, actorPosition.yCoord, actorPosition.zCoord);
-                require(
-                    ctx,
+                require(ctx,
                     actor.inventory.getStackInSlot(0) == actorSlot && actor.inventory.currentItem == 0
                         && actor.posX == actorPosition.xCoord
                         && actor.posY == actorPosition.yCoord

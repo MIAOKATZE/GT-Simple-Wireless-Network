@@ -53,8 +53,7 @@ final class WirelessStorageRecipes {
             if (type >= 2) occupiedBank(ctx, machine, type);
         }
         for (ItemStack other : new ItemStack[] { aeStack(aeBlocks().energyCellCreative()), BlockItemCapBank.createItemStackWithPower(1, 0), BlockItemCapBank.createItemStackWithPower(0, 0) })
-            TestWorldFixtures.require(
-                ctx,
+            require(ctx,
                 WirelessAnchorRecipeChecks.matches(blue(32), other)
                     .isEmpty(),
                 "Original out-of-scope tier has no link recipe: " + other);
@@ -69,8 +68,7 @@ final class WirelessStorageRecipes {
         int cost = cost(type);
         ItemStack empty = original(type, 0);
         GTRecipe nominal = WirelessAnchorRecipeChecks.unique(ctx, key, wireless(type), 600, blue(cost), empty);
-        require(
-            ctx,
+        require(ctx,
             nominal.mInputs.length == 2 && nominal.mInputs[0].isItemEqual(blue(1))
                 && nominal.mInputs[0].stackSize == cost
                 && nominal.mInputs[1].isItemEqual(empty)
@@ -82,8 +80,7 @@ final class WirelessStorageRecipes {
         WirelessAnchorRecipeChecks
             .rejectOnMachine(ctx, machine, key + " legacy terminal", GTSWNItemList.Wireless_Energy_Tap.get(1), empty);
         ItemStack[] shortInputs = { blue(1), empty, blue(cost - 2) };
-        require(
-            ctx,
+        require(ctx,
             WirelessAnchorRecipeChecks.matches(shortInputs)
                 .isEmpty(),
             key + " has zero native matches one anchor short");
@@ -105,13 +102,11 @@ final class WirelessStorageRecipes {
                 : new ItemStack[] { source, second, first };
             GTRecipe recipe = WirelessAnchorRecipeChecks
                 .unique(ctx, key + " charged stock " + order, wireless(type), 600, staged);
-            require(
-                ctx,
+            require(ctx,
                 matches(recipe, type, charge) && !recipe.mCanBeBuffered,
                 key + " binds the selected " + charge + " units");
             ItemStack actual = WirelessAnchorRecipeChecks.runMachine(ctx, machine, key, wireless(type), staged);
-            require(
-                ctx,
+            require(ctx,
                 first.stackSize + second.stackSize == remaining && source.stackSize == 0
                     && WirelessStorageFixtures.itemEnergy(actual) == charge
                     && (!actual.hasTagCompound() || !actual.getTagCompound()
@@ -135,8 +130,7 @@ final class WirelessStorageRecipes {
         loaded.getTagCompound()
             .setTag("Items", slots);
         ItemStack anchors = blue(2 * cost);
-        require(
-            ctx,
+        require(ctx,
             WirelessAnchorRecipeChecks.matches(anchors, loaded)
                 .isEmpty(),
             key + " rejects a nonempty native charging slot");
@@ -144,8 +138,7 @@ final class WirelessStorageRecipes {
         ItemStack cleared = original(type, 53);
         ItemStack actual = WirelessAnchorRecipeChecks
             .runMachine(ctx, machine, key + " occupied and clear", wireless(type), loaded, anchors, cleared);
-        require(
-            ctx,
+        require(ctx,
             WirelessStorageFixtures.itemEnergy(actual) == 53 && cleared.stackSize == 0
                 && loaded.stackSize == 1
                 && loaded.getTagCompound()
@@ -155,8 +148,7 @@ final class WirelessStorageRecipes {
             key + " selected the empty-slot bank and preserved the occupied bank, its inventory, and the other anchors");
         loaded.getTagCompound()
             .removeTag("Items");
-        require(
-            ctx,
+        require(ctx,
             matches(find(anchors, loaded), type, 47),
             key + " converts the original 47 RF bank after clearing its slots");
     }
@@ -170,8 +162,7 @@ final class WirelessStorageRecipes {
                 reverse == 0 ? empty : charged };
             GTRecipe first = find(inputs);
             int selected = first == null ? -1 : (int) WirelessStorageFixtures.itemEnergy(first.mOutputs[0]);
-            require(
-                ctx,
+            require(ctx,
                 (selected == 0 || selected == 455) && first.maxParallelCalculatedByInputs(2, NO_FLUID, inputs) == 1,
                 "Different source energy limits a mixed two-source batch to exactly one");
             SingleRecipeCheck.Builder lock = SingleRecipeCheck.builder(RecipeMaps.assemblerRecipes)
@@ -181,8 +172,7 @@ final class WirelessStorageRecipes {
             SingleRecipeCheck locked = lock.setAfter(inputs, NO_FLUID)
                 .build();
             ItemStack leftover = selected == 0 ? charged : empty;
-            require(
-                ctx,
+            require(ctx,
                 firstAnchors.stackSize + lastAnchors.stackSize == cost && leftover.stackSize == 1
                     && empty.stackSize + charged.stackSize == 1
                     && locked.checkRecipeInputs(false, 1, inputs, NO_FLUID) == 0
@@ -191,8 +181,7 @@ final class WirelessStorageRecipes {
             ItemStack repeated = original(type, selected);
             repeated.stackSize = 2;
             ItemStack[] same = { blue(cost - 1), repeated, blue(cost + 1) };
-            require(
-                ctx,
+            require(ctx,
                 first.maxParallelCalculatedByInputs(2, NO_FLUID, same) == 2
                     && locked.checkRecipeInputs(true, 2, same, NO_FLUID) == 2
                     && repeated.stackSize == 0
@@ -202,8 +191,7 @@ final class WirelessStorageRecipes {
             ItemStack two = original(type, selected);
             two.stackSize = 2;
             ItemStack[] oneShort = { blue(cost - 1), two, blue(cost) };
-            require(
-                ctx,
+            require(ctx,
                 (int) first.maxParallelCalculatedByInputs(2, NO_FLUID, oneShort) == 1
                     && locked.checkRecipeInputs(true, 2, oneShort, NO_FLUID) == 1
                     && two.stackSize == 1
@@ -233,23 +221,19 @@ final class WirelessStorageRecipes {
         SingleRecipeCheck locked = lock.setAfter(mixed, NO_FLUID)
             .build();
         SingleRecipeCheck reloaded = SingleRecipeCheck.tryLoad(RecipeMaps.assemblerRecipes, locked.writeToNBT());
-        require(
-            ctx,
+        require(ctx,
             reloaded != null,
             KEYS[type] + " native GT lock restored the charged recipe and its mixed anchor costs from NBT");
-        require(
-            ctx,
+        require(ctx,
             mixed[0].stackSize == 0 && mixed[1].stackSize == 0 && mixed[2].stackSize == 0 && mixed[3].stackSize == 0,
             KEYS[type] + " took the exact mixed-name total of " + cost + " and one original");
         ItemStack sameCharge = repeated[1];
         repeated[1] = original(type, 756);
-        require(
-            ctx,
+        require(ctx,
             reloaded.checkRecipeInputs(false, 1, repeated, NO_FLUID) == 0,
             KEYS[type] + " lock rejects an original differing only by one energy unit while every anchor matches");
         repeated[1] = sameCharge;
-        require(
-            ctx,
+        require(ctx,
             recipe.maxParallelCalculatedByInputs(2, NO_FLUID, repeated) == 2
                 && reloaded.checkRecipeInputs(true, 2, repeated, NO_FLUID) == 2
                 && repeated[0].stackSize == 0

@@ -750,8 +750,7 @@ public final class QuantumMultiplayerScenario implements TestScenario {
                 } finally {
                     for (int i = placed.size() - 1; i >= 0; i--) {
                         TileEntity tile = placed.get(i);
-                        if (ctx.world()
-                            .getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile) continue;
+                        if (ctx.world().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile) continue;
                         if (tile instanceof AEBaseTile ae) ae.disableDrops();
                         ctx.world()
                             .setBlockToAir(tile.xCoord, tile.yCoord, tile.zCoord);
@@ -823,7 +822,7 @@ public final class QuantumMultiplayerScenario implements TestScenario {
                 "Expected idle player without pending recovery");
             NBTTagCompound state = new NBTTagCompound();
             state.setString("Run", ctx.runId());
-            state.setTag("Inventory", player.inventory.writeToNBT(new NBTTagList()));
+            state.setTag("Inventory", snapshot(player.inventory));
             state.setInteger("Selected", player.inventory.currentItem);
             state.setInteger("Dimension", player.dimension);
             state.setBoolean("Sneaking", player.isSneaking());
@@ -844,8 +843,7 @@ public final class QuantumMultiplayerScenario implements TestScenario {
                     .isAirBlock(x, Y, Z),
                 "Empty remote center position");
             center = TestWorldFixtures.placeQuantumNode(ctx.world(), x, Y, Z);
-            host = (TileCableBus) ctx.world()
-                .getTileEntity(x, Y, Z);
+            host = (TileCableBus) ctx.world().getTileEntity(x, Y, Z);
             placed.add(host);
         }
 
@@ -876,13 +874,11 @@ public final class QuantumMultiplayerScenario implements TestScenario {
             player.setSneaking(false);
             QuantumSafetyClientScenario.transfer(player, ctx.world(), x + .5, Y - 1, Z + 2.7, 180, 4);
             sync();
-            parkedInventory = player.inventory.writeToNBT(new NBTTagList());
+            parkedInventory = snapshot(player.inventory);
         }
 
         void checkParkedInventory() {
-            require(
-                player.inventory.writeToNBT(new NBTTagList())
-                    .equals(parkedInventory),
+            require(snapshot(player.inventory).equals(parkedInventory),
                 name + " main inventory and armor retained throughout terminal transactions");
         }
 
@@ -908,8 +904,7 @@ public final class QuantumMultiplayerScenario implements TestScenario {
         }
 
         boolean sameInstallation(TestContext ctx) {
-            return ctx.world()
-                .getTileEntity(x, Y, Z) == host && host.getPart(ForgeDirection.SOUTH) == face;
+            return ctx.world().getTileEntity(x, Y, Z) == host && host.getPart(ForgeDirection.SOUTH) == face;
         }
 
         int cursor() {
@@ -983,8 +978,7 @@ public final class QuantumMultiplayerScenario implements TestScenario {
                 player.dimension == dim && player.posX == before.getDouble("X")
                     && player.posY == before.getDouble("Y")
                     && player.posZ == before.getDouble("Z")
-                    && player.inventory.writeToNBT(new NBTTagList())
-                        .equals(before.getTag("Inventory"))
+                    && snapshot(player.inventory).equals(before.getTag("Inventory"))
                     && player.inventory.currentItem == before.getInteger("Selected")
                     && player.isSneaking() == before.getBoolean("Sneaking")
                     && player.rotationYaw == before.getFloat("Yaw")

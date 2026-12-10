@@ -82,10 +82,9 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
     public void start(TestContext ctx) {
         WorldServer world = ctx.world();
         TestWorldFixtures.requireTestWorld(world);
-        TestWorldFixtures.require(ctx, world.playerEntities.isEmpty(), "The blast probe requires an empty test world");
+        require(ctx, world.playerEntities.isEmpty(), "The blast probe requires an empty test world");
         for (int x : BLAST_X) requireClearVolume(ctx, x);
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             isEmpty(world, QUANTUM_X, Y, ANCHOR_Z) && isEmpty(world, QUANTUM_X + 1, Y, ANCHOR_Z),
             "Both remote anchor fixture positions are empty");
         ownsFixtures = true;
@@ -142,20 +141,17 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
         ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, node, owner);
         host = (TileCableBus) world.getTileEntity(QUANTUM_X, Y, Z);
         center = host.getPart(ForgeDirection.UNKNOWN);
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             node.hasAnchor() && center instanceof QuantumNodePart,
             "The native center is bound to the anchor");
         IParts parts = aeParts();
         fiberStack = aeStack(parts.quartzFiber());
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             host.addPart(fiberStack.copy(), FIBER_SIDE, owner) == FIBER_SIDE
                 && host.getPart(FIBER_SIDE) instanceof PartQuartzFiber,
             "The quantum host has a native Quartz Fiber attachment");
         fiber = host.getPart(FIBER_SIDE);
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             host.addPart(
                 aeStack(parts.terminal()),
                 ENDPOINT_SIDE,
@@ -170,13 +166,11 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
         ctx.event("blast_endpoint", "before active=true linked=true channels=" + originalEdge.getUsedChannels());
         TestWorldFixtures.place(world, LEGACY_X, Y, Z, BlockRegistrar.networkQuantumNode, 0);
         TileEntity legacy = world.getTileEntity(LEGACY_X, Y, Z);
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             legacy instanceof TileEntityNetworkQuantumNode,
             "The legacy control has its original standalone tile");
         Probe legacyProbe = explode(ctx, "legacy", LEGACY_X);
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             legacyProbe.resistance == 240000.0F && legacyProbe.affectedPositions == 0
                 && legacyProbe.drops.isEmpty()
                 && world.getBlock(LEGACY_X, Y, Z) == BlockRegistrar.networkQuantumNode
@@ -190,14 +184,12 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
         ctx.event("coordinate_blast_resistance", "empty=" + empty);
         ItemStack glass = aeParts().cableGlass().stack(AEColor.Transparent, 1);
         TileCableBus ordinary = (TileCableBus) world.getTileEntity(ORDINARY_X, Y, Z);
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             ordinary.addPart(glass.copy(), ForgeDirection.UNKNOWN, null) == ForgeDirection.UNKNOWN,
             "The ordinary host contains a real transparent glass cable");
         Probe ordinaryProbe = explode(ctx, "ordinary", ORDINARY_X);
         ordinaryResistance = ordinaryProbe.resistance;
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             ordinaryResistance == empty && ordinaryResistance < legacyProbe.resistance
                 && ordinaryProbe.reachedOrigin
                 && isEmpty(world, ORDINARY_X, Y, Z)
@@ -224,8 +216,7 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
         ctx.check(
             !quantumProbe.reachedOrigin && quantumProbe.affectedPositions == 0,
             "The native host absorbs the explosion at the source");
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             sameCenter && sameFiber && sameEndpoint && quantumProbe.drops.isEmpty(),
             "The full blast preserves the original quantum host, center, fiber and active terminal edge with zero drops");
     }
@@ -234,15 +225,13 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
         WorldServer world = ctx.world();
         host.removePart(ENDPOINT_SIDE, false);
         host.removePart(ForgeDirection.UNKNOWN, false);
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             world.getBlock(QUANTUM_X, Y, Z) == multipart && world.getTileEntity(QUANTUM_X, Y, Z) == host
                 && host.getPart(ForgeDirection.UNKNOWN) == null
                 && host.getPart(FIBER_SIDE) == fiber,
             "Removing the terminal and center leaves the original host and Quartz Fiber");
         Probe removedProbe = explode(ctx, "removedCenter", QUANTUM_X);
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             removedProbe.resistance == ordinaryResistance && removedProbe.reachedOrigin
                 && isEmpty(world, QUANTUM_X, Y, Z)
                 && hasSingleDrop(removedProbe, fiberStack),
@@ -295,8 +284,7 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
         WorldServer world = ctx.world();
         // Forge examines entities farther out than the block rays travel.
         AxisAlignedBB entityVolume = AxisAlignedBB.getBoundingBox(x - 9, Y - 9, Z - 9, x + 10, Y + 10, Z + 10);
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             world.playerEntities.isEmpty() && world.getEntitiesWithinAABBExcludingEntity(null, entityVolume)
                 .isEmpty(),
             "The " + name + " blast volume contains no entities");

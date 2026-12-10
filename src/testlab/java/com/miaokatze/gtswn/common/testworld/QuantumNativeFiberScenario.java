@@ -102,18 +102,15 @@ final class QuantumNativeFiberScenario implements TestScenario {
             IStorageGrid storage = center.getGrid()
                 .getCache(IStorageGrid.class);
             PlayerSource source = new PlayerSource(owner, local);
-            TestWorldFixtures.require(
-                ctx,
+            require(ctx,
                 storage.getItemInventory()
                     .injectItems(item.copy(), Actionable.MODULATE, source) == null,
                 "Local ME drive accepted the item marker");
-            TestWorldFixtures.require(
-                ctx,
+            require(ctx,
                 storage.getFluidInventory()
                     .injectItems(fluid.copy(), Actionable.MODULATE, source) == null,
                 "Local ME drive accepted the fluid marker");
-            TestWorldFixtures.require(
-                ctx,
+            require(ctx,
                 hasMarkers(center.getGrid()),
                 "Local native item and fluid monitor both expose their exact markers");
             external = (TileDrive) place(
@@ -128,8 +125,7 @@ final class QuantumNativeFiberScenario implements TestScenario {
         if (farDrive == null || farDrive.getGrid() == null) return;
         if (stage == 4) {
             if (!hasEdge(center, farDrive) || !farDrive.isActive()) return;
-            TestWorldFixtures.require(
-                ctx,
+            require(ctx,
                 center.getGrid() == farDrive.getGrid() && hasMarkers(farDrive.getGrid()),
                 "Removing fiber exposes the bare cable face and restores normal item/fluid access");
             ctx.pass("Native fiber passes measured AE power but never merges the two grids; direct cable does");
@@ -138,26 +134,22 @@ final class QuantumNativeFiberScenario implements TestScenario {
         IGridNode inside = fiber.getGridNode();
         IGridNode outside = fiber.getExternalFacingNode();
         if (!hasEdge(outside, farDrive) || !farDrive.isActive()) return;
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             center.getGrid() != farDrive.getGrid() && inside.getGrid() == center.getGrid()
                 && outside.getGrid() == farDrive.getGrid()
                 && !hasEdge(center, farDrive)
                 && !hasEdge(inside, outside),
             "Fiber's two native nodes remain in distinct grids with no bypass connection");
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             inside.hasFlag(GridFlags.CANNOT_CARRY) && outside.hasFlag(GridFlags.CANNOT_CARRY),
             "Both fiber endpoints disallow carrying channels while the far drive runs on its own grid");
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             itemAmount(farDrive.getGrid()) == 0 && fluidAmount(farDrive.getGrid()) == 0,
             "Far native item and fluid monitors cannot see the source markers");
         IEnergyGrid farEnergy = farDrive.getGrid()
             .getCache(IEnergyGrid.class);
         double measured = farEnergy.extractAEPower(8, Actionable.MODULATE, PowerMultiplier.ONE);
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             measured >= 7.999,
             "Far grid consumed " + measured + " AE using only the source behind the fiber");
         if (stage == 2) {
@@ -178,12 +170,10 @@ final class QuantumNativeFiberScenario implements TestScenario {
         TestWorldFixtures
             .require(ctx, ItemNetworkQuantumTerminal.isBound(terminal), "Real terminal bound the powered anchor");
         node = TestWorldFixtures.placeQuantumNode(ctx.world(), X, Y, Z);
-        host = (TileCableBus) ctx.world()
-            .getTileEntity(X, Y, Z);
+        host = (TileCableBus) ctx.world().getTileEntity(X, Y, Z);
         ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, node, owner);
         ItemStack stack = aeStack(aeParts().quartzFiber());
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             host.addPart(stack, FIBER_FACE, owner) == FIBER_FACE && host.getPart(FIBER_FACE) instanceof PartQuartzFiber,
             "A real native fiber mounts on the quantum host");
         fiber = (PartQuartzFiber) host.getPart(FIBER_FACE);
@@ -193,7 +183,7 @@ final class QuantumNativeFiberScenario implements TestScenario {
             Z,
             aeStack(aeBlocks().drive()));
         Item fluidCell = GameRegistry.findItem("ae2fc", "fluid_storage1");
-        TestWorldFixtures.require(ctx, fluidCell != null, "The registered GTNH fluid storage cell is available");
+        require(ctx, fluidCell != null, "The registered GTNH fluid storage cell is available");
         local.setInventorySlotContents(
             0,
             aeStack(aeItems().cell1k()));

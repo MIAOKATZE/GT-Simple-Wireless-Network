@@ -117,12 +117,9 @@ public final class NativeDimensionReloadScenario implements TestScenario {
         require(ctx, auxiliary == null || !auxiliary.isRegistered(), "No previous auxiliary dimension is still owned");
         auxiliary = NativeAuxiliaryDimension.reserve(ctx);
         dimension = auxiliary.id;
-        pendingBridges = TileEntityNetworkQuantumNode.class.getDeclaredField("DEFERRED_BRIDGES");
-        pendingBridges.setAccessible(true);
-        proxyNode = AENetworkProxy.class.getDeclaredField("node");
-        proxyNode.setAccessible(true);
-        bindingVotes = QuantumNetworkColorSync.class.getDeclaredMethod("bindingVotes", int.class, Set.class);
-        bindingVotes.setAccessible(true);
+        pendingBridges = declaredField(TileEntityNetworkQuantumNode.class, "DEFERRED_BRIDGES");
+        proxyNode = declaredField(AENetworkProxy.class, "node");
+        bindingVotes = declaredMethod(QuantumNetworkColorSync.class, "bindingVotes", int.class, Set.class);
         oldWorld = replacement = null;
         originalWiredGrid = null;
         unloadWitnessFailure = null;
@@ -192,13 +189,11 @@ public final class NativeDimensionReloadScenario implements TestScenario {
                 if (!survivor.isLinked()) return;
                 originalWiredGrid = wiredGrid(oldWorld);
                 if (originalWiredGrid == null) return;
-                require(
-                    ctx,
+                require(ctx,
                     originalWiredGrid != node(controller).getGrid() && votes() == 1,
                     "The ordinary wired grid is separate and the surviving runner center has one vote");
                 IMEMonitor<IAEItemStack> storage = storage(originalWiredGrid);
-                require(
-                    ctx,
+                require(ctx,
                     storage.injectItems(stone(STONES), Actionable.MODULATE, new PlayerSource(owner, null)) == null
                         && stones(storage) == STONES,
                     "The actual independent ME chest stores eleven stones before unload");
@@ -207,15 +202,13 @@ public final class NativeDimensionReloadScenario implements TestScenario {
             for (TileEntityNetworkQuantumNode center : oldCenters) bind(ctx, center);
             // Use the real policy retry queue and its production tick budget, including normal native bridge creation.
             for (TileEntityNetworkQuantumNode center : oldCenters) center.retryAfterNativeSecurityChange();
-            require(
-                ctx,
+            require(ctx,
                 pending(oldWorld) == 3,
                 "The three actual installed centers enter the native policy retry queue");
             TileEntityNetworkQuantumNode.retryDeferredBridges();
             int links = 0;
             for (TileEntityNetworkQuantumNode center : oldCenters) if (center.isLinked()) links++;
-            require(
-                ctx,
+            require(ctx,
                 links == 2 && pending(oldWorld) == 1 && votes() == 4,
                 "Two real bridges consume the tick budget, leaving one genuine queued center and four same-anchor votes");
             ctx.event(
@@ -241,12 +234,10 @@ public final class NativeDimensionReloadScenario implements TestScenario {
                     + server.getTickCounter()
                     + " registeredMember="
                     + retiredMember);
-            require(
-                ctx,
+            require(ctx,
                 !retiredMember,
                 "A native interface placed just before dimension retirement must not join a grid in the retired World");
-            require(
-                ctx,
+            require(ctx,
                 Files.isRegularFile(auxiliary.directory.resolve("region/r.-1.-1.mca"), LinkOption.NOFOLLOW_LINKS),
                 "Forge saved the actual auxiliary Anvil region before discarding the old World");
             ctx.event(
@@ -261,8 +252,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
                     + " afterLateTrack="
                     + votesAfterLateTrack);
             loadAuxiliary(ctx, false);
-            require(
-                ctx,
+            require(ctx,
                 replacement != oldWorld && replacement.provider.dimensionId == oldWorld.provider.dimensionId
                     && loadEvents == 2,
                 "A real Forge load creates a different World object with the same dimension and save folder in the same JVM");
@@ -282,17 +272,13 @@ public final class NativeDimensionReloadScenario implements TestScenario {
             IGrid wired = wiredGrid(replacement);
             if (wired == null) return;
             TileEntity restoredInterface = replacement.getTileEntity(WIRED_X + 4, Y, WIRED_Z);
-            require(
-                ctx,
-                restoredInterface instanceof TileInterface && restoredInterface != lastPlacedInterface,
+            require(ctx, restoredInterface instanceof TileInterface && restoredInterface != lastPlacedInterface,
                 "The normally saved interface loads as a distinct tile in the replacement World");
             if (!registeredInterfaceMember((TileInterface) restoredInterface)) return;
             for (int index = 0; index < AUX_X.length; index++) {
-                TileEntityNetworkQuantumNode restored = QuantumNodePart
-                    .find(replacement.getTileEntity(AUX_X[index], Y, AUX_Z));
+                TileEntityNetworkQuantumNode restored = quantumCenterAt(replacement, AUX_X[index], Y, AUX_Z);
                 if (restored == null || !restored.isLinked()) return;
-                require(
-                    ctx,
+                require(ctx,
                     restored != oldCenters[index] && restored.getWorldObj() == replacement
                         && restored.hasAnchor()
                         && generation.equals(restored.getAnchorGeneration())
@@ -306,8 +292,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
                             .getGrid() == node(controller).getGrid(),
                     "Each persisted replacement object naturally reconnects to the original authorized anchor and grid");
             }
-            require(
-                ctx,
+            require(ctx,
                 wired != originalWiredGrid && wired != node(controller).getGrid() && stones(storage(wired)) == STONES,
                 "The independent powered wired network reloads its real original stock from the same save");
             ctx.event(
@@ -349,12 +334,10 @@ public final class NativeDimensionReloadScenario implements TestScenario {
                 + auxiliary.isAllocated()
                 + " survivingVotes="
                 + remainingVotes);
-        require(
-            ctx,
+        require(ctx,
             unloadWitnessFailure == null,
             unloadWitnessFailure == null ? "No old World state survives" : unloadWitnessFailure);
-        require(
-            ctx,
+        require(ctx,
             remainingVotes == 1 && pending(replacement) == 0,
             "Releasing the replacement leaves only the untouched runner vote and no auxiliary retry");
         ctx.pass(
@@ -450,8 +433,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
     }
 
     private void placeAuxiliaryFixture(TestContext ctx) {
-        require(
-            ctx,
+        require(ctx,
             DimensionManager.getWorld(dimension) == oldWorld && loadEvents == 1,
             "The registered auxiliary World has already completed a native tick");
         FakePlayer placer = auxiliaryPlacer();
@@ -461,8 +443,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
         }
         place(oldWorld, WIRED_X, WIRED_Z, blocks.energyCellCreative(), placer);
         TileEntity chest = place(oldWorld, WIRED_X + 1, WIRED_Z, blocks.chest(), placer);
-        require(
-            ctx,
+        require(ctx,
             chest instanceof IInventory && chest.getWorldObj() == oldWorld,
             "The wired ME chest is in the auxiliary World");
         ((IInventory) chest).setInventorySlotContents(
@@ -505,8 +486,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
                 + (center != null)
                 + " sameHost="
                 + (observed == tile));
-        require(
-            ctx,
+        require(ctx,
             oldWorld.getBlock(x, Y, AUX_Z) == expected && side == ForgeDirection.UNKNOWN
                 && observed == bus
                 && center != null

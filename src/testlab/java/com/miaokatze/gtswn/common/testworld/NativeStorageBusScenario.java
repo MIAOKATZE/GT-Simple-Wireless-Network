@@ -105,13 +105,11 @@ final class NativeStorageBusScenario implements TestScenario {
         TestWorldFixtures.requireTestWorld(world);
         for (int x : new int[] { ANCHOR_X - 1, ANCHOR_X, QUANTUM_X, QUANTUM_X + 1, CONTROL_X - 1, CONTROL_X, CABLE_X,
             CABLE_X + 1 }) {
-            require(
-                ctx,
+            require(ctx,
                 world.isAirBlock(x, Y, Z) && world.getTileEntity(x, Y, Z) == null,
                 "Storage-bus fixture coordinate is vacant at x=" + x);
         }
-        require(
-            ctx,
+        require(ctx,
             !QuantumControllerRegistry.get(world)
                 .isQuantized(ANCHOR_X, Y, Z),
             "No previous quantum anchor owns the storage-bus fixture coordinate");
@@ -141,16 +139,14 @@ final class NativeStorageBusScenario implements TestScenario {
             ctx,
             CABLE_X,
             aeStack(blocks.multiPart()));
-        require(
-            ctx,
+        require(ctx,
             quantumTile instanceof IPartHost && cableTile instanceof TileCableBus,
             "Quantum host exposes native part placement and the control is a native AE cable host");
         IPartHost quantumHost = (IPartHost) quantumTile;
         IPartHost cableHost = (IPartHost) cableTile;
         ItemStack cable = aeParts().cableGlass().stack(AEColor.Transparent, 1);
         installPart(ctx, cableHost, ForgeDirection.UNKNOWN, cable);
-        require(
-            ctx,
+        require(ctx,
             cableHost.getPart(ForgeDirection.UNKNOWN) instanceof PartCable,
             "Control uses a native AE glass cable center");
         quantum = new Arm(
@@ -189,13 +185,11 @@ final class NativeStorageBusScenario implements TestScenario {
         IMEMonitor<IAEItemStack> wiredItems = monitor(wiredGrid);
         account(ctx, "wired", wired, wiredItems, phase == Phase.EXTRACTED ? ORIGINAL_STOCK - 1 : ORIGINAL_STOCK);
         assertTopology(ctx, "quantum", quantum, center.getCoreGridNode(), quantumGrid);
-        require(
-            ctx,
+        require(ctx,
             center.isLinked() && quantumGrid != wiredGrid,
             "The bound center reaches its anchor and the two controller grids remain independent");
         IMEMonitor<IAEItemStack> quantumItems = monitor(quantumGrid);
-        require(
-            ctx,
+        require(ctx,
             visible(wiredItems, quantum.marker) == 0 && visible(quantumItems, wired.marker) == 0,
             "Each controller sees only its own chest marker");
 
@@ -219,21 +213,18 @@ final class NativeStorageBusScenario implements TestScenario {
                 quantum.marker = Items.redstone;
                 quantum.chest = placeChest(ctx, QUANTUM_X + 1, quantum.marker, REPLACEMENT_STOCK);
                 fixtures.remove(retiredChest);
-                require(
-                    ctx,
+                require(ctx,
                     retiredChest.isInvalid() && quantum.chest != retiredChest,
                     "The chest was physically replaced while the original AE storage bus stayed installed");
                 advance(ctx, Phase.REPLACED);
             }
             case REPLACED -> {
                 account(ctx, "replacement", quantum, quantumItems, REPLACEMENT_STOCK);
-                require(
-                    ctx,
+                require(ctx,
                     visible(quantumItems, Items.iron_ingot) == 0,
                     "The grid dropped the removed chest's original marker");
                 IAEItemStack extracted = extract(ctx, "replacement", quantum, quantumItems);
-                require(
-                    ctx,
+                require(ctx,
                     physical(quantum.chest, quantum.marker) == REPLACEMENT_STOCK - 1,
                     "The extraction moved the replacement chest's stock");
                 reinsert(ctx, "replacement", quantumItems, extracted);
@@ -241,8 +232,7 @@ final class NativeStorageBusScenario implements TestScenario {
             }
             case REPLACEMENT_RETURNED -> {
                 account(ctx, "replacement", quantum, quantumItems, REPLACEMENT_STOCK);
-                require(
-                    ctx,
+                require(ctx,
                     physical(retiredChest, quantum.marker) == 0,
                     "The removed chest received none of the returned stock");
                 ctx.pass(
@@ -269,8 +259,7 @@ final class NativeStorageBusScenario implements TestScenario {
             .5F);
         require(ctx, ItemNetworkQuantumTerminal.isBound(terminal), "Quantum terminal bound the powered controller");
         ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, center, actor);
-        require(
-            ctx,
+        require(ctx,
             center.hasAnchor() && center.getAnchorX() == ANCHOR_X && center.getAnchorZ() == Z,
             "The native quantum center received the validated binding before storage-bus placement");
     }
@@ -291,8 +280,7 @@ final class NativeStorageBusScenario implements TestScenario {
         int x = host.getTile().xCoord;
         actor.setPosition(x + .5, Y, Z + 2.5);
         actor.inventory.setInventorySlotContents(0, stack);
-        require(
-            ctx,
+        require(ctx,
             PartPlacement.tryPlace(stack, actor, ctx.world(), x, Y, Z, side, host) && stack.stackSize == 0
                 && actor.getHeldItem() == null,
             "Native AE placed and consumed the part at x=" + x + ", side=" + side);
@@ -322,8 +310,7 @@ final class NativeStorageBusScenario implements TestScenario {
                 + active
                 + " reciprocalEdges="
                 + edges);
-        require(
-            ctx,
+        require(ctx,
             arm.host.getPart(FACE) == arm.bus && sameGrid && powered && channel && active && edges == 1,
             label + " storage bus stays installed, powered, channeled and tied to its center by one native edge");
     }
@@ -376,16 +363,14 @@ final class NativeStorageBusScenario implements TestScenario {
     private IAEItemStack extract(TestContext ctx, String label, Arm arm, IMEMonitor<IAEItemStack> items) {
         IAEItemStack expected = marker(arm.marker);
         IAEItemStack extracted = items.extractItems(expected, Actionable.MODULATE, new PlayerSource(actor, null));
-        require(
-            ctx,
+        require(ctx,
             extracted != null && extracted.getStackSize() == 1 && extracted.isSameType(expected),
             label + " grid returned exactly one item from its chest");
         return extracted;
     }
 
     private void reinsert(TestContext ctx, String label, IMEMonitor<IAEItemStack> items, IAEItemStack extracted) {
-        require(
-            ctx,
+        require(ctx,
             items.injectItems(extracted, Actionable.MODULATE, new PlayerSource(actor, null)) == null,
             label + " grid accepted the extracted item back into storage");
     }
@@ -398,8 +383,7 @@ final class NativeStorageBusScenario implements TestScenario {
     private TileEntityChest placeChest(TestContext ctx, int x, Item marker, int count) {
         TestWorldFixtures.place(ctx.world(), x, Y, Z, Blocks.chest, 2);
         TileEntityChest chest = remember(
-            (TileEntityChest) ctx.world()
-                .getTileEntity(x, Y, Z));
+            (TileEntityChest) ctx.world().getTileEntity(x, Y, Z));
         chest.setInventorySlotContents(0, new ItemStack(marker, count));
         chest.markDirty();
         return chest;

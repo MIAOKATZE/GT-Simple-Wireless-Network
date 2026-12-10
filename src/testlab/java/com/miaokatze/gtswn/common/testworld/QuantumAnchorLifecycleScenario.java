@@ -115,12 +115,10 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
             clickTerminal(ctx);
             require(ctx, ItemNetworkQuantumTerminal.isBound(terminal), "Real terminal gesture binds active structure");
             generation = registry.canonicalAnchor(pos(0)).generation;
-            require(
-                ctx,
+            require(ctx,
                 registry.canonicalAnchor(pos(0)).position == pos(1),
                 "First successful click fixes canonical member");
-            require(
-                ctx,
+            require(ctx,
                 generation.equals(
                     terminal.getTagCompound()
                         .getString(ItemNetworkQuantumTerminal.NBT_ANCHOR_GENERATION)),
@@ -138,25 +136,21 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
             placementWorldTick = ctx.world()
                 .getTotalWorldTime();
             ItemStack stack = controllerStack();
-            require(
-                ctx,
+            require(ctx,
                 placeThroughManager(ctx, X + 1, stack),
                 "ItemInWorldManager permits controller on quantum controller face");
-            require(
-                ctx,
+            require(ctx,
                 stack.stackSize == 0 && observer.observed == observations + 1,
                 "Forge placement consumed one real controller and delivered PlaceEvent");
             require(ctx, !registry.isQuantized(pos(2)), "PlaceEvent isolates candidate before natural END commit");
             next(ctx, 2);
         } else if (stage == 2) {
-            require(
-                ctx,
+            require(ctx,
                 ctx.world()
                     .getTotalWorldTime() - placementWorldTick <= 1,
                 "Expansion commits within the following natural server END");
             require(ctx, registry.isQuantized(pos(2)), "Natural END enrolled placed controller");
-            require(
-                ctx,
+            require(ctx,
                 registry.canonicalAnchor(pos(2)).position == pos(1)
                     && generation.equals(registry.canonicalAnchor(pos(2)).generation),
                 "Expansion retains first point and generation");
@@ -168,77 +162,65 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
             observer.cancel = true;
             ItemStack stack = controllerStack();
             try {
-                require(
-                    ctx,
+                require(ctx,
                     !placeThroughManager(ctx, X + 2, stack),
                     "LOWEST protection listener cancels real Forge placement");
             } finally {
                 unregisterObserver();
             }
-            require(
-                ctx,
+            require(ctx,
                 observer.cancellations == 1 && stack.stackSize == 1,
                 "Canceled Forge placement restores original item count");
-            require(
-                ctx,
+            require(ctx,
                 ctx.world()
                     .isAirBlock(X + 3, Y, Z),
                 "Forge restores canceled block snapshot");
             next(ctx, 4);
         } else if (stage == 4) {
-            require(
-                ctx,
+            require(ctx,
                 registry.isQuantized(pos(0)) && registry.isQuantized(pos(1))
                     && registry.isQuantized(pos(2))
                     && !registry.isQuantized(pos(3))
                     && generation.equals(registry.canonicalAnchor(pos(0)).generation),
                 "Canceled candidate invalidation leaves original generation intact after natural END");
             previousTerminal = terminal.copy();
-            require(
-                ctx,
+            require(ctx,
                 ctx.world()
                     .setBlockToAir(X + 1, Y, Z),
                 "Real removal breaks canonical controller");
             next(ctx, 5);
         } else if (stage == 5) {
-            require(
-                ctx,
+            require(ctx,
                 registry.isQuantized(pos(0)) && !registry.isQuantized(pos(1)) && registry.isQuantized(pos(2)),
                 "Ordinary removal keeps both surviving controller components quantum");
-            require(
-                ctx,
+            require(ctx,
                 registry.canonicalAnchor(pos(0)).position == pos(0)
                     && registry.canonicalAnchor(pos(2)).position == pos(2),
                 "Split native components each select their own surviving canonical controller");
-            require(
-                ctx,
+            require(ctx,
                 QuantumTerminalAccess.validate(owner, previousTerminal) && previousTerminal.getTagCompound()
                     .getInteger(ItemNetworkQuantumTerminal.NBT_ANCHOR_X) == X,
                 "Old air-coordinate terminal lazily follows the surviving component through real validate");
             if (!recoveryNode.isLinked()) return;
-            require(
-                ctx,
+            require(ctx,
                 recoveryNode.getAnchorX() == X && recoveryNode.getAnchorY() == Y && recoveryNode.getAnchorZ() == Z,
                 "Existing real node naturally reconnects after ordinary canonical removal before any rebuild");
             ItemStack restoredMiddle = controllerStack();
-            require(
-                ctx,
+            require(ctx,
                 placeThroughManager(ctx, X, restoredMiddle),
                 "Real placement restores the removed middle controller between normalized components");
             require(ctx, restoredMiddle.stackSize == 0, "Restoring the middle consumes one real controller");
             next(ctx, 6);
         } else if (stage == 6) {
             if (!ready(ctx, 3)) return;
-            require(
-                ctx,
+            require(ctx,
                 registry.isQuantized(pos(0)) && registry.isQuantized(pos(1))
                     && registry.isQuantized(pos(2))
                     && registry.canonicalAnchor(pos(0)) == registry.canonicalAnchor(pos(2)),
                 "Repaired physical component coalesces its defaults without retiring either endpoint");
             IGridNode left = ((IGridHost) tile(ctx, 0)).getGridNode(ForgeDirection.UNKNOWN);
             IGridNode right = ((IGridHost) tile(ctx, 2)).getGridNode(ForgeDirection.UNKNOWN);
-            require(
-                ctx,
+            require(ctx,
                 left != null && right != null && left.getGrid() == right.getGrid() && recoveryNode.isLinked(),
                 "Repaired controllers share one real native grid and the existing node remains connected");
             clear(ctx, true);
@@ -249,12 +231,10 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
             terminal = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
             clickTerminal(ctx);
             QuantumControllerRegistry.CanonicalAnchor rebuilt = registry.canonicalAnchor(pos(1));
-            require(
-                ctx,
+            require(ctx,
                 rebuilt != null && rebuilt.position == pos(0) && !generation.equals(rebuilt.generation),
                 "Full fixture rebuild preserves its last established default with a new physical generation");
-            require(
-                ctx,
+            require(ctx,
                 QuantumTerminalAccess.validate(owner, previousTerminal)
                     && rebuilt.generation.equals(
                         previousTerminal.getTagCompound()
@@ -270,8 +250,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
         } else if (stage == 8) {
             if (!recoveryNode.isLinked()) return;
             QuantumControllerRegistry.CanonicalAnchor rebuilt = registry.canonicalAnchor(pos(1));
-            require(
-                ctx,
+            require(ctx,
                 rebuilt.generation.equals(recoveryNode.getAnchorGeneration()) && recoveryNode.getAnchorX() == X
                     && recoveryNode.getAnchorY() == Y
                     && recoveryNode.getAnchorZ() == Z
@@ -286,28 +265,23 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
                     .toString());
             require(ctx, QuantumPolicyEpoch.current() > epoch, "Real in-place identity setter emits policy epoch");
             ItemStack candidateStack = controllerStack();
-            require(
-                ctx,
+            require(ctx,
                 placeThroughManager(ctx, X + 1, candidateStack),
                 "Real candidate placement reaches expansion guard");
             rejectedCandidate = tile(ctx, 2);
-            require(
-                ctx,
+            require(ctx,
                 candidateStack.stackSize == 0 && rejectedCandidate instanceof TileController
                     && !rejectedCandidate.isInvalid(),
                 "Guard candidate consumed one controller and remains a real live tile");
             next(ctx, 9);
         } else if (stage == 9) {
-            require(
-                ctx,
+            require(ctx,
                 tile(ctx, 2) == rejectedCandidate && !rejectedCandidate.isInvalid(),
                 "Natural END retains the exact candidate tile; rejection is not deletion or replacement");
-            require(
-                ctx,
+            require(ctx,
                 !registry.isQuantized(pos(2)) || registry.isCurrentController(ctx.world(), pos(1)),
                 "Candidate adoption requires current physical evidence after the placement guard");
-            require(
-                ctx,
+            require(ctx,
                 registry.isQuantized(pos(0)) && registry.isQuantized(pos(1)),
                 "Physical identity changes never retire surviving quantum controllers or their cluster");
             ctx.pass(
@@ -318,8 +292,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
     private void clickTerminal(TestContext ctx) {
         owner.inventory.currentItem = 0;
         owner.inventory.setInventorySlotContents(0, terminal);
-        require(
-            ctx,
+        require(ctx,
             owner.theItemInWorldManager.activateBlockOrUseItem(
                 owner,
                 ctx.world(),
@@ -357,27 +330,22 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
         owner.setPosition(X + 6.5, Y, Z + 2.5);
         ItemStack positive = aeParts().cableGlass().stack(AEColor.Transparent, 1);
         require(ctx, placeThroughManager(ctx, X + 6, positive), "Real AE glass cable places on an ordinary stone face");
-        TileEntity cable = ctx.world()
-            .getTileEntity(X + 7, Y, Z);
-        require(
-            ctx,
+        TileEntity cable = ctx.world().getTileEntity(X + 7, Y, Z);
+        require(ctx,
             positive.stackSize == 0 && cable instanceof TileCableBus
                 && ((TileCableBus) cable).getPart(ForgeDirection.UNKNOWN) instanceof PartCable,
             "Ordinary-face positive control consumes one glass cable and creates the real cable part");
         owner.setPosition(X + 1.5, Y, Z + 2.5);
-        require(
-            ctx,
+        require(ctx,
             ctx.world()
                 .isAirBlock(X + 2, Y, Z),
             "Quantum-face cable target starts empty");
         ItemStack negative = aeParts().cableGlass().stack(AEColor.Transparent, 1);
         int canceledBefore = observer.cableCancellations;
-        require(
-            ctx,
+        require(ctx,
             !placeThroughManager(ctx, X + 1, negative),
             "Real ItemInWorldManager rejects ordinary cable on a quantum controller face");
-        require(
-            ctx,
+        require(ctx,
             observer.cableCancellations == canceledBefore + 1 && negative.stackSize == 1
                 && ctx.world()
                     .isAirBlock(X + 2, Y, Z),
@@ -398,8 +366,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
         List<?> list = (List<?>) listField.get(storage);
         Object original = map.get(QuantumControllerRegistry.DATA_NAME);
         int originalIndex = list.indexOf(original);
-        require(
-            ctx,
+        require(ctx,
             original != null && originalIndex >= 0,
             "Original registry is present in exact MapStorage map/list");
         QuantumControllerRegistry legacy = new QuantumControllerRegistry(QuantumControllerRegistry.DATA_NAME);
@@ -426,19 +393,16 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
             oldTerminal.setTagCompound(tag);
             QuantumTerminalAccess.synchronize(owner, oldTerminal);
             QuantumControllerRegistry.CanonicalAnchor selected = live.resolveAnchor(pos(1), "");
-            require(
-                ctx,
+            require(ctx,
                 selected != null
                     && selected.generation.equals(tag.getString(ItemNetworkQuantumTerminal.NBT_ANCHOR_GENERATION))
                     && QuantumControllerRegistry.pack(tag.getInteger(ItemNetworkQuantumTerminal.NBT_ANCHOR_X), Y, Z)
                         == selected.position,
                 "Real old terminal NBT lazily adopts migrated canonical alias");
-            NBTTagCompound saved = new NBTTagCompound();
-            live.writeToNBT(saved);
+            NBTTagCompound saved = snapshot(live);
             QuantumControllerRegistry reloaded = new QuantumControllerRegistry("test_roundtrip");
             reloaded.readFromNBT(saved);
-            require(
-                ctx,
+            require(ctx,
                 saved.getInteger("anchorSchema") == 3
                     && reloaded.resolveAnchor(pos(0), "").position == selected.position
                     && reloaded.resolveAnchor(pos(0), "").generation.equals(selected.generation),
@@ -450,8 +414,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
             QuantumNetworkData.clearCache();
             QuantumNetworkSecurityRegistry.get(ctx.world())
                 .clearPolicyCache();
-            require(
-                ctx,
+            require(ctx,
                 mapField.get(storage) == map && listField.get(storage) == list
                     && map.get(QuantumControllerRegistry.DATA_NAME) == original
                     && list.indexOf(original) == originalIndex
@@ -465,10 +428,8 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
         QuantumNetworkSecurityRegistry policy = QuantumNetworkSecurityRegistry.get(ctx.world());
         java.util.Set<Long> members = registry.registeredStructure(pos(1));
         TileEntity root = tile(ctx, 1);
-        for (long position : members) require(
-            ctx,
-            ctx.world()
-                .getTileEntity(
+        for (long position : members) require(ctx,
+            ctx.world().getTileEntity(
                     QuantumControllerRegistry.unpackX(position),
                     Y,
                     Z) instanceof QuantumPolicyEpoch.TrackedController,
@@ -477,13 +438,11 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
         require(ctx, !policy.isSafetyEnabled(ctx.world(), members), "Warm real policy cache OFF");
         long epoch = QuantumPolicyEpoch.current();
         ((QuantumControllerIdentity) root).gtswn$setNetworkSafetyEnabled(true);
-        require(
-            ctx,
+        require(ctx,
             QuantumPolicyEpoch.current() > epoch && policy.isSafetyEnabled(ctx.world(), members),
             "Real setter invalidates warm OFF cache without manual epoch notification");
         policy.setSafety(ctx.world(), members, false);
-        require(
-            ctx,
+        require(ctx,
             !policy.isSafetyEnabled(ctx.world(), members),
             "Real network restored OFF before fresh NBT fixtures");
         IGridNode node = ((IGridHost) root).getGridNode(ForgeDirection.UNKNOWN);
@@ -494,8 +453,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
         saved.setBoolean("GTSWN_NetworkSafetyEnabled", true);
         freshPolicyRead(ctx, saved, identity, false);
         freshPolicyRead(ctx, saved, identity, true);
-        require(
-            ctx,
+        require(ctx,
             identity.equals(((QuantumControllerIdentity) root).gtswn$getControllerIdentity())
                 && ((IGridHost) root).getGridNode(ForgeDirection.UNKNOWN)
                     .getPlayerID() == ownerId
@@ -513,24 +471,20 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
                     .getBlockMetadata(X + 1, Y, Z));
         try {
             fresh.setWorldObj(worldBound ? ctx.world() : null);
-            require(
-                ctx,
+            require(ctx,
                 !((IGridProxyable) fresh).getProxy()
                     .isReady(),
                 "Fresh controller has not joined an AE grid");
             long epoch = QuantumPolicyEpoch.current();
             controllerNbt(ctx, fresh, saved, true, worldBound ? "world_bound_unattached_policy" : "world_null_policy");
-            require(
-                ctx,
+            require(ctx,
                 fresh instanceof QuantumPolicyEpoch.TrackedController && QuantumPolicyEpoch.current() > epoch
                     && ((QuantumControllerIdentity) fresh).gtswn$isNetworkSafetyEnabled()
                     && identity.equals(((QuantumControllerIdentity) fresh).gtswn$getControllerIdentity()),
                 "Real fresh " + (worldBound ? "world-bound unattached" : "world-null")
                     + " NBT read emits invalidation and preserves saved safety/identity");
-            require(
-                ctx,
-                ctx.world()
-                    .getTileEntity(X + 1, Y, Z) != fresh,
+            require(ctx,
+                ctx.world().getTileEntity(X + 1, Y, Z) != fresh,
                 "Fresh deserialization fixture never replaces live controller");
             epoch = QuantumPolicyEpoch.current();
             fresh.validate();
@@ -571,8 +525,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
     }
 
     private static TileEntity tile(TestContext ctx, int offset) {
-        return ctx.world()
-            .getTileEntity(X + offset, Y, Z);
+        return ctx.world().getTileEntity(X + offset, Y, Z);
     }
 
     private static boolean ready(TestContext ctx, int count) {

@@ -56,8 +56,7 @@ public final class NativeAuxiliaryDimension {
         WorldServer runner = ctx.world();
         MinecraftServer server = MinecraftServer.getServer();
         TestWorldFixtures.requireTestWorld(runner);
-        require(
-            ctx,
+        require(ctx,
             server.isDedicatedServer() && server.getConfigurationManager().playerEntityList.isEmpty(),
             "An owned dedicated Testlab save with no connected players is required");
         Path root = DimensionManager.getCurrentSaveRootDirectory()
@@ -67,8 +66,7 @@ public final class NativeAuxiliaryDimension {
             .toString();
         require(ctx, folder.startsWith("MiaoHost-"), "Only the owned disposable save may host an auxiliary world");
         UUID.fromString(folder.substring("MiaoHost-".length()));
-        require(
-            ctx,
+        require(ctx,
             runner.getSaveHandler()
                 .getWorldDirectory()
                 .toPath()
@@ -77,16 +75,13 @@ public final class NativeAuxiliaryDimension {
             "The runner uses the verified disposable save root");
 
         int id = DimensionManager.getNextFreeDimId();
-        require(
-            ctx,
+        require(ctx,
             id > 1 && id != runner.provider.dimensionId
                 && !DimensionManager.isDimensionRegistered(id)
                 && DimensionManager.getWorld(id) == null,
             "Forge provides a free auxiliary dimension ID");
         int providerType = DimensionManager.getProviderType(runner.provider.dimensionId);
-        Field dimensionMap = DimensionManager.class.getDeclaredField("dimensionMap");
-        dimensionMap.setAccessible(true);
-        BitSet allocatedDimensions = (BitSet) dimensionMap.get(null);
+        BitSet allocatedDimensions = (BitSet) readStaticField(DimensionManager.class, "dimensionMap");
         require(ctx, !allocatedDimensions.get(id), "The auxiliary ID starts with a clear Forge allocation bit");
         Path directory = root.resolve(WorldProviderTest.auxiliarySaveFolder(id));
         require(ctx, !Files.exists(directory, LinkOption.NOFOLLOW_LINKS), "The auxiliary save folder is vacant");
@@ -119,8 +114,7 @@ public final class NativeAuxiliaryDimension {
             throw new IllegalStateException("The auxiliary dimension cannot be loaded from its present state");
         DimensionManager.initDimension(id);
         world = DimensionManager.getWorld(id);
-        require(
-            ctx,
+        require(ctx,
             world != null && world != ctx.world()
                 && world.provider instanceof WorldProviderTest
                 && directory.getFileName()
@@ -160,8 +154,7 @@ public final class NativeAuxiliaryDimension {
                 + (chunk == null ? "null"
                     : chunk.getClass()
                         .getName()));
-        require(
-            ctx,
+        require(ctx,
             loaded && chunk != null
                 && !(chunk instanceof EmptyChunk)
                 && chunk.xPosition == chunkX

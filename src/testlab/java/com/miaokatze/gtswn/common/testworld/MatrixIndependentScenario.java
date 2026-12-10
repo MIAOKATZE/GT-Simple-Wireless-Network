@@ -80,8 +80,7 @@ final class MatrixIndependentScenario implements TestScenario {
                 aeStack(aeBlocks().energyCellCreative()),
                 TestActors.player(ctx.world(), "owner"));
             OrderedAssemblyGroup.refreshTopology(first);
-            require(
-                ctx,
+            require(ctx,
                 first.matrixPort()
                     .group() != null,
                 "Independent physical group formed: kind=" + kind);
@@ -126,8 +125,7 @@ final class MatrixIndependentScenario implements TestScenario {
     private void exercise(TestContext ctx, MatrixAssemblyMember anchor, int kind) {
         OrderedAssemblyGroup group = anchor.matrixPort()
             .group();
-        require(
-            ctx,
+        require(ctx,
             group.session() == null && group.diagnosticControllerPosition() == null,
             "No downstream controller or research owner exists: kind=" + kind);
         OrderedPatternLayout a = OrderedPatternLayout.decode(pattern(group, false), ctx.world());
@@ -150,38 +148,31 @@ final class MatrixIndependentScenario implements TestScenario {
                     return null;
                 }));
         require(ctx, options[0] == 2, "Both patterns published without research: kind=" + kind);
-        require(
-            ctx,
+        require(ctx,
             anchor.matrixPort()
                 .pushPattern(a.details(), table(a)),
             "First complete A package accepted");
-        require(
-            ctx,
+        require(ctx,
             anchor.matrixPort()
                 .pushPattern(a.details(), table(a)),
             "Second identical A package accumulates");
-        require(
-            ctx,
+        require(ctx,
             !anchor.matrixPort()
                 .pushPattern(b.details(), table(b)),
             "B with identical inputs but different output is isolated from A");
         for (MatrixAssemblyMember member : group.itemMembers()) {
             MatrixItemInputBus bus = (MatrixItemInputBus) member;
-            require(
-                ctx,
+            require(ctx,
                 bus.getFirstStack() != null && bus.getFirstStack().stackSize == 4,
                 "Repeated item positions retain separate quantities");
-            require(
-                ctx,
+            require(ctx,
                 bus.allowPullStack(bus.getBaseMetaTileEntity(), 0, ForgeDirection.EAST, bus.getFirstStack()),
                 "Sided item extraction exposed without a machine");
-            require(
-                ctx,
+            require(ctx,
                 !bus.allowPutStack(bus.getBaseMetaTileEntity(), 0, ForgeDirection.EAST, bus.getFirstStack()),
                 "External item insertion remains denied");
             bus.decrStackSize(0, 3);
-            require(
-                ctx,
+            require(ctx,
                 !anchor.matrixPort()
                     .pushPattern(b.details(), table(b)),
                 "Partial item extraction keeps A locked");
@@ -189,41 +180,34 @@ final class MatrixIndependentScenario implements TestScenario {
         }
         if (!group.fluidMembers()
             .isEmpty()) {
-            require(
-                ctx,
+            require(ctx,
                 !anchor.matrixPort()
                     .pushPattern(b.details(), table(b)),
                 "Residual fluid keeps A locked after item extraction");
             for (MatrixAssemblyMember member : group.fluidMembers()) {
                 MatrixFluidInputHatch hatch = (MatrixFluidInputHatch) member;
-                require(
-                    ctx,
+                require(ctx,
                     hatch.canDrain(ForgeDirection.UP, FluidRegistry.WATER)
                         && !hatch.canFill(ForgeDirection.UP, FluidRegistry.WATER),
                     "Sided fluid drain and insertion contracts agree");
-                require(
-                    ctx,
+                require(ctx,
                     hatch.drain(ForgeDirection.UP, 200, false).amount == 200 && hatch.getFluidAmount() == 200,
                     "Simulated fluid drain leaves actual stock intact");
-                require(
-                    ctx,
+                require(ctx,
                     hatch.drain(ForgeDirection.UP, 199, true).amount == 199,
                     "Partial fluid extraction succeeds");
-                require(
-                    ctx,
+                require(ctx,
                     !anchor.matrixPort()
                         .pushPattern(b.details(), table(b)),
                     "One remaining mB still holds A");
                 hatch.drain(ForgeDirection.UP, 1, true);
             }
         }
-        require(
-            ctx,
+        require(ctx,
             anchor.matrixPort()
                 .pushPattern(b.details(), table(b)),
             "All-empty group accepts different B immediately");
-        require(
-            ctx,
+        require(ctx,
             !anchor.matrixPort()
                 .pushPattern(a.details(), table(a)),
             "New B batch is isolated from A");

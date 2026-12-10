@@ -5,16 +5,24 @@ package com.miaokatze.gtswn.client.engineering;
 
 import static org.junit.Assert.*;
 
+import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import java.util.UUID;
 
 import net.minecraft.client.Minecraft;
 
 import org.junit.After;
 import org.junit.Test;
+import org.lwjgl.input.Keyboard;
 
+import com.miaokatze.gtswn.client.DevicePowerFilter;
 import com.miaokatze.gtswn.client.engineering.WorkbenchLayout.Rect;
 import com.miaokatze.gtswn.client.engineering.desktop.DashboardTheme;
 import com.miaokatze.gtswn.client.engineering.desktop.DesktopDrag;
@@ -24,6 +32,8 @@ import com.miaokatze.gtswn.client.engineering.desktop.DesktopLayout;
 import com.miaokatze.gtswn.client.engineering.desktop.DesktopPreset;
 import com.miaokatze.gtswn.client.engineering.desktop.DesktopPresetCode;
 import com.miaokatze.gtswn.client.engineering.desktop.DesktopPresetPlacement;
+import com.miaokatze.gtswn.client.engineering.desktop.DesktopSaveSession;
+import com.miaokatze.gtswn.client.engineering.desktop.DesktopSelection;
 import com.miaokatze.gtswn.client.engineering.desktop.DesktopStore;
 import com.miaokatze.gtswn.client.engineering.desktop.DesktopViewport;
 import com.miaokatze.gtswn.client.engineering.desktop.DeviceBinding;
@@ -75,39 +85,18 @@ public class FactoryDesktopInputTest {
         scene = new UiScene(canvas);
         scene.layout(1400, 1000);
         controlPressed = false;
-        set("layout", layout);
-        set("saves", new com.miaokatze.gtswn.client.engineering.desktop.DesktopSaveSession(layout));
-        set("history", new DesktopHistory(layout));
-        ((com.miaokatze.gtswn.client.engineering.desktop.DesktopSelection) get("selection")).only("");
-        set("pendingExit", null);
-        set("shareOpen", false);
-        set("libraryOpen", false);
-        set("view", viewport);
-        set("canvas", new Rect(0, 0, 1400, 1000));
-        set("area", new Rect(0, 0, 1400, 1000));
-        set("scene", scene);
-        set("selected", selected ? "card" : "");
-        set("edit", editing);
-        set("bindingOpen", false);
-        set("pendingPreset", null);
-        set("pendingImport", null);
-        set("placement", null);
-        set("terminalPlacement", null);
-        set("presetDraft", "");
-        set("importingPreset", false);
-        set("initialView", false);
-        set("notice", "");
-        set("screenBindingOpen", false);
-        set("resourceAdding", false);
-        set("choosingDeviceSource", false);
-        set("propertiesOpen", false);
-        set("store", new DesktopStore(null));
-        set("profile", DesktopStore.profile("headless", "player"));
-        set("screenWidth", 1400);
-        set("screenHeight", 1000);
-        set("pickerFilter", FactoryMachineFilter.ALL);
-        set("pickerPower", com.miaokatze.gtswn.client.DevicePowerFilter.ALL);
-        set("pickerReason", "");
+        selection().only("");
+        setAll(
+            "layout", layout, "saves", new DesktopSaveSession(layout), "history", new DesktopHistory(layout),
+            "pendingExit", null, "shareOpen", false, "libraryOpen", false, "view", viewport,
+            "canvas", new Rect(0, 0, 1400, 1000), "area", new Rect(0, 0, 1400, 1000), "scene", scene,
+            "selected", selected ? "card" : "", "edit", editing, "bindingOpen", false, "pendingPreset", null,
+            "pendingImport", null, "placement", null, "terminalPlacement", null, "presetDraft", "",
+            "importingPreset", false, "initialView", false, "notice", "", "screenBindingOpen", false,
+            "resourceAdding", false, "choosingDeviceSource", false, "propertiesOpen", false,
+            "store", new DesktopStore(null), "profile", DesktopStore.profile("headless", "player"),
+            "screenWidth", 1400, "screenHeight", 1000, "pickerFilter", FactoryMachineFilter.ALL,
+            "pickerPower", DevicePowerFilter.ALL, "pickerReason", "");
         ((FactoryTextSearch) get("deviceSearch")).value = "";
     }
 
@@ -121,22 +110,15 @@ public class FactoryDesktopInputTest {
     public void terminalPlacementBeforeFirstCanvasWaitsForLayoutAndCommitsTheBoundDevice() throws Exception {
         prepare(false, false);
         // A prior dashboard can leave a stale area/tree behind. Mount clears both before the new ghost.
-        Method mountFrame = FactoryDesktop.class.getDeclaredMethod("prepareMountedPlacement");
-        mountFrame.setAccessible(true);
-        mountFrame.invoke(null);
+        prepareMountedPlacement();
         set("initialView", true);
         assertNull(get("scene"));
         assertNull(get("area"));
         DeviceBinding binding = new DeviceBinding(UUID.randomUUID(), "0:12:64:7", 0, 12, 64, 7, -1);
         WidgetSpec pending = new WidgetSpec("from-terminal", WidgetKind.DEVICE, 0, 0, 3, 3).boundDevice(binding);
-        Method begin = FactoryDesktop.class.getDeclaredMethod("beginSinglePlacement", WidgetSpec.class);
-        begin.setAccessible(true);
-        assertEquals(true, begin.invoke(null, pending));
+        assertEquals(true, beginSinglePlacement(pending));
         assertNull(get("canvas"));
-        assertEquals(
-            1,
-            layout.widgets()
-                .size());
+        assertEquals(1, widgetCount());
         assertFalse(FactoryDesktop.hasUnsavedChanges());
         // The terminal's trailing button release cannot place into its old dashboard tree.
         assertFalse(FactoryDesktop.mouse(1000, 700, 0, false, 0));
@@ -147,17 +129,10 @@ public class FactoryDesktopInputTest {
         assertNotNull(get("canvas"));
         scene.pointerMove(1000, 700);
         assertTrue(((DesktopPresetPlacement) get("placement")).valid(layout));
-        scene.pointerDown(1000, 700, 0);
-        scene.pointerUp(1000, 700, 0);
+        click(1000, 700);
         assertNull(get("placement"));
-        assertEquals(
-            2,
-            layout.widgets()
-                .size());
-        assertSame(
-            binding,
-            layout.widgets()
-                .get(1).device);
+        assertEquals(2, widgetCount());
+        assertSame(binding, layout.widgets().get(1).device);
         assertTrue(FactoryDesktop.hasUnsavedChanges());
     }
 
@@ -166,19 +141,12 @@ public class FactoryDesktopInputTest {
         for (boolean rightClick : new boolean[] { false, true }) {
             prepare(true, false);
             assertTrue(layout.move("card", -8, 0));
-            Method mountFrame = FactoryDesktop.class.getDeclaredMethod("prepareMountedPlacement");
-            mountFrame.setAccessible(true);
-            mountFrame.invoke(null);
-            Method begin = FactoryDesktop.class.getDeclaredMethod("beginSinglePlacement", WidgetSpec.class);
-            begin.setAccessible(true);
-            begin.invoke(null, new WidgetSpec("from-terminal", WidgetKind.DEVICE, 0, 0, 3, 3));
+            prepareMountedPlacement();
+            beginSinglePlacement(new WidgetSpec("from-terminal", WidgetKind.DEVICE, 0, 0, 3, 3));
             if (rightClick) assertTrue(FactoryDesktop.mouse(1000, 700, 1, true, 0));
             else assertTrue(FactoryDesktop.escape());
             assertNull(get("placement"));
-            assertEquals(
-                1,
-                layout.widgets()
-                    .size());
+            assertEquals(1, widgetCount());
             assertEquals(-8, layout.find("card").column);
             assertTrue(FactoryDesktop.hasUnsavedChanges());
         }
@@ -187,12 +155,8 @@ public class FactoryDesktopInputTest {
     @Test
     public void anActualResizeAfterTheFirstMountFrameStillCancelsAndReleasesCapture() throws Exception {
         prepare(false, false);
-        Method mountFrame = FactoryDesktop.class.getDeclaredMethod("prepareMountedPlacement");
-        mountFrame.setAccessible(true);
-        mountFrame.invoke(null);
-        Method begin = FactoryDesktop.class.getDeclaredMethod("beginSinglePlacement", WidgetSpec.class);
-        begin.setAccessible(true);
-        begin.invoke(null, new WidgetSpec("from-terminal", WidgetKind.DEVICE, 0, 0, 3, 3));
+        prepareMountedPlacement();
+        beginSinglePlacement(new WidgetSpec("from-terminal", WidgetKind.DEVICE, 0, 0, 3, 3));
         frame(new Rect(0, 0, 1400, 1000));
         assertTrue(scene.pointerDown(1000, 700, 0));
         assertNotNull(scene.captured());
@@ -200,10 +164,7 @@ public class FactoryDesktopInputTest {
         assertNull(get("placement"));
         assertNull(scene.captured());
         scene.pointerUp(1000, 700, 0);
-        assertEquals(
-            1,
-            layout.widgets()
-                .size());
+        assertEquals(1, widgetCount());
         assertFalse(FactoryDesktop.hasUnsavedChanges());
     }
 
@@ -216,10 +177,8 @@ public class FactoryDesktopInputTest {
             view.scale = scale;
             view.panX = -75.5;
             view.panY = 242.25;
-            Method begin = FactoryDesktop.class.getDeclaredMethod("beginSinglePlacement", WidgetSpec.class);
-            begin.setAccessible(true);
             DeviceBinding binding = new DeviceBinding(UUID.randomUUID(), "edge", 0, 1, 2, 3, 4);
-            begin.invoke(null, new WidgetSpec("edge", WidgetKind.DEVICE, 0, 0, 3, 3).boundDevice(binding));
+            beginSinglePlacement(new WidgetSpec("edge", WidgetKind.DEVICE, 0, 0, 3, 3).boundDevice(binding));
             set("terminalPlacement", get("placement"));
             frame(new Rect(0, 0, 1400, 1000));
             Rect canvas = (Rect) get("canvas");
@@ -228,10 +187,8 @@ public class FactoryDesktopInputTest {
                 for (int y : new int[] { canvas.y - 200, canvas.y, canvas.y + canvas.h - 1,
                     canvas.y + canvas.h + 200 }) {
                     point(x, y);
-                    Rect bounds = DesktopCardGeometry.bounds(
-                        pending.widgets()
-                            .get(0),
-                        view.transform(canvas.x, canvas.y));
+                    Rect bounds = DesktopCardGeometry
+                        .bounds(pending.widgets().get(0), view.transform(canvas.x, canvas.y));
                     assertTrue(bounds.x >= canvas.x);
                     assertTrue(bounds.y >= canvas.y);
                     assertTrue(bounds.x + bounds.w <= canvas.x + canvas.w);
@@ -242,19 +199,13 @@ public class FactoryDesktopInputTest {
             scene.pointerDown(canvas.x + 1, canvas.y + 1, 0);
             scene.pointerUp(canvas.x - 1, canvas.y + 1, 0);
             assertSame(pending, get("placement"));
-            assertEquals(
-                1,
-                layout.widgets()
-                    .size());
+            assertEquals(1, widgetCount());
             int x = canvas.x + canvas.w - 1, y = canvas.y + canvas.h - 1;
             point(x, y);
-            WidgetSpec ghost = pending.widgets()
-                .get(0);
-            scene.pointerDown(x, y, 0);
-            scene.pointerUp(x, y, 0);
+            WidgetSpec ghost = pending.widgets().get(0);
+            click(x, y);
             assertNull(get("placement"));
-            WidgetSpec placed = layout.widgets()
-                .get(1);
+            WidgetSpec placed = layout.widgets().get(1);
             assertEquals(ghost.column, placed.column);
             assertEquals(ghost.row, placed.row);
             assertSame(binding, placed.device);
@@ -266,23 +217,19 @@ public class FactoryDesktopInputTest {
         prepare(false, false);
         DesktopViewport view = (DesktopViewport) get("view");
         view.scale = 4;
-        Method begin = FactoryDesktop.class.getDeclaredMethod("beginSinglePlacement", WidgetSpec.class);
-        begin.setAccessible(true);
-        begin.invoke(null, new WidgetSpec("large", WidgetKind.DEVICE, 0, 0, 32, 32));
+        beginSinglePlacement(new WidgetSpec("large", WidgetKind.DEVICE, 0, 0, 32, 32));
         set("terminalPlacement", get("placement"));
         frame(new Rect(0, 0, 1400, 1000));
         Rect canvas = (Rect) get("canvas");
         int x = canvas.x + canvas.w - 1, y = canvas.y + canvas.h - 1;
         point(x, y);
-        WidgetSpec ghost = ((DesktopPresetPlacement) get("placement")).widgets()
-            .get(0);
+        WidgetSpec ghost = ((DesktopPresetPlacement) get("placement")).widgets().get(0);
         assertEquals((int) Math.floor(view.toLocalX(x, canvas.x) / DesktopLayout.CELL), ghost.column);
         assertEquals((int) Math.floor(view.toLocalY(y, canvas.y) / DesktopLayout.CELL), ghost.row);
         FactoryDesktop.blur();
-        begin.invoke(null, new WidgetSpec("library-choice", WidgetKind.DEVICE, 0, 0, 3, 3));
+        beginSinglePlacement(new WidgetSpec("library-choice", WidgetKind.DEVICE, 0, 0, 3, 3));
         point(x, y);
-        ghost = ((DesktopPresetPlacement) get("placement")).widgets()
-            .get(0);
+        ghost = ((DesktopPresetPlacement) get("placement")).widgets().get(0);
         assertEquals((int) Math.floor(view.toLocalX(x, canvas.x) / DesktopLayout.CELL), ghost.column);
         assertEquals((int) Math.floor(view.toLocalY(y, canvas.y) / DesktopLayout.CELL), ghost.row);
     }
@@ -388,135 +335,55 @@ public class FactoryDesktopInputTest {
     @Test
     public void deviceSelectorBuildsAtMostSixteenRowsAndClampsPageWhenTheLiveListShrinks() throws Exception {
         prepare(true, true);
-        set("bindingOpen", true);
-        set("pickerSource", UUID.randomUUID());
-        Entry entry = new Entry(
-            "key",
-            "Machine",
-            (byte) 1,
-            (byte) 0,
-            1,
-            2,
-            1,
-            2,
-            0,
-            1,
-            2,
-            3,
-            "",
-            "",
-            4,
-            (byte) 2,
-            (byte) 0);
-        set("pickerEntries", Collections.nCopies(4096, entry));
-        set("bindingPage", 255);
+        setAll("bindingOpen", true, "pickerSource", UUID.randomUUID());
+        Entry entry = sampleEntry("key", 2, (byte) 2);
+        setAll("pickerEntries", Collections.nCopies(4096, entry), "bindingPage", 255);
         UiNode body = UiNode.panel("body");
         Method method = FactoryDesktop.class
             .getDeclaredMethod("addDeviceBinding", UiNode.class, WidgetSpec.class, int.class);
         method.setAccessible(true);
         method.invoke(null, body, layout.find("card"), 210);
-        assertEquals(
-            16,
-            body.children()
-                .stream()
-                .filter(node -> node.id.startsWith("binding-device-"))
-                .count());
-        assertTrue(
-            body.children()
-                .stream()
-                .anyMatch(node -> node.id.equals("binding-device-4095")));
-        UiNode pages = body.children()
-            .stream()
-            .filter(node -> node.id.equals("binding-pages"))
-            .findFirst()
-            .get();
-        assertTrue(
-            pages.children()
-                .stream()
-                .filter(node -> node.id.equals("binding-previous"))
-                .findFirst()
-                .get()
-                .enabled());
-        assertFalse(
-            pages.children()
-                .stream()
-                .filter(node -> node.id.equals("binding-next"))
-                .findFirst()
-                .get()
-                .enabled());
+        assertEquals(16, body.children().stream().filter(n -> n.id.startsWith("binding-device-")).count());
+        assertTrue(body.children().stream().anyMatch(n -> n.id.equals("binding-device-4095")));
+        UiNode pages = body.children().stream().filter(n -> n.id.equals("binding-pages")).findFirst().get();
+        assertTrue(pages.children().stream().filter(n -> n.id.equals("binding-previous")).findFirst().get().enabled());
+        assertFalse(pages.children().stream().filter(n -> n.id.equals("binding-next")).findFirst().get().enabled());
         set("pickerEntries", Collections.nCopies(3, entry));
         UiNode smaller = UiNode.panel("smaller");
         method.invoke(null, smaller, layout.find("card"), 210);
         assertEquals(0, get("bindingPage"));
-        assertEquals(
-            3,
-            smaller.children()
-                .stream()
-                .filter(node -> node.id.startsWith("binding-device-"))
-                .count());
+        assertEquals(3, smaller.children().stream().filter(n -> n.id.startsWith("binding-device-")).count());
     }
 
     @Test
     public void existingDeviceBindingDoesNotForceBrowseActivationIntoTheEditor() throws Exception {
         prepare(false, false);
-        assertTrue(
-            layout.replace(
-                layout.find("card")
-                    .boundDevice(new DeviceBinding(UUID.randomUUID(), "machine", 0, 1, 2, 3, 4))));
-        scene.pointerDown(100, 100, 0);
-        scene.pointerUp(100, 100, 0);
-        scene.pointerDown(100, 100, 0);
-        scene.pointerUp(100, 100, 0);
+        assertTrue(layout.replace(layout.find("card").boundDevice(new DeviceBinding(UUID.randomUUID(), "machine", 0, 1, 2, 3, 4))));
+        click(100, 100);
+        click(100, 100);
         assertFalse((Boolean) get("edit"));
     }
 
     @Test
     public void searchResetsLastPageAndKeepsTypingFocusAcrossActualDesktopRebuild() throws Exception {
         prepare(true, true);
-        set("bindingOpen", true);
-        set("propertiesOpen", true);
-        set("libraryOpen", false);
-        set("pickerSource", UUID.randomUUID());
-        set(
-            "pickerEntries",
-            Collections.singletonList(
-                new Entry(
-                    "machine",
-                    "Machine",
-                    (byte) 1,
-                    (byte) 0,
-                    1,
-                    0,
-                    1,
-                    0,
-                    0,
-                    1,
-                    2,
-                    3,
-                    "",
-                    "",
-                    4,
-                    (byte) 0,
-                    (byte) 0)));
-        Method build = FactoryDesktop.class.getDeclaredMethod("build");
-        build.setAccessible(true);
-        build.invoke(null);
-        scene = (UiScene) get("scene");
+        setAll(
+            "bindingOpen", true, "propertiesOpen", true, "libraryOpen", false,
+            "pickerSource", UUID.randomUUID(), "pickerEntries", Collections.singletonList(sampleEntry("machine", 0, (byte) 0)));
+        rebuild();
         scene.focus(scene.find("device-search"));
         set("bindingPage", 255);
         assertTrue(scene.keyTyped('m', 50, false, false));
         assertEquals(0, get("bindingPage"));
-        build.invoke(null);
-        scene = (UiScene) get("scene");
+        rebuild();
         assertEquals("device-search", scene.focused().id);
         assertTrue(FactoryDesktop.typing());
-        assertTrue(FactoryDesktop.key(org.lwjgl.input.Keyboard.KEY_DELETE, '\0', false));
+        assertTrue(FactoryDesktop.key(Keyboard.KEY_DELETE, '\0', false));
         assertNotNull(layout.find("card"));
         assertTrue(scene.keyTyped('a', 30, false, false));
         assertEquals("ma", ((FactoryTextSearch) get("deviceSearch")).value);
         scene.keyTyped('z', 44, false, false);
-        build.invoke(null);
-        scene = (UiScene) get("scene");
+        rebuild();
         assertNotNull(scene.find("device-search-empty"));
         assertNull(scene.find("binding-device-0"));
         assertEquals("device-search", scene.focused().id);
@@ -736,16 +603,11 @@ public class FactoryDesktopInputTest {
         throws Exception {
         prepare(true, false);
         layout = DesktopLayout.defaultLayout();
-        int templateCards = layout.widgets()
-            .size();
-        set("layout", layout);
-        set("saves", new com.miaokatze.gtswn.client.engineering.desktop.DesktopSaveSession(layout));
-        set("history", new DesktopHistory(layout));
-        Method apply = FactoryDesktop.class.getDeclaredMethod("applyPreset", DesktopLayout.class, boolean.class);
-        apply.setAccessible(true);
+        int templateCards = widgetCount();
+        setAll("layout", layout, "saves", new DesktopSaveSession(layout), "history", new DesktopHistory(layout));
         DesktopViewport view = (DesktopViewport) get("view");
         for (int group = 1; group <= 3; group++) {
-            apply.invoke(null, DesktopPreset.OVERVIEW.createLayout(), true);
+            applyPreset(DesktopPreset.OVERVIEW.createLayout(), true);
             rebuild();
             Rect canvas = (Rect) get("canvas");
             view.scale = .2 * group;
@@ -754,13 +616,9 @@ public class FactoryDesktopInputTest {
             scene.pointerMove(600, 400);
             DesktopPresetPlacement pending = (DesktopPresetPlacement) get("placement");
             assertEquals(DesktopLayout.PlacementStatus.OVERLAP, pending.status(layout));
-            scene.pointerDown(600, 400, 0);
-            scene.pointerUp(600, 400, 0);
+            click(600, 400);
             assertSame(pending, get("placement"));
-            assertEquals(
-                templateCards * group,
-                layout.widgets()
-                    .size());
+            assertEquals(templateCards * group, widgetCount());
             view.panX += 64;
             scene.pointerMove(600, 400);
             assertEquals(DesktopLayout.PlacementStatus.VALID, pending.status(layout));
@@ -771,55 +629,33 @@ public class FactoryDesktopInputTest {
             assertTrue(scene.scroll(620, 410, 1));
             assertTrue(view.scale > scale);
             scene.pointerMove(620, 410);
-            java.util.List<WidgetSpec> ghosts = pending.widgets();
-            assertEquals(
-                group * 16,
-                ghosts.stream()
-                    .mapToInt(widget -> widget.column)
-                    .min()
-                    .getAsInt());
-            assertEquals(
-                0,
-                ghosts.stream()
-                    .mapToInt(widget -> widget.row)
-                    .min()
-                    .getAsInt());
-            scene.pointerDown(620, 410, 0);
-            scene.pointerUp(620, 410, 0);
+            List<WidgetSpec> ghosts = pending.widgets();
+            assertEquals(group * 16, ghosts.stream().mapToInt(w -> w.column).min().getAsInt());
+            assertEquals(0, ghosts.stream().mapToInt(w -> w.row).min().getAsInt());
+            click(620, 410);
             assertNull(get("placement"));
-            assertEquals(
-                templateCards * (group + 1),
-                layout.widgets()
-                    .size());
+            assertEquals(templateCards * (group + 1), widgetCount());
             for (int index = 0; index < templateCards; index++) {
-                WidgetSpec placed = layout.widgets()
-                    .get(templateCards * group + index);
+                WidgetSpec placed = layout.widgets().get(templateCards * group + index);
                 assertEquals(ghosts.get(index).column, placed.column);
                 assertEquals(ghosts.get(index).row, placed.row);
                 assertEquals(ghosts.get(index).columns, placed.columns);
                 assertEquals(ghosts.get(index).rows, placed.rows);
             }
         }
-        java.util.Properties appended = DesktopStore.encode(currentLayout());
+        Properties appended = DesktopStore.encode(currentLayout());
         historyKey(false);
-        assertEquals(
-            templateCards * 3,
-            currentLayout().widgets()
-                .size());
+        assertEquals(templateCards * 3, currentWidgetCount());
         historyKey(true);
         assertEquals(appended, DesktopStore.encode(currentLayout()));
         assertTrue(FactoryDesktop.hasUnsavedChanges());
         FactoryDesktop.flush();
-        assertEquals(
-            templateCards,
-            ((DesktopStore) get("store")).load((String) get("profile"))
-                .widgets()
-                .size());
+        assertEquals(templateCards, ((DesktopStore) get("store")).load((String) get("profile")).widgets().size());
     }
 
     @Test
     public void everyLibraryComponentWaitsForAnExactCanvasClickAndCanBeCancelledWithoutSaving() throws Exception {
-        java.util.List<String> ids = new java.util.ArrayList<>();
+        List<String> ids = new ArrayList<>();
         for (WidgetKind kind : WidgetKind.values()) if (kind != WidgetKind.CLOCK) ids.add("add-" + kind);
         for (DesktopInformationTemplate template : DesktopInformationTemplate.values()) ids.add("add-" + template);
         for (String id : ids) {
@@ -827,29 +663,18 @@ public class FactoryDesktopInputTest {
             set("libraryOpen", true);
             rebuild();
             activate(id);
-            assertEquals(
-                id,
-                1,
-                layout.widgets()
-                    .size());
+            assertEquals(id, 1, widgetCount());
             assertFalse(id, FactoryDesktop.hasUnsavedChanges());
             assertNotNull(id, get("placement"));
             rebuild();
             scene.pointerMove(800, 500);
             DesktopPresetPlacement pending = (DesktopPresetPlacement) get("placement");
-            WidgetSpec ghost = pending.widgets()
-                .get(0);
+            WidgetSpec ghost = pending.widgets().get(0);
             assertTrue(id, pending.valid(layout));
-            scene.pointerDown(800, 500, 0);
-            scene.pointerUp(800, 500, 0);
+            click(800, 500);
             assertNull(id, get("placement"));
-            assertEquals(
-                id,
-                2,
-                layout.widgets()
-                    .size());
-            WidgetSpec placed = layout.widgets()
-                .get(1);
+            assertEquals(id, 2, widgetCount());
+            WidgetSpec placed = layout.widgets().get(1);
             assertEquals(id, ghost.column, placed.column);
             assertEquals(id, ghost.row, placed.row);
             assertTrue(id, FactoryDesktop.hasUnsavedChanges());
@@ -857,54 +682,26 @@ public class FactoryDesktopInputTest {
         prepare(true, false);
         assertTrue(layout.move("card", -10, 0));
         ResourceBinding chosen = new ResourceBinding(
-            UUID.randomUUID(),
-            UUID.randomUUID(),
-            1,
-            "v2:item:" + String.join("", Collections.nCopies(64, "b")),
-            "Exact");
-        Field singleton = Minecraft.class.getDeclaredField("theMinecraft");
-        singleton.setAccessible(true);
-        Object previous = singleton.get(null);
-        Class<?> unsafe = Class.forName("sun.misc.Unsafe");
-        Field allocator = unsafe.getDeclaredField("theUnsafe");
-        allocator.setAccessible(true);
-        try {
-            singleton.set(
-                null,
-                unsafe.getMethod("allocateInstance", Class.class)
-                    .invoke(allocator.get(null), Minecraft.class));
+            UUID.randomUUID(), UUID.randomUUID(), 1,
+            "v2:item:" + String.join("", Collections.nCopies(64, "b")), "Exact");
+        withEmptyMinecraft(() -> {
             set("profile", DesktopStore.profile(EngineeringModeController.preferenceProfile(), ""));
             assertTrue(FactoryDesktop.mountResource(chosen));
-            assertEquals(
-                1,
-                layout.widgets()
-                    .size());
+            assertEquals(1, widgetCount());
             rebuild();
             scene.pointerMove(800, 500);
             DesktopPresetPlacement pending = (DesktopPresetPlacement) get("placement");
-            assertSame(
-                chosen,
-                pending.widgets()
-                    .get(0).resource);
+            assertSame(chosen, pending.widgets().get(0).resource);
             assertTrue(FactoryDesktop.escape());
             assertNull(get("placement"));
-            assertEquals(
-                1,
-                layout.widgets()
-                    .size());
+            assertEquals(1, widgetCount());
             assertEquals(-10, layout.find("card").column);
             assertTrue(FactoryDesktop.hasUnsavedChanges());
             assertTrue(FactoryDesktop.mountResource(chosen));
             rebuild();
-            scene.pointerDown(800, 500, 0);
-            scene.pointerUp(800, 500, 0);
-            assertSame(
-                chosen,
-                layout.widgets()
-                    .get(1).resource);
-        } finally {
-            singleton.set(null, previous);
-        }
+            click(800, 500);
+            assertSame(chosen, layout.widgets().get(1).resource);
+        });
     }
 
     @Test
@@ -912,15 +709,12 @@ public class FactoryDesktopInputTest {
         prepare(true, false);
         layout = new DesktopLayout();
         WidgetSpec widget = new WidgetSpec("scroll", WidgetKind.CLOCK, 0, 0, 2, 2)
-            .configured("", java.util.Arrays.asList("localTime", "localDate", "timezone", "gameTime", "gameDay"), 1);
+            .configured("", Arrays.asList("localTime", "localDate", "timezone", "gameTime", "gameDay"), 1);
         assertTrue(layout.add(widget));
-        set("layout", layout);
-        set("saves", new com.miaokatze.gtswn.client.engineering.desktop.DesktopSaveSession(layout));
+        setAll("layout", layout, "saves", new DesktopSaveSession(layout));
         assertTrue(layout.move("scroll", 1, 0));
         widget = layout.find("scroll");
-        Method apply = FactoryDesktop.class.getDeclaredMethod("applyPreset", DesktopLayout.class, boolean.class);
-        apply.setAccessible(true);
-        apply.invoke(null, DesktopPreset.OVERVIEW.createLayout(), true);
+        applyPreset(DesktopPreset.OVERVIEW.createLayout(), true);
         rebuild();
         Rect canvas = (Rect) get("canvas");
         DesktopViewport view = (DesktopViewport) get("view");
@@ -930,18 +724,12 @@ public class FactoryDesktopInputTest {
         DashboardCardScroll.update(card, widget, view.scale, false);
         scene.layout(1400, 1000);
         assertTrue(DashboardCardScroll.overflowing(widget.id));
-        assertFalse(
-            scene.find("card-scroll-scroll")
-                .visible());
+        assertFalse(scene.find("card-scroll-scroll").visible());
         double x = bounds.x + bounds.w - 3, y = bounds.y + bounds.h / 2;
         assertEquals("preset-placement", scene.hitTest(x, y).id);
-        scene.pointerDown(x, y, 0);
-        scene.pointerUp(x, y, 0);
+        click(x, y);
         assertNotNull(get("placement"));
-        assertEquals(
-            1,
-            layout.widgets()
-                .size());
+        assertEquals(1, widgetCount());
         assertTrue(FactoryDesktop.escape());
         assertNull(scene.captured());
         assertEquals(1, layout.find("scroll").column);
@@ -953,9 +741,7 @@ public class FactoryDesktopInputTest {
         for (int cancel = 0; cancel < 3; cancel++) {
             prepare(true, true);
             assertTrue(layout.move("card", -8, 0));
-            Method apply = FactoryDesktop.class.getDeclaredMethod("applyPreset", DesktopLayout.class, boolean.class);
-            apply.setAccessible(true);
-            apply.invoke(null, DesktopPreset.POWER.createLayout(), true);
+            applyPreset(DesktopPreset.POWER.createLayout(), true);
             rebuild();
             scene.pointerDown(800, 500, 0);
             assertNotNull(scene.captured());
@@ -965,17 +751,11 @@ public class FactoryDesktopInputTest {
             assertNull(get("placement"));
             assertNull(scene.captured());
             scene.pointerUp(800, 500, 0);
-            assertEquals(
-                1,
-                layout.widgets()
-                    .size());
+            assertEquals(1, widgetCount());
             assertEquals(-8, layout.find("card").column);
             assertTrue(FactoryDesktop.hasUnsavedChanges());
             FactoryDesktop.flush();
-            assertEquals(
-                0,
-                ((DesktopStore) get("store")).load((String) get("profile"))
-                    .find("card").column);
+            assertEquals(0, ((DesktopStore) get("store")).load((String) get("profile")).find("card").column);
             scene.close();
         }
     }
@@ -983,23 +763,15 @@ public class FactoryDesktopInputTest {
     @Test
     public void placementDoesNotCreateAnExitPromptAndAnOverlayCannotReceiveAPlacementRelease() throws Exception {
         prepare(true, false);
-        Method apply = FactoryDesktop.class.getDeclaredMethod("applyPreset", DesktopLayout.class, boolean.class);
-        apply.setAccessible(true);
-        apply.invoke(null, DesktopPreset.POWER.createLayout(), true);
+        applyPreset(DesktopPreset.POWER.createLayout(), true);
         rebuild();
-        UiNode blocker = UiNode.panel("blocking-panel")
-            .bounds(760, 480, 100, 100)
-            .visible(false);
-        scene.root()
-            .add(blocker);
+        UiNode blocker = UiNode.panel("blocking-panel").bounds(760, 480, 100, 100).visible(false);
+        scene.root().add(blocker);
         scene.layout(1400, 1000);
         scene.pointerDown(800, 500, 0);
         blocker.visible(true);
         scene.pointerUp(800, 500, 0);
-        assertEquals(
-            1,
-            layout.widgets()
-                .size());
+        assertEquals(1, widgetCount());
         assertNotNull(get("placement"));
         assertNull(scene.captured());
         assertFalse(FactoryDesktop.hasUnsavedChanges());
@@ -1185,59 +957,30 @@ public class FactoryDesktopInputTest {
         prepare(true, true);
         set("libraryOpen", true);
         rebuild();
-        assertEquals(
-            "",
-            scene.find("add-WIRELESS")
-                .text());
-        assertTrue(((java.util.Map<?, ?>) get("tooltips")).containsKey("add-WIRELESS"));
-        int before = layout.widgets()
-            .size();
+        assertEquals("", scene.find("add-WIRELESS").text());
+        assertTrue(((Map<?, ?>) get("tooltips")).containsKey("add-WIRELESS"));
+        int before = widgetCount();
         activate("add-WIRELESS");
-        assertEquals(
-            before,
-            layout.widgets()
-                .size());
+        assertEquals(before, widgetCount());
         assertNotNull(get("placement"));
         rebuild();
-        scene.pointerDown(800, 500, 0);
-        scene.pointerUp(800, 500, 0);
+        click(800, 500);
         assertNull(get("placement"));
-        assertEquals(
-            before + 1,
-            layout.widgets()
-                .size());
-        set("selected", "card");
-        set("libraryOpen", false);
-        set("propertiesOpen", true);
+        assertEquals(before + 1, widgetCount());
+        setAll("selected", "card", "libraryOpen", false, "propertiesOpen", true);
         rebuild();
-        assertEquals(
-            "",
-            scene.find("device-binding")
-                .text());
-        assertTrue(((java.util.Map<?, ?>) get("tooltips")).containsKey("device-binding"));
+        assertEquals("", scene.find("device-binding").text());
+        assertTrue(((Map<?, ?>) get("tooltips")).containsKey("device-binding"));
         // The real binding action queries carried terminals. Supply a no-player client holder only
         // for this headless event test; no Minecraft constructor, display or network is started.
-        Field minecraftSingleton = Minecraft.class.getDeclaredField("theMinecraft");
-        minecraftSingleton.setAccessible(true);
-        Object previousMinecraft = minecraftSingleton.get(null);
-        Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
-        Field unsafeSingleton = unsafeClass.getDeclaredField("theUnsafe");
-        unsafeSingleton.setAccessible(true);
-        Object emptyMinecraft = unsafeClass.getMethod("allocateInstance", Class.class)
-            .invoke(unsafeSingleton.get(null), Minecraft.class);
-        try {
-            minecraftSingleton.set(null, emptyMinecraft);
+        withEmptyMinecraft(() -> {
             activate("device-binding");
             assertTrue((Boolean) get("bindingOpen"));
             rebuild();
-            assertTrue(
-                scene.find("device-binding")
-                    .selected());
+            assertTrue(scene.find("device-binding").selected());
             assertNotNull(scene.find("binding-no-source"));
-            assertTrue(((java.util.Map<?, ?>) get("tooltips")).containsKey("device-binding"));
-        } finally {
-            minecraftSingleton.set(null, previousMinecraft);
-        }
+            assertTrue(((Map<?, ?>) get("tooltips")).containsKey("device-binding"));
+        });
     }
 
     @Test
@@ -1245,17 +988,13 @@ public class FactoryDesktopInputTest {
         prepare(true, false);
         WidgetSpec second = new WidgetSpec("second", WidgetKind.DEVICE, 7, 0, 3, 3);
         assertTrue(layout.add(second));
-        ((com.miaokatze.gtswn.client.engineering.desktop.DesktopSaveSession) get("saves")).accept(layout);
+        ((DesktopSaveSession) get("saves")).accept(layout);
         controlPressed = true;
         assertTrue(scene.pointerDown(800, 400, 0));
         assertTrue(scene.pointerMove(0, 0));
         assertTrue(scene.pointerUp(0, 0, 0));
-        com.miaokatze.gtswn.client.engineering.desktop.DesktopSelection selected = (com.miaokatze.gtswn.client.engineering.desktop.DesktopSelection) get(
-            "selection");
-        assertEquals(
-            2,
-            selected.ids()
-                .size());
+        DesktopSelection selected = selection();
+        assertEquals(2, selected.ids().size());
         controlPressed = false;
         WidgetSpec first = layout.find("card");
         assertTrue(scene.pointerDown(100, 100, 0));
@@ -1269,12 +1008,8 @@ public class FactoryDesktopInputTest {
         controlPressed = true;
         assertTrue(scene.pointerDown(100, 100, 0));
         assertTrue(scene.pointerUp(100, 100, 0));
-        assertFalse(
-            selected.ids()
-                .contains("card"));
-        assertTrue(
-            selected.ids()
-                .contains("second"));
+        assertFalse(selected.ids().contains("card"));
+        assertTrue(selected.ids().contains("second"));
     }
 
     @Test
@@ -1545,6 +1280,69 @@ public class FactoryDesktopInputTest {
         assertTrue(
             currentLayout().widgets()
                 .isEmpty());
+    }
+
+    private interface ThrowingAction {
+
+        void run() throws Exception;
+    }
+
+    private static void withEmptyMinecraft(ThrowingAction action) throws Exception {
+        Field singleton = Minecraft.class.getDeclaredField("theMinecraft");
+        singleton.setAccessible(true);
+        Object previous = singleton.get(null);
+        Class<?> unsafe = Class.forName("sun.misc.Unsafe");
+        Field allocator = unsafe.getDeclaredField("theUnsafe");
+        allocator.setAccessible(true);
+        try {
+            singleton.set(null, unsafe.getMethod("allocateInstance", Class.class).invoke(allocator.get(null), Minecraft.class));
+            action.run();
+        } finally {
+            singleton.set(null, previous);
+        }
+    }
+
+    private static void prepareMountedPlacement() throws Exception {
+        Method mountFrame = FactoryDesktop.class.getDeclaredMethod("prepareMountedPlacement");
+        mountFrame.setAccessible(true);
+        mountFrame.invoke(null);
+    }
+
+    private static Object beginSinglePlacement(WidgetSpec spec) throws Exception {
+        Method begin = FactoryDesktop.class.getDeclaredMethod("beginSinglePlacement", WidgetSpec.class);
+        begin.setAccessible(true);
+        return begin.invoke(null, spec);
+    }
+
+    private static void applyPreset(DesktopLayout preset, boolean append) throws Exception {
+        Method apply = FactoryDesktop.class.getDeclaredMethod("applyPreset", DesktopLayout.class, boolean.class);
+        apply.setAccessible(true);
+        apply.invoke(null, preset, append);
+    }
+
+    private static Entry sampleEntry(String key, int running, byte extra) {
+        return new Entry(key, "Machine", (byte) 1, (byte) 0, 1, running, 1, running, 0, 1, 2, 3, "", "", 4, extra, (byte) 0);
+    }
+
+    private void click(double x, double y) {
+        scene.pointerDown(x, y, 0);
+        scene.pointerUp(x, y, 0);
+    }
+
+    private int widgetCount() {
+        return layout.widgets().size();
+    }
+
+    private int currentWidgetCount() throws Exception {
+        return currentLayout().widgets().size();
+    }
+
+    private static DesktopSelection selection() throws Exception {
+        return (DesktopSelection) get("selection");
+    }
+
+    private static void setAll(Object... pairs) throws Exception {
+        for (int i = 0; i < pairs.length; i += 2) set((String) pairs[i], pairs[i + 1]);
     }
 
     private void historyKey(boolean redo) {

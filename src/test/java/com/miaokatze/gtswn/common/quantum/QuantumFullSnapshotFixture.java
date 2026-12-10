@@ -17,7 +17,7 @@ import appeng.me.helpers.IGridProxyable;
 
 final class QuantumFullSnapshotFixture implements AutoCloseable {
 
-    final QuantumConnectionSecurityContextTest.MaintenanceFixture fixture;
+    final QuantumSecurityTestFixtures.MaintenanceFixture fixture;
     final AutoCloseable clock;
     final QuantumNetworkData expected = new QuantumNetworkData();
 
@@ -47,11 +47,8 @@ final class QuantumFullSnapshotFixture implements AutoCloseable {
 
     @SuppressWarnings("unchecked")
     QuantumFullSnapshotFixture() throws Exception {
-        Class<?> type = Class.forName("com.miaokatze.gtswn.common.quantum.QuantumMaintenanceRetryTest$ServerClock");
-        Constructor<?> ctor = type.getDeclaredConstructor();
-        ctor.setAccessible(true);
-        clock = (AutoCloseable) ctor.newInstance();
-        fixture = new QuantumConnectionSecurityContextTest.MaintenanceFixture(true, 1, 0, true);
+        clock = new QuantumSecurityTestFixtures.ServerClock();
+        fixture = new QuantumSecurityTestFixtures.MaintenanceFixture(true, 1, 0, true);
         field(World.class, "worldInfo").set(fixture.world, new WorldInfo(new NBTTagCompound()));
         Object host = fixture.own;
         field(host.getClass(), "gridProxy").set(host, new GridProxy((IGridProxyable) host, fixture.grid.grid));

@@ -133,14 +133,13 @@ public final class NativeSecurityStationSupport {
 
     static TileEntity placeOnController(TestContext ctx, TileEntity controller, FakePlayer player, ItemStack terminal) {
         int x = controller.xCoord, y = controller.yCoord, z = controller.zCoord;
-        TestWorldFixtures.require(
-            ctx,
+        require(ctx,
             ctx.world()
                 .isAirBlock(x, y + 1, z),
             "Real station target is empty");
         ItemStack placed = aeStack(aeBlocks().security());
         int slot = player.inventory.currentItem;
-        TestWorldFixtures.require(ctx, player.getHeldItem() == terminal, "Actor holds the fixture terminal");
+        require(ctx, player.getHeldItem() == terminal, "Actor holds the fixture terminal");
         player.inventory.setInventorySlotContents(slot, placed);
         try {
             PlayerInteractEvent event = new PlayerInteractEvent(
@@ -152,8 +151,7 @@ public final class NativeSecurityStationSupport {
                 ForgeDirection.UP.ordinal(),
                 ctx.world());
             MinecraftForge.EVENT_BUS.post(event);
-            TestWorldFixtures.require(
-                ctx,
+            require(ctx,
                 !event.isCanceled() && event.useItem != Event.Result.DENY,
                 "Real Forge right-click allows a station on the quantum controller");
             player.theItemInWorldManager.activateBlockOrUseItem(
@@ -167,10 +165,8 @@ public final class NativeSecurityStationSupport {
                 .5f,
                 1f,
                 .5f);
-            TileEntity result = ctx.world()
-                .getTileEntity(x, y + 1, z);
-            TestWorldFixtures.require(
-                ctx,
+            TileEntity result = ctx.world().getTileEntity(x, y + 1, z);
+            require(ctx,
                 placed.stackSize == 0 && result instanceof TileSecurity,
                 "Native ItemBlock consumes a real station above the quantum controller");
             return result;
@@ -227,19 +223,16 @@ public final class NativeSecurityStationSupport {
                     == SlotRestrictedInput.PlacableItemType.ENCODABLE_ITEM) encoder = slot;
                 if (slot instanceof SlotOutput) output = slot;
             }
-            require(
-                ctx,
+            require(ctx,
                 encoder != null && output != null,
                 "Native security container exposes encoder input/output slots");
             require(ctx, encoder.isItemValid(input), "Native encoder accepts GTSWN INetworkEncodable terminal");
             encoder.putStack(input.copy());
             ItemStack encoded = output.getStack();
-            require(
-                ctx,
+            require(ctx,
                 encoded != null && !encoder.getHasStack(),
                 "Native container moves terminal from encoder input to output");
-            require(
-                ctx,
+            require(ctx,
                 Long.toString(key)
                     .equals(((ItemNetworkQuantumTerminal) encoded.getItem()).getEncryptionKey(encoded)),
                 "Native encoder writes actual station key");

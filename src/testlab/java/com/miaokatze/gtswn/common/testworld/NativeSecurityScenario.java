@@ -132,8 +132,7 @@ final class NativeSecurityScenario implements TestScenario {
         TestWorldProbes.addPosition(x, Y, Z);
         ctx.world()
             .setBlockToAir(x, Y, Z);
-        require(
-            ctx,
+        require(ctx,
             ((ItemBlock) stack.getItem()).placeBlockAt(
                 stack,
                 owner,
@@ -147,8 +146,7 @@ final class NativeSecurityScenario implements TestScenario {
                 .5f,
                 stack.getItemDamage()),
             "Native AE item placement accepts synthetic owner");
-        return ctx.world()
-            .getTileEntity(x, Y, Z);
+        return ctx.world().getTileEntity(x, Y, Z);
     }
 
     @Override
@@ -166,26 +164,21 @@ final class NativeSecurityScenario implements TestScenario {
             if (!ready()) return;
             ISecurityGrid security = security();
             int ownerId = actorId(owner);
-            require(
-                ctx,
+            require(ctx,
                 ((IGridHost) controller).getGridNode(ForgeDirection.UNKNOWN)
                     .getPlayerID() == ownerId,
                 "Native item placement assigns controller owner to hash actor");
-            require(
-                ctx,
+            require(ctx,
                 ((ISecurityProvider) station).getOwner() == ownerId,
                 "Native item placement assigns security station owner to hash actor");
-            require(
-                ctx,
+            require(ctx,
                 security.hasPermission(owner, SecurityPermissions.SECURITY),
                 "Native station owner has SECURITY");
-            require(
-                ctx,
+            require(ctx,
                 !security.hasPermission(outsider, SecurityPermissions.SECURITY),
                 "Native outsider lacks SECURITY");
             memberCard = card(member, SecurityPermissions.SECURITY);
-            require(
-                ctx,
+            require(ctx,
                 insertCard(memberCard) == null,
                 "Owner inserts real SECURITY-only biometric card through native inventory");
             owner.inventory.setInventorySlotContents(0, terminal);
@@ -193,23 +186,19 @@ final class NativeSecurityScenario implements TestScenario {
             ((ItemNetworkQuantumTerminal) terminal.getItem())
                 .onItemUseFirst(terminal, owner, ctx.world(), X, Y, Z, 1, .5f, .5f, .5f);
             require(ctx, ItemNetworkQuantumTerminal.isBound(terminal), "Real controller click binds terminal");
-            require(
-                ctx,
+            require(ctx,
                 QuantumControllerRegistry.get(ctx.world())
                     .isQuantized(X, Y, Z),
                 "Real controller click quantizes fixture");
-            require(
-                ctx,
+            require(ctx,
                 !QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), X, Y, Z),
                 "New controller local safety defaults OFF");
-            require(
-                ctx,
+            require(ctx,
                 QuantumTerminalAccess.validate(outsider, terminal.copy()),
                 "Local OFF permits unrelated synthetic actor");
             terminal = encode(ctx, terminal);
             encodedKey = ((ISecurityProvider) station).getSecurityKey();
-            require(
-                ctx,
+            require(ctx,
                 !QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), X, Y, Z),
                 "Native pairing alone leaves local safety OFF");
             next(ctx, 1);
@@ -218,28 +207,22 @@ final class NativeSecurityScenario implements TestScenario {
         if (stage == 1) {
             if (!ready()) return;
             ISecurityGrid security = security();
-            require(
-                ctx,
+            require(ctx,
                 security.hasPermission(member, SecurityPermissions.SECURITY),
                 "Inserted card grants native member SECURITY");
-            require(
-                ctx,
+            require(ctx,
                 !security.hasPermission(member, SecurityPermissions.BUILD),
                 "SECURITY-only card does not grant native BUILD");
-            require(
-                ctx,
+            require(ctx,
                 QuantumTerminalAccess.canChangeNetworkSafety(member, terminal.copy()),
                 "SECURITY-only member can manage local OFF switch");
-            require(
-                ctx,
+            require(ctx,
                 !QuantumTerminalAccess.setNetworkSafety(outsider, terminal.copy(), true),
                 "Outsider cannot enable local safety while OFF");
-            require(
-                ctx,
+            require(ctx,
                 QuantumTerminalAccess.setNetworkSafety(member, terminal.copy(), true),
                 "SECURITY-only member enables local safety");
-            require(
-                ctx,
+            require(ctx,
                 QuantumTerminalAccess.isSecurityRequired(ctx.world(), X, Y, Z),
                 "Global enabled and local ON enforce native authorization");
             assertProtected(ctx);
@@ -249,15 +232,13 @@ final class NativeSecurityScenario implements TestScenario {
                         aeStack(memberCard),
                         Actionable.MODULATE,
                         new PlayerSource(owner, (IActionHost) station));
-                require(
-                    ctx,
+                require(ctx,
                     removed != null && removed.getStackSize() == 1,
                     "Owner revokes real member card through native extraction");
                 next(ctx, 2);
             } else {
                 station = TestWorldFixtures.reload(ctx.world(), station);
-                require(
-                    ctx,
+                require(ctx,
                     ((ISecurityProvider) station).getSecurityKey() == encodedKey,
                     "Station tile NBT preserves native security key");
                 next(ctx, 3);
@@ -266,32 +247,25 @@ final class NativeSecurityScenario implements TestScenario {
         }
         if (stage == 2) {
             if (!ready()) return;
-            require(
-                ctx,
+            require(ctx,
                 !security().hasPermission(member, SecurityPermissions.SECURITY),
                 "Native security cache observes card revocation");
-            require(
-                ctx,
+            require(ctx,
                 !QuantumTerminalAccess.canManage(member, terminal.copy()),
                 "Revoked member loses quantum management");
-            require(
-                ctx,
+            require(ctx,
                 !QuantumTerminalAccess.setNetworkSafety(member, terminal.copy(), false),
                 "Revoked member cannot disable safety");
-            require(
-                ctx,
+            require(ctx,
                 QuantumTerminalAccess.setNetworkSafety(owner, terminal, false),
                 "Owner can disable safety after member revocation");
-            require(
-                ctx,
+            require(ctx,
                 QuantumTerminalAccess.validate(outsider, terminal.copy()),
                 "Local OFF immediately reopens ordinary quantum access");
-            require(
-                ctx,
+            require(ctx,
                 !QuantumTerminalAccess.setNetworkSafety(outsider, terminal.copy(), true),
                 "Local OFF still protects enable switch from outsider");
-            require(
-                ctx,
+            require(ctx,
                 QuantumTerminalAccess.setNetworkSafety(owner, terminal, true),
                 "Native owner can re-enable safety");
             matrix = new NativeSecurityMatrix(this, owner, member, outsider, controller, station, terminal);
@@ -299,8 +273,7 @@ final class NativeSecurityScenario implements TestScenario {
         } else if (stage == 3) {
             if (!ready()) return;
             assertProtected(ctx);
-            require(
-                ctx,
+            require(ctx,
                 ((ISecurityProvider) station).getSecurityKey() == encodedKey,
                 "Natural reload re-registers original station key");
             removeStation(ctx);
@@ -308,32 +281,26 @@ final class NativeSecurityScenario implements TestScenario {
             next(ctx, 4);
         } else if (stage == 4) {
             if (ctx.tick() - stageTick < 25) return;
-            require(
-                ctx,
+            require(ctx,
                 QuantumTerminalAccess.isSecurityRequired(ctx.world(), X, Y, Z),
                 "Removing station leaves controller safety ON");
-            require(
-                ctx,
+            require(ctx,
                 !QuantumTerminalAccess.validate(owner, terminal.copy()),
                 "Removed station makes old native key unusable even for owner");
-            require(
-                ctx,
+            require(ctx,
                 !QuantumTerminalAccess.canManage(member, terminal.copy()),
                 "Removed station denies former card member management");
             placeStation(ctx);
             next(ctx, 5);
         } else if (stage == 5) {
             if (!ready()) return;
-            require(
-                ctx,
+            require(ctx,
                 ((ISecurityProvider) station).getSecurityKey() != encodedKey,
                 "Replacement native station has a different key");
-            require(
-                ctx,
+            require(ctx,
                 !QuantumTerminalAccess.validate(owner, terminal.copy()),
                 "Old key cannot authorize replacement station grid");
-            require(
-                ctx,
+            require(ctx,
                 !QuantumTerminalAccess.canManage(member, terminal.copy()),
                 "Old card grant does not transfer to replacement station");
             require(ctx, insertCard(memberCard) == null, "Owner provisions replacement station with real member card");
@@ -348,35 +315,28 @@ final class NativeSecurityScenario implements TestScenario {
 
     private void assertProtected(TestContext ctx) {
         require(ctx, QuantumTerminalAccess.validate(owner, terminal.copy()), "Paired native owner passes BUILD access");
-        require(
-            ctx,
+        require(ctx,
             QuantumTerminalAccess.canManage(owner, terminal.copy()),
             "Paired native owner can manage quantum network");
-        require(
-            ctx,
+        require(ctx,
             QuantumTerminalAccess.canManage(member, terminal.copy()),
             "Paired SECURITY-only member can manage without BUILD");
-        require(
-            ctx,
+        require(ctx,
             !QuantumTerminalAccess.validate(member, terminal.copy()),
             "SECURITY-only member cannot perform ordinary BUILD actions");
-        require(
-            ctx,
+        require(ctx,
             !QuantumTerminalAccess.validate(outsider, terminal.copy()),
             "Paired terminal does not grant outsider BUILD");
-        require(
-            ctx,
+        require(ctx,
             !QuantumTerminalAccess.canManage(outsider, terminal.copy()),
             "Paired terminal does not grant outsider SECURITY");
         ItemStack unpaired = terminal.copy();
         unpaired.getTagCompound()
             .removeTag(QuantumTerminalAccess.NBT_ENCRYPTION_KEY);
-        require(
-            ctx,
+        require(ctx,
             !QuantumTerminalAccess.validate(owner, unpaired),
             "Unpaired terminal is rejected by local ON despite native ownership");
-        require(
-            ctx,
+        require(ctx,
             QuantumTerminalAccess.canChangeNetworkSafety(owner, unpaired),
             "Owner retains native safety-switch recovery authority");
         NativeSecurityMatrix.assertManagementOnly(ctx, owner, unpaired);

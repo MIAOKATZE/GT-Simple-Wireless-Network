@@ -113,18 +113,15 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
         }
         int[] fixtureXs = mode == Mode.MIGRATION ? new int[] { SOURCE_X, SOURCE_X + 1, TARGET_X, TARGET_X + 1 }
             : new int[] { SOURCE_X, SOURCE_X + 1 };
-        for (int x : fixtureXs) require(
-            ctx,
+        for (int x : fixtureXs) require(ctx,
             ctx.world()
                 .isAirBlock(x, Y, Z),
             "History controller/station position starts empty at x=" + x);
-        require(
-            ctx,
+        require(ctx,
             ctx.world()
                 .isAirBlock(NODE_X, Y, NODE_Z),
             "History node target starts empty");
-        require(
-            ctx,
+        require(ctx,
             ctx.world()
                 .isAirBlock(NODE_X, Y - 1, NODE_Z),
             "History node support starts empty");
@@ -168,12 +165,10 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
             if (!ready()) return;
             assertOwners(ctx);
             memberCard = NativeSecurityStationSupport.allPermissionsCard(member);
-            require(
-                ctx,
+            require(ctx,
                 NativeSecurityStationSupport.insertCard(ctx, sourceStation, owner, memberCard) == null,
                 "Owner A inserts real all-permissions card for ordinary teammate B at source");
-            if (targetStation != null) require(
-                ctx,
+            if (targetStation != null) require(ctx,
                 NativeSecurityStationSupport.insertCard(ctx, targetStation, owner, memberCard) == null,
                 "Owner A separately provisions B with all native permissions at destination");
             terminal = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
@@ -188,8 +183,7 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
             unpairedTerminal.getTagCompound()
                 .removeTag(QuantumTerminalAccess.NBT_ENCRYPTION_KEY);
             terminal = encode(ctx, sourceStation);
-            require(
-                ctx,
+            require(ctx,
                 QuantumTerminalAccess.setNetworkSafety(owner, terminal, true),
                 "Native owner enables source safety through production authority");
             sourceKey = ((ISecurityProvider) sourceStation).getSecurityKey();
@@ -216,13 +210,11 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
                 denyMigration(ctx, "Foreign native key cannot initiate protected source migration");
                 terminal = paired;
                 member.inventory.setInventorySlotContents(0, terminal);
-                require(
-                    ctx,
+                require(ctx,
                     NativeSecurityStationSupport.extractCard(ctx, targetStation, owner, memberCard) != null,
                     "Owner revokes actual target all-permissions card before no-SEC preflight");
                 targetBuildCard = NativeSecurityStationSupport.card(member, SecurityPermissions.BUILD);
-                require(
-                    ctx,
+                require(ctx,
                     NativeSecurityStationSupport.insertCard(ctx, targetStation, owner, targetBuildCard) == null,
                     "Owner gives destination BUILD without native SECURITY");
                 next(ctx, 10);
@@ -232,8 +224,7 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
                 require(ctx, source != previous && previous.isInvalid(), "Controller NBT recreates a new live tile");
                 previous = sourceStation;
                 sourceStation = TestWorldFixtures.reload(ctx.world(), sourceStation);
-                require(
-                    ctx,
+                require(ctx,
                     sourceStation != previous && previous.isInvalid(),
                     "Station NBT recreates a new live tile");
                 ctx.event(
@@ -265,8 +256,7 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
         }
         if (stage == 12) {
             if (!ready()) return;
-            require(
-                ctx,
+            require(ctx,
                 NativeSecurityStationSupport.insertCard(ctx, targetStation, owner, memberCard) == null,
                 "Owner provisions replacement destination with all native permissions");
             next(ctx, 13);
@@ -275,17 +265,14 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
         if (stage == 13) {
             if (!ready() || !allGrants(source) || !allGrants(target)) return;
             copiedTerminal = terminal.copy();
-            offlineTerminalNbt = (NBTTagCompound) terminal.writeToNBT(new NBTTagCompound())
-                .copy();
+            offlineTerminalNbt = snapshot(terminal);
             long targetKey = ((ISecurityProvider) targetStation).getSecurityKey();
             if (!QuantumNetworkSecurityRegistry.providerRegistry(ctx.world())
                 .isProviderEnrolled(targetKey)) introducedProviderKeys.add(targetKey);
-            require(
-                ctx,
+            require(ctx,
                 QuantumNetworkMigration.migrate(member, terminal, ctx.world(), TARGET_X, Y, Z),
                 "All-permissions teammate commits production migration with trusted destination encoding");
-            require(
-                ctx,
+            require(ctx,
                 !QuantumControllerRegistry.get(ctx.world())
                     .isQuantized(SOURCE_X, Y, Z) && QuantumControllerRegistry.get(ctx.world())
                         .isQuantized(TARGET_X, Y, Z),
@@ -298,20 +285,16 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
             if (!ready() || !allGrants(source) || !allGrants(target)) return;
             requireAnchor(ctx, TARGET_X);
             assertOwners(ctx);
-            require(
-                ctx,
+            require(ctx,
                 grid(source) == sourceGridBeforeMigration && grid(sourceStation) == grid(source),
                 "Original native security station remains on original source grid after migration");
-            require(
-                ctx,
+            require(ctx,
                 grid(targetStation) == grid(target) && grid(source) != grid(target),
                 "Destination has its own separate real security-provider grid");
-            require(
-                ctx,
+            require(ctx,
                 encodedGrid() == grid(target) && encodedGrid() != grid(source),
                 "Committed migration automatically pairs held terminal to actual destination provider grid");
-            require(
-                ctx,
+            require(ctx,
                 Long.toString(((ISecurityProvider) targetStation).getSecurityKey())
                     .equals(key()),
                 "Trusted journal writes actual destination native key without a manual station visit");
@@ -320,8 +303,7 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
             ItemStack offline = ItemStack.loadItemStackFromNBT(offlineTerminalNbt);
             require(ctx, offline != null, "Real registered terminal restores from serialized item NBT in same process");
             for (ItemStack copy : new ItemStack[] { copiedTerminal, offline }) {
-                require(
-                    ctx,
+                require(ctx,
                     Long.toString(sourceKey)
                         .equals(((ItemNetworkQuantumTerminal) copy.getItem()).getEncryptionKey(copy)),
                     "Dormant copy still has original native source key before lazy validation");
@@ -329,8 +311,7 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
                 member.inventory.setInventorySlotContents(0, terminal);
                 requireFull(ctx, "Dormant/copy terminal replays trusted pairing on ordinary validation");
                 requireAnchor(ctx, TARGET_X);
-                require(
-                    ctx,
+                require(ctx,
                     encodedGrid() == grid(target),
                     "Lazy terminal replay resolves actual target provider grid");
             }
@@ -364,15 +345,13 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
             if (!ready() || !allGrants(source)) return;
             requireAnchor(ctx, SOURCE_X);
             assertOwners(ctx);
-            require(
-                ctx,
+            require(ctx,
                 ((ISecurityProvider) sourceStation).getSecurityKey() == sourceKey && Long.toString(sourceKey)
                     .equals(key()) && encodedGrid() == grid(source),
                 "Recreated station re-registers same native key and current provider grid; expectedKey=" + sourceKey
                     + "; "
                     + evidence(ctx));
-            require(
-                ctx,
+            require(ctx,
                 safetyIdentity.equals(QuantumTerminalAccess.networkSafetyIdentity(ctx.world(), SOURCE_X, Y, Z)),
                 "Controller NBT recreation preserves authoritative safety identity; expected=" + safetyIdentity
                     + "; actual="
@@ -392,8 +371,7 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
         }
         if (stage == 6) {
             if (!ready()) return;
-            require(
-                ctx,
+            require(ctx,
                 ((ISecurityProvider) sourceStation).getSecurityKey() != sourceKey,
                 "Replacement station generates different native key");
             if (!allGrants(source)) {
@@ -414,8 +392,7 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
             if (!QuantumNetworkSecurityRegistry.providerRegistry(ctx.world())
                 .isProviderEnrolled(replacementKey)) introducedProviderKeys.add(replacementKey);
             click(ctx, member, terminal, SOURCE_X, Y, Z);
-            require(
-                ctx,
+            require(ctx,
                 Long.toString(replacementKey)
                     .equals(key()) && encodedGrid() == grid(source),
                 "Explicit current-controller rebind by real native SECURITY teammate repairs legacy key");
@@ -427,13 +404,11 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
         if (stage == 7) {
             if (!ready() || node == null || !node.isLinked()) return;
             TileEntity anchor = mode == Mode.MIGRATION ? target : source;
-            require(
-                ctx,
+            require(ctx,
                 node.getCoreGridNode()
                     .getGrid() == grid(anchor) && node.getNativeOwnerID() == actorId(member),
                 "Production item-placed node naturally joins actual current anchor grid as teammate B");
-            require(
-                ctx,
+            require(ctx,
                 node.getAnchorX() == anchor.xCoord && generation.equals(node.getAnchorGeneration()),
                 "Connected node retains canonical generation and current destination");
             assertOwners(ctx);
@@ -467,13 +442,11 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
     private void assertOwners(TestContext ctx) {
         int ownerId = actorId(owner);
         require(ctx, ownerId != actorId(member), "Native owner A differs from ordinary teammate B");
-        for (TileEntity controller : new TileEntity[] { source, target }) if (controller != null) require(
-            ctx,
+        for (TileEntity controller : new TileEntity[] { source, target }) if (controller != null) require(ctx,
             NativeSecurityStationSupport.node(controller)
                 .getPlayerID() == ownerId,
             "Native controller owner remains A at x=" + controller.xCoord);
-        for (TileEntity station : new TileEntity[] { sourceStation, targetStation }) if (station != null) require(
-            ctx,
+        for (TileEntity station : new TileEntity[] { sourceStation, targetStation }) if (station != null) require(ctx,
             ((ISecurityProvider) station).getOwner() == ownerId,
             "Native station owner remains A at x=" + station.xCoord);
     }
@@ -504,29 +477,25 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
 
     private void requireAnchor(TestContext ctx, int x) {
         int[] anchor = ItemNetworkQuantumTerminal.getAnchor(terminal);
-        require(
-            ctx,
+        require(ctx,
             anchor != null && anchor[0] == ctx.world().provider.dimensionId
                 && anchor[1] == x
                 && anchor[2] == Y
                 && anchor[3] == Z,
             "Real terminal anchor resolves expected controller x=" + x);
-        if (generation != null) require(
-            ctx,
+        if (generation != null) require(ctx,
             generation.equals(
                 terminal.getTagCompound()
                     .getString(ItemNetworkQuantumTerminal.NBT_ANCHOR_GENERATION)),
             "History retains original logical network generation");
-        if (stage != 0) require(
-            ctx,
+        if (stage != 0) require(ctx,
             QuantumTerminalAccess.isSecurityRequired(ctx.world(), x, Y, Z),
             "Global/local safety remains ON at current anchor");
     }
 
     private void requireFull(TestContext ctx, String label) {
         QuantumNetworkData data = QuantumNetworkData.assemble(member, terminal);
-        require(
-            ctx,
+        require(ctx,
             QuantumTerminalAccess.validate(member, terminal) && QuantumTerminalAccess.canManage(member, terminal)
                 && data != null
                 && data.online
@@ -545,22 +514,19 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
         NativeSecurityStationSupport.RecordingActor recording = (NativeSecurityStationSupport.RecordingActor) member;
         recording.clearMessages();
         NBTTagCompound before = denialSnapshot(ctx);
-        require(
-            ctx,
+        require(ctx,
             !QuantumTerminalAccess.validate(member, terminal) && !QuantumTerminalAccess.canManage(member, terminal),
             label + " rejects BUILD and management despite all actual native permissions");
         QuantumNetworkData data = QuantumNetworkData.assemble(member, terminal);
         require(ctx, data == null || data.managementOnly, label + " cannot obtain full business data");
         if (data != null) NativeSecurityMatrix.assertManagementOnly(ctx, member, terminal);
         click(ctx, member, terminal, NODE_X, Y - 1, NODE_Z);
-        require(
-            ctx,
+        require(ctx,
             ctx.world()
                 .isAirBlock(NODE_X, Y, NODE_Z),
             label + " produces no unauthorized node");
         String denied = StatCollector.translateToLocalFormatted(expectedDenial);
-        require(
-            ctx,
+        require(ctx,
             recording.messages()
                 .stream()
                 .anyMatch(message -> message.contains(denied)),
@@ -569,8 +535,7 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
             "native_denied_chat",
             recording.messages()
                 .toString());
-        require(
-            ctx,
+        require(ctx,
             before.equals(denialSnapshot(ctx)),
             label
                 + " leaves typed inventory/persistent resources, policy, registries and same-callback AE power unchanged");
@@ -580,55 +545,38 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
         QuantumTerminalAccess.synchronize(member, terminal);
         NBTTagCompound before = denialSnapshot(ctx);
         require(ctx, !QuantumNetworkMigration.migrate(member, terminal, ctx.world(), TARGET_X, Y, Z), label);
-        require(
-            ctx,
+        require(ctx,
             QuantumControllerRegistry.get(ctx.world())
                 .isQuantized(SOURCE_X, Y, Z)
                 && !QuantumControllerRegistry.get(ctx.world())
                     .isQuantized(TARGET_X, Y, Z),
             label + " keeps source registered and target uncommitted");
-        require(
-            ctx,
+        require(ctx,
             before.equals(denialSnapshot(ctx)),
             label + " preserves binding, registries/journal, actor resources and same-callback native power");
         ctx.event("migration_preflight_denied", label + "; " + evidence(ctx));
     }
 
     private NBTTagCompound denialSnapshot(TestContext ctx) {
-        NBTTagCompound state = new NBTTagCompound(), registry = new NBTTagCompound();
+        NBTTagCompound state = new NBTTagCompound();
         TileEntity anchor = mode == Mode.MIGRATION ? target : source;
         state.setBoolean("safety", QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), anchor.xCoord, Y, Z));
         state.setBoolean("sourceSafety", QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), SOURCE_X, Y, Z));
-        QuantumControllerRegistry.get(ctx.world())
-            .writeToNBT(registry);
-        state.setTag("controllers", registry);
-        state.setLong(
-            "journal",
-            QuantumMigrationJournal.get(ctx.world())
-                .currentSequence());
+        state.setTag("controllers", snapshot(QuantumControllerRegistry.get(ctx.world())));
+        state.setLong("journal", QuantumMigrationJournal.get(ctx.world()).currentSequence());
         NBTTagList actors = new NBTTagList();
         for (FakePlayer actor : new FakePlayer[] { owner, member }) {
             NBTTagCompound resources = new NBTTagCompound();
-            resources.setTag("inventory", actor.inventory.writeToNBT(new NBTTagList()));
+            resources.setTag("inventory", snapshot(actor.inventory));
             resources.setInteger("selected", actor.inventory.currentItem);
-            resources.setTag(
-                "persistent",
-                actor.getEntityData()
-                    .copy());
+            resources.setTag("persistent", actor.getEntityData().copy());
             actors.appendTag(resources);
         }
         state.setTag("actors", actors);
-        NBTTagCompound policy = new NBTTagCompound();
-        QuantumNetworkSecurityRegistry.get(ctx.world())
-            .writeToNBT(policy);
-        state.setTag("policy", policy);
-        state.setTag("terminal", terminal.writeToNBT(new NBTTagCompound()));
+        state.setTag("policy", snapshot(QuantumNetworkSecurityRegistry.get(ctx.world())));
+        state.setTag("terminal", snapshot(terminal));
         for (TileEntity fixture : new TileEntity[] { source, sourceStation, target, targetStation })
-            if (fixture != null) {
-                NBTTagCompound saved = new NBTTagCompound();
-                fixture.writeToNBT(saved);
-                state.setTag("fixture" + fixture.xCoord, saved);
-            }
+            if (fixture != null) state.setTag("fixture" + fixture.xCoord, snapshot(fixture));
         for (TileEntity controller : new TileEntity[] { source, target }) if (controller != null) {
             try {
                 state.setDouble(
@@ -644,16 +592,13 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
     }
 
     private void placeNode(TestContext ctx) {
-        require(
-            ctx,
+        require(ctx,
             ctx.world()
                 .isAirBlock(NODE_X, Y, NODE_Z),
             "Successful node target is still empty");
         click(ctx, member, terminal, NODE_X, Y - 1, NODE_Z);
-        TileEntity placed = ctx.world()
-            .getTileEntity(NODE_X, Y, NODE_Z);
-        require(
-            ctx,
+        TileEntity placed = ctx.world().getTileEntity(NODE_X, Y, NODE_Z);
+        require(ctx,
             QuantumNodePart.find(placed) != null,
             "Re-paired teammate actually places node via production item interaction");
         node = QuantumNodePart.find(placed);

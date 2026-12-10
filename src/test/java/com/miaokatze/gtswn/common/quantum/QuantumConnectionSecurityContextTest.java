@@ -3,33 +3,27 @@
 
 package com.miaokatze.gtswn.common.quantum;
 
+import static com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.allocate;
+import static com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.component;
+import static com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.controller;
+import static com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.field;
+import static com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.quantum;
+import static com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.size;
+import static com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.world;
 import static org.junit.Assert.*;
 
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.profiler.Profiler;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
-import net.minecraft.world.WorldProvider;
-import net.minecraft.world.WorldProviderSurface;
 import net.minecraft.world.WorldServer;
-import net.minecraft.world.WorldSettings;
-import net.minecraft.world.chunk.IChunkProvider;
-import net.minecraft.world.storage.ISaveHandler;
-import net.minecraft.world.storage.MapStorage;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
@@ -37,19 +31,19 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.Controller;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.FixtureWorld;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.Grid;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.MaintenanceFixture;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.MaintenanceNode;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.Provider;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
 
-import appeng.api.config.SecurityPermissions;
-import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
-import appeng.api.networking.IMachineSet;
-import appeng.api.networking.security.ISecurityProvider;
 import appeng.api.util.DimensionalCoord;
-import appeng.tile.networking.TileController;
-import appeng.util.ReadOnlyCollection;
 
 /** Exercise the production authorization entry points with independently split native grids and mutable ACLs. */
 public class QuantumConnectionSecurityContextTest {
@@ -883,408 +877,5 @@ public class QuantumConnectionSecurityContextTest {
         assertFalse(
             "A providerless split grid must not inherit its component peer's provider",
             QuantumConnectionSecurity.mayBridge(world, 0, 64, 0, first.node, second.node, () -> 7));
-    }
-
-    private static int size(Iterable<?> values) {
-        int count = 0;
-        for (Object ignored : values) count++;
-        return count;
-    }
-
-    private static MaintenanceNode quantum(MaintenanceFixture fixture, int x) throws Exception {
-        MaintenanceNode node = (MaintenanceNode) allocate(MaintenanceNode.class);
-        node.setWorldObj(fixture.world);
-        field(TileEntityNetworkQuantumNode.class, "recoveredPartDrops").set(node, new ArrayList<>());
-        field(TileEntityNetworkQuantumNode.class, "anchorDim").setInt(node, 37175);
-        field(TileEntityNetworkQuantumNode.class, "anchorX").setInt(node, x);
-        field(TileEntityNetworkQuantumNode.class, "anchorY").setInt(node, 64);
-        field(TileEntityNetworkQuantumNode.class, "anchorGeneration").set(node, "legacy");
-        node.nativeNode = fixture.grid.add(node);
-        return node;
-    }
-
-    /** Production entry point fixture: no modeled maintenance loop, TTL or precomputed verdict. */
-    static final class MaintenanceFixture implements AutoCloseable {
-
-        final FixtureWorld world = world();
-        final Grid grid;
-        final List<Controller> controllers = new ArrayList<>();
-        final List<IGridConnection> edges = new ArrayList<>();
-        final Map<Integer, WorldServer> worlds;
-        final WorldServer previous;
-        final Controller own;
-        int destroyed;
-
-        MaintenanceFixture(boolean tracked, int controllerCount, int edgeCount) throws Exception {
-            this(tracked, controllerCount, edgeCount, false);
-        }
-
-        MaintenanceFixture(boolean tracked, int controllerCount, int edgeCount, boolean indexed) throws Exception {
-            QuantumConnectionSecurity.clearConnections();
-            world.provider.dimensionId = 37175;
-            worlds = (Map<Integer, WorldServer>) field(DimensionManager.class, "worlds").get(null);
-            previous = worlds.put(37175, world);
-            grid = new Grid(tracked, indexed);
-            for (int i = 0; i < controllerCount; i++) controllers.add(controller(world, i, grid));
-            own = controllers.get(0);
-            QuantumNetworkSecurityRegistry.get(world)
-                .setSafety(world, component(world, 0), false);
-            for (int i = 0; i < edgeCount; i++) addEdge();
-        }
-
-        void resetCounts() {
-            world.tileReads = 0;
-            grid.machineReads = 0;
-        }
-
-        void addEdge() throws Exception {
-            MaintenanceNode quantum = (MaintenanceNode) allocate(MaintenanceNode.class);
-            quantum.setWorldObj(world);
-            field(TileEntityNetworkQuantumNode.class, "anchorDim").setInt(quantum, 37175);
-            field(TileEntityNetworkQuantumNode.class, "anchorY").setInt(quantum, 64);
-            field(TileEntityNetworkQuantumNode.class, "anchorGeneration").set(
-                quantum,
-                QuantumControllerRegistry.get(world)
-                    .canonicalAnchor(QuantumControllerRegistry.pack(0, 64, 0)).generation);
-            quantum.nativeNode = grid.add(quantum);
-            addEdge(quantum.nativeNode);
-        }
-
-        void addEdge(IGridNode a) {
-            addEdge(a, grid, own.node);
-        }
-
-        IGridConnection addEdge(IGridNode a, Grid peer, IGridNode b) {
-            IGridConnection edge = (IGridConnection) Proxy.newProxyInstance(
-                IGridConnection.class.getClassLoader(),
-                new Class<?>[] { IGridConnection.class },
-                (proxy, method, args) -> {
-                    if (method.getName()
-                        .equals("a")) return a;
-                    if (method.getName()
-                        .equals("b")) return b;
-                    if (method.getName()
-                        .equals("equals")) return proxy == args[0];
-                    if (method.getName()
-                        .equals("hashCode")) return System.identityHashCode(proxy);
-                    if (method.getName()
-                        .equals("destroy")) {
-                        destroyed++;
-                        grid.connections.get(a)
-                            .removeIf(value -> value == proxy);
-                        peer.connections.get(b)
-                            .removeIf(value -> value == proxy);
-                        if (grid.tracked) QuantumSecurityTopology.membershipChanged(a);
-                    }
-                    return null;
-                });
-            grid.connections.get(a)
-                .add(edge);
-            peer.connections.get(b)
-                .add(edge);
-            edges.add(edge);
-            QuantumConnectionSecurity.recordActual(edge, true);
-            return edge;
-        }
-
-        @Override
-        public void close() {
-            QuantumConnectionSecurity.clearConnections();
-            if (previous == null) worlds.remove(37175);
-            else worlds.put(37175, previous);
-        }
-    }
-
-    private static final class MaintenanceNode extends TileEntityNetworkQuantumNode {
-
-        IGridNode nativeNode;
-
-        @Override
-        public void markDirty() {}
-
-        @Override
-        public void setColorIndex(int index) {}
-
-        @Override
-        public int getNativeOwnerID() {
-            return 7;
-        }
-
-        @Override
-        public IGridNode getCoreGridNode() {
-            return nativeNode;
-        }
-    }
-
-    private static java.util.Set<Long> component(FixtureWorld world, int x) {
-        return QuantumControllerRegistry.get(world)
-            .registeredStructure(QuantumControllerRegistry.pack(x, 64, 0));
-    }
-
-    static FixtureWorld world() throws Exception {
-        FixtureWorld world = (FixtureWorld) allocate(FixtureWorld.class);
-        world.tiles = new HashMap<>();
-        WorldProvider provider = new WorldProviderSurface();
-        provider.dimensionId = 0;
-        field(World.class, "provider").set(world, provider);
-        field(World.class, "perWorldStorage").set(world, new MapStorage(null));
-        return world;
-    }
-
-    static Controller controller(FixtureWorld world, int x, Grid grid) throws Exception {
-        Controller tile = (Controller) allocate(Controller.class);
-        tile.identity = "";
-        tile.xCoord = x;
-        tile.yCoord = 64;
-        tile.setWorldObj(world);
-        world.tiles.put(QuantumControllerRegistry.pack(x, 64, 0), tile);
-        tile.node = grid.add(tile);
-        QuantumControllerRegistry.get(world)
-            .quantize(x, 64, 0);
-        return tile;
-    }
-
-    private static Field field(Class<?> type, String name) throws Exception {
-        Field field = type.getDeclaredField(name);
-        field.setAccessible(true);
-        return field;
-    }
-
-    private static Object allocate(Class<?> type) throws Exception {
-        Class<?> unsafe = Class.forName("sun.misc.Unsafe");
-        return unsafe.getMethod("allocateInstance", Class.class)
-            .invoke(field(unsafe, "theUnsafe").get(null), type);
-    }
-
-    static final class Provider {
-
-        int owner = 1, ownerReads, aclReads;
-        boolean granted = true;
-        final IGridHost host;
-
-        Provider() {
-            this(false);
-        }
-
-        Provider(boolean equalProviders) {
-            host = (IGridHost) Proxy.newProxyInstance(
-                IGridHost.class.getClassLoader(),
-                new Class<?>[] { IGridHost.class, ISecurityProvider.class },
-                (proxy, method, args) -> {
-                    if (equalProviders && method.getName()
-                        .equals("equals")) return args[0] instanceof ISecurityProvider;
-                    if (equalProviders && method.getName()
-                        .equals("hashCode")) return 0;
-                    if (method.getName()
-                        .equals("getOwner")) {
-                        ownerReads++;
-                        return owner;
-                    }
-                    if (method.getName()
-                        .equals("readPermissions")) {
-                        aclReads++;
-                        if (granted) ((HashMap<Integer, EnumSet<SecurityPermissions>>) args[0])
-                            .put(7, EnumSet.of(SecurityPermissions.BUILD));
-                    }
-                    return null;
-                });
-        }
-    }
-
-    static final class Controller extends TileController
-        implements QuantumControllerIdentity, QuantumPolicyEpoch.TrackedController {
-
-        String identity;
-        IGridNode node;
-        boolean safety, invalid;
-        int policyReads, nodeLookups;
-        Runnable onLookup;
-
-        @Override
-        public boolean gtswn$isNetworkSafetyEnabled() {
-            policyReads++;
-            return safety;
-        }
-
-        @Override
-        public void gtswn$setNetworkSafetyEnabled(boolean enabled) {
-            if (safety == enabled) return;
-            safety = enabled;
-            QuantumPolicyEpoch.changed();
-        }
-
-        @Override
-        public String gtswn$getControllerIdentity() {
-            return identity;
-        }
-
-        @Override
-        public void gtswn$setControllerIdentity(String value) {
-            if (value.equals(identity)) return;
-            identity = value;
-            QuantumPolicyEpoch.changed();
-        }
-
-        @Override
-        public void markDirty() {}
-
-        @Override
-        public boolean isInvalid() {
-            return invalid;
-        }
-
-        @Override
-        public IGridNode getGridNode(ForgeDirection direction) {
-            nodeLookups++;
-            Runnable action = onLookup;
-            onLookup = null;
-            if (action != null) action.run();
-            return node;
-        }
-    }
-
-    static final class Grid {
-
-        final Map<Class<? extends IGridHost>, List<IGridNode>> machines = new LinkedHashMap<>();
-        final Map<IGridNode, List<IGridConnection>> connections = new IdentityHashMap<>();
-        final IGrid grid;
-        final boolean tracked;
-        final boolean indexed;
-        int machineReads, hostReads;
-        QuantumSecurityScopeIndex index;
-
-        Grid() {
-            this(false);
-        }
-
-        Grid(boolean tracked) {
-            this(tracked, false);
-        }
-
-        Grid(boolean tracked, boolean indexed) {
-            this.tracked = tracked;
-            this.indexed = indexed;
-            grid = (IGrid) Proxy.newProxyInstance(
-                IGrid.class.getClassLoader(),
-                tracked ? new Class<?>[] { IGrid.class, QuantumSecurityTopology.TrackedGrid.class }
-                    : new Class<?>[] { IGrid.class },
-                (proxy, method, args) -> {
-                    if (method.getName()
-                        .equals("tracksQuantumSecurityScopes")) return indexed;
-                    if (method.getName()
-                        .equals("quantumSecurityScopes")) return index;
-                    if (method.getName()
-                        .equals("getMachinesClasses")) {
-                        machineReads++;
-                        return new ReadOnlyCollection<>(machines.keySet());
-                    }
-                    if (method.getName()
-                        .equals("getMachines")) {
-                        machineReads++;
-                        return new Machines((Class<? extends IGridHost>) args[0], machines.get(args[0]));
-                    }
-                    if (method.getName()
-                        .equals("postEvent") && args[0] instanceof appeng.api.networking.events.MENetworkSecurityChange
-                        && tracked) QuantumSecurityTopology.changed();
-                    return null;
-                });
-        }
-
-        IGridNode add(IGridHost host) {
-            List<IGridConnection> edges = new ArrayList<>();
-            IGridNode node = (IGridNode) Proxy.newProxyInstance(
-                IGridNode.class.getClassLoader(),
-                new Class<?>[] { IGridNode.class },
-                (proxy, method, args) -> {
-                    if (method.getName()
-                        .equals("getGrid")) return grid;
-                    if (method.getName()
-                        .equals("getMachine")) {
-                        hostReads++;
-                        return host;
-                    }
-                    if (method.getName()
-                        .equals("getConnections")) return new ReadOnlyCollection<>(edges);
-                    if (method.getName()
-                        .equals("getPlayerID")) return 7;
-                    if (method.getName()
-                        .equals("equals")) return proxy == args[0];
-                    if (method.getName()
-                        .equals("hashCode")) return System.identityHashCode(proxy);
-                    return null;
-                });
-            if (indexed) index = QuantumSecurityScopeIndex.withMember(index, node);
-            if (tracked) QuantumSecurityTopology.membershipChanged(node);
-            connections.put(node, edges);
-            machines.computeIfAbsent(host.getClass(), ignored -> new ArrayList<>())
-                .add(node);
-            return node;
-        }
-
-        void remove(IGridNode node) {
-            if (tracked) QuantumSecurityTopology.membershipChanged(node);
-            List<IGridNode> entries = machines.get(
-                node.getMachine()
-                    .getClass());
-            entries.removeIf(value -> value == node);
-            if (entries.isEmpty()) machines.remove(
-                node.getMachine()
-                    .getClass());
-            if (index != null) index.remove(node);
-            if (tracked) QuantumSecurityTopology.membershipChanged(node);
-        }
-    }
-
-    private static final class Machines extends ReadOnlyCollection<IGridNode> implements IMachineSet {
-
-        private final Class<? extends IGridHost> type;
-
-        Machines(Class<? extends IGridHost> type, List<IGridNode> nodes) {
-            super(nodes);
-            this.type = type;
-        }
-
-        @Override
-        public Class<? extends IGridHost> getMachineClass() {
-            return type;
-        }
-    }
-
-    static final class FixtureWorld extends WorldServer {
-
-        Map<Long, TileEntity> tiles;
-        int tileReads;
-        Runnable onRead;
-
-        private FixtureWorld() {
-            super(null, (ISaveHandler) null, "fixture", 0, (WorldSettings) null, (Profiler) null);
-        }
-
-        @Override
-        protected IChunkProvider createChunkProvider() {
-            return null;
-        }
-
-        @Override
-        protected int func_152379_p() {
-            return 0;
-        }
-
-        @Override
-        public Entity getEntityByID(int id) {
-            return null;
-        }
-
-        @Override
-        public boolean blockExists(int x, int y, int z) {
-            return tiles.containsKey(QuantumControllerRegistry.pack(x, y, z));
-        }
-
-        @Override
-        public TileEntity getTileEntity(int x, int y, int z) {
-            tileReads++;
-            if (onRead != null) onRead.run();
-            return tiles.get(QuantumControllerRegistry.pack(x, y, z));
-        }
     }
 }

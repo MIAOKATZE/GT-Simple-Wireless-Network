@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.client.testworld;
 
+import com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -370,8 +372,7 @@ final class UiModularInput {
             Class<?> overlay = Class.forName("com.cleanroommc.modularui.overlay.OverlayStack");
             Class<?> nei = Class.forName("com.cleanroommc.modularui.integration.nei.NEIUtil");
             update = guiContext.getDeclaredMethod("updateState", int.class, int.class, float.class);
-            hover = ModularPanel.class.getDeclaredMethod("findHoveredWidgets");
-            hover.setAccessible(true);
+            hover = TestWorldScenarioOps.declaredMethod(ModularPanel.class, "findHoveredWidgets");
             contextFrame = ModularGuiContext.class.getDeclaredMethod("onFrameUpdate");
             press = ModularScreen.class.getDeclaredMethod("onMousePressed", int.class);
             release = ModularScreen.class.getDeclaredMethod("onMouseRelease", int.class);
@@ -394,9 +395,7 @@ final class UiModularInput {
         }
 
         private static Field field(Class<?> owner, String name) throws ReflectiveOperationException {
-            Field field = owner.getDeclaredField(name);
-            field.setAccessible(true);
-            return field;
+            return TestWorldScenarioOps.declaredField(owner, name);
         }
     }
 }

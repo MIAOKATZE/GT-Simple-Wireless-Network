@@ -108,15 +108,13 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
 
     @Override
     public void start(TestContext ctx) throws Exception {
-        require(
-            ctx,
+        require(ctx,
             (anchorDimension == null || !anchorDimension.isRegistered())
                 && (remoteDimension == null || !remoteDimension.isRegistered()),
             "No previous cross-dimension fixture lease is present");
         anchorDimension = NativeAuxiliaryDimension.reserve(ctx);
         remoteDimension = NativeAuxiliaryDimension.reserve(ctx);
-        require(
-            ctx,
+        require(ctx,
             anchorDimension.id != remoteDimension.id && anchorDimension.isAllocated() && remoteDimension.isAllocated(),
             "Forge allocated two distinct private dimensions for the test");
         anchorWorld = load(ctx, anchorDimension);
@@ -148,8 +146,7 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
             case SAVE_REMOTE -> {
                 IGridNode anchor = activeAnchor();
                 if (!online(anchor) || !attachmentReady(anchor) || listed(anchor) != STOCK) return;
-                require(
-                    ctx,
+                require(ctx,
                     stock() == STOCK && filterIntact(),
                     "The initial native grid has the filtered chest stock");
                 ctx.event(
@@ -182,8 +179,7 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
                 IGridNode side = endpoint.side.getGridNode();
                 if (!endpoint.host.getCableBus()
                     .isInWorld() || core == null || side == null) return;
-                require(
-                    ctx,
+                require(ctx,
                     anchorDimension.isUnloaded() && coldGateAttempts > 0
                         && !endpoint.center.isLinked()
                         && endpoint.side == endpoint.host.getPart(FACE)
@@ -199,8 +195,7 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
                 TileEntity oldController = controller;
                 anchorWorld = load(ctx, anchorDimension);
                 TileEntity restored = anchorWorld.getTileEntity(X, Y, Z);
-                require(
-                    ctx,
+                require(ctx,
                     anchorWorld != oldWorld && restored instanceof TileController && restored != oldController,
                     "The actual saved anchor controller came from a different loaded Forge World");
                 controller = restored;
@@ -231,8 +226,7 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
                 if (!remoteDimension.isUnloaded() || !anchorDimension.isUnloaded()) return;
                 remoteDimension.close();
                 anchorDimension.close();
-                require(
-                    ctx,
+                require(ctx,
                     !DimensionManager.isDimensionRegistered(remoteDimension.id)
                         && !DimensionManager.isDimensionRegistered(anchorDimension.id)
                         && !remoteDimension.isAllocated()
@@ -256,8 +250,7 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
         FakePlayer remoteOwner = actor(remoteWorld);
         TileEntityNetworkQuantumNode center = TestWorldFixtures.placeQuantumNode(remoteWorld, X, Y, Z);
         TileCableBus host = (TileCableBus) remoteWorld.getTileEntity(X, Y, Z);
-        require(
-            ctx,
+        require(ctx,
             center != null && host != null && center.getWorldObj() == remoteWorld,
             "The private remote world holds an actual AE multipart quantum center");
         TestWorldFixtures.place(remoteWorld, X + 1, Y, Z, Blocks.chest, 2);
@@ -273,8 +266,7 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
         anchorOwner.inventory.setInventorySlotContents(0, terminal);
         ((ItemNetworkQuantumTerminal) terminal.getItem())
             .onItemUseFirst(terminal, anchorOwner, anchorWorld, X, Y, Z, ForgeDirection.SOUTH.ordinal(), .5F, .5F, .5F);
-        require(
-            ctx,
+        require(ctx,
             ItemNetworkQuantumTerminal.isBound(terminal),
             "The normal terminal callback binds the active controller in its real dimension");
         TileEntityNetworkQuantumNode center = QuantumNodePart.find(host);
@@ -282,13 +274,11 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
         remoteOwner.inventory.setInventorySlotContents(0, terminal);
         ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, center, remoteOwner);
         generation = center.getAnchorGeneration();
-        require(
-            ctx,
+        require(ctx,
             center.hasAnchor() && center.getAnchorDim() == anchorDimension.id && !generation.isEmpty(),
             "The saved center has the original controller dimension and binding generation");
         ItemStack bus = aeStack(aeParts().storageBus());
-        require(
-            ctx,
+        require(ctx,
             host.addPart(bus, FACE, remoteOwner) == FACE && host.getPart(FACE) instanceof PartStorageBus,
             "The actual native storage bus mounted toward the remote chest");
         endpoint = readEndpoint(ctx);
@@ -303,15 +293,13 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
         WorldServer previousWorld = remoteWorld;
         remoteWorld = load(ctx, remoteDimension);
         endpoint = readEndpoint(ctx);
-        require(
-            ctx,
+        require(ctx,
             remoteWorld != previousWorld && endpoint.host != previous.host
                 && endpoint.center != previous.center
                 && endpoint.side != previous.side
                 && endpoint.chest != previous.chest,
             "Native disk loading created replacement host, center, side and chest objects");
-        require(
-            ctx,
+        require(ctx,
             filterIntact() && stock() == STOCK && foreignStock() == 1,
             "The saved real storage bus filter and both physical chest stacks were restored");
         timing = new NativeJoinTiming(remoteWorld, order, ctx::event);
@@ -325,14 +313,12 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
     private Endpoint readEndpoint(TestContext ctx) {
         TileEntity tile = remoteWorld.getTileEntity(X, Y, Z);
         TileEntity chest = remoteWorld.getTileEntity(X + 1, Y, Z);
-        require(
-            ctx,
+        require(ctx,
             tile instanceof TileCableBus && chest instanceof TileEntityChest,
             "The native host and physical chest are present in the remote fixture");
         TileCableBus host = (TileCableBus) tile;
         TileEntityNetworkQuantumNode center = QuantumNodePart.find(host);
-        require(
-            ctx,
+        require(ctx,
             center != null && center.getAnchorDim() == anchorDimension.id
                 && generation.equals(center.getAnchorGeneration())
                 && owner.getId()
@@ -366,8 +352,7 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
         }
         if (online(anchor) && attachmentReady(anchor) && listed(anchor) == STOCK) {
             String label = phase == Phase.OBSERVE_LATE ? "remote_first" : "anchor_first";
-            require(
-                ctx,
+            require(ctx,
                 endpoint.host.getPart(FACE) == endpoint.side && filterIntact(),
                 label + " retained the same reloaded side and its original filter after the bridge became live");
             transfer(ctx, anchor, label);
@@ -415,20 +400,17 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
         IMEMonitor<IAEItemStack> items = items(anchor);
         PlayerSource source = new PlayerSource(actor(anchorWorld), null);
         IAEItemStack foreign = AEItemStack.create(new ItemStack(Items.gold_ingot));
-        require(
-            ctx,
+        require(ctx,
             stock() == STOCK && foreignStock() == 1 && items.extractItems(foreign, Actionable.SIMULATE, source) == null,
             label + " filtered storage denies extraction of the other physical chest item");
         IAEItemStack extracted = items.extractItems(marker(), Actionable.MODULATE, source);
-        require(
-            ctx,
+        require(ctx,
             extracted != null && extracted.isSameType(marker())
                 && extracted.getStackSize() == 1
                 && stock() == STOCK - 1
                 && foreignStock() == 1,
             label + " AE extraction physically removes exactly one matching item from the original chest");
-        require(
-            ctx,
+        require(ctx,
             items.injectItems(extracted, Actionable.MODULATE, source) == null && stock() == STOCK
                 && foreignStock() == 1,
             label + " AE insertion physically returns the exact item and restores the chest stock");
@@ -539,8 +521,7 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
     }
 
     private static void requireSaved(TestContext ctx, NativeAuxiliaryDimension dimension) {
-        require(
-            ctx,
+        require(ctx,
             Files.isRegularFile(dimension.directory.resolve("region/r.-1.-1.mca"), LinkOption.NOFOLLOW_LINKS),
             "Forge wrote the owned fixture Anvil region before reloading dimension " + dimension.id);
     }

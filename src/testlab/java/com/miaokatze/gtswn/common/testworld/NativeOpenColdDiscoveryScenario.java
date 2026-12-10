@@ -152,8 +152,7 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
         legalCable = cablePart(cable(ctx, -10, 11, AEColor.Blue));
         TileCableBus source = securedPeer ? coldHost : wiredHost;
         ItemStack side = aeStack(aeParts().terminal());
-        require(
-            ctx,
+        require(ctx,
             source.addPart(side, ForgeDirection.UP, owner) == ForgeDirection.UP,
             "The finding glass cable's real host accepts an original side terminal");
         attachment = source.getPart(ForgeDirection.UP);
@@ -171,8 +170,7 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
             case BIND -> {
                 if (!active(anchorNode) || !active(node(wiredDrive)) || !active(node(station))) return;
                 terminal = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
-                require(
-                    ctx,
+                require(ctx,
                     gesture(ctx, terminal, anchor.xCoord, anchor.yCoord, anchor.zCoord, false)
                         && ItemNetworkQuantumTerminal.isBound(terminal)
                         && !QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), anchor.xCoord, Y, anchor.zCoord),
@@ -188,23 +186,20 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
                 IGridNode relay = QuantumSharedBridgeHub.relayFor(center);
                 if (relay == null || QuantumSharedBridgeHub.relayFor(second.getCoreGridNode()) != relay
                     || edge(relay, anchorNode) == null) return;
-                require(
-                    ctx,
+                require(ctx,
                     !generation.isEmpty() && generation.equals(second.getAnchorGeneration())
                         && first.sharedColdReceipt() == 0
                         && second.sharedColdReceipt() == 0,
                     "Both native placements preserve the real open anchor generation and unsigned proof state");
                 stock(ctx, anchorNode.getGrid(), node(wiredDrive).getGrid(), true);
                 ItemStack pause = terminal.copy();
-                require(
-                    ctx,
+                require(ctx,
                     gesture(ctx, pause, anchor.xCoord, Y, anchor.zCoord, true)
                         && registry(ctx).isSuspendedController(anchorPosition()),
                     "The real terminal pause leaves the original controller loaded and registered");
                 TileEntityNetworkQuantumNode reloadedFirst = TestWorldFixtures.reloadQuantumNode(ctx.world(), first);
                 TileEntityNetworkQuantumNode reloadedSecond = TestWorldFixtures.reloadQuantumNode(ctx.world(), second);
-                require(
-                    ctx,
+                require(ctx,
                     reloadedFirst != null && reloadedSecond != null
                         && reloadedFirst != first
                         && reloadedSecond != second,
@@ -228,10 +223,8 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
                     || !security(wiredGrid).isAvailable()
                     || wiredNode.getLastSecurityKey() == -1) return;
                 if (coldNode.getLastSecurityKey() != -1) return;
-                require(
-                    ctx,
-                    anchor == ctx.world()
-                        .getTileEntity(anchor.xCoord, Y, anchor.zCoord)
+                require(ctx,
+                    anchor == ctx.world().getTileEntity(anchor.xCoord, Y, anchor.zCoord)
                         && registry(ctx).isSuspendedController(anchorPosition())
                         && generation.equals(first.getAnchorGeneration())
                         && generation.equals(second.getAnchorGeneration())
@@ -252,8 +245,7 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
                 verifyCables(ctx);
                 stock(ctx, coldGrid, wiredGrid, false);
                 exchange(ctx, wiredDrive, wiredGrid, Blocks.dirt, WIRED_STOCK);
-                require(
-                    ctx,
+                require(ctx,
                     gesture(ctx, terminal, anchor.xCoord, Y, anchor.zCoord, false)
                         && registry(ctx).isQuantized(anchor.xCoord, Y, anchor.zCoord),
                     "The actual owner resumes the original anchor with its binding");
@@ -286,20 +278,17 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
         GridNode source = securedPeer ? coldNode : wiredNode;
         GridNode peer = securedPeer ? wiredNode : coldNode;
         PartCable changedCable = securedPeer ? coldCable : wiredCable;
-        require(
-            ctx,
+        require(ctx,
             !Platform.securityCheck(peer, source) && (peer.getLastSecurityKey() == -1) != securedPeer
                 && edge(source, peer) == null,
             "Native AE permits this pair and the peer's natural key selects the intended discovery pass");
         IGridNode attachmentNode = attachment.getGridNode();
         sideEdge = edge(source, attachmentNode);
-        require(
-            ctx,
+        require(ctx,
             sideEdge != null && sideEdge.getDirection(source) == ForgeDirection.UNKNOWN,
             "The real side terminal has its original reciprocal internal edge");
         if (!securedPeer) {
-            require(
-                ctx,
+            require(ctx,
                 legalCable.getGridNode()
                     .getGrid() == wiredGrid && edge(source, legalCable.getGridNode()) == null,
                 "The eastern legal cable is in the source's grid through the northern backup path");
@@ -314,8 +303,7 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
             }
         });
         try {
-            require(
-                ctx,
+            require(ctx,
                 changedCable.changeColor(securedPeer ? AEColor.Red : AEColor.Blue, owner),
                 "The actual AE cable changes color in place and invokes its original neighbor discovery");
         } finally {
@@ -331,8 +319,7 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
                 + directionalAttempts
                 + ";legalEast="
                 + (legalEdge != null));
-        require(
-            ctx,
+        require(ctx,
             directionalAttempts > 0 && (peerKeyAtAttempt == -1) != securedPeer && edge(source, peer) == null,
             "The actual intended GridConnection invocation reached the guard and left the boundary disconnected");
     }
@@ -359,8 +346,7 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
                 + sidePresent
                 + ";drops="
                 + newDrops.size());
-        require(
-            ctx,
+        require(ctx,
             coldPresent && wiredPresent
                 && sidePresent
                 && newDrops.isEmpty()
@@ -369,8 +355,7 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
                 && edge(coldNode, wiredNode) == null,
             "Both original cable parts, their hosts and the side terminal survive on separate grids without a drop");
         if (!securedPeer) {
-            require(
-                ctx,
+            require(ctx,
                 legalEdge != null && edge(source, legalCable.getGridNode()) == legalEdge
                     && legalEdge.getDirection(source) == ForgeDirection.EAST
                     && legalEdge.getDirection(legalCable.getGridNode()) == ForgeDirection.WEST,
@@ -380,18 +365,15 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
 
     private TileEntityNetworkQuantumNode placeCenter(TestContext ctx, int x, int z) {
         support(ctx, x, z);
-        require(
-            ctx,
+        require(ctx,
             ctx.world()
                 .isAirBlock(x, Y, z),
             "The native quantum placement coordinate is vacant");
         require(ctx, gesture(ctx, terminal, x, Y - 1, z, false), "The bound terminal performs real quantum placement");
-        TileEntity host = ctx.world()
-            .getTileEntity(x, Y, z);
+        TileEntity host = ctx.world().getTileEntity(x, Y, z);
         remember(ctx.world(), x, Y, z);
         TileEntityNetworkQuantumNode center = QuantumNodePart.find(host);
-        require(
-            ctx,
+        require(ctx,
             center != null && owner.getUniqueID()
                 .toString()
                 .equals(center.getPlacerUUID()),
@@ -401,18 +383,15 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
 
     private TileCableBus cable(TestContext ctx, int x, int z, AEColor color) {
         support(ctx, x, z);
-        require(
-            ctx,
+        require(ctx,
             ctx.world()
                 .isAirBlock(x, Y, z),
             "The ordinary cable placement coordinate is vacant");
         ItemStack glass = aeParts().cableGlass().stack(color, 1);
         boolean used = gesture(ctx, glass, x, Y - 1, z, false);
         remember(ctx.world(), x, Y, z);
-        TileEntity tile = ctx.world()
-            .getTileEntity(x, Y, z);
-        require(
-            ctx,
+        TileEntity tile = ctx.world().getTileEntity(x, Y, z);
+        require(ctx,
             used && glass.stackSize == 0
                 && tile instanceof TileCableBus
                 && ((TileCableBus) tile).getPart(ForgeDirection.UNKNOWN) instanceof PartCable,
@@ -435,8 +414,7 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
     }
 
     private TileEntity place(TestContext ctx, int x, int z, IBlockDefinition definition) {
-        require(
-            ctx,
+        require(ctx,
             ctx.world()
                 .isAirBlock(x, Y, z),
             "The owned AE fixture coordinate is vacant");
@@ -477,8 +455,7 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
         for (int index = sites.size() - 1; index >= 0; index--) {
             Site site = sites.get(index);
             if (world.isAirBlock(site.x, site.y, site.z)) continue;
-            require(
-                ctx,
+            require(ctx,
                 world.getBlock(site.x, site.y, site.z) == site.block,
                 "Cleanup operates only on the owned fixture block");
             TileEntity tile = world.getTileEntity(site.x, site.y, site.z);
@@ -503,8 +480,7 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
         ctx.event(
             "cold_native_discovery_stock",
             "phase=" + phase + ";stone=" + stone + ";dirt=" + dirt + ";coldAvailable=" + coldAvailable);
-        require(
-            ctx,
+        require(ctx,
             disks && stone == COLD_STOCK
                 && dirt == WIRED_STOCK
                 && cold != wired
@@ -519,12 +495,10 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
         PlayerSource actor = new PlayerSource(owner, null);
         IMEMonitor<IAEItemStack> items = monitor(grid);
         IAEItemStack obtained = items.extractItems(stack(marker, 1), Actionable.MODULATE, actor);
-        require(
-            ctx,
+        require(ctx,
             obtained != null && obtained.getStackSize() == 1 && physical(drive, marker) == quantity - 1,
             "The native ME withdrawal debits the original physical cell");
-        require(
-            ctx,
+        require(ctx,
             items.injectItems(obtained, Actionable.MODULATE, actor) == null && physical(drive, marker) == quantity,
             "The native ME return credits the original physical cell");
     }

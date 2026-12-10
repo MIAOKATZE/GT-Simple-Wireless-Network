@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.client.testworld;
 
+import com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
@@ -451,16 +453,10 @@ public final class QuantumMultiplayerClientCheck {
         require(Boolean.TRUE.equals(click.invoke(screen, target, 0)), "The AE terminal refused its native slot click");
     }
 
-    private static Field field(Class<?> owner, String name) throws ReflectiveOperationException {
-        Field field = owner.getDeclaredField(name);
-        field.setAccessible(true);
-        return field;
-    }
+    private static Field field(Class<?> owner, String name) throws ReflectiveOperationException { return TestWorldScenarioOps.declaredField(owner, name); }
 
     private static Method method(Class<?> owner, String name, Class<?>... types) throws ReflectiveOperationException {
-        Method method = owner.getDeclaredMethod(name, types);
-        method.setAccessible(true);
-        return method;
+        return TestWorldScenarioOps.declaredMethod(owner, name, types);
     }
 
     private void capture() {

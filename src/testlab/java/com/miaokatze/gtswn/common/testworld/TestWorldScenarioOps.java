@@ -3,20 +3,30 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
+import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
 import appeng.api.AEApi;
@@ -43,11 +53,13 @@ import appeng.api.storage.ICellInventoryHandler;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.StorageChannel;
 import appeng.api.storage.data.IAEItemStack;
+import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IItemList;
 import appeng.me.GridAccessException;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
 import appeng.tile.AEBaseTile;
+import appeng.util.Platform;
 import appeng.util.item.AEItemStack;
 import appeng.util.item.AEItemStackType;
 
@@ -228,4 +240,63 @@ public final class TestWorldScenarioOps {
 
     public static String identityHex(Object object) { return object == null ? "null" : Integer.toHexString(System.identityHashCode(object)); }
     public static String stationKeyText(TileEntity tile) { return tile instanceof ISecurityProvider ? Long.toString(((ISecurityProvider) tile).getSecurityKey()) : "null"; }
+
+    // --- NBT helpers ---
+    public static NBTTagCompound snapshot(ItemStack stack) { return (NBTTagCompound) stack.writeToNBT(new NBTTagCompound()).copy(); }
+    public static NBTTagCompound snapshot(TileEntity tile) { NBTTagCompound tag = new NBTTagCompound(); tile.writeToNBT(tag); return (NBTTagCompound) tag.copy(); }
+    public static NBTTagCompound snapshot(WorldSavedData data) { NBTTagCompound tag = new NBTTagCompound(); data.writeToNBT(tag); return (NBTTagCompound) tag.copy(); }
+    public static NBTTagCompound snapshot(FluidStack fluid) { return fluid.writeToNBT(new NBTTagCompound()); }
+    public static NBTTagList snapshot(InventoryPlayer inv) { return (NBTTagList) inv.writeToNBT(new NBTTagList()).copy(); }
+    public static NBTTagCompound snapshotAe(IAEStack<?> stack) { return Platform.writeStackNBT(stack, new NBTTagCompound()); }
+    public static NBTTagCompound tagOf(ItemStack stack) { if (!stack.hasTagCompound()) stack.setTagCompound(new NBTTagCompound()); return stack.getTagCompound(); }
+    public static NBTTagCompound persistedTag(EntityPlayer player) {
+        NBTTagCompound data = player.getEntityData();
+        if (!data.hasKey(EntityPlayer.PERSISTED_NBT_TAG, 10)) data.setTag(EntityPlayer.PERSISTED_NBT_TAG, new NBTTagCompound());
+        return data.getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG);
+    }
+    public static ItemStack roundTripStack(ItemStack stack) { return ItemStack.loadItemStackFromNBT(snapshot(stack)); }
+
+    // --- Typed tile lookup helpers ---
+    public static <T> T tileAt(World world, int x, int y, int z, Class<T> type) {
+        TileEntity tile = world.getTileEntity(x, y, z);
+        return type.isInstance(tile) ? type.cast(tile) : null;
+    }
+    public static <T> T requireTile(World world, int x, int y, int z, Class<T> type, String detail) {
+        TileEntity tile = world.getTileEntity(x, y, z);
+        if (!type.isInstance(tile)) throw new IllegalStateException(detail);
+        return type.cast(tile);
+    }
+    public static <T> T requireTile(TestContext ctx, int x, int y, int z, Class<T> type, String detail) {
+        TileEntity tile = ctx.world().getTileEntity(x, y, z);
+        require(ctx, type.isInstance(tile), detail);
+        return type.cast(tile);
+    }
+    public static TileEntityNetworkQuantumNode quantumCenterAt(World world, int x, int y, int z) {
+        return QuantumNodePart.find(world.getTileEntity(x, y, z));
+    }
+
+    // --- Reflection helpers ---
+    public static Field declaredField(Class<?> owner, String name) throws NoSuchFieldException {
+        Field f = owner.getDeclaredField(name);
+        f.setAccessible(true);
+        return f;
+    }
+    public static Method declaredMethod(Class<?> owner, String name, Class<?>... types) throws NoSuchMethodException {
+        Method m = owner.getDeclaredMethod(name, types);
+        m.setAccessible(true);
+        return m;
+    }
+    public static <T> Constructor<T> declaredConstructor(Class<T> owner, Class<?>... types) throws NoSuchMethodException {
+        Constructor<T> c = owner.getDeclaredConstructor(types);
+        c.setAccessible(true);
+        return c;
+    }
+    public static Object readField(Object target, Class<?> owner, String name) throws ReflectiveOperationException { return declaredField(owner, name).get(target); }
+    public static Object readField(Object target, String name) throws ReflectiveOperationException { return readField(target, target.getClass(), name); }
+    public static Object readStaticField(Class<?> owner, String name) throws ReflectiveOperationException { return declaredField(owner, name).get(null); }
+    public static void writeField(Object target, String name, Object value) throws ReflectiveOperationException { declaredField(target.getClass(), name).set(target, value); }
+    public static Object invokeMethod(Object target, Class<?> owner, String name, Class<?>[] types, Object... args) throws ReflectiveOperationException {
+        return declaredMethod(owner, name, types).invoke(target, args);
+    }
+    public static Object invokeNoArg(Object target, Class<?> owner, String name) throws ReflectiveOperationException { return declaredMethod(owner, name).invoke(target); }
 }

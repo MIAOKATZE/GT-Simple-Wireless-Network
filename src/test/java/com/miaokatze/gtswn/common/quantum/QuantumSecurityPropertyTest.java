@@ -158,13 +158,13 @@ public class QuantumSecurityPropertyTest {
         boolean previousSafety = Config.quantumSafetyEnabled;
         QuantumConnectionSecurity.clearConnections();
         try {
-            QuantumConnectionSecurityContextTest.FixtureWorld world = QuantumConnectionSecurityContextTest.world();
+            QuantumSecurityTestFixtures.FixtureWorld world = QuantumSecurityTestFixtures.world();
             world.provider.dimensionId = dimensionId;
-            QuantumConnectionSecurityContextTest.Grid grid = new QuantumConnectionSecurityContextTest.Grid();
+            QuantumSecurityTestFixtures.Grid grid = new QuantumSecurityTestFixtures.Grid();
             int peerX = ownX + peerOffset;
-            QuantumConnectionSecurityContextTest.Controller own = QuantumConnectionSecurityContextTest
+            QuantumSecurityTestFixtures.Controller own = QuantumSecurityTestFixtures
                 .controller(world, ownX, grid);
-            QuantumConnectionSecurityContextTest.Controller peer = QuantumConnectionSecurityContextTest
+            QuantumSecurityTestFixtures.Controller peer = QuantumSecurityTestFixtures
                 .controller(world, peerX, grid);
 
             QuantumNetworkSecurityRegistry.get(world)
@@ -208,7 +208,7 @@ public class QuantumSecurityPropertyTest {
             .invoke(field.get(null), TestPlayer.class);
         player.id = UUID.randomUUID();
         player.inventory = new InventoryPlayer(player);
-        QuantumConnectionSecurityContextTest.FixtureWorld world = QuantumConnectionSecurityContextTest.world();
+        QuantumSecurityTestFixtures.FixtureWorld world = QuantumSecurityTestFixtures.world();
         world.isRemote = remoteWorld;
         player.worldObj = world;
         return player;

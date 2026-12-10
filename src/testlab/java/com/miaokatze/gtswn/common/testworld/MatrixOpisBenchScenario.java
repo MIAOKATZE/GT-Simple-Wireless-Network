@@ -227,8 +227,7 @@ final class MatrixOpisBenchScenario implements TestScenario {
                 owner);
 
             boolean formed = controller.checkStructure(true, controllerTile);
-            require(
-                ctx,
+            require(ctx,
                 formed && controller.mMachine
                     && controller.mInputBusses.size() == INPUTS
                     && controller.mInputHatches.size() == FLUIDS,
@@ -349,8 +348,7 @@ final class MatrixOpisBenchScenario implements TestScenario {
                         + totalRuns);
                 ctx.event("opis_te_command", snapshot.teCommandOutput());
                 ctx.event("opis_te_summary", snapshot.summaryLine());
-                require(
-                    ctx,
+                require(ctx,
                     activeTicksAllTen >= OPIS_WINDOW_TICKS / 2,
                     "All 10 Assembly Lines actively worked during the OPIS window: activeTicksAllTen="
                         + activeTicksAllTen);
@@ -409,8 +407,7 @@ final class MatrixOpisBenchScenario implements TestScenario {
                 // Skip non-encodable recipes
             }
         }
-        require(
-            ctx,
+        require(ctx,
             encodedPatterns.size() >= TARGET_PATTERNS && !runnableIndices.isEmpty(),
             "Selected " + encodedPatterns.size()
                 + " distinct Assembly Line patterns (runnable="

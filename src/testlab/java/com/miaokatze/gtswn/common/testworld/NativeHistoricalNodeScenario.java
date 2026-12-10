@@ -78,13 +78,11 @@ final class NativeHistoricalNodeScenario implements TestScenario {
         if (!Config.quantumSafetyEnabled) throw new IllegalStateException("Requires existing global safety ON");
         for (int[] p : new int[][] { { X, Y, Z }, { X + 1, Y, Z }, { NX, Y - 1, Z }, { NX, Y, Z }, { NX, Y + 1, Z },
             { NX, Y - 1, NZ }, { NX, Y, NZ } }) {
-            require(
-                ctx,
+            require(ctx,
                 ctx.world()
                     .isAirBlock(p[0], p[1], p[2]),
                 "Every historical fixture position is empty before the first block mutation");
-            require(
-                ctx,
+            require(ctx,
                 noEntry(ctx, p[0], p[1], p[2]),
                 "No reserved historical position has an existing incorporation entry");
         }
@@ -118,8 +116,7 @@ final class NativeHistoricalNodeScenario implements TestScenario {
         NativeSecurityStationSupport.power(controller);
         if (!NativeSecurityStationSupport.ready(controller, station)) return;
         if (stage == 0) {
-            require(
-                ctx,
+            require(ctx,
                 NativeSecurityStationSupport
                     .insertCard(ctx, station, owner, NativeSecurityStationSupport.allPermissionsCard(member)) == null,
                 "Owner grants B all actual native permissions");
@@ -136,31 +133,26 @@ final class NativeHistoricalNodeScenario implements TestScenario {
             historical.inventory.mainInventory[0] = historicalTerminal;
             require(ctx, !policy(ctx), "Historical placement starts with local safety OFF");
             placeByItem(ctx, historical, historicalTerminal, Z);
-            oldNode = QuantumNodePart.find(
-                ctx.world()
-                    .getTileEntity(NX, Y, Z));
+            oldNode = quantumCenterAt(ctx.world(), NX, Y, Z);
             require(ctx, oldNode != null, "C real item callback placed the old node while OFF");
             stage = 1;
         } else if (stage == 1 && linked(oldNode)) {
             oldEdge = edge(oldNode);
             historicalBinding = binding(oldNode);
             require(ctx, oldNode.getNativeOwnerID() == actorId(historical), "Old node stores C native identity");
-            require(
-                ctx,
+            require(ctx,
                 QuantumTerminalAccess.setNetworkSafety(owner, ownerTerminal, true),
                 "A enables safety on the same real native network");
             stage = 2;
         } else if (stage == 2 && !oldNode.isLinked()
             && oldNode.getOfflineReason() == TileEntityNetworkQuantumNode.OfflineReason.NO_PERMISSION) {
-                require(
-                    ctx,
+                require(ctx,
                     !QuantumConnectionMembership.contains(oldEdge.a(), oldEdge)
                         && !QuantumConnectionMembership.contains(oldEdge.b(), oldEdge),
                     "ON naturally removes C historical edge from both native endpoint lists");
                 for (SecurityPermissions permission : SecurityPermissions.values())
                     if (!security().hasPermission(member, permission)) return;
-                require(
-                    ctx,
+                require(ctx,
                     QuantumTerminalAccess.validate(member, memberTerminal),
                     "B full native authority and valid same-grid terminal are independently true");
                 member.setPosition(NX + .5, Y, Z + 2.5);
@@ -169,22 +161,19 @@ final class NativeHistoricalNodeScenario implements TestScenario {
                 NBTTagCompound before = snapshot(member, memberTerminal, oldNode);
                 ((ItemNetworkQuantumTerminal) memberTerminal.getItem())
                     .onItemUseFirst(memberTerminal, member, ctx.world(), NX, Y, Z, 1, .5f, .5f, .5f);
-                require(
-                    ctx,
+                require(ctx,
                     before.equals(snapshot(member, memberTerminal, oldNode)),
                     "B occupied-face item callback neither rejects native authority nor changes old node/resources");
                 List<String> itemMessages = member.messages();
                 member.clearMessages();
-                require(
-                    ctx,
+                require(ctx,
                     !itemMessages.toString()
                         .contains("gtswn.chat.quantum.node_actor_no_permission")
                         && !itemMessages.toString()
                             .contains("gtswn.chat.quantum.no_permission"),
                     "Authorized B item callback emits no actor-permission denial");
                 observeStatusWithEmptyHand(ctx);
-                require(
-                    ctx,
+                require(ctx,
                     member.messages()
                         .toString()
                         .contains("gtswn.chat.quantum.node_actor_no_permission")
@@ -192,8 +181,7 @@ final class NativeHistoricalNodeScenario implements TestScenario {
                             .toString()
                             .contains("gtswn.chat.quantum.no_permission"),
                     "Actual block status identifies the old node actor, without claiming authorized viewer B lacks permission");
-                require(
-                    ctx,
+                require(ctx,
                     before.equals(snapshot(member, memberTerminal, oldNode))
                         && historicalBinding.equals(binding(oldNode)),
                     "Status callback preserves terminal, inventory and historical C binding");
@@ -214,28 +202,22 @@ final class NativeHistoricalNodeScenario implements TestScenario {
                         + member.messages()
                         + "; status used ordinary ItemInWorldManager empty-hand route after validating and temporarily stowing the same terminal, no TCP claim");
                 placeByItem(ctx, member, memberTerminal, NZ);
-                newNode = QuantumNodePart.find(
-                    ctx.world()
-                        .getTileEntity(NX, Y, NZ));
-                require(
-                    ctx,
+                newNode = quantumCenterAt(ctx.world(), NX, Y, NZ);
+                require(ctx,
                     newNode != null,
                     "B full-permission real item callback places its own fresh node while ON");
                 stage = 3;
             } else if (stage == 3 && linked(newNode)) {
-                require(
-                    ctx,
+                require(ctx,
                     newNode.getNativeOwnerID() == actorId(member) && newNode.getPlacerUUID()
                         .equals(
                             member.getUniqueID()
                                 .toString()),
                     "Fresh B node naturally links under B, without taking over C node");
-                require(
-                    ctx,
+                require(ctx,
                     historicalBinding.equals(binding(oldNode)),
                     "B operations never changed historical C node ownership or anchor");
-                require(
-                    ctx,
+                require(ctx,
                     NativeSecurityStationSupport.insertCard(
                         ctx,
                         station,
@@ -245,14 +227,12 @@ final class NativeHistoricalNodeScenario implements TestScenario {
                 stage = 4;
             } else
                 if (stage == 4 && security().hasPermission(historical, SecurityPermissions.BUILD) && linked(oldNode)) {
-                    require(
-                        ctx,
+                    require(ctx,
                         historicalBinding.equals(binding(oldNode)),
                         "The same C node naturally recovers after permission regrant without rewriting owner or connecting manually");
                     member.clearMessages();
                     observeStatusWithEmptyHand(ctx);
-                    require(
-                        ctx,
+                    require(ctx,
                         member.messages()
                             .toString()
                             .contains("gtswn.chat.quantum.node_online"),
@@ -275,8 +255,7 @@ final class NativeHistoricalNodeScenario implements TestScenario {
 
     private void observeStatusWithEmptyHand(TestContext ctx) {
         ItemStack held = member.inventory.mainInventory[0], spare = member.inventory.mainInventory[1];
-        require(
-            ctx,
+        require(ctx,
             held == memberTerminal && spare == null,
             "Only the owned synthetic terminal and empty spare slot are used for status observation");
         member.inventory.mainInventory[1] = held;
@@ -294,8 +273,7 @@ final class NativeHistoricalNodeScenario implements TestScenario {
         actor.inventory.mainInventory[0] = terminal;
         actor.setSneaking(false);
         actor.setPosition(NX + .5, Y, z + 2.5);
-        require(
-            ctx,
+        require(ctx,
             !actor.capabilities.isCreativeMode && !actor.canCommandSenderUseCommand(2, "gtswn")
                 && !actor.canCommandSenderUseCommand(4, "gtswn"),
             "Placement actor has no creative/OP bypass");
@@ -312,9 +290,7 @@ final class NativeHistoricalNodeScenario implements TestScenario {
     }
 
     private static IGridConnection edge(TileEntityNetworkQuantumNode node) throws Exception {
-        Field f = TileEntityNetworkQuantumNode.class.getDeclaredField("connection");
-        f.setAccessible(true);
-        return (IGridConnection) f.get(node);
+        return (IGridConnection) readField(node, TileEntityNetworkQuantumNode.class, "connection");
     }
 
     private boolean linked(TileEntityNetworkQuantumNode node) throws Exception {
@@ -346,12 +322,11 @@ final class NativeHistoricalNodeScenario implements TestScenario {
     }
 
     private static NBTTagCompound snapshot(RecordingActor actor, ItemStack terminal, TileEntity node) {
-        NBTTagCompound n = new NBTTagCompound(), tile = new NBTTagCompound();
-        node.writeToNBT(tile);
-        n.setTag("node", tile);
-        n.setTag("terminal", terminal.writeToNBT(new NBTTagCompound()));
-        n.setTag("inventory", actor.inventory.writeToNBT(new NBTTagList()));
-        return (NBTTagCompound) n.copy();
+        NBTTagCompound n = new NBTTagCompound();
+        n.setTag("node", TestWorldScenarioOps.snapshot(node));
+        n.setTag("terminal", TestWorldScenarioOps.snapshot(terminal));
+        n.setTag("inventory", TestWorldScenarioOps.snapshot(actor.inventory));
+        return n;
     }
 
     public void cleanup(TestContext ctx) {

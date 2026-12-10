@@ -461,16 +461,11 @@ final class WirelessLinkDynamoScenario implements TestScenario {
             hatch(moved).getWorkingVoltageTier() == 0 && hatch(moved).getWorkingAmperage() == 2_147_483_646,
             "Native GT dismantle drop and ItemMachines placement at a new position preserved ULV and MAX minus one A");
         ItemStack oldDrop = GTSWNItemList.Wireless_Link_Dynamo_Hatch.get(1);
-        oldDrop.setTagCompound(new NBTTagCompound());
-        oldDrop.getTagCompound()
-            .setInteger("gtswnWorkingAmperage", 64);
+        TestWorldScenarioOps.tagOf(oldDrop).setInteger("gtswnWorkingAmperage", 64);
         BaseMetaTileEntity legacy = placeDynamoItem(ctx, -6, 156, -10, oldDrop);
-        demand(
-            ctx,
-            hatch(legacy).getWorkingVoltageTier() == 14 && hatch(legacy).getWorkingAmperage() == 64,
+        demand(ctx, hatch(legacy).getWorkingVoltageTier() == 14 && hatch(legacy).getWorkingAmperage() == 64,
             "A legacy physical item with just the original current tag places at MAX/64 A");
-        NBTTagCompound oldTile = new NBTTagCompound();
-        legacy.writeToNBT(oldTile);
+        NBTTagCompound oldTile = TestWorldScenarioOps.snapshot(legacy);
         oldTile.removeTag("gtswnWorkingVoltageTier");
         legacy.readFromNBT(oldTile);
         demand(

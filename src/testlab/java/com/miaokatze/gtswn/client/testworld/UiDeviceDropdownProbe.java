@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.client.testworld;
 
+import com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -59,16 +61,10 @@ final class UiDeviceDropdownProbe {
             if (!source.isOpen()) throw new IllegalStateException("Exact source dropdown is not open");
             Object before = source.getValue()
                 .getValue();
-            Method access = AbstractMenuButton.class.getDeclaredMethod("getMenu");
-            access.setAccessible(true);
-            Menu<?> menu = (Menu<?>) access.invoke(source);
-            if (menu == null || menu.getMenuSource() != source
-                || menu.getChildren()
-                    .size() != 1)
+            Menu<?> menu = (Menu<?>) TestWorldScenarioOps.invokeNoArg(source, AbstractMenuButton.class, "getMenu");
+            if (menu == null || menu.getMenuSource() != source || menu.getChildren().size() != 1)
                 throw new IllegalStateException("Observed native menu does not belong to exact named dropdown");
-            Field valuesField = DropdownWidget.class.getDeclaredField("values");
-            valuesField.setAccessible(true);
-            List<?> values = (List<?>) valuesField.get(source);
+            List<?> values = (List<?>) TestWorldScenarioOps.readField(source, DropdownWidget.class, "values");
             int code = contrasting ? values.stream()
                 .filter(value -> value instanceof Integer && !value.equals(before) && !value.equals(expected))
                 .map(Integer.class::cast)

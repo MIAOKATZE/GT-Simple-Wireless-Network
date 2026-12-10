@@ -12,8 +12,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.Test;
 
-import com.miaokatze.gtswn.common.quantum.QuantumConnectionSecurityContextTest.MaintenanceFixture;
-import com.miaokatze.gtswn.common.quantum.QuantumConnectionSecurityContextTest.Provider;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.MaintenanceFixture;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.Provider;
 import com.miaokatze.gtswn.config.Config;
 
 import appeng.api.networking.IGridNode;

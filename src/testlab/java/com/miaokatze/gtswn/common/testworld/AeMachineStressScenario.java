@@ -283,8 +283,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
             if (stack.getMaxStackSize() > 0 && AEItemStack.create(stack) != null) palette.add(stack);
             if (palette.size() == AeMachineStressLayout.ITEM_TYPES) break;
         }
-        require(
-            ctx,
+        require(ctx,
             palette.size() == AeMachineStressLayout.ITEM_TYPES,
             "256 distinct registered native item identities");
         for (ItemStack item : palette)
@@ -406,8 +405,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
                         p.kind == AeMachineStressLayout.Kind.HOPPER_EAST ? ForgeDirection.EAST.ordinal()
                             : ForgeDirection.NORTH.ordinal());
                     hoppers.add(
-                        (TileEntityHopper) ctx.world()
-                            .getTileEntity(p.x, p.y, p.z));
+                        (TileEntityHopper) ctx.world().getTileEntity(p.x, p.y, p.z));
                 } else if (p.kind == AeMachineStressLayout.Kind.ENTRY) {
                     TestWorldFixtures.place(ctx.world(), p.x, p.y, p.z, Blocks.chest, 2);
                 } else {
@@ -449,12 +447,10 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
         TileEntity tile = controllers.get(0);
         ((ItemNetworkQuantumTerminal) terminal.getItem())
             .onItemUseFirst(terminal, owner, ctx.world(), tile.xCoord, tile.yCoord, tile.zCoord, 1, .5f, .5f, .5f);
-        require(
-            ctx,
+        require(ctx,
             ItemNetworkQuantumTerminal.isBound(terminal),
             "Real first-click terminal binds controller generation");
-        TileEntityChest entry = (TileEntityChest) ctx.world()
-            .getTileEntity(AeMachineStressLayout.ENTRY_X, AeMachineStressLayout.ENTRY_Y, AeMachineStressLayout.ENTRY_Z);
+        TileEntityChest entry = (TileEntityChest) ctx.world().getTileEntity(AeMachineStressLayout.ENTRY_X, AeMachineStressLayout.ENTRY_Y, AeMachineStressLayout.ENTRY_Z);
         entry.setInventorySlotContents(0, terminal.copy());
         entry.markDirty();
         workload.observed.put("retainedBoundTerminals", 1L);
@@ -666,8 +662,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
                 .registeredStructure(
                     QuantumControllerRegistry
                         .pack(AeStressControllerLayout.X, AeStressControllerLayout.Y, AeStressControllerLayout.Z)));
-        require(
-            ctx,
+        require(ctx,
             budget == AeMachineStressLayout.CHANNEL_BUDGET,
             "Real registered controller non-controller-face budget is 24704");
         workload.observed.put("linkedQuantumNodes", (long) verifyLinked);
@@ -675,8 +670,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
         workload.observed.put("controllerChannelBudget", (long) budget);
         workload.observed.put("controllerNonControllerFaces", (long) budget / 32);
         workload.observed.put("controllerAirFacesAfterBuild", (long) controllerAirFaces);
-        require(
-            ctx,
+        require(ctx,
             controllerAirFaces == AeStressControllerLayout.EXPOSED_FACES - 1,
             "Native controller has 772 non-controller faces and 771 actual air faces; creative power occupies one");
         workload.observed.put("configuredInterfaces", (long) interfaces.size());
@@ -728,10 +722,8 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
         int end = Math.min(machines.size(), cursor + 4);
         for (; cursor < end; cursor++) {
             TileEntityNetworkQuantumNode from = nodes.get(cursor * 2), to = nodes.get(cursor * 2 + 1);
-            TileEntity fromTile = ctx.world()
-                .getTileEntity(from.xCoord, from.yCoord, from.zCoord);
-            TileEntity toTile = ctx.world()
-                .getTileEntity(to.xCoord, to.yCoord, to.zCoord);
+            TileEntity fromTile = ctx.world().getTileEntity(from.xCoord, from.yCoord, from.zCoord);
+            TileEntity toTile = ctx.world().getTileEntity(to.xCoord, to.yCoord, to.zCoord);
             if (!(fromTile instanceof TileCableBus fromBus) || !(toTile instanceof TileCableBus toBus)
                 || QuantumNodePart.find(fromBus) != from
                 || QuantumNodePart.find(toBus) != to) {
@@ -849,8 +841,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
         phase.observed.put("configChanges", configChanges - phaseConfig);
         phase.observed.put("sourceInterfacesExtracting", (long) sourcesExtracting);
         phase.observed.put("returnInterfacesInserting", (long) targetsInserting);
-        require(
-            ctx,
+        require(ctx,
             sourcesExtracting == profile.pairs && targetsInserting == profile.pairs,
             "All " + profile.pairs + " source and return paths exercise the correct native ME transfer direction");
         int machinesFlowing = 0, chestsFlowing = 0;
@@ -867,21 +858,17 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
         }
         phase.observed.put("machinesWithNativeBusFlow", (long) machinesFlowing);
         phase.observed.put("chestsWithPhysicalMachineOutput", (long) chestsFlowing);
-        require(
-            ctx,
+        require(ctx,
             machinesFlowing == machines.size(),
             "All " + profile.machines + " machines return actual native bus output in window " + window);
-        require(
-            ctx,
+        require(ctx,
             chestsFlowing == chests.size(),
             "All " + profile.storagePairs + " ME chests receive actual native GT output in window " + window);
         capturePhaseTraffic();
-        require(
-            ctx,
+        require(ctx,
             transferred == interfaces.size(),
             "Every one of " + profile.nodes + " native interfaces transfers real stock in window " + window);
-        require(
-            ctx,
+        require(ctx,
             insertedItems > phaseInserted && extractedItems > phaseExtracted
                 && inputExports > phaseInput
                 && outputImports > phaseOutput,
@@ -916,24 +903,21 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
                     sharedUplink = before.uplink;
                 }
             }
-            require(
-                ctx,
+            require(ctx,
                 before.branch == originalLegs[index] && before.shared == (sharedRelay != null)
                     && (sharedRelay == null || before.uplink == sharedUplink),
                 "The eight isolated nodes use the original wireless topology");
             disturbedLegs[cursor] = before;
             // Production single-leg withdrawal retains the anchor for normal AE maintenance.
             tile.sharedBridgeWithdraw(QuantumSecurityFailure.NONE);
-            require(
-                ctx,
+            require(ctx,
                 !tile.isLinked() && TestFixtureAccess.absent(before.branch)
                     && (before.shared || TestFixtureAccess.absent(before.uplink))
                     && TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT) == disconnects + 1,
                 "Exactly one real native center leg was removed and observed");
             requireUntouchedUplink();
             TileEntityNetworkQuantumNode witness = nodes.get(profile.disturbedFirst - 1);
-            require(
-                ctx,
+            require(ctx,
                 witness.isLinked() && TestFixtureAccess.attached(originalLegs[profile.disturbedFirst - 1]),
                 "The adjacent undisturbed fixture keeps its original native leg");
             cursor++;
@@ -942,8 +926,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
         requireUntouchedUplink();
         verifyUntouchedLegs();
         if (ctx.tick() - stageTick < 80) return;
-        require(
-            ctx,
+        require(ctx,
             verifiedUntouched == profile.nodes - DISTURBED_NODES,
             "Every undisturbed native center retained its original reciprocal leg");
         workload.observed.put("unchangedUndisturbedLegs", (long) verifiedUntouched);
@@ -960,8 +943,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
             TestFixtureAccess.WirelessBridge recovered = TestFixtureAccess
                 .wirelessBridge(tile, node(controllers.get(0)));
             TestFixtureAccess.WirelessBridge before = disturbedLegs[cursor];
-            require(
-                ctx,
+            require(ctx,
                 recovered.branch != before.branch && recovered.shared == before.shared
                     && (before.shared ? recovered.uplink == sharedUplink : recovered.uplink != before.uplink),
                 "Native maintenance created a replacement local leg on the original topology");
@@ -970,8 +952,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
         }
         long disconnects = TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT);
         long duringDisturbance = disconnects - disconnectsBeforeDisturbance;
-        require(
-            ctx,
+        require(ctx,
             duringDisturbance == DISTURBED_NODES,
             "Only the eight selected native legs emitted disconnect observations during disturbance and recovery");
         workload.observed.put("recoveredDisturbedNodes", (long) DISTURBED_NODES);
@@ -1060,8 +1041,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
             int index = cursor;
             if (index < cells.size()) {
                 TestWorldReport.Cell fact = workload.cells.get(index);
-                TileEntity tile = ctx.world()
-                    .getTileEntity(fact.x, fact.y, fact.z);
+                TileEntity tile = ctx.world().getTileEntity(fact.x, fact.y, fact.z);
                 ItemStack cell = ((AEBaseInvTile) tile).getInternalInventory()
                     .getStackInSlot(fact.slot);
                 ICellInventory<IAEItemStack> inv = cellInventory(cell);
@@ -1124,21 +1104,17 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
             }
         }
         if (cursor != total) return;
-        require(
-            ctx,
+        require(ctx,
             TestWorldManager.verifiedForcedChunkCount(ctx.world(), footprintRadius()) == 100,
             "All 100 native chunk leases persist through physical material verification");
         long consumed = baselineInput - finalInput, produced = finalOutput - baselineOutput;
-        require(
-            ctx,
+        require(ctx,
             consumed > 0 && consumed == produced,
             "Physical native inventories conserve the exact 1 cobble -> 1 stone recipe");
-        require(
-            ctx,
+        require(ctx,
             produced >= outputImports + chestOutputs && outputImports > 0 && chestOutputs > 0,
             "Native imported output is bounded by physical completed recipe production");
-        require(
-            ctx,
+        require(ctx,
             finalOther == (profile.fullCells * CELL_ITEMS - (baselineInput - profile.pairs * 64L) - baselineOutput),
             "All other initialized native item types are conserved");
         workload.observed.put("finalCobblestone", finalInput);
