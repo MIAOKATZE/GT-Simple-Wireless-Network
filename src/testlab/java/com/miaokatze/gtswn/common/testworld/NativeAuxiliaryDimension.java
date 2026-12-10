@@ -8,10 +8,14 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.BitSet;
+import java.util.Collections;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.ChunkCoordIntPair;
+import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.EmptyChunk;
@@ -19,6 +23,7 @@ import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.ForgeChunkManager;
 
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
+import com.miaokatze.miaokatzecore.testlab.base.TestLabDimensionBase;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -26,6 +31,8 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 
 /** An exact Forge dimension and chunk lease inside the dedicated runner's disposable save. */
 public final class NativeAuxiliaryDimension {
+
+    private static final Set<NativeAuxiliaryDimension> ACTIVE = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
     final int id;
     final Path directory;
@@ -82,7 +89,27 @@ public final class NativeAuxiliaryDimension {
         Path directory = root.resolve(WorldProviderTest.auxiliarySaveFolder(id));
         require(ctx, !Files.exists(directory, LinkOption.NOFOLLOW_LINKS), "The auxiliary save folder is vacant");
         DimensionManager.registerDimension(id, providerType);
-        return new NativeAuxiliaryDimension(id, directory, providerType, allocatedDimensions);
+        NativeAuxiliaryDimension auxiliary = new NativeAuxiliaryDimension(
+            id,
+            directory,
+            providerType,
+            allocatedDimensions);
+        ACTIVE.add(auxiliary);
+        return auxiliary;
+    }
+
+    static boolean ownsActiveWorld(World candidate) {
+        if (candidate == null) return false;
+        for (NativeAuxiliaryDimension auxiliary : ACTIVE) {
+            if (auxiliary.owns(candidate)) return true;
+        }
+        return false;
+    }
+
+    private boolean owns(World candidate) {
+        return registered && world != null
+            && candidate == world
+            && TestLabDimensionBase.ownsWorld(candidate, id, providerType, WorldProviderTest.class);
     }
 
     WorldServer load(TestContext ctx) {
@@ -209,6 +236,7 @@ public final class NativeAuxiliaryDimension {
         allocatedDimensions.clear(id);
         registered = false;
         world = null;
+        ACTIVE.remove(this);
     }
 
     private static void require(TestContext ctx, boolean condition, String detail) {

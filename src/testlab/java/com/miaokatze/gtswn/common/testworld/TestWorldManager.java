@@ -6,7 +6,6 @@ package com.miaokatze.gtswn.common.testworld;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +28,7 @@ import com.miaokatze.gtswn.common.quantum.QuantumNetworkColorRegistry;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 import com.miaokatze.miaokatzecore.testkit.Deadline;
+import com.miaokatze.miaokatzecore.testlab.runtime.ChunkTicketGuard;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.EventPriority;
@@ -45,7 +45,7 @@ public final class TestWorldManager {
     public static final int RESET_SCAN_MAX_CHECKS = 65536;
     private static final Map<String, TestScenario> SCENARIOS = new LinkedHashMap<>();
     private static final TestWorldManager EVENTS = new TestWorldManager();
-    private static final List<ForgeChunkManager.Ticket> TICKETS = new ArrayList<>();
+    private static ChunkTicketGuard<WorldServer, ForgeChunkManager.Ticket> ticketGuard;
     private static volatile TestContext current;
     private static WorldServer world;
     private static TestWorldData data;
@@ -118,6 +118,7 @@ public final class TestWorldManager {
 
     public static void serverStarting() {
         if (!DebugTestGate.isEnabled()) return;
+        ticketGuard = null;
         SCENARIOS.clear();
         ScenarioRegistry.register();
         TestWorldReport.startWriter();
@@ -334,23 +335,36 @@ public final class TestWorldManager {
         }
     }
 
-    private static void leaseChunk(int cx, int cz) {
-        ChunkCoordIntPair chunk = new ChunkCoordIntPair(cx, cz);
-        for (ForgeChunkManager.Ticket acquired : TICKETS) if (acquired.getChunkList()
-            .contains(chunk)) return;
-        ForgeChunkManager.Ticket ticket = TICKETS.isEmpty() ? null : TICKETS.get(TICKETS.size() - 1);
-        if (ticket == null || !ticketHasRoom(
-            ticket.getChunkListDepth(),
-            ticket.getChunkList()
-                .size())) {
-            ticket = ForgeChunkManager
-                .requestTicket(GTSimpleWirelessNetwork.instance, world, ForgeChunkManager.Type.NORMAL);
-            if (ticket == null) throw new IllegalStateException("Forge chunk ticket refused; test stopped");
-            TICKETS.add(ticket);
-            ticket.getModData()
-                .setBoolean("GTSWNTestRun", true);
+    private static ChunkTicketGuard<WorldServer, ForgeChunkManager.Ticket> guard() {
+        if (ticketGuard == null) {
+            ticketGuard = ChunkTicketGuard.forForge(GTSimpleWirelessNetwork.instance, "GTSWNTestRun");
         }
-        ForgeChunkManager.forceChunk(ticket, chunk);
+        return ticketGuard;
+    }
+
+    static int activeTicketCount() {
+        return ticketGuard == null ? 0 : ticketGuard.activeTicketCount();
+    }
+
+    static boolean cleanupPending() {
+        return current != null || (ticketGuard != null && ticketGuard.hasBusinessCleanupPending())
+            || "RELEASING".equals(phase)
+            || TestUiKit.inUse()
+            || data != null && "FAILED".equals(data.lastCleanup);
+    }
+
+    static void acquireOpisHold(String reason) {
+        if (!DebugTestGate.isEnabled() || TestDimension.problem() != null) return;
+        WorldServer dim = TestDimension.ensureWorld();
+        guard().acquireHold(dim, reason);
+    }
+
+    static void releaseOpisHold(String reason) {
+        if (ticketGuard != null) ticketGuard.releaseHold(reason);
+    }
+
+    private static void leaseChunk(int cx, int cz) {
+        guard().forceChunk(world, cx, cz);
     }
 
     /** Forge evicts only for a positive maxDepth; zero and negative native depths are unbounded. */
@@ -362,21 +376,16 @@ public final class TestWorldManager {
     static int verifiedForcedChunkCount(WorldServer expectedWorld, int radius) {
         if (world != expectedWorld)
             throw new IllegalStateException("Chunk lease verification requires the active test world");
+        if (ticketGuard == null) return 0;
         TestWorldFootprint footprint = new TestWorldFootprint(radius);
         int count = 0;
         for (int i = 0; i < footprint.chunkCount(); i++) {
-            ChunkCoordIntPair chunk = new ChunkCoordIntPair(footprint.chunkX(i), footprint.chunkZ(i));
-            boolean leased = false;
-            for (ForgeChunkManager.Ticket ticket : TICKETS) {
-                if (ticket.getChunkList()
-                    .contains(chunk)
-                    && ForgeChunkManager.getPersistentChunksFor(world)
-                        .containsEntry(chunk, ticket)) {
-                    leased = true;
-                    break;
-                }
-            }
-            if (leased && world.theChunkProviderServer.chunkExists(chunk.chunkXPos, chunk.chunkZPos)) count++;
+            int cx = footprint.chunkX(i);
+            int cz = footprint.chunkZ(i);
+            ChunkCoordIntPair chunk = new ChunkCoordIntPair(cx, cz);
+            if (ticketGuard.isChunkForced(cx, cz) && !ForgeChunkManager.getPersistentChunksFor(world)
+                .get(chunk)
+                .isEmpty() && world.theChunkProviderServer.chunkExists(cx, cz)) count++;
         }
         return count;
     }
@@ -412,7 +421,7 @@ public final class TestWorldManager {
             if (reload != null) reload.captureLoad(world, cx, cz, "before_lease");
             leaseChunk(cx, cz);
             if (reload != null) reload.captureLoad(world, cx, cz, "after_lease");
-            world.theChunkProviderServer.loadChunk(cx, cz);
+            guard().loadAndVerifyChunk(world, cx, cz);
             if (reload != null) reload.captureLoad(world, cx, cz, "after_load");
             if (migration != null) {
                 TestWorldReport.Result result = report.results.get(scenarioIndex);
@@ -642,11 +651,11 @@ public final class TestWorldManager {
         // central controller before its wireless leaves, repeatedly migrating the entire storage grid.
         if (!"RELEASING".equals(phase) && world != null
             && world.playerEntities.isEmpty()
-            && !TICKETS.isEmpty()
+            && ticketGuard != null
+            && ticketGuard.forcedChunkCount() > 0
             && report != null
             && NativeFactoryStressScenario.ID.equals(report.selection)) {
-            List<ChunkCoordIntPair> chunks = new ArrayList<>();
-            for (ForgeChunkManager.Ticket ticket : TICKETS) chunks.addAll(ticket.getChunkList());
+            List<ChunkCoordIntPair> chunks = collectForcedChunksForRelease();
             chunks.sort(Comparator.comparingInt(TestWorldManager::releasePriority));
             releasingChunks = chunks;
             releaseIndex = releaseWait = 0;
@@ -771,9 +780,28 @@ public final class TestWorldManager {
         complete("STOPPED", reason);
     }
 
+    private static List<ChunkCoordIntPair> collectForcedChunksForRelease() {
+        List<ChunkCoordIntPair> chunks = new ArrayList<>();
+        if (ticketGuard == null) return chunks;
+        int radius = Math.max(requestedRadius, resetFootprint == null ? requestedRadius : resetFootprint.radius);
+        TestWorldFootprint footprint = new TestWorldFootprint(radius);
+        for (int i = 0; i < footprint.chunkCount(); i++) {
+            int cx = footprint.chunkX(i);
+            int cz = footprint.chunkZ(i);
+            if (ticketGuard.isChunkForced(cx, cz)) chunks.add(new ChunkCoordIntPair(cx, cz));
+        }
+        return chunks;
+    }
+
     private static void releaseTickets() {
-        for (ForgeChunkManager.Ticket ticket : TICKETS) ForgeChunkManager.releaseTicket(ticket);
-        TICKETS.clear();
+        if (ticketGuard != null) {
+            if (ticketGuard.hasActiveHolds()) {
+                ticketGuard.beginStagedRelease(Integer.MAX_VALUE);
+                ticketGuard.tickStagedRelease();
+            } else {
+                ticketGuard.releaseAll();
+            }
+        }
         releasingChunks = null;
     }
 
@@ -795,16 +823,7 @@ public final class TestWorldManager {
         }
         if (releaseWait-- > 0) return;
         ChunkCoordIntPair chunk = releasingChunks.get(releaseIndex++);
-        for (Iterator<ForgeChunkManager.Ticket> iterator = TICKETS.iterator(); iterator.hasNext();) {
-            ForgeChunkManager.Ticket ticket = iterator.next();
-            if (ticket.getChunkList()
-                .contains(chunk)) ForgeChunkManager.unforceChunk(ticket, chunk);
-            if (ticket.getChunkList()
-                .isEmpty()) {
-                ForgeChunkManager.releaseTicket(ticket);
-                iterator.remove();
-            }
-        }
+        if (ticketGuard != null) ticketGuard.suspendChunk(chunk.chunkXPos, chunk.chunkZPos);
         // Use the normal provider queue: tile lifecycle callbacks and both native saves still run.
         world.theChunkProviderServer.unloadChunksIfNotNearSpawn(chunk.chunkXPos, chunk.chunkZPos);
         releaseWait = 1;
@@ -844,7 +863,7 @@ public final class TestWorldManager {
             + " saved="
             + state.operation
             + " tickets="
-            + TICKETS.size()
+            + activeTicketCount()
             + footprintStatus(state)
             + (current == null ? ""
                 : " scenario=" + current.result.id
@@ -879,12 +898,7 @@ public final class TestWorldManager {
                 && finalWrite.matches(boundReportTarget, data.lastRun)
                 && !finalWrite.abandoned()
                 && finalWrite.state() == TestWorldReport.WriteReceipt.State.WRITTEN);
-        facts.put(
-            "cleanupPending",
-            current != null || !TICKETS.isEmpty()
-                || "RELEASING".equals(phase)
-                || TestUiKit.inUse()
-                || data != null && "FAILED".equals(data.lastCleanup));
+        facts.put("cleanupPending", cleanupPending());
         facts.put("cleanupStatus", data == null ? "NOT_STARTED" : data.lastCleanup);
         facts.put("taskId", current == null ? null : current.result.id);
         facts.put("actor", current != null ? current.result.actor : data == null ? "not observed" : data.lastActor);
@@ -975,9 +989,14 @@ public final class TestWorldManager {
 
     public static void shutdown() {
         if (!DebugTestGate.isEnabled()) return;
+        MinecraftServer server = MinecraftServer.getServer();
+        if (ticketGuard != null && (server == null || !server.isServerRunning())) {
+            ticketGuard.onWorldUnload(false, false);
+        }
         stop("server stopping", false);
         if ("RELEASING".equals(phase)) completeNow(releasingStatus, releasingFailure);
-        releaseTickets();
+        if (ticketGuard != null) ticketGuard.releaseAll();
+        releasingChunks = null;
         TestWorldProbes.stop();
         TestWorldReport.shutdownWriter();
         acknowledgeFinalWrite();
@@ -987,7 +1006,19 @@ public final class TestWorldManager {
 
     @SubscribeEvent
     public void unload(WorldEvent.Unload event) {
-        if (!event.world.isRemote && event.world == world) stop("test world unloaded", false);
+        if (event.world.isRemote) return;
+        if (event.world == world || TestDimension.ownsWorld(event.world)) {
+            MinecraftServer server = MinecraftServer.getServer();
+            boolean serverRunning = server != null && server.isServerRunning();
+            if (ticketGuard != null && !serverRunning) {
+                ticketGuard.onWorldUnload(false, false);
+            }
+            if (event.world == world) {
+                stop("test world unloaded", false);
+            } else if (ticketGuard != null && serverRunning) {
+                ticketGuard.onWorldUnload(false, true);
+            }
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

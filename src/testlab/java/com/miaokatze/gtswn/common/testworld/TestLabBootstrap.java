@@ -22,6 +22,9 @@ import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.miaokatzecore.api.testlab.LabCase;
 import com.miaokatze.miaokatzecore.api.testlab.LabModule;
 import com.miaokatze.miaokatzecore.api.testlab.LabRegistry;
+import com.miaokatze.miaokatzecore.testlab.MiaoTestCommand;
+import com.miaokatze.miaokatzecore.testlab.base.DimensionSnapshot;
+import com.miaokatze.miaokatzecore.testlab.base.PlayerAccessPolicy;
 
 import appeng.api.networking.IGridNode;
 
@@ -42,6 +45,18 @@ public final class TestLabBootstrap implements DebugTestGate.Harness, LabModule 
         TestDimension.init(configDir);
         SlotDiagnostics.install(SlotOverrideAudit::observe);
         LabRegistry.register(this);
+        MiaoTestCommand.registerOpisHoldHook(id(), new MiaoTestCommand.OpisHoldHook() {
+
+            @Override
+            public void acquireHold(String reason) {
+                TestWorldManager.acquireOpisHold(reason);
+            }
+
+            @Override
+            public void releaseHold(String reason) {
+                TestWorldManager.releaseOpisHold(reason);
+            }
+        });
     }
 
     @Override
@@ -116,8 +131,25 @@ public final class TestLabBootstrap implements DebugTestGate.Harness, LabModule 
     }
 
     @Override
+    public java.util.Map<String, Object> dimensionInfo() {
+        return DimensionSnapshot.builder()
+            .dimensionId(TestDimension.dimId())
+            .providerId(TestDimension.dimId())
+            .saveFolder("GTSWN-TEST")
+            .registered(TestDimension.isRegistered())
+            .loaded(TestDimension.isLoaded())
+            .accessPolicy(PlayerAccessPolicy.ALLOW_PROBES)
+            .spawnPos(0, 65, 0)
+            .activeTickets(TestWorldManager.activeTicketCount())
+            .cleanupPending(TestWorldManager.cleanupPending())
+            .enterCommand("/gtswn test enter")
+            .build()
+            .toMap();
+    }
+
+    @Override
     public boolean ownsWorld(World world) {
-        return TestDimension.isTest(world);
+        return TestDimension.ownsWorld(world) || NativeAuxiliaryDimension.ownsActiveWorld(world);
     }
 
     @Override

@@ -7,14 +7,15 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
@@ -26,13 +27,16 @@ import com.google.gson.JsonParser;
 import com.miaokatze.gtswn.Tags;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
+import com.miaokatze.miaokatzecore.testlab.runtime.ReportRetryWriter;
 
 /** Bounded event journal and append-only run identities. The writer receives detached snapshots only. */
 public final class TestWorldReport {
 
     public static final int EVENT_LIMIT = 4096;
     public static final int RESULT_EVENT_LIMIT = 256;
+    private static final Object RETRY_WRITER_LOCK = new Object();
     private static ThreadPoolExecutor writer;
+    private static ReportRetryWriter retryWriter;
 
     public final int schemaVersion = 1;
     public final String runId;
@@ -370,6 +374,36 @@ public final class TestWorldReport {
             thread.setDaemon(true);
             return thread;
         });
+        ensureRetryWriter();
+    }
+
+    private static ReportRetryWriter ensureRetryWriter() {
+        synchronized (RETRY_WRITER_LOCK) {
+            if (retryWriter == null) {
+                retryWriter = new ReportRetryWriter(ReportRetryWriter.DEFAULT_PUBLISHER, 1, 5);
+            }
+            return retryWriter;
+        }
+    }
+
+    private static void publishReportBytes(File target, byte[] bytes) throws IOException {
+        ReportRetryWriter publisher = ensureRetryWriter();
+        try {
+            Boolean published = publisher.submitAsync(Collections.singletonMap(target.toPath(), bytes))
+                .get();
+            if (!Boolean.TRUE.equals(published)) {
+                throw new IOException("ReportRetryWriter exhausted retries for " + target.getAbsolutePath());
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread()
+                .interrupt();
+            throw new IOException("Interrupted while publishing report " + target.getAbsolutePath(), ex);
+        } catch (ExecutionException ex) {
+            Throwable cause = ex.getCause();
+            if (cause instanceof IOException) throw (IOException) cause;
+            if (cause instanceof RuntimeException) throw (RuntimeException) cause;
+            throw new IOException("ReportRetryWriter failed for " + target.getAbsolutePath(), cause);
+        }
     }
 
     boolean write(File target, boolean done) {
@@ -575,18 +609,12 @@ public final class TestWorldReport {
             writer.execute(() -> {
                 if (receipt != null) receipt.state = WriteReceipt.State.WRITING;
                 try {
-                    Files.createDirectories(
-                        target.toPath()
-                            .getParent());
-                    File temp = new File(target.getParentFile(), target.getName() + ".tmp");
-                    Files.write(
-                        temp.toPath(),
-                        new GsonBuilder().serializeNulls()
-                            .setPrettyPrinting()
-                            .create()
-                            .toJson(copy)
-                            .getBytes(StandardCharsets.UTF_8));
-                    Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    byte[] payload = new GsonBuilder().serializeNulls()
+                        .setPrettyPrinting()
+                        .create()
+                        .toJson(copy)
+                        .getBytes(StandardCharsets.UTF_8);
+                    publishReportBytes(target, payload);
                     if (receipt != null) receipt.succeeded();
                     if (done) GTSimpleWirelessNetwork.LOG.info(
                         "[GTSWN-TEST] DONE run={} status={} report={}",
@@ -648,17 +676,11 @@ public final class TestWorldReport {
                             }
                         }
                     }
-                    Files.createDirectories(
-                        target.toPath()
-                            .getParent());
-                    File temp = new File(target.getParentFile(), target.getName() + ".tmp");
-                    Files.write(
-                        temp.toPath(),
-                        new GsonBuilder().setPrettyPrinting()
-                            .create()
-                            .toJson(json)
-                            .getBytes(StandardCharsets.UTF_8));
-                    Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    byte[] payload = new GsonBuilder().setPrettyPrinting()
+                        .create()
+                        .toJson(json)
+                        .getBytes(StandardCharsets.UTF_8);
+                    publishReportBytes(target, payload);
                     GTSimpleWirelessNetwork.LOG.warn("[GTSWN-TEST] INTERRUPTED run={} report={}", runId, target);
                 } catch (IOException | RuntimeException ex) {
                     GTSimpleWirelessNetwork.LOG.error("[GTSWN-TEST] Could not finalize interrupted run " + runId, ex);
@@ -670,15 +692,23 @@ public final class TestWorldReport {
     }
 
     static synchronized void shutdownWriter() {
-        if (writer == null) return;
-        writer.shutdown();
-        // Only called from FMLServerStopping/Stopped, never from the normal tick/stop command.
-        try {
-            if (!writer.awaitTermination(3, TimeUnit.SECONDS))
-                GTSimpleWirelessNetwork.LOG.error("[GTSWN-TEST] Report flush exceeded 3s during server shutdown");
-        } catch (InterruptedException ex) {
-            Thread.currentThread()
-                .interrupt();
+        if (writer != null) {
+            writer.shutdown();
+            // Only called from FMLServerStopping/Stopped, never from the normal tick/stop command.
+            try {
+                if (!writer.awaitTermination(3, TimeUnit.SECONDS))
+                    GTSimpleWirelessNetwork.LOG.error("[GTSWN-TEST] Report flush exceeded 3s during server shutdown");
+            } catch (InterruptedException ex) {
+                Thread.currentThread()
+                    .interrupt();
+            }
         }
+        ReportRetryWriter toClose;
+        synchronized (RETRY_WRITER_LOCK) {
+            toClose = retryWriter;
+            retryWriter = null;
+        }
+        if (toClose != null && !toClose.shutdown(3000L)) GTSimpleWirelessNetwork.LOG
+            .error("[GTSWN-TEST] ReportRetryWriter flush exceeded 3s during server shutdown");
     }
 }
