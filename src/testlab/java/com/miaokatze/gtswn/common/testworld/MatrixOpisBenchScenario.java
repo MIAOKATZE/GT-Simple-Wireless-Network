@@ -3,24 +3,16 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 
 import net.minecraft.block.Block;
-import net.minecraft.command.ICommandSender;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChunkCoordinates;
-import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
@@ -29,6 +21,7 @@ import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.assembly.MatrixAssemblyMember;
 import com.miaokatze.gtswn.common.assembly.OrderedAssemblyGroup;
 import com.miaokatze.gtswn.common.assembly.pattern.OrderedPatternLayout;
+import com.miaokatze.miaokatzecore.testlab.base.OpisProfiler;
 
 import appeng.api.AEApi;
 import appeng.api.networking.crafting.ICraftingProvider;
@@ -332,11 +325,12 @@ final class MatrixOpisBenchScenario implements TestScenario {
 
         if (stage == 2) {
             if (running == LINES) {
-                runOpisCommand("opis_reset");
-                runOpisCommand("opis_start");
+                boolean started = OpisProfiler.start(MinecraftServer.getServer());
                 stage = 3;
                 stageTick = ctx.tick();
-                ctx.event("opis_started", "runningLines=" + running + "; startTick=" + ctx.tick());
+                ctx.event(
+                    "opis_started",
+                    "runningLines=" + running + "; startTick=" + ctx.tick() + "; opisStarted=" + started);
             } else if (ctx.tick() - stageTick > 200) {
                 throw new IllegalStateException("Only " + running + "/" + LINES + " Assembly Lines started working");
             }
@@ -346,9 +340,7 @@ final class MatrixOpisBenchScenario implements TestScenario {
         if (stage == 3) {
             if (running == LINES) activeTicksAllTen++;
             if (ctx.tick() - stageTick >= OPIS_WINDOW_TICKS) {
-                runOpisCommand("opis_stop");
-                String teReport = runOpisCommand("opis_te");
-                String opisReflection = collectOpisTileEntitySummary();
+                OpisProfiler.Snapshot snapshot = OpisProfiler.stopAndCollect(MinecraftServer.getServer(), 15);
                 int totalPushed = 0;
                 int totalRuns = 0;
                 for (LineFixture lf : lines) {
@@ -364,8 +356,8 @@ final class MatrixOpisBenchScenario implements TestScenario {
                         + totalPushed
                         + "; totalObservedRuns="
                         + totalRuns);
-                ctx.event("opis_te_command", teReport);
-                ctx.event("opis_te_summary", opisReflection);
+                ctx.event("opis_te_command", snapshot.teCommandOutput());
+                ctx.event("opis_te_summary", snapshot.summaryLine());
                 require(
                     ctx,
                     activeTicksAllTen >= OPIS_WINDOW_TICKS / 2,
@@ -456,145 +448,6 @@ final class MatrixOpisBenchScenario implements TestScenario {
         tag.setBoolean("substitute", false);
         encoded.setTagCompound(tag);
         return encoded;
-    }
-
-    private static String runOpisCommand(String cmd) {
-        MinecraftServer server = MinecraftServer.getServer();
-        if (server == null) return "no_server";
-        List<String> captured = new ArrayList<>();
-        ICommandSender capture = new ICommandSender() {
-
-            @Override
-            public String getCommandSenderName() {
-                return "Server";
-            }
-
-            @Override
-            public IChatComponent func_145748_c_() {
-                return server.func_145748_c_();
-            }
-
-            @Override
-            public void addChatMessage(IChatComponent component) {
-                if (component != null) captured.add(component.getUnformattedText());
-            }
-
-            @Override
-            public boolean canCommandSenderUseCommand(int permLevel, String commandName) {
-                return true;
-            }
-
-            @Override
-            public ChunkCoordinates getPlayerCoordinates() {
-                return server.getPlayerCoordinates();
-            }
-
-            @Override
-            public World getEntityWorld() {
-                return server.getEntityWorld();
-            }
-        };
-        if ("opis_te".equals(cmd)) {
-            server.getCommandManager()
-                .executeCommand(capture, cmd);
-        } else {
-            server.getCommandManager()
-                .executeCommand(server, cmd);
-        }
-        return String.join(" | ", captured);
-    }
-
-    private String collectOpisTileEntitySummary() {
-        try {
-            Class<?> mgrClass = Class.forName("mcp.mobius.opis.data.managers.TileEntityManager");
-            Object instance = mgrClass.getField("INSTANCE")
-                .get(null);
-            Method getWorses = mgrClass.getMethod("getWorses", int.class);
-            @SuppressWarnings("unchecked")
-            List<Object> stats = (List<Object>) getWorses.invoke(instance, 500);
-            if (stats == null || stats.isEmpty()) return "opis_stats_empty";
-
-            Map<String, double[]> byKind = new HashMap<>();
-            List<String> top = new ArrayList<>();
-            int topIdx = 0;
-            for (Object entry : stats) {
-                Class<?> ec = entry.getClass();
-                Object updateObj = ec.getField("update")
-                    .get(entry);
-                double us = ((Number) updateObj.getClass()
-                    .getField("timing")
-                    .get(updateObj)).doubleValue();
-                Object posObj = ec.getField("pos")
-                    .get(entry);
-                Class<?> pc = posObj.getClass();
-                int x = pc.getField("x")
-                    .getInt(posObj);
-                int y = pc.getField("y")
-                    .getInt(posObj);
-                int z = pc.getField("z")
-                    .getInt(posObj);
-                int dim = pc.getField("dim")
-                    .getInt(posObj);
-                String label = resolveLabel(dim, x, y, z, entry.toString());
-                double[] acc = byKind.computeIfAbsent(label, k -> new double[] { 0, 0, 0 });
-                acc[0] += 1;
-                acc[1] += us;
-                acc[2] = Math.max(acc[2], us);
-                if (topIdx < 15) {
-                    top.add(
-                        String.format(Locale.ROOT, "%s@(d%d,%d,%d,%d)=%s", label, dim, x, y, z, updateObj.toString()));
-                    topIdx++;
-                }
-            }
-            StringBuilder sb = new StringBuilder();
-            sb.append("byKind={");
-            for (Map.Entry<String, double[]> e : byKind.entrySet()) {
-                double count = e.getValue()[0];
-                double sum = e.getValue()[1];
-                double max = e.getValue()[2];
-                sb.append(
-                    String.format(
-                        Locale.ROOT,
-                        "%s:[n=%.0f,sum=%.2f,avg=%.2f,max=%.2f]; ",
-                        e.getKey(),
-                        count,
-                        sum,
-                        sum / count,
-                        max));
-            }
-            sb.append("} top15=[")
-                .append(String.join(", ", top))
-                .append("]");
-            return sb.toString();
-        } catch (Throwable t) {
-            return "opis_reflection_error=" + t.getClass()
-                .getSimpleName() + ":" + t.getMessage();
-        }
-    }
-
-    private String resolveLabel(int dim, int x, int y, int z, String fallback) {
-        MinecraftServer server = MinecraftServer.getServer();
-        if (server == null) return fallback;
-        World w = server.worldServerForDimension(dim);
-        if (w == null || !w.blockExists(x, y, z)) return fallback;
-        TileEntity te = w.getTileEntity(x, y, z);
-        if (te instanceof BaseMetaTileEntity bmte && bmte.getMetaTileEntity() != null) {
-            Object mte = bmte.getMetaTileEntity();
-            if (mte instanceof MatrixAssemblyMember member) {
-                OrderedAssemblyGroup g = member.matrixPort()
-                    .group();
-                String role = g != null && g.master() == member ? "Master" : "Member";
-                return mte.getClass()
-                    .getSimpleName() + "("
-                    + role
-                    + ")";
-            }
-            return mte.getClass()
-                .getSimpleName();
-        }
-        return te == null ? fallback
-            : te.getClass()
-                .getSimpleName();
     }
 
     private static int[] relPos(MTEAssemblyLine controller, int baseX, int baseY, int baseZ, int a, int b, int c) {
