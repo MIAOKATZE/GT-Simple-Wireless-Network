@@ -3,6 +3,14 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.activeOn;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.node;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.require;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.requireGrid;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.requireItemCellHandler;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -27,20 +35,16 @@ import com.miaokatze.gtswn.common.quantum.QuantumSecurityFailure;
 import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.config.IncludeExclude;
 import appeng.api.implementations.tiles.ISegmentedInventory;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridConnection;
-import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
-import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.security.BaseActionSource;
 import appeng.api.networking.security.MachineSource;
 import appeng.api.networking.security.PlayerSource;
 import appeng.api.networking.storage.IBaseMonitor;
-import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.parts.IPart;
 import appeng.api.storage.ICellInventory;
 import appeng.api.storage.ICellInventoryHandler;
@@ -48,7 +52,6 @@ import appeng.api.storage.ICellWorkbenchItem;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.IMEMonitorHandlerReceiver;
 import appeng.api.storage.IStorageMonitorable;
-import appeng.api.storage.StorageChannel;
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IItemList;
@@ -426,40 +429,15 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
     private static ItemStack block(AeMachineStressLayout.Kind kind) {
         switch (kind) {
             case CONTROLLER:
-                return AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .controller()
-                    .maybeStack(1)
-                    .get();
+                return aeStack(aeBlocks().controller());
             case POWER:
-                return AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .energyCellCreative()
-                    .maybeStack(1)
-                    .get();
+                return aeStack(aeBlocks().energyCellCreative());
             case DRIVE:
-                return AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .drive()
-                    .maybeStack(1)
-                    .get();
+                return aeStack(aeBlocks().drive());
             case CHEST:
-                return AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .chest()
-                    .maybeStack(1)
-                    .get();
+                return aeStack(aeBlocks().chest());
             case INTERFACE:
-                return AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .iface()
-                    .maybeStack(1)
-                    .get();
+                return aeStack(aeBlocks().iface());
             default:
                 throw new IllegalArgumentException("Not an AE block: " + kind);
         }
@@ -510,12 +488,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
             TileEntity host = position < 10 ? drives.get(module) : chests.get(module);
             int slot = position < 10 ? position : 1;
             int type = (module * 10 + position) % palette.size();
-            ItemStack cell = AEApi.instance()
-                .definitions()
-                .items()
-                .cell64k()
-                .maybeStack(1)
-                .get();
+            ItemStack cell = aeStack(aeItems().cell64k());
             ICellInventory<IAEItemStack> inv = cellInventory(cell);
             long capacity = (inv.getTotalBytes() - inv.getBytesPerType()) * 8;
             demand(capacity == CELL_ITEMS, "Unexpected native single-type 64k capacity");
@@ -546,9 +519,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
                 "Native cell initialization rejected: " + cursor);
             if (!empty) {
                 IItemList<IAEItemStack> contents = inv.getAvailableItems(
-                    AEApi.instance()
-                        .storage()
-                        .createItemList());
+                    aeItemList());
                 IAEItemStack actual = contents.findPrecise(AEItemStack.create(palette.get(type)));
                 demand(
                     contents.size() == 1 && actual != null && actual.getStackSize() == capacity,
@@ -768,23 +739,13 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
             }
             demand(
                 fromBus.addPart(
-                    AEApi.instance()
-                        .definitions()
-                        .parts()
-                        .exportBus()
-                        .maybeStack(1)
-                        .get(),
+                    aeStack(aeParts().exportBus()),
                     ForgeDirection.EAST,
                     owner) == ForgeDirection.EAST,
                 "Native export bus placement failed");
             demand(
                 toBus.addPart(
-                    AEApi.instance()
-                        .definitions()
-                        .parts()
-                        .importBus()
-                        .maybeStack(1)
-                        .get(),
+                    aeStack(aeParts().importBus()),
                     ForgeDirection.WEST,
                     owner) == ForgeDirection.WEST,
                 "Native import bus placement failed");
@@ -1107,9 +1068,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
                 fact.steadyCount = inv.getStoredItemCount();
                 fact.steadyObserved = true;
                 for (IAEItemStack item : inv.getAvailableItems(
-                    AEApi.instance()
-                        .storage()
-                        .createItemList()))
+                    aeItemList()))
                     addPhysical(item.getItemStack(), item.getStackSize());
             } else if ((index -= cells.size()) < interfaces.size()) {
                 TileEntity tile = interfaces.get(index);
@@ -1403,25 +1362,15 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
     }
 
     private IGrid grid() {
-        IGridNode node = node(controllers.get(0));
-        if (node == null) throw new IllegalStateException("Native controller grid unavailable");
-        return node.getGrid();
+        return requireGrid(controllers.get(0), "Native controller grid unavailable");
     }
 
     private IMEMonitor<IAEItemStack> monitor() {
-        return ((IStorageGrid) grid().getCache(IStorageGrid.class)).getItemInventory();
+        return TestWorldScenarioOps.monitor(grid());
     }
 
     private boolean powered() {
-        return ((IEnergyGrid) grid().getCache(IEnergyGrid.class)).isNetworkPowered();
-    }
-
-    private static boolean activeOn(IGridNode node, IGrid grid) {
-        return node != null && node.isActive() && node.getGrid() == grid;
-    }
-
-    private static IGridNode node(TileEntity tile) {
-        return ((IGridHost) tile).getGridNode(ForgeDirection.UNKNOWN);
+        return TestWorldScenarioOps.powered(grid());
     }
 
     private static ICellInventory<IAEItemStack> cellInventory(ItemStack cell) {
@@ -1429,18 +1378,7 @@ final class AeMachineStressScenario implements TestScenario, IMEMonitorHandlerRe
     }
 
     private static ICellInventoryHandler<IAEItemStack> cellHandler(ItemStack cell) {
-        Object handler = AEApi.instance()
-            .registries()
-            .cell()
-            .getCellInventory(cell, null, StorageChannel.ITEMS);
-        if (!(handler instanceof ICellInventoryHandler)) throw new IllegalStateException("Native item cell missing");
-        @SuppressWarnings("unchecked")
-        ICellInventoryHandler<IAEItemStack> typed = (ICellInventoryHandler<IAEItemStack>) handler;
-        return typed;
-    }
-
-    private static void require(TestContext ctx, boolean condition, String detail) {
-        TestWorldFixtures.require(ctx, condition, detail);
+        return requireItemCellHandler(cell, "Native item cell missing");
     }
 
     private void checkDeadline(TestContext ctx, int limit, String detail) {

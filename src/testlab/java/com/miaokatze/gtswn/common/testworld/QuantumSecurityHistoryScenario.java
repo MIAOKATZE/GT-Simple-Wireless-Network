@@ -3,6 +3,14 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.clearBlockNoDrops;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.identityHex;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.require;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.stationKeyText;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.useQuantumTerminal;
+
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -34,7 +42,6 @@ import appeng.api.networking.IGrid;
 import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.networking.security.ISecurityProvider;
 import appeng.me.helpers.IGridProxyable;
-import appeng.tile.AEBaseTile;
 
 /** Native key/grid and identity history. Same-process tile recreation is never called a JVM restart. */
 final class QuantumSecurityHistoryScenario implements TestScenario {
@@ -143,18 +150,8 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
     }
 
     private TileEntity place(TestContext ctx, int x, boolean station) {
-        ItemStack stack = station ? AEApi.instance()
-            .definitions()
-            .blocks()
-            .security()
-            .maybeStack(1)
-            .get()
-            : AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get();
+        ItemStack stack = station ? aeStack(aeBlocks().security())
+            : aeStack(aeBlocks().controller());
         return TestWorldFixtures.aeOwnedBlock(ctx.world(), x, Y, Z, stack, owner);
     }
 
@@ -460,13 +457,6 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
                 .getGrid();
     }
 
-    private static int actorId(FakePlayer actor) {
-        return AEApi.instance()
-            .registries()
-            .players()
-            .getID(actor);
-    }
-
     private boolean allGrants(TileEntity controller) {
         ISecurityGrid security = grid(controller).getCache(ISecurityGrid.class);
         for (SecurityPermissions permission : SecurityPermissions.values())
@@ -670,11 +660,7 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
     }
 
     private static void click(TestContext ctx, FakePlayer actor, ItemStack stack, int x, int y, int z) {
-        actor.inventory.setInventorySlotContents(0, stack);
-        actor.inventory.currentItem = 0;
-        actor.setSneaking(false);
-        ((ItemNetworkQuantumTerminal) stack.getItem())
-            .onItemUseFirst(stack, actor, ctx.world(), x, y, z, 1, .5f, .5f, .5f);
+        useQuantumTerminal(ctx, actor, stack, x, y, z);
     }
 
     private String evidence(TestContext ctx) {
@@ -704,11 +690,11 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
     }
 
     private static String identity(Object object) {
-        return object == null ? "null" : Integer.toHexString(System.identityHashCode(object));
+        return identityHex(object);
     }
 
     private static String stationKey(TileEntity tile) {
-        return tile instanceof ISecurityProvider ? Long.toString(((ISecurityProvider) tile).getSecurityKey()) : "null";
+        return stationKeyText(tile);
     }
 
     private void next(TestContext ctx, int value) {
@@ -717,16 +703,8 @@ final class QuantumSecurityHistoryScenario implements TestScenario {
         ctx.event("stage", id() + ":" + value);
     }
 
-    private static void require(TestContext ctx, boolean condition, String detail) {
-        TestWorldFixtures.require(ctx, condition, detail);
-    }
-
     private void removeStation(TestContext ctx, int x) {
-        TileEntity current = ctx.world()
-            .getTileEntity(x, Y, Z);
-        if (current instanceof AEBaseTile) ((AEBaseTile) current).disableDrops();
-        ctx.world()
-            .setBlockToAir(x, Y, Z);
+        clearBlockNoDrops(ctx.world(), x, Y, Z);
     }
 
     @Override

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -21,11 +23,7 @@ import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
 
-import appeng.api.AEApi;
-import appeng.api.config.Actionable;
 import appeng.api.networking.IGridNode;
-import appeng.me.GridAccessException;
-import appeng.me.helpers.IGridProxyable;
 import appeng.tile.networking.TileController;
 
 /** Explicit-only stress: bounded registry sections followed by natural-tick, real multi-node recovery. */
@@ -333,12 +331,7 @@ final class QuantumStressScenario implements TestScenario {
     }
 
     private static ItemStack controllerItem() {
-        return AEApi.instance()
-            .definitions()
-            .blocks()
-            .controller()
-            .maybeStack(1)
-            .get();
+        return aeStack(aeBlocks().controller());
     }
 
     private void placeNode(TestContext ctx) {
@@ -364,14 +357,7 @@ final class QuantumStressScenario implements TestScenario {
     }
 
     private void power() {
-        if (controller == null || controller.isInvalid()) return;
-        try {
-            if (((IGridProxyable) controller).getProxy()
-                .isReady())
-                ((IGridProxyable) controller).getProxy()
-                    .getEnergy()
-                    .injectPower(2000, Actionable.MODULATE);
-        } catch (GridAccessException ignored) { /* Natural AE startup is observed on the next server tick. */ }
+        TestWorldScenarioOps.power(controller, 2000);
     }
 
     private int observeConnectivity(TestContext ctx, String phase) {

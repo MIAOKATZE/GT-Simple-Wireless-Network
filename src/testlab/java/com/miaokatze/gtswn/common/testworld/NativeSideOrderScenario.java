@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.lang.reflect.Proxy;
 
 import net.minecraft.init.Blocks;
@@ -26,7 +28,6 @@ import com.recursive_pineapple.matter_manipulator.common.building.BlockAnalyzer.
 import com.recursive_pineapple.matter_manipulator.common.building.PendingBlock;
 import com.recursive_pineapple.matter_manipulator.common.items.manipulator.MMConfig;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridConnection;
@@ -114,33 +115,18 @@ final class NativeSideOrderScenario implements TestScenario {
             CONTROLLER_X,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().controller()),
             owner);
         drive = (TileDrive) TestWorldFixtures.aeOwnedBlock(
             world,
             DRIVE_X,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .drive()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().drive()),
             owner);
         drive.setInventorySlotContents(
             0,
-            AEApi.instance()
-                .definitions()
-                .items()
-                .cell1k()
-                .maybeStack(1)
-                .get());
+            aeStack(aeItems().cell1k()));
         source = TestWorldFixtures.placeQuantumNode(world, SOURCE_X, Y, Z);
         sourceHost = (TileCableBus) world.getTileEntity(SOURCE_X, Y, Z);
         first = new Arm(world, FIRST_X, Items.iron_ingot);
@@ -391,12 +377,7 @@ final class NativeSideOrderScenario implements TestScenario {
     }
 
     private void installExport(TestContext ctx, Arm arm) {
-        ItemStack item = AEApi.instance()
-            .definitions()
-            .parts()
-            .exportBus()
-            .maybeStack(1)
-            .get();
+        ItemStack item = aeStack(aeParts().exportBus());
         TestWorldFixtures.require(
             ctx,
             arm.host.addPart(item, FACE, owner) == FACE && arm.host.getPart(FACE) instanceof PartSharedItemBus<?>,

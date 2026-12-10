@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.lang.reflect.Field;
 import java.util.HashSet;
 import java.util.Map;
@@ -31,11 +33,9 @@ import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.network.PacketQuantumIncorporation;
 
-import appeng.api.AEApi;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.networking.security.ISecurityProvider;
-import appeng.tile.AEBaseTile;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 
 /** Native credentials and all five AE grants do not confer ownership of a shared monitoring profile. */
@@ -143,12 +143,7 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
             X,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().controller()),
             owner);
         stationPlaced = true;
         station = TestWorldFixtures.aeOwnedBlock(
@@ -156,12 +151,7 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
             X + 1,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .security()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().security()),
             owner);
         targetPlaced = true;
         target = TestWorldFixtures.aeOwnedBlock(
@@ -169,12 +159,7 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
             TARGET_X,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .iface()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().iface()),
             owner);
         terminal = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
         owner.inventory.setInventorySlotContents(0, terminal);
@@ -204,10 +189,7 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
                     ctx,
                     NativeSecurityStationSupport.node(controller)
                         .getPlayerID()
-                        != AEApi.instance()
-                            .registries()
-                            .players()
-                            .getID(member),
+                        != actorId(member),
                     "Member B is a distinct native AE actor");
                 require(
                     ctx,
@@ -585,11 +567,7 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
     }
 
     private static void remove(TestContext ctx, int x) {
-        TileEntity tile = ctx.world()
-            .getTileEntity(x, Y, Z);
-        if (tile instanceof AEBaseTile) ((AEBaseTile) tile).disableDrops();
-        ctx.world()
-            .setBlockToAir(x, Y, Z);
+        clearBlockNoDrops(ctx.world(), x, Y, Z);
     }
 
     /** Reflection is confined to exact deletion of this real import; never creates a source or changes authority. */
@@ -655,7 +633,4 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
         return (Set<UUID>) field("protectedIds");
     }
 
-    private static void require(TestContext ctx, boolean value, String message) {
-        TestWorldFixtures.require(ctx, value, message);
-    }
 }

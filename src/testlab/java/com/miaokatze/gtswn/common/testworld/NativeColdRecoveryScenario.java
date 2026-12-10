@@ -2,6 +2,14 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.clearTrackedTilesStrict;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.placeAeOwned;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.placeBoundQuantumCenter;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.require;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.serverTick;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -11,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 
 import net.minecraft.item.ItemStack;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -25,12 +32,10 @@ import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub.Branch;
 import com.miaokatze.gtswn.common.quantum.QuantumSharedColdAdmission;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
-import appeng.api.AEApi;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.definitions.IItemDefinition;
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
-import appeng.tile.AEBaseTile;
 import appeng.tile.misc.TileSecurity;
 import appeng.tile.networking.TileController;
 
@@ -235,33 +240,25 @@ final class NativeColdRecoveryScenario implements TestScenario {
                 ctx,
                 ANCHOR,
                 z,
-                AEApi.instance()
-                    .definitions()
-                    .blocks()
+                aeBlocks()
                     .controller());
             place(
                 ctx,
                 ANCHOR + 1,
                 z,
-                AEApi.instance()
-                    .definitions()
-                    .blocks()
+                aeBlocks()
                     .energyCellCreative());
             station = (TileSecurity) place(
                 ctx,
                 FIRST_MEMBER,
                 z + 1,
-                AEApi.instance()
-                    .definitions()
-                    .blocks()
+                aeBlocks()
                     .security());
             place(
                 ctx,
                 FIRST_MEMBER,
                 z + 2,
-                AEApi.instance()
-                    .definitions()
-                    .blocks()
+                aeBlocks()
                     .energyCellCreative());
         }
 
@@ -421,75 +418,15 @@ final class NativeColdRecoveryScenario implements TestScenario {
     }
 
     private TileEntityNetworkQuantumNode placeCenter(TestContext ctx, int x, int z, FakePlayer actor, ItemStack token) {
-        require(
-            ctx,
-            ctx.world()
-                .isAirBlock(x, Y, z),
-            "Reserved native center coordinate is vacant");
-        TileEntityNetworkQuantumNode center = TestWorldFixtures.placeQuantumNode(ctx.world(), x, Y, z);
-        placed.add(
-            ctx.world()
-                .getTileEntity(x, Y, z));
-        ItemNetworkQuantumTerminal.applyAnchorToNode(token.copy(), center, actor);
-        require(
-            ctx,
-            center.hasAnchor() && actor.getUniqueID()
-                .toString()
-                .equals(center.getPlacerUUID()),
-            "The valid native terminal binds the actual placer");
-        return center;
+        return placeBoundQuantumCenter(ctx, placed, x, Y, z, actor, token);
     }
 
     private TileEntity place(TestContext ctx, int x, int z, IItemDefinition definition) {
-        require(
-            ctx,
-            ctx.world()
-                .isAirBlock(x, Y, z),
-            "Reserved native fixture coordinate is vacant");
-        TileEntity tile = TestWorldFixtures.aeOwnedBlock(
-            ctx.world(),
-            x,
-            Y,
-            z,
-            definition.maybeStack(1)
-                .get(),
-            owner);
-        placed.add(tile);
-        return tile;
-    }
-
-    private static int serverTick() {
-        return MinecraftServer.getServer()
-            .getTickCounter();
-    }
-
-    private static void require(TestContext ctx, boolean result, String detail) {
-        TestWorldFixtures.require(ctx, result, detail);
+        return placeAeOwned(ctx, placed, x, Y, z, definition, owner, "Reserved native fixture coordinate is vacant");
     }
 
     @Override
     public void cleanup(TestContext ctx) {
-        RuntimeException failure = null;
-        for (int i = placed.size() - 1; i >= 0; i--) {
-            TileEntity tile = placed.get(i);
-            try {
-                require(
-                    ctx,
-                    ctx.world()
-                        .getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) == tile,
-                    "Cleanup touches only the exact installed fixture tile");
-                if (tile instanceof AEBaseTile) ((AEBaseTile) tile).disableDrops();
-                require(
-                    ctx,
-                    ctx.world()
-                        .setBlockToAir(tile.xCoord, tile.yCoord, tile.zCoord),
-                    "Remove fixture tile");
-            } catch (RuntimeException error) {
-                if (failure == null) failure = error;
-                else failure.addSuppressed(error);
-            }
-        }
-        placed.clear();
-        if (failure != null) throw failure;
+        clearTrackedTilesStrict(ctx, placed);
     }
 }

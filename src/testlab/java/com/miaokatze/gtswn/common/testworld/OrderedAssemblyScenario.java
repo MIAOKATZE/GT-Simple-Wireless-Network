@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import static appeng.util.item.AEFluidStackType.FLUID_STACK_TYPE;
 import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 
@@ -903,12 +905,7 @@ final class OrderedAssemblyScenario implements TestScenario {
         List<RecipeAssemblyLine> authorized = new ArrayList<>(AssemblyLineUtils.findALRecipeFromDataStick(research));
         AssemblyRecipeKey expected = AssemblyRecipeMatch.bind(ultimate, authorized)
             .key();
-        ItemStack standard = AEApi.instance()
-            .definitions()
-            .items()
-            .encodedPattern()
-            .maybeStack(1)
-            .get();
+        ItemStack standard = aeStack(aeItems().encodedPattern());
         NBTTagCompound standardTag = new NBTTagCompound();
         NBTTagList standardInputs = new NBTTagList(), standardOutputs = new NBTTagList();
         for (IAEItemStack input : ultimate.details()
@@ -1302,12 +1299,7 @@ final class OrderedAssemblyScenario implements TestScenario {
     }
 
     private static ItemStack encode(ItemStack[] items, FluidStack[] fluids, ItemStack out, boolean gap) {
-        ItemStack encoded = AEApi.instance()
-            .definitions()
-            .items()
-            .encodedUltimatePattern()
-            .maybeStack(1)
-            .get();
+        ItemStack encoded = aeStack(aeItems().encodedUltimatePattern());
         NBTTagCompound tag = new NBTTagCompound();
         NBTTagList input = new NBTTagList();
         for (int i = 0; i < items.length; i++) {
@@ -1337,45 +1329,25 @@ final class OrderedAssemblyScenario implements TestScenario {
             ax - stepX,
             ay,
             az,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().controller()));
         ae(
             ctx,
             ax - stepX,
             ay - 1,
             az,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .energyCellCreative()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().energyCellCreative()));
         drive = (TileDrive) ae(
             ctx,
             ax,
             ay,
             az,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .drive()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().drive()));
         ae(
             ctx,
             outputTile.xCoord,
             outputTile.yCoord - 1,
             outputTile.zCoord,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .iface()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().iface()));
         // The output interface rejoins the supply network outside the destination column; no input member connects.
         int outputY = outputTile.yCoord - 1;
         for (int y = outputY; y < ay - 1; y++) ae(
@@ -1383,49 +1355,24 @@ final class OrderedAssemblyScenario implements TestScenario {
             ax - stepX,
             y,
             az,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .iface()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().iface()));
         ae(
             ctx,
             ax,
             outputY,
             az,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .iface()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().iface()));
         for (int dx = -3; dx <= -2; dx++) for (int dy = -1; dy <= 0; dy++) for (int dz = 0; dz < 2; dz++) ae(
             ctx,
             ax + stepX * dx,
             ay + dy,
             az + dz,
-            dx == -2 && dy == 0 && dz == 0 ? AEApi.instance()
-                .definitions()
-                .blocks()
-                .craftingStorage64k()
-                .maybeStack(1)
-                .get()
-                : AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .craftingUnit()
-                    .maybeStack(1)
-                    .get());
+            dx == -2 && dy == 0 && dz == 0 ? aeStack(aeBlocks().craftingStorage64k())
+                : aeStack(aeBlocks().craftingUnit()));
         drive.getInternalInventory()
             .setInventorySlotContents(
                 0,
-                AEApi.instance()
-                    .definitions()
-                    .items()
-                    .cell64k()
-                    .maybeStack(1)
-                    .get());
+                aeStack(aeItems().cell64k()));
         Item fluidCell = (Item) Class.forName("com.glodblock.github.loader.ItemAndBlockHolder")
             .getField("CELL1K")
             .get(null);
@@ -1437,35 +1384,21 @@ final class OrderedAssemblyScenario implements TestScenario {
             ax,
             ay - 1,
             az,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .multiPart()
-                .maybeBlock()
-                .get(),
+            aeBlock(aeBlocks().multiPart()),
             0);
         IPartHost terminalHost = (IPartHost) ctx.world()
             .getTileEntity(ax, ay - 1, az);
         require(
             ctx,
             terminalHost.addPart(
-                AEApi.instance()
-                    .definitions()
-                    .parts()
-                    .cableGlass()
-                    .stack(AEColor.Transparent, 1),
+                aeParts().cableGlass().stack(AEColor.Transparent, 1),
                 ForgeDirection.UNKNOWN,
                 owner) == ForgeDirection.UNKNOWN,
             "A real cable-bus center joins the terminal to the physical AE fixture");
         require(
             ctx,
             terminalHost.addPart(
-                AEApi.instance()
-                    .definitions()
-                    .parts()
-                    .interfaceTerminal()
-                    .maybeStack(1)
-                    .get(),
+                aeStack(aeParts().interfaceTerminal()),
                 ForgeDirection.SOUTH,
                 owner) == ForgeDirection.SOUTH,
             "A real PartInterfaceTerminal is installed in the native cable-bus host");
@@ -1639,12 +1572,7 @@ final class OrderedAssemblyScenario implements TestScenario {
             input[0],
             input[1] - 1,
             input[2],
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .iface()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().iface()));
         else ctx.world()
             .setBlockToAir(input[0], input[1] - 1, input[2]);
     }
@@ -1792,7 +1720,4 @@ final class OrderedAssemblyScenario implements TestScenario {
         ctx.event("phase", next + ": " + message);
     }
 
-    private static void require(TestContext ctx, boolean condition, String message) {
-        TestWorldFixtures.require(ctx, condition, message);
-    }
 }

@@ -3,6 +3,19 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.active;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.aeStack;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.edgeBetween;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.loadCellDisk;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.monitor;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.monitorAmount;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.node;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.physicalAmount;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.require;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.security;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -28,17 +41,13 @@ import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.definitions.IBlockDefinition;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
-import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.networking.security.PlayerSource;
-import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.parts.IPart;
-import appeng.api.storage.ICellInventoryHandler;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.util.AEColor;
@@ -47,8 +56,6 @@ import appeng.parts.networking.PartCable;
 import appeng.tile.AEBaseTile;
 import appeng.tile.networking.TileCableBus;
 import appeng.util.Platform;
-import appeng.util.item.AEItemStack;
-import appeng.util.item.AEItemStackType;
 
 /** Native ordinary-cable discovery against a legitimately recovered, paused open quantum grid. */
 final class NativeOpenColdDiscoveryScenario implements TestScenario {
@@ -128,9 +135,7 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
     public void start(TestContext ctx) {
         TestWorldFixtures.requireTestWorld(ctx.world());
         owner = NativeSecurityStationSupport.actor(ctx, "owner");
-        var blocks = AEApi.instance()
-            .definitions()
-            .blocks();
+        var blocks = aeBlocks();
         anchor = place(ctx, 0, -8, blocks.controller());
         place(ctx, 1, -8, blocks.energyCellCreative());
         coldDrive = place(ctx, -13, COLD_Z, blocks.drive());
@@ -146,12 +151,7 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
         cable(ctx, -10, 10, AEColor.Transparent);
         legalCable = cablePart(cable(ctx, -10, 11, AEColor.Blue));
         TileCableBus source = securedPeer ? coldHost : wiredHost;
-        ItemStack side = AEApi.instance()
-            .definitions()
-            .parts()
-            .terminal()
-            .maybeStack(1)
-            .get();
+        ItemStack side = aeStack(aeParts().terminal());
         require(
             ctx,
             source.addPart(side, ForgeDirection.UP, owner) == ForgeDirection.UP,
@@ -406,11 +406,7 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
             ctx.world()
                 .isAirBlock(x, Y, z),
             "The ordinary cable placement coordinate is vacant");
-        ItemStack glass = AEApi.instance()
-            .definitions()
-            .parts()
-            .cableGlass()
-            .stack(color, 1);
+        ItemStack glass = aeParts().cableGlass().stack(color, 1);
         boolean used = gesture(ctx, glass, x, Y - 1, z, false);
         remember(ctx.world(), x, Y, z);
         TileEntity tile = ctx.world()
@@ -497,19 +493,7 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
     }
 
     private ItemStack loadDisk(TestContext ctx, TileEntity tile, Block item, int quantity) {
-        ItemStack disk = AEApi.instance()
-            .definitions()
-            .items()
-            .cell1k()
-            .maybeStack(1)
-            .get();
-        require(
-            ctx,
-            cell(disk).getCellInv()
-                .injectItems(stack(item, quantity), Actionable.MODULATE, new PlayerSource(owner, null)) == null,
-            "A real native cell contains the unique fixture material");
-        ((IInventory) tile).setInventorySlotContents(0, disk);
-        return disk;
+        return loadCellDisk(ctx, tile, owner, item, quantity, "A real native cell contains the unique fixture material");
     }
 
     private void stock(TestContext ctx, IGrid cold, IGrid wired, boolean coldAvailable) {
@@ -546,48 +530,15 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
     }
 
     private static long amount(IMEMonitor<IAEItemStack> monitor, Block item) {
-        IAEItemStack stack = monitor.getStorageList()
-            .findPrecise(stack(item, 1));
-        return stack == null ? 0 : stack.getStackSize();
+        return monitorAmount(monitor, item);
     }
 
     private static long physical(TileEntity drive, Block item) {
-        ItemStack disk = ((IInventory) drive).getStackInSlot(0);
-        IAEItemStack found = cell(disk).getCellInv()
-            .getAvailableItems(
-                AEApi.instance()
-                    .storage()
-                    .createItemList())
-            .findPrecise(stack(item, 1));
-        return found == null ? 0 : found.getStackSize();
-    }
-
-    @SuppressWarnings("unchecked")
-    private static ICellInventoryHandler<IAEItemStack> cell(ItemStack disk) {
-        return (ICellInventoryHandler<IAEItemStack>) AEApi.instance()
-            .registries()
-            .cell()
-            .getCellInventory(disk, null, AEItemStackType.ITEM_STACK_TYPE);
+        return physicalAmount(drive, item);
     }
 
     private static IAEItemStack stack(Block item, int quantity) {
-        return AEItemStack.create(new ItemStack(item, quantity));
-    }
-
-    private static IMEMonitor<IAEItemStack> monitor(IGrid grid) {
-        return ((IStorageGrid) grid.getCache(IStorageGrid.class)).getItemInventory();
-    }
-
-    private static ISecurityGrid security(IGrid grid) {
-        return grid.getCache(ISecurityGrid.class);
-    }
-
-    private static IGridNode node(TileEntity tile) {
-        return NativeSecurityStationSupport.node(tile);
-    }
-
-    private static boolean active(IGridNode node) {
-        return node != null && node.getGrid() != null && node.isActive();
+        return aeStack(item, quantity);
     }
 
     private static PartCable cablePart(TileCableBus bus) {
@@ -599,12 +550,7 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
     }
 
     private static IGridConnection edge(IGridNode first, IGridNode second) {
-        if (first == null || second == null) return null;
-        for (IGridConnection edge : first.getConnections()) {
-            if (edge.getOtherSide(first) == second && second.getConnections()
-                .contains(edge)) return edge;
-        }
-        return null;
+        return edgeBetween(first, second);
     }
 
     private static Set<Integer> localDropIds(WorldServer world) {
@@ -630,9 +576,5 @@ final class NativeOpenColdDiscoveryScenario implements TestScenario {
     private void move(TestContext ctx, Phase next) {
         phase = next;
         since = ctx.tick();
-    }
-
-    private static void require(TestContext ctx, boolean condition, String detail) {
-        TestWorldFixtures.require(ctx, condition, detail);
     }
 }

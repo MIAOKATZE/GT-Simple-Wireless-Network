@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import static com.miaokatze.gtswn.common.testworld.TestWorldFixtures.require;
 import static com.miaokatze.gtswn.common.testworld.WirelessStorageClientRoute.*;
 
@@ -38,7 +40,6 @@ import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.network.PacketSyncWirelessStorageSettings;
 import com.miaokatze.gtswn.network.WirelessStorageLegacyPeer;
 
-import appeng.api.AEApi;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import crazypants.enderio.machine.IoMode;
@@ -180,12 +181,7 @@ public final class WirelessStorageClientFixture implements TestScenario {
                 QUANTUM,
                 Y,
                 Z,
-                AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .drive()
-                    .maybeStack(1)
-                    .get(),
+                aeStack(aeBlocks().drive()),
                 actor));
         placed.add(
             WirelessStorageFixtures.place(
@@ -193,12 +189,7 @@ public final class WirelessStorageClientFixture implements TestScenario {
                 ANCHOR_X,
                 Y,
                 ANCHOR_Z,
-                AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .controller()
-                    .maybeStack(1)
-                    .get(),
+                aeStack(aeBlocks().controller()),
                 actor));
         machine(ctx, PARTICLE_HATCH, PARTICLE_Y, PARTICLE_Z, GTSWNItemList.Wireless_Link_Dynamo_Hatch.get(1));
         attach(

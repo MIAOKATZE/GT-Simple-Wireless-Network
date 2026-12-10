@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import net.minecraft.block.Block;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.init.Blocks;
@@ -24,7 +26,6 @@ import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.testworld.NativeSecurityStationSupport.RecordingActor;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
-import appeng.api.AEApi;
 import appeng.api.config.Upgrades;
 import appeng.api.implementations.IUpgradeableHost;
 import appeng.api.implementations.tiles.ISegmentedInventory;
@@ -102,12 +103,7 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
             CONTROLLER_X,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().controller()),
             actor);
         fiberFirst = prepareBus(ctx, FIBER_FIRST_X, true);
         coreFirst = prepareBus(ctx, CORE_FIRST_X, false);
@@ -117,11 +113,7 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
             occupied.bus,
             OCCUPIED_X,
             ForgeDirection.UNKNOWN,
-            AEApi.instance()
-                .definitions()
-                .parts()
-                .cableGlass()
-                .stack(AEColor.Transparent, 1));
+            aeParts().cableGlass().stack(AEColor.Transparent, 1));
         TestWorldFixtures.place(world, SUPPORT_X, Y, Z, Blocks.stone, 0);
         TestWorldFixtures.place(world, CORE_FIRST_X, Y, Z - 1, Blocks.stone, 0);
         protection = new LandProtection(actor);
@@ -235,46 +227,26 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
 
     private HostFixture prepareBus(TestContext ctx, int x, boolean withQuartzFiber) {
         WorldServer world = ctx.world();
-        ItemStack multipart = AEApi.instance()
-            .definitions()
-            .blocks()
-            .multiPart()
-            .maybeStack(1)
-            .get();
+        ItemStack multipart = aeStack(aeBlocks().multiPart());
         TileCableBus bus = (TileCableBus) TestWorldFixtures.aeOwnedBlock(world, x, Y, Z, multipart, actor);
         addPart(
             ctx,
             bus,
             x,
             CLICK_FACE,
-            AEApi.instance()
-                .definitions()
-                .parts()
-                .storageBus()
-                .maybeStack(1)
-                .get());
+            aeStack(aeParts().storageBus()));
         IPart storage = bus.getPart(CLICK_FACE);
         ((IPriorityHost) storage).setPriority(702);
         ((IUpgradeableHost) storage).getInventoryByName("upgrades")
             .setInventorySlotContents(
                 0,
-                AEApi.instance()
-                    .definitions()
-                    .materials()
-                    .cardCapacity()
-                    .maybeStack(1)
-                    .get());
+                aeStack(aeMaterials().cardCapacity()));
         addPart(
             ctx,
             bus,
             x,
             ForgeDirection.NORTH,
-            AEApi.instance()
-                .definitions()
-                .parts()
-                .iface()
-                .maybeStack(1)
-                .get());
+            aeStack(aeParts().iface()));
         ISegmentedInventory iface = (ISegmentedInventory) bus.getPart(ForgeDirection.NORTH);
         iface.getInventoryByName("config")
             .setInventorySlotContents(0, marker());
@@ -295,12 +267,7 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
             bus,
             x,
             ForgeDirection.UP,
-            AEApi.instance()
-                .definitions()
-                .parts()
-                .quartzFiber()
-                .maybeStack(1)
-                .get());
+            aeStack(aeParts().quartzFiber()));
         require(
             ctx,
             bus.getPart(ForgeDirection.UP) instanceof PartQuartzFiber,
@@ -460,10 +427,6 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
                 EntityItem.class,
                 AxisAlignedBB.getBoundingBox(x - 1, Y - 1, Z - 1, x + 2, Y + 2, Z + 3))
             .isEmpty();
-    }
-
-    private static void require(TestContext ctx, boolean condition, String detail) {
-        TestWorldFixtures.require(ctx, condition, detail);
     }
 
     @Override

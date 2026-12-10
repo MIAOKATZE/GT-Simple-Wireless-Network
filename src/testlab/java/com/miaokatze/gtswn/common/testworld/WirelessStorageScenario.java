@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import static com.miaokatze.gtswn.common.testworld.TestWorldFixtures.require;
 import static com.miaokatze.gtswn.common.testworld.WirelessStorageFixtures.*;
 
@@ -465,12 +467,7 @@ final class WirelessStorageScenario implements TestScenario {
         first.setPosition(x + .5, y, z - .5);
         if (type < 2) {
             ((TileEnergyCell) tile).extractAEPower(1, Actionable.MODULATE, PowerMultiplier.ONE);
-            first.inventory.mainInventory[0] = appeng.api.AEApi.instance()
-                .definitions()
-                .items()
-                .certusQuartzWrench()
-                .maybeStack(1)
-                .get();
+            first.inventory.mainInventory[0] = aeStack(aeItems().certusQuartzWrench());
             first.setSneaking(true);
             tile.getBlockType()
                 .onBlockActivated(ctx.world(), x, y, z, first, ForgeDirection.NORTH.ordinal(), .5f, .5f, 0);

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -15,7 +17,6 @@ import com.miaokatze.gtswn.common.panel.AEMonitorSample;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.config.Config;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.security.IActionHost;
@@ -81,34 +82,19 @@ final class PanelAeSamplingScenario implements TestScenario {
             TestWorldFixtures.PANEL_X,
             TestWorldFixtures.Y,
             TestWorldFixtures.PANEL_Z - 1,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().controller()),
             player);
         drive = (TileDrive) TestWorldFixtures.aeOwnedBlock(
             ctx.world(),
             TestWorldFixtures.PANEL_X - 1,
             TestWorldFixtures.Y,
             TestWorldFixtures.PANEL_Z - 1,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .drive()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().drive()),
             player);
         drive.getInternalInventory()
             .setInventorySlotContents(
                 0,
-                AEApi.instance()
-                    .definitions()
-                    .items()
-                    .cell1k()
-                    .maybeStack(1)
-                    .get());
+                aeStack(aeItems().cell1k()));
         remaining = AEItemStack.create(new ItemStack(Items.iron_ingot, 7));
         dataKey = panel.getAEMonitorDataKey();
         itemKey = TileEntityNetworkInfoPanel.getAEKey(new ItemStack(Items.iron_ingot));

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -23,7 +25,6 @@ import com.miaokatze.gtswn.common.assembly.OrderedAssemblyGroup;
 import com.miaokatze.gtswn.common.assembly.pattern.OrderedPatternLayout;
 import com.miaokatze.miaokatzecore.testlab.base.OpisProfiler;
 
-import appeng.api.AEApi;
 import appeng.api.networking.crafting.ICraftingProvider;
 import appeng.container.ContainerNull;
 import appeng.util.Platform;
@@ -215,24 +216,14 @@ final class MatrixOpisBenchScenario implements TestScenario {
                 firstBusPos[0],
                 firstBusPos[1] - 1,
                 firstBusPos[2],
-                AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .controller()
-                    .maybeStack(1)
-                    .get(),
+                aeStack(aeBlocks().controller()),
                 owner);
             TestWorldFixtures.aeOwnedBlock(
                 ctx.world(),
                 firstBusPos[0],
                 firstBusPos[1] - 2,
                 firstBusPos[2],
-                AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .energyCellCreative()
-                    .maybeStack(1)
-                    .get(),
+                aeStack(aeBlocks().energyCellCreative()),
                 owner);
 
             boolean formed = controller.checkStructure(true, controllerTile);
@@ -428,12 +419,7 @@ final class MatrixOpisBenchScenario implements TestScenario {
     }
 
     private static ItemStack encode(ItemStack[] items, FluidStack[] fluids, ItemStack out) {
-        ItemStack encoded = AEApi.instance()
-            .definitions()
-            .items()
-            .encodedUltimatePattern()
-            .maybeStack(1)
-            .get();
+        ItemStack encoded = aeStack(aeItems().encodedUltimatePattern());
         NBTTagCompound tag = new NBTTagCompound();
         NBTTagList input = new NBTTagList();
         for (ItemStack item : items)

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,7 +28,6 @@ import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.register.BlockRegistrar;
 
-import appeng.api.AEApi;
 import appeng.api.definitions.IBlocks;
 import appeng.api.definitions.IParts;
 import appeng.api.networking.IGridConnection;
@@ -34,7 +35,6 @@ import appeng.api.networking.IGridNode;
 import appeng.api.parts.IPart;
 import appeng.api.util.AEColor;
 import appeng.parts.networking.PartQuartzFiber;
-import appeng.tile.AEBaseTile;
 import appeng.tile.networking.TileCableBus;
 import appeng.tile.networking.TileController;
 
@@ -90,9 +90,7 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
             "Both remote anchor fixture positions are empty");
         ownsFixtures = true;
         owner = NativeSecurityStationSupport.actor(ctx, "owner");
-        IBlocks blocks = AEApi.instance()
-            .definitions()
-            .blocks();
+        IBlocks blocks = aeBlocks();
         multipart = blocks.multiPart()
             .maybeBlock()
             .get();
@@ -101,18 +99,14 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
             QUANTUM_X,
             Y,
             ANCHOR_Z,
-            blocks.controller()
-                .maybeStack(1)
-                .get(),
+            aeStack(blocks.controller()),
             owner);
         TestWorldFixtures.aeOwnedBlock(
             world,
             QUANTUM_X + 1,
             Y,
             ANCHOR_Z,
-            blocks.energyCellCreative()
-                .maybeStack(1)
-                .get(),
+            aeStack(blocks.energyCellCreative()),
             owner);
         ctx.event("blast_endpoint", "waiting for the isolated controller to become powered");
     }
@@ -152,12 +146,8 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
             ctx,
             node.hasAnchor() && center instanceof QuantumNodePart,
             "The native center is bound to the anchor");
-        IParts parts = AEApi.instance()
-            .definitions()
-            .parts();
-        fiberStack = parts.quartzFiber()
-            .maybeStack(1)
-            .get();
+        IParts parts = aeParts();
+        fiberStack = aeStack(parts.quartzFiber());
         TestWorldFixtures.require(
             ctx,
             host.addPart(fiberStack.copy(), FIBER_SIDE, owner) == FIBER_SIDE
@@ -167,9 +157,7 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
         TestWorldFixtures.require(
             ctx,
             host.addPart(
-                parts.terminal()
-                    .maybeStack(1)
-                    .get(),
+                aeStack(parts.terminal()),
                 ENDPOINT_SIDE,
                 owner) == ENDPOINT_SIDE,
             "The quantum host has a native ME Terminal endpoint");
@@ -200,11 +188,7 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
         TestWorldFixtures.place(world, ORDINARY_X, Y, Z, multipart, 0);
         float empty = query(world, ORDINARY_X);
         ctx.event("coordinate_blast_resistance", "empty=" + empty);
-        ItemStack glass = AEApi.instance()
-            .definitions()
-            .parts()
-            .cableGlass()
-            .stack(AEColor.Transparent, 1);
+        ItemStack glass = aeParts().cableGlass().stack(AEColor.Transparent, 1);
         TileCableBus ordinary = (TileCableBus) world.getTileEntity(ORDINARY_X, Y, Z);
         TestWorldFixtures.require(
             ctx,
@@ -373,9 +357,7 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
     }
 
     private static void clear(WorldServer world, int x, int z) {
-        TileEntity tile = world.getTileEntity(x, Y, z);
-        if (tile instanceof AEBaseTile) ((AEBaseTile) tile).disableDrops();
-        world.setBlockToAir(x, Y, z);
+        clearBlockNoDrops(world, x, Y, z);
     }
 
     private static final class Probe {

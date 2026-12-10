@@ -3,6 +3,11 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.clearBlockNoDrops;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.require;
+
 import java.util.HashSet;
 import java.util.Set;
 
@@ -19,11 +24,9 @@ import com.miaokatze.gtswn.common.quantum.QuantumNetworkSecurityRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.config.Config;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.networking.IGridHost;
-import appeng.api.networking.IGridNode;
 import appeng.api.networking.pathing.ControllerState;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.ISecurityGrid;
@@ -34,7 +37,6 @@ import appeng.api.storage.data.IAEItemStack;
 import appeng.me.GridAccessException;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
-import appeng.tile.AEBaseTile;
 
 /** Real station, cards and native encoder slots; every grid transition waits for ordinary server ticks. */
 final class NativeSecurityScenario implements TestScenario {
@@ -110,12 +112,7 @@ final class NativeSecurityScenario implements TestScenario {
         controller = placeOwned(
             ctx,
             X,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().controller()));
         placeStation(ctx);
         ctx.event("actors", "Native owner/member/outsider use only TestActors hash profiles");
         ctx.event("fixture", "Real adjacent AE controller/security station at test-dimension (8,65,8)/(9,65,8)");
@@ -126,12 +123,7 @@ final class NativeSecurityScenario implements TestScenario {
         station = placeOwned(
             ctx,
             STATION_X,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .security()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().security()));
     }
 
     private TileEntity placeOwned(TestContext ctx, int x, ItemStack stack) {
@@ -173,10 +165,7 @@ final class NativeSecurityScenario implements TestScenario {
         if (stage == 0) {
             if (!ready()) return;
             ISecurityGrid security = security();
-            int ownerId = AEApi.instance()
-                .registries()
-                .players()
-                .getID(owner);
+            int ownerId = actorId(owner);
             require(
                 ctx,
                 ((IGridHost) controller).getGridNode(ForgeDirection.UNKNOWN)
@@ -257,9 +246,7 @@ final class NativeSecurityScenario implements TestScenario {
             if (mode == Mode.PERMISSIONS) {
                 IAEItemStack removed = ((ITerminalHost) station).getItemInventory()
                     .extractItems(
-                        AEApi.instance()
-                            .storage()
-                            .createItemStack(memberCard),
+                        aeStack(memberCard),
                         Actionable.MODULATE,
                         new PlayerSource(owner, (IActionHost) station));
                 require(
@@ -402,9 +389,7 @@ final class NativeSecurityScenario implements TestScenario {
     IAEItemStack insertCard(ItemStack card) {
         return ((ITerminalHost) station).getItemInventory()
             .injectItems(
-                AEApi.instance()
-                    .storage()
-                    .createItemStack(card.copy()),
+                aeStack(card.copy()),
                 Actionable.MODULATE,
                 new PlayerSource(owner, (IActionHost) station));
     }
@@ -412,9 +397,7 @@ final class NativeSecurityScenario implements TestScenario {
     IAEItemStack extractCard(ItemStack card) {
         return ((ITerminalHost) station).getItemInventory()
             .extractItems(
-                AEApi.instance()
-                    .storage()
-                    .createItemStack(card.copy()),
+                aeStack(card.copy()),
                 Actionable.MODULATE,
                 new PlayerSource(owner, (IActionHost) station));
     }
@@ -443,42 +426,21 @@ final class NativeSecurityScenario implements TestScenario {
     }
 
     private ISecurityGrid security() {
-        IGridNode node = ((IGridHost) controller).getGridNode(ForgeDirection.UNKNOWN);
-        return node == null ? null
-            : node.getGrid()
-                .getCache(ISecurityGrid.class);
+        return TestWorldScenarioOps.security(controller);
     }
 
     private boolean ready() {
-        if (controller == null || station == null || controller.isInvalid() || station.isInvalid()) return false;
-        IGridNode controlNode = ((IGridHost) controller).getGridNode(ForgeDirection.UNKNOWN);
-        IGridNode stationNode = ((IGridHost) station).getGridNode(ForgeDirection.UNKNOWN);
-        return controlNode != null && stationNode != null
-            && controlNode.getGrid() == stationNode.getGrid()
-            && controllerActive()
-            && security().isAvailable();
+        return NativeSecurityStationSupport.ready(controller, station);
     }
 
     private void power() {
-        if (controller == null || controller.isInvalid()
-            || !((IGridProxyable) controller).getProxy()
-                .isReady())
-            return;
-        try {
-            ((IGridProxyable) controller).getProxy()
-                .getEnergy()
-                .injectPower(200, Actionable.MODULATE);
-        } catch (GridAccessException ignored) { /* Ordinary AE boot-up is observed on later server ticks. */ }
+        TestWorldScenarioOps.power(controller);
     }
 
     private void next(TestContext ctx, int value) {
         stage = value;
         stageTick = ctx.tick();
         ctx.event("stage", id() + ":" + value);
-    }
-
-    private static void require(TestContext ctx, boolean value, String detail) {
-        TestWorldFixtures.require(ctx, value, detail);
     }
 
     @Override
@@ -518,12 +480,7 @@ final class NativeSecurityScenario implements TestScenario {
     }
 
     private void removeStation(TestContext ctx) {
-        TileEntity current = ctx.world()
-            .getTileEntity(STATION_X, Y, Z);
-        // Real break/invalidation still executes; synthetic cards must not become stray item entities.
-        if (current instanceof AEBaseTile) ((AEBaseTile) current).disableDrops();
-        ctx.world()
-            .setBlockToAir(STATION_X, Y, Z);
+        clearBlockNoDrops(ctx.world(), STATION_X, Y, Z);
     }
 
     /** Remove only keys introduced by these synthetic stations, preserving all other registry state. */

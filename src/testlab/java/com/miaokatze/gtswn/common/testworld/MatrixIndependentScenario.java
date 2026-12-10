@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +25,6 @@ import com.miaokatze.gtswn.common.assembly.MatrixItemInputBus;
 import com.miaokatze.gtswn.common.assembly.OrderedAssemblyGroup;
 import com.miaokatze.gtswn.common.assembly.pattern.OrderedPatternLayout;
 
-import appeng.api.AEApi;
 import appeng.api.networking.crafting.ICraftingProviderHelper;
 import appeng.api.storage.data.IAEStack;
 import appeng.container.ContainerNull;
@@ -69,24 +70,14 @@ final class MatrixIndependentScenario implements TestScenario {
                 x,
                 y - 1,
                 z,
-                AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .controller()
-                    .maybeStack(1)
-                    .get(),
+                aeStack(aeBlocks().controller()),
                 TestActors.player(ctx.world(), "owner"));
             TestWorldFixtures.aeOwnedBlock(
                 ctx.world(),
                 x,
                 y - 2,
                 z,
-                AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .energyCellCreative()
-                    .maybeStack(1)
-                    .get(),
+                aeStack(aeBlocks().energyCellCreative()),
                 TestActors.player(ctx.world(), "owner"));
             OrderedAssemblyGroup.refreshTopology(first);
             require(
@@ -245,12 +236,7 @@ final class MatrixIndependentScenario implements TestScenario {
     }
 
     private ItemStack pattern(OrderedAssemblyGroup group, boolean alternate) {
-        ItemStack encoded = AEApi.instance()
-            .definitions()
-            .items()
-            .encodedUltimatePattern()
-            .maybeStack(1)
-            .get();
+        ItemStack encoded = aeStack(aeItems().encodedUltimatePattern());
         NBTTagCompound tag = new NBTTagCompound();
         NBTTagList input = new NBTTagList(), output = new NBTTagList();
         for (MatrixAssemblyMember ignored : group.itemMembers()) input.appendTag(

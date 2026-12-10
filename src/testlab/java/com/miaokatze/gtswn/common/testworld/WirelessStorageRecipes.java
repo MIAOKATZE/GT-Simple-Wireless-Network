@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import static com.miaokatze.gtswn.common.testworld.TestWorldFixtures.require;
 import static com.miaokatze.gtswn.common.testworld.WirelessAnchorRecipeChecks.blue;
 import static com.miaokatze.gtswn.common.testworld.WirelessStorageFixtures.original;
@@ -16,7 +18,6 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 
-import appeng.api.AEApi;
 import crazypants.enderio.machine.capbank.BlockItemCapBank;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.TierEU;
@@ -51,12 +52,7 @@ final class WirelessStorageRecipes {
             if (type == 0 || type == 3) namedAnchorLock(ctx, type);
             if (type >= 2) occupiedBank(ctx, machine, type);
         }
-        for (ItemStack other : new ItemStack[] { AEApi.instance()
-            .definitions()
-            .blocks()
-            .energyCellCreative()
-            .maybeStack(1)
-            .get(), BlockItemCapBank.createItemStackWithPower(1, 0), BlockItemCapBank.createItemStackWithPower(0, 0) })
+        for (ItemStack other : new ItemStack[] { aeStack(aeBlocks().energyCellCreative()), BlockItemCapBank.createItemStackWithPower(1, 0), BlockItemCapBank.createItemStackWithPower(0, 0) })
             TestWorldFixtures.require(
                 ctx,
                 WirelessAnchorRecipeChecks.matches(blue(32), other)

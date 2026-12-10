@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -36,7 +38,6 @@ import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
-import appeng.api.AEApi;
 import appeng.api.config.SchedulingMode;
 import appeng.api.config.Settings;
 import appeng.api.implementations.IUpgradeableHost;
@@ -243,12 +244,7 @@ final class NativeFactoryStressScenario implements TestScenario, StressSupplyTil
                     pos[0],
                     pos[1] + CONTROLLER_Y_OFFSET,
                     pos[2],
-                    AEApi.instance()
-                        .definitions()
-                        .blocks()
-                        .controller()
-                        .maybeStack(1)
-                        .get(),
+                    aeStack(aeBlocks().controller()),
                     owner));
         }
         workload.observed.put("controllersBuilt", (long) cursor);
@@ -258,12 +254,7 @@ final class NativeFactoryStressScenario implements TestScenario, StressSupplyTil
             AeStressControllerLayout.X - 1,
             AeStressControllerLayout.Y + CONTROLLER_Y_OFFSET,
             AeStressControllerLayout.Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .energyCellCreative()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().energyCellCreative()),
             owner);
         TestWorldFixtures.place(ctx.world(), SOURCE_X, SOURCE_Y, SOURCE_Z, StressSupplyTile.block, 0);
         supply = (StressSupplyTile) ctx.world()
@@ -357,13 +348,9 @@ final class NativeFactoryStressScenario implements TestScenario, StressSupplyTil
             endpoint.node = node;
             if (endpoint.fixture.nativeMe) continue;
             ItemStack bus = endpoint.fluid ? fluidBus(endpoint.input)
-                : (endpoint.input ? AEApi.instance()
-                    .definitions()
-                    .parts()
+                : (endpoint.input ? aeParts()
                     .exportBus()
-                    : AEApi.instance()
-                        .definitions()
-                        .parts()
+                    : aeParts()
                         .importBus()).maybeStack(1)
                             .get();
             ForgeDirection toward = side.getOpposite();
@@ -404,21 +391,12 @@ final class NativeFactoryStressScenario implements TestScenario, StressSupplyTil
         IInventory upgrades = ((IUpgradeableHost) bus).getInventoryByName("upgrades");
         if (slot > 1) upgrades.setInventorySlotContents(
             0,
-            AEApi.instance()
-                .definitions()
-                .materials()
-                .cardCapacity()
-                .maybeStack(1)
-                .get());
+            aeStack(aeMaterials().cardCapacity()));
         for (int i = slot > 1 ? 1 : 0; i < upgrades.getSizeInventory(); i++) upgrades.setInventorySlotContents(
             i,
-            (endpoint.fluid ? AEApi.instance()
-                .definitions()
-                .materials()
+            (endpoint.fluid ? aeMaterials()
                 .cardSuperSpeed()
-                : AEApi.instance()
-                    .definitions()
-                    .materials()
+                : aeMaterials()
                     .cardSuperluminalSpeed()).maybeStack(1)
                         .get());
         if (endpoint.input) bus.getConfigManager()

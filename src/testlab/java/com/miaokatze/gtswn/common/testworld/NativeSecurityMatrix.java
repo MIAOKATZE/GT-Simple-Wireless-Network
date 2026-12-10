@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +17,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.common.util.ForgeDirection;
 
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
@@ -28,12 +29,9 @@ import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
 
-import appeng.api.AEApi;
-import appeng.api.config.Actionable;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.implementations.items.IBiometricCard;
 import appeng.api.networking.IGridConnection;
-import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.pathing.ControllerState;
@@ -43,7 +41,6 @@ import appeng.api.storage.data.IAEItemStack;
 import appeng.me.GridAccessException;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
-import appeng.tile.AEBaseTile;
 
 /** Real station/card transitions, isolated from production and driven only by ordinary server ticks. */
 final class NativeSecurityMatrix {
@@ -213,12 +210,7 @@ final class NativeSecurityMatrix {
                     FOREIGN_X,
                     Y,
                     FOREIGN_Z,
-                    AEApi.instance()
-                        .definitions()
-                        .blocks()
-                        .controller()
-                        .maybeStack(1)
-                        .get(),
+                    aeStack(aeBlocks().controller()),
                     outsider);
                 foreignStationPlaced = true;
                 foreignStation = TestWorldFixtures.aeOwnedBlock(
@@ -226,12 +218,7 @@ final class NativeSecurityMatrix {
                     FOREIGN_X + 1,
                     Y,
                     FOREIGN_Z,
-                    AEApi.instance()
-                        .definitions()
-                        .blocks()
-                        .security()
-                        .maybeStack(1)
-                        .get(),
+                    aeStack(aeBlocks().security()),
                     outsider);
                 next(ctx, 5);
                 return;
@@ -578,7 +565,7 @@ final class NativeSecurityMatrix {
 
     private void replaceFixtureNode(TestContext ctx, ItemStack held, FakePlayer actor) {
         // AE's setOwner initializes a new node; changing the fixture actor is explicit replacement.
-        if (nodePlaced) remove(ctx, NODE_X, NODE_Z);
+        if (nodePlaced) clearBlockNoDrops(ctx.world(), NODE_X, Y, NODE_Z);
         nodePlaced = true;
         node = TestWorldFixtures.placeQuantumNode(ctx.world(), NODE_X, Y, NODE_Z);
         ItemNetworkQuantumTerminal.applyAnchorToNode(held, node, actor);
@@ -737,24 +724,15 @@ final class NativeSecurityMatrix {
     }
 
     private ISecurityGrid security() {
-        return gridNode(controller).getGrid()
-            .getCache(ISecurityGrid.class);
+        return TestWorldScenarioOps.security(controller);
     }
 
     private static IGridNode gridNode(TileEntity tile) {
-        return ((IGridHost) tile).getGridNode(ForgeDirection.UNKNOWN);
+        return node(tile);
     }
 
     private static IEnergyGrid energy(TileEntity tile) {
-        return gridNode(tile).getGrid()
-            .getCache(IEnergyGrid.class);
-    }
-
-    private static int actorId(EntityPlayer actor) {
-        return AEApi.instance()
-            .registries()
-            .players()
-            .getID(actor);
+        return TestWorldScenarioOps.energy(grid(tile));
     }
 
     private static boolean ready(TileEntity controller, TileEntity station) {
@@ -774,46 +752,24 @@ final class NativeSecurityMatrix {
         }
     }
 
-    private static void power(TileEntity controller) {
-        if (controller == null || controller.isInvalid()) return;
-        AENetworkProxy proxy = ((IGridProxyable) controller).getProxy();
-        if (!proxy.isReady()) return;
-        try {
-            proxy.getEnergy()
-                .injectPower(200, Actionable.MODULATE);
-        } catch (GridAccessException booting) { /* Wait for native startup. */ }
-    }
-
     void cleanup(TestContext ctx) {
         TestWorldFixtures.requireTestWorld(ctx.world());
         try {
-            if (nodePlaced) remove(ctx, NODE_X, NODE_Z);
+            if (nodePlaced) clearBlockNoDrops(ctx.world(), NODE_X, Y, NODE_Z);
         } finally {
             try {
-                if (foreignStationPlaced) remove(ctx, FOREIGN_X + 1, FOREIGN_Z);
+                if (foreignStationPlaced) clearBlockNoDrops(ctx.world(), FOREIGN_X + 1, Y, FOREIGN_Z);
             } finally {
                 try {
-                    if (foreignControllerPlaced) remove(ctx, FOREIGN_X, FOREIGN_Z);
+                    if (foreignControllerPlaced) clearBlockNoDrops(ctx.world(), FOREIGN_X, Y, FOREIGN_Z);
                 } finally {
                     if (rejectionFloorPlaced) {
-                        remove(ctx, REJECT_X, REJECT_Z);
+                        clearBlockNoDrops(ctx.world(), REJECT_X, Y, REJECT_Z);
                         ctx.world()
                             .setBlockToAir(REJECT_X, Y - 1, REJECT_Z);
                     }
                 }
             }
         }
-    }
-
-    private static void remove(TestContext ctx, int x, int z) {
-        TileEntity tile = ctx.world()
-            .getTileEntity(x, Y, z);
-        if (tile instanceof AEBaseTile) ((AEBaseTile) tile).disableDrops();
-        ctx.world()
-            .setBlockToAir(x, Y, z);
-    }
-
-    private static void require(TestContext ctx, boolean condition, String detail) {
-        TestWorldFixtures.require(ctx, condition, detail);
     }
 }

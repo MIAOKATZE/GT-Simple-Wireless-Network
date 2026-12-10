@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.lang.reflect.Method;
 
 import net.minecraft.init.Blocks;
@@ -91,9 +93,7 @@ final class QuantumNativeEnderIoScenario implements TestScenario {
         ownsFixtures = true;
         observingSince = seededAt = -1;
         owner = NativeSecurityStationSupport.actor(ctx, "owner");
-        var ae = AEApi.instance()
-            .definitions()
-            .blocks();
+        var ae = aeBlocks();
         anchor = (TileController) place(ctx, QUANTUM_X, ANCHOR_Z, ae.controller());
         place(ctx, QUANTUM_X, ANCHOR_Z - 1, ae.energyCellCreative());
         wiredController = (TileController) place(ctx, WIRED_X - 2, Z, ae.controller());
@@ -271,9 +271,7 @@ final class QuantumNativeEnderIoScenario implements TestScenario {
             drive,
             chest,
             conduit,
-            AEApi.instance()
-                .storage()
-                .createItemStack(new ItemStack(item)),
+            aeStack(new ItemStack(item)),
             quantity);
     }
 
@@ -419,9 +417,7 @@ final class QuantumNativeEnderIoScenario implements TestScenario {
             }
             return ((ICellInventoryHandler<IAEItemStack>) cell).getCellInv()
                 .getAvailableItems(
-                    AEApi.instance()
-                        .storage()
-                        .createItemList());
+                    aeItemList());
         }
     }
 

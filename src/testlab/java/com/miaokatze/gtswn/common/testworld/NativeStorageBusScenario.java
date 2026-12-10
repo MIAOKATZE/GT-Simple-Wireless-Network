@@ -3,6 +3,11 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.aeStack;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.require;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,7 +27,6 @@ import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.testworld.NativeSecurityStationSupport.RecordingActor;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridConnection;
@@ -42,7 +46,6 @@ import appeng.parts.networking.PartCable;
 import appeng.tile.AEBaseTile;
 import appeng.tile.networking.TileCableBus;
 import appeng.tile.networking.TileController;
-import appeng.util.item.AEItemStack;
 
 /** Compares the same AE item storage bus on a bound quantum center and on a plain glass cable. */
 final class NativeStorageBusScenario implements TestScenario {
@@ -114,53 +117,37 @@ final class NativeStorageBusScenario implements TestScenario {
             "No previous quantum anchor owns the storage-bus fixture coordinate");
         actor = NativeSecurityStationSupport.actor(ctx, "owner");
         NativeSecurityMatrix.assertOrdinaryActors(ctx, ID, actor);
-        var blocks = AEApi.instance()
-            .definitions()
-            .blocks();
+        var blocks = aeBlocks();
         placeAe(
             ctx,
             ANCHOR_X - 1,
-            blocks.energyCellCreative()
-                .maybeStack(1)
-                .get());
+            aeStack(blocks.energyCellCreative()));
         anchor = placeAe(
             ctx,
             ANCHOR_X,
-            blocks.controller()
-                .maybeStack(1)
-                .get());
+            aeStack(blocks.controller()));
         placeAe(
             ctx,
             CONTROL_X - 1,
-            blocks.energyCellCreative()
-                .maybeStack(1)
-                .get());
+            aeStack(blocks.energyCellCreative()));
         control = placeAe(
             ctx,
             CONTROL_X,
-            blocks.controller()
-                .maybeStack(1)
-                .get());
+            aeStack(blocks.controller()));
 
         center = TestWorldFixtures.placeQuantumNode(world, QUANTUM_X, Y, Z);
         TileEntity quantumTile = remember(world.getTileEntity(QUANTUM_X, Y, Z));
         TileEntity cableTile = placeAe(
             ctx,
             CABLE_X,
-            blocks.multiPart()
-                .maybeStack(1)
-                .get());
+            aeStack(blocks.multiPart()));
         require(
             ctx,
             quantumTile instanceof IPartHost && cableTile instanceof TileCableBus,
             "Quantum host exposes native part placement and the control is a native AE cable host");
         IPartHost quantumHost = (IPartHost) quantumTile;
         IPartHost cableHost = (IPartHost) cableTile;
-        ItemStack cable = AEApi.instance()
-            .definitions()
-            .parts()
-            .cableGlass()
-            .stack(AEColor.Transparent, 1);
+        ItemStack cable = aeParts().cableGlass().stack(AEColor.Transparent, 1);
         installPart(ctx, cableHost, ForgeDirection.UNKNOWN, cable);
         require(
             ctx,
@@ -289,12 +276,7 @@ final class NativeStorageBusScenario implements TestScenario {
     }
 
     private void installBus(TestContext ctx, Arm arm) {
-        ItemStack storageBus = AEApi.instance()
-            .definitions()
-            .parts()
-            .storageBus()
-            .maybeStack(1)
-            .get();
+        ItemStack storageBus = aeStack(aeParts().storageBus());
         installPart(ctx, arm.host, FACE, storageBus);
         require(ctx, arm.host.getPart(FACE) instanceof PartStorageBus, "Installed AE item storage bus faces the chest");
         arm.bus = arm.host.getPart(FACE);
@@ -381,7 +363,7 @@ final class NativeStorageBusScenario implements TestScenario {
     }
 
     private static IAEItemStack marker(Item marker) {
-        return AEItemStack.create(new ItemStack(marker));
+        return aeStack(marker, 1);
     }
 
     private static void account(TestContext ctx, String label, Arm arm, IMEMonitor<IAEItemStack> items, int expected) {
@@ -472,10 +454,6 @@ final class NativeStorageBusScenario implements TestScenario {
 
     private static void clear(TileEntityChest chest) {
         for (int slot = 0; slot < chest.getSizeInventory(); slot++) chest.setInventorySlotContents(slot, null);
-    }
-
-    private static void require(TestContext ctx, boolean condition, String detail) {
-        TestWorldFixtures.require(ctx, condition, detail);
     }
 
     private static final class Arm {

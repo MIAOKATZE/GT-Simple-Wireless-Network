@@ -3,6 +3,14 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.aeStack;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.edgeCount;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.monitor;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.monitorAmount;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.require;
+
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.util.UUID;
@@ -25,7 +33,6 @@ import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.mojang.authlib.GameProfile;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.config.ExtractionMode;
 import appeng.api.config.Settings;
@@ -33,7 +40,6 @@ import appeng.api.definitions.IItemDefinition;
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.security.PlayerSource;
-import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEItemStack;
@@ -242,9 +248,7 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
     }
 
     private void placeFixtures(TestContext ctx) {
-        var blocks = AEApi.instance()
-            .definitions()
-            .blocks();
+        var blocks = aeBlocks();
         FakePlayer anchorOwner = actor(anchorWorld);
         controller = placeAe(ctx, anchorWorld, X, blocks.controller(), anchorOwner);
         placeAe(ctx, anchorWorld, X - 1, blocks.energyCellCreative(), anchorOwner);
@@ -282,12 +286,7 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
             ctx,
             center.hasAnchor() && center.getAnchorDim() == anchorDimension.id && !generation.isEmpty(),
             "The saved center has the original controller dimension and binding generation");
-        ItemStack bus = AEApi.instance()
-            .definitions()
-            .parts()
-            .storageBus()
-            .maybeStack(1)
-            .get();
+        ItemStack bus = aeStack(aeParts().storageBus());
         require(
             ctx,
             host.addPart(bus, FACE, remoteOwner) == FACE && host.getPart(FACE) instanceof PartStorageBus,
@@ -465,13 +464,6 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
         return false;
     }
 
-    private static int edgeCount(IGridNode first, IGridNode second) {
-        if (first == null || second == null) return 0;
-        int count = 0;
-        for (IGridConnection edge : first.getConnections()) if (edge.getOtherSide(first) == second) count++;
-        return count;
-    }
-
     private IGridNode activeAnchor() {
         IGridNode anchor = NativeJoinTiming.readyNode(controller);
         return anchor != null && anchor.isActive()
@@ -504,18 +496,15 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
     }
 
     private static IMEMonitor<IAEItemStack> items(IGridNode anchor) {
-        return ((IStorageGrid) anchor.getGrid()
-            .getCache(IStorageGrid.class)).getItemInventory();
+        return monitor(anchor.getGrid());
     }
 
     private static long listed(IGridNode anchor) {
-        IAEItemStack found = items(anchor).getStorageList()
-            .findPrecise(marker());
-        return found == null ? 0 : found.getStackSize();
+        return monitorAmount(items(anchor), marker());
     }
 
     private static IAEItemStack marker() {
-        return AEItemStack.create(new ItemStack(Items.iron_ingot));
+        return aeStack(Items.iron_ingot, 1);
     }
 
     private void advance(TestContext ctx, Phase next) {
@@ -560,10 +549,6 @@ final class NativeCrossDimensionSidesScenario implements TestScenario {
         if (!server.getConfigurationManager().playerEntityList.isEmpty()
             || DimensionManager.getWorld(ctx.world().provider.dimensionId) != ctx.world())
             throw new IllegalStateException("The private Testlab runner changed or has a connected player");
-    }
-
-    private static void require(TestContext ctx, boolean condition, String detail) {
-        TestWorldFixtures.require(ctx, condition, detail);
     }
 
     @Override

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
@@ -28,7 +30,6 @@ import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.register.BlockRegistrar;
 import com.mojang.authlib.GameProfile;
 
-import appeng.api.AEApi;
 import appeng.tile.networking.TileCableBus;
 import gregtech.api.GregTechAPI;
 import gregtech.api.covers.CoverRegistry;
@@ -63,34 +64,19 @@ public final class TestWorldFixtures {
             CONTROLLER_X,
             Y,
             CONTROLLER_Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeBlock()
-                .get());
+            TestWorldScenarioOps.aeBlock(aeBlocks().controller()));
         aeBlock(
             world,
             TARGET_X,
             Y,
             CONTROLLER_Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeBlock()
-                .get());
+            TestWorldScenarioOps.aeBlock(aeBlocks().controller()));
         aeBlock(
             world,
             INCORPORATION_X,
             Y,
             INCORPORATION_Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .energyCell()
-                .maybeBlock()
-                .get());
+            TestWorldScenarioOps.aeBlock(aeBlocks().energyCell()));
         placeQuantumNode(world, NODE_X, Y, NODE_Z);
         place(world, -24, Y, 8, Blocks.chest, 2);
         TileEntityChest chest = (TileEntityChest) world.getTileEntity(-24, Y, 8);
@@ -101,20 +87,10 @@ public final class TestWorldFixtures {
         }
         chest.setInventorySlotContents(
             slot++,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().controller()));
         chest.setInventorySlotContents(
             slot,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .energyCell()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().energyCell()));
         chest.markDirty();
     }
 
@@ -240,12 +216,7 @@ public final class TestWorldFixtures {
     }
 
     public static TileEntityNetworkQuantumNode placeQuantumNode(WorldServer world, int x, int y, int z) {
-        Block block = AEApi.instance()
-            .definitions()
-            .blocks()
-            .multiPart()
-            .maybeBlock()
-            .get();
+        Block block = TestWorldScenarioOps.aeBlock(aeBlocks().multiPart());
         place(world, x, y, z, block, 0);
         if (!(world.getTileEntity(x, y, z) instanceof TileCableBus bus)
             || bus.addPart(QuantumNodePart.identityStack(), ForgeDirection.UNKNOWN, null) != ForgeDirection.UNKNOWN) {

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +39,6 @@ import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.util.PlayerRequestQueue;
 import com.miaokatze.gtswn.network.PacketQuantumTerminalSwapBus;
 
-import appeng.api.AEApi;
 import appeng.api.implementations.IUpgradeableHost;
 import appeng.api.implementations.tiles.ISegmentedInventory;
 import appeng.api.parts.IFacadePart;
@@ -196,59 +197,29 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
             CONTROLLER_X,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().controller()),
             actor);
         host = (TileCableBus) TestWorldFixtures.aeOwnedBlock(
             ctx.world(),
             X,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .multiPart()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().multiPart()),
             actor);
         container = host.getCableBus();
         storage = add(
             ctx,
-            AEApi.instance()
-                .definitions()
-                .parts()
-                .storageBus()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeParts().storageBus()),
             ForgeDirection.EAST);
         fiber = add(
             ctx,
-            AEApi.instance()
-                .definitions()
-                .parts()
-                .quartzFiber()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeParts().quartzFiber()),
             ForgeDirection.UP);
         iface = add(
             ctx,
-            AEApi.instance()
-                .definitions()
-                .parts()
-                .iface()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeParts().iface()),
             ForgeDirection.WEST);
-        capacity = AEApi.instance()
-            .definitions()
-            .materials()
-            .cardCapacity()
-            .maybeStack(1)
-            .get();
+        capacity = aeStack(aeMaterials().cardCapacity());
         ((IPriorityHost) storage).setPriority(702);
         ((IUpgradeableHost) storage).getInventoryByName("upgrades")
             .setInventorySlotContents(0, capacity.copy());
@@ -257,20 +228,13 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
             .setInventorySlotContents(0, stock());
         buffers.getInventoryByName("storage")
             .setInventorySlotContents(0, stock());
-        ItemFacade item = (ItemFacade) AEApi.instance()
-            .definitions()
-            .items()
+        ItemFacade item = (ItemFacade) aeItems()
             .facade()
             .maybeItem()
             .get();
         facadeItem = item.createFacadeForItem(new ItemStack(Blocks.stone), false);
         require(ctx, facadeItem != null, "Native stone facade is available");
-        wrench = AEApi.instance()
-            .definitions()
-            .items()
-            .certusQuartzWrench()
-            .maybeStack(1)
-            .get();
+        wrench = aeStack(aeItems().certusQuartzWrench());
         terminal = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
         observeTransport(ctx);
     }
@@ -802,7 +766,4 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
         QuantumSafetyClientScenario.save(actor);
     }
 
-    private static void require(TestContext ctx, boolean condition, String detail) {
-        TestWorldFixtures.require(ctx, condition, detail);
-    }
 }

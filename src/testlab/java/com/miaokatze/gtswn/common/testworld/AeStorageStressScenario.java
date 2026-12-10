@@ -3,6 +3,15 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.countItems;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.node;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.powered;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.require;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.requireGrid;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.requireItemCellInventory;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -20,19 +29,13 @@ import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
-import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.crafting.ICraftingGrid;
-import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.security.PlayerSource;
-import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.storage.ICellInventory;
-import appeng.api.storage.ICellInventoryHandler;
 import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.StorageChannel;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IItemList;
 import appeng.tile.AEBaseInvTile;
@@ -209,68 +212,23 @@ final class AeStorageStressScenario implements TestScenario {
     private static ItemStack block(AeStorageStressLayout.Kind kind) {
         switch (kind) {
             case CONTROLLER:
-                return AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .controller()
-                    .maybeStack(1)
-                    .get();
+                return aeStack(aeBlocks().controller());
             case POWER:
-                return AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .energyCellCreative()
-                    .maybeStack(1)
-                    .get();
+                return aeStack(aeBlocks().energyCellCreative());
             case DRIVE:
-                return AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .drive()
-                    .maybeStack(1)
-                    .get();
+                return aeStack(aeBlocks().drive());
             case INTERFACE:
-                return AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .iface()
-                    .maybeStack(1)
-                    .get();
+                return aeStack(aeBlocks().iface());
             case CHEST:
-                return AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .chest()
-                    .maybeStack(1)
-                    .get();
+                return aeStack(aeBlocks().chest());
             case CPU_STORAGE:
-                return AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .craftingStorage64k()
-                    .maybeStack(1)
-                    .get();
+                return aeStack(aeBlocks().craftingStorage64k());
             case CPU_ACCELERATOR:
-                return AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .craftingAccelerator()
-                    .maybeStack(1)
-                    .get();
+                return aeStack(aeBlocks().craftingAccelerator());
             case CPU_MONITOR:
-                return AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .craftingMonitor()
-                    .maybeStack(1)
-                    .get();
+                return aeStack(aeBlocks().craftingMonitor());
             case CPU_UNIT:
-                return AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .craftingUnit()
-                    .maybeStack(1)
-                    .get();
+                return aeStack(aeBlocks().craftingUnit());
             default:
                 throw new IllegalArgumentException("Not an AE block: " + kind);
         }
@@ -343,12 +301,7 @@ final class AeStorageStressScenario implements TestScenario {
             int module = cursor / 11, slot = cursor % 11, type = cursor % palette.size();
             TileEntity tile = slot < 10 ? drives.get(module) : chests.get(module);
             int inventorySlot = slot < 10 ? slot : 1;
-            ItemStack cell = AEApi.instance()
-                .definitions()
-                .items()
-                .cell64k()
-                .maybeStack(1)
-                .get();
+            ItemStack cell = aeStack(aeItems().cell64k());
             ICellInventory<IAEItemStack> inventory = cellInventory(cell);
             long capacity = (inventory.getTotalBytes() - inventory.getBytesPerType()) * 8;
             requireSilent(ctx, capacity == 520192L, "Native 64k single-item capacity", cursor);
@@ -587,14 +540,7 @@ final class AeStorageStressScenario implements TestScenario {
     }
 
     private static ICellInventory<IAEItemStack> cellInventory(ItemStack stack) {
-        Object handler = AEApi.instance()
-            .registries()
-            .cell()
-            .getCellInventory(stack, null, StorageChannel.ITEMS);
-        if (!(handler instanceof ICellInventoryHandler)) throw new IllegalStateException("Not a native storage cell");
-        @SuppressWarnings("unchecked")
-        ICellInventoryHandler<IAEItemStack> typed = (ICellInventoryHandler<IAEItemStack>) handler;
-        return typed.getCellInv();
+        return requireItemCellInventory(stack, "Not a native storage cell");
     }
 
     private ItemStack interfaceStock(int interfaceIndex, int slot) {
@@ -610,9 +556,7 @@ final class AeStorageStressScenario implements TestScenario {
 
     private boolean matchingCell(ICellInventory<IAEItemStack> inventory, int type, long amount) {
         IItemList<IAEItemStack> contents = inventory.getAvailableItems(
-            AEApi.instance()
-                .storage()
-                .createItemList());
+            aeItemList());
         IAEItemStack actual = contents.findPrecise(AEItemStack.create(palette.get(type)));
         return contents.size() == 1 && actual != null && actual.getStackSize() == amount;
     }
@@ -624,38 +568,20 @@ final class AeStorageStressScenario implements TestScenario {
     }
 
     private static long count(IItemList<IAEItemStack> items) {
-        long total = 0;
-        for (IAEItemStack item : items) total += item.getStackSize();
-        return total;
+        return countItems(items);
     }
 
     private IItemList<IAEItemStack> available() {
         return monitor().getAvailableItems(
-            AEApi.instance()
-                .storage()
-                .createItemList());
+            aeItemList());
     }
 
     private IMEMonitor<IAEItemStack> monitor() {
-        return ((IStorageGrid) grid().getCache(IStorageGrid.class)).getItemInventory();
+        return TestWorldScenarioOps.monitor(grid());
     }
 
     private IGrid grid() {
-        IGridNode node = node(controller);
-        if (node == null) throw new IllegalStateException("Native controller node unavailable");
-        return node.getGrid();
-    }
-
-    private static boolean powered(IGrid grid) {
-        return ((IEnergyGrid) grid.getCache(IEnergyGrid.class)).isNetworkPowered();
-    }
-
-    private static IGridNode node(TileEntity tile) {
-        return tile instanceof IGridHost ? ((IGridHost) tile).getGridNode(ForgeDirection.UNKNOWN) : null;
-    }
-
-    private static void require(TestContext ctx, boolean condition, String message) {
-        TestWorldFixtures.require(ctx, condition, message);
+        return requireGrid(controller, "Native controller node unavailable");
     }
 
     private static void requireSilent(TestContext ctx, boolean condition, String message, int index) {

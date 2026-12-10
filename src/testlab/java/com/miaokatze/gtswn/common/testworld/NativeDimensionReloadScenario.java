@@ -3,6 +3,15 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.aeStack;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.clearBlockNoDrops;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.monitor;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.monitorAmount;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.node;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.require;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
@@ -33,26 +42,21 @@ import com.miaokatze.gtswn.common.quantum.QuantumNetworkColorSync;
 import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.definitions.IBlockDefinition;
 import appeng.api.definitions.IBlocks;
 import appeng.api.definitions.IItemDefinition;
 import appeng.api.networking.IGrid;
-import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.security.PlayerSource;
-import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.hooks.TickHandler;
 import appeng.me.helpers.AENetworkProxy;
-import appeng.tile.AEBaseTile;
 import appeng.tile.misc.TileInterface;
 import appeng.tile.networking.TileCableBus;
 import appeng.tile.networking.TileController;
-import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -127,9 +131,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
         unloadRequestedAt = -1;
         stage = loadEvents = unloadEvents = 0;
         owner = TestWorldFixtures.player(runner, TestWorldFixtures.owner("native-dimension-reload"));
-        IBlocks blocks = AEApi.instance()
-            .definitions()
-            .blocks();
+        IBlocks blocks = aeBlocks();
         controller = place(runner, ANCHOR_X, ANCHOR_Z, blocks.controller());
         creative = place(runner, ANCHOR_X - 1, ANCHOR_Z, blocks.energyCellCreative());
         require(ctx, runner.isAirBlock(SURVIVOR_X, Y, ANCHOR_Z), "The surviving center's coordinate is vacant");
@@ -394,9 +396,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
                 oldWorld,
                 WIRED_X + 4,
                 WIRED_Z,
-                AEApi.instance()
-                    .definitions()
-                    .blocks()
+                aeBlocks()
                     .iface(),
                 auxiliaryPlacer());
             if (proxyNode.get(lastPlacedInterface.getProxy()) != null) {
@@ -455,9 +455,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
             DimensionManager.getWorld(dimension) == oldWorld && loadEvents == 1,
             "The registered auxiliary World has already completed a native tick");
         FakePlayer placer = auxiliaryPlacer();
-        IBlocks blocks = AEApi.instance()
-            .definitions()
-            .blocks();
+        IBlocks blocks = aeBlocks();
         for (int index = 0; index < AUX_X.length; index++) {
             oldCenters[index] = installAuxiliaryCenter(ctx, AUX_X[index], placer, blocks.multiPart());
         }
@@ -469,12 +467,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
             "The wired ME chest is in the auxiliary World");
         ((IInventory) chest).setInventorySlotContents(
             1,
-            AEApi.instance()
-                .definitions()
-                .items()
-                .cell1k()
-                .maybeStack(1)
-                .get());
+            aeStack(aeItems().cell1k()));
         place(oldWorld, WIRED_X + 2, WIRED_Z, blocks.iface(), placer);
     }
 
@@ -583,8 +576,7 @@ public final class NativeDimensionReloadScenario implements TestScenario {
 
     private void removeOwned(int x, TileEntity tile) {
         if (tile == null || runner.getTileEntity(x, Y, ANCHOR_Z) != tile) return;
-        if (tile instanceof AEBaseTile) ((AEBaseTile) tile).disableDrops();
-        runner.setBlockToAir(x, Y, ANCHOR_Z);
+        clearBlockNoDrops(runner, x, Y, ANCHOR_Z);
     }
 
     private void bind(TestContext ctx, TileEntityNetworkQuantumNode center) {
@@ -645,29 +637,19 @@ public final class NativeDimensionReloadScenario implements TestScenario {
             && ((IEnergyGrid) grid.getCache(IEnergyGrid.class)).isNetworkPowered() ? grid : null;
     }
 
-    private static IGridNode node(TileEntity tile) {
-        return tile instanceof IGridHost ? ((IGridHost) tile).getGridNode(ForgeDirection.UNKNOWN) : null;
-    }
-
     private static IMEMonitor<IAEItemStack> storage(IGrid grid) {
-        return ((IStorageGrid) grid.getCache(IStorageGrid.class)).getItemInventory();
+        return monitor(grid);
     }
 
     private static IAEItemStack stone(int amount) {
-        return AEItemStack.create(new ItemStack(Blocks.stone, amount));
+        return aeStack(Blocks.stone, amount);
     }
 
     private static long stones(IMEMonitor<IAEItemStack> storage) {
-        IAEItemStack found = storage.getStorageList()
-            .findPrecise(stone(1));
-        return found == null ? 0 : found.getStackSize();
+        return monitorAmount(storage, Blocks.stone);
     }
 
     private static int identity(WorldServer world) {
         return System.identityHashCode(world);
-    }
-
-    private static void require(TestContext ctx, boolean condition, String detail) {
-        TestWorldFixtures.require(ctx, condition, detail);
     }
 }

@@ -3,6 +3,12 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.grid;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.itemCell;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.monitor;
+
 import static com.miaokatze.gtswn.common.testworld.NativeSecurityStationSupport.node;
 import static com.miaokatze.gtswn.common.testworld.TestWorldFixtures.require;
 
@@ -30,7 +36,6 @@ import appeng.api.networking.IGridNode;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.MachineSource;
 import appeng.api.networking.security.PlayerSource;
-import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.parts.IPart;
 import appeng.api.parts.IPartHost;
 import appeng.api.storage.ICellInventoryHandler;
@@ -120,30 +125,20 @@ final class NativeStorageTargetScenario implements TestScenario {
         place(
             ctx,
             ANCHOR_X - 1,
-            blocks.energyCellCreative()
-                .maybeStack(1)
-                .get());
+            aeStack(blocks.energyCellCreative()));
         anchor = place(
             ctx,
             ANCHOR_X,
-            blocks.controller()
-                .maybeStack(1)
-                .get());
+            aeStack(blocks.controller()));
         place(
             ctx,
             BUS_X + 2,
-            blocks.energyCellCreative()
-                .maybeStack(1)
-                .get());
+            aeStack(blocks.energyCellCreative()));
         observer = place(
             ctx,
             BUS_X + 1,
-            blocks.controller()
-                .maybeStack(1)
-                .get());
-        marker = AEApi.instance()
-            .storage()
-            .createItemStack(new ItemStack(Items.emerald));
+            aeStack(blocks.controller()));
+        marker = aeStack(new ItemStack(Items.emerald));
         advance(ctx, Phase.BIND);
     }
 
@@ -210,9 +205,7 @@ final class NativeStorageTargetScenario implements TestScenario {
                 ctx,
                 busHost,
                 BUS_SIDE,
-                parts.storageBus()
-                    .maybeStack(1)
-                    .get());
+                aeStack(parts.storageBus()));
             require(ctx, bus instanceof PartStorageBus, "The ordinary glass host has a native item storage bus");
             advance(ctx, Phase.INITIAL);
             return;
@@ -359,12 +352,7 @@ final class NativeStorageTargetScenario implements TestScenario {
             ctx,
             targetHost,
             TARGET_SIDE,
-            AEApi.instance()
-                .definitions()
-                .parts()
-                .iface()
-                .maybeStack(1)
-                .get());
+            aeStack(aeParts().iface()));
         require(ctx, target instanceof PartInterface, "The quantum host has a native side ME interface");
     }
 
@@ -400,33 +388,20 @@ final class NativeStorageTargetScenario implements TestScenario {
         return node != null && node.isActive() ? node.getGrid() : null;
     }
 
-    private static IGrid grid(IGridNode node) {
-        return node == null ? null : node.getGrid();
-    }
-
     private static IMEMonitor<IAEItemStack> items(IGrid grid) {
-        return ((IStorageGrid) grid.getCache(IStorageGrid.class)).getItemInventory();
+        return monitor(grid);
     }
 
     private static long amount(IAEItemStack stack) {
         return stack == null ? 0 : stack.getStackSize();
     }
 
-    @SuppressWarnings("unchecked")
     private long physicalStock() {
-        var handler = AEApi.instance()
-            .registries()
-            .cell()
-            .getCellInventory(drive.getStackInSlot(0), null, AEItemStackType.ITEM_STACK_TYPE);
-        if (!(handler instanceof ICellInventoryHandler<?>cell)) {
-            throw new IllegalStateException("The fixture drive's physical ME cell is unavailable");
-        }
+        ICellInventoryHandler<IAEItemStack> cell = itemCell(drive.getStackInSlot(0));
+        if (cell == null) throw new IllegalStateException("The fixture drive's physical ME cell is unavailable");
         return amount(
-            ((ICellInventoryHandler<IAEItemStack>) cell).getCellInv()
-                .getAvailableItems(
-                    AEApi.instance()
-                        .storage()
-                        .createItemList())
+            cell.getCellInv()
+                .getAvailableItems(aeItemList())
                 .findPrecise(marker));
     }
 

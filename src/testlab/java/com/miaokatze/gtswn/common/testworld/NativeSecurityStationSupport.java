@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -25,7 +27,6 @@ import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkSecurityRegistry;
 import com.mojang.authlib.GameProfile;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.implementations.items.IBiometricCard;
@@ -89,12 +90,7 @@ public final class NativeSecurityStationSupport {
     }
 
     public static ItemStack card(EntityPlayer actor, SecurityPermissions permission) {
-        ItemStack result = AEApi.instance()
-            .definitions()
-            .items()
-            .biometricCard()
-            .maybeStack(1)
-            .get();
+        ItemStack result = aeStack(aeItems().biometricCard());
         IBiometricCard item = (IBiometricCard) result.getItem();
         item.setProfile(result, actor.getGameProfile());
         for (SecurityPermissions existing : SecurityPermissions.values()) item.removePermission(result, existing);
@@ -115,9 +111,7 @@ public final class NativeSecurityStationSupport {
             throw new IllegalArgumentException("Native card insertion requires the isolated test world");
         return ((ITerminalHost) station).getItemInventory()
             .injectItems(
-                AEApi.instance()
-                    .storage()
-                    .createItemStack(card.copy()),
+                aeStack(card.copy()),
                 Actionable.MODULATE,
                 new PlayerSource(owner, (IActionHost) station));
     }
@@ -128,9 +122,7 @@ public final class NativeSecurityStationSupport {
             throw new IllegalArgumentException("Native card extraction requires the isolated test world");
         return ((ITerminalHost) station).getItemInventory()
             .extractItems(
-                AEApi.instance()
-                    .storage()
-                    .createItemStack(card.copy()),
+                aeStack(card.copy()),
                 Actionable.MODULATE,
                 new PlayerSource(owner, (IActionHost) station));
     }
@@ -146,12 +138,7 @@ public final class NativeSecurityStationSupport {
             ctx.world()
                 .isAirBlock(x, y + 1, z),
             "Real station target is empty");
-        ItemStack placed = AEApi.instance()
-            .definitions()
-            .blocks()
-            .security()
-            .maybeStack(1)
-            .get();
+        ItemStack placed = aeStack(aeBlocks().security());
         int slot = player.inventory.currentItem;
         TestWorldFixtures.require(ctx, player.getHeldItem() == terminal, "Actor holds the fixture terminal");
         player.inventory.setInventorySlotContents(slot, placed);
@@ -277,7 +264,4 @@ public final class NativeSecurityStationSupport {
         }
     }
 
-    private static void require(TestContext ctx, boolean value, String detail) {
-        TestWorldFixtures.require(ctx, value, detail);
-    }
 }

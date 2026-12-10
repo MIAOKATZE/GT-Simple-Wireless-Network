@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -72,25 +74,13 @@ final class QuantumNativeFiberScenario implements TestScenario {
             ctx,
             AX,
             AZ,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().controller()));
         place(
             ctx,
             AX - 1,
             AZ,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .energyCellCreative()
-                .maybeStack(1)
-                .get());
-        item = AEApi.instance()
-            .storage()
-            .createItemStack(new ItemStack(Items.emerald, 7));
+            aeStack(aeBlocks().energyCellCreative()));
+        item = aeStack(new ItemStack(Items.emerald, 7));
         fluid = AEApi.instance()
             .storage()
             .createFluidStack(new FluidStack(FluidRegistry.WATER, 1250));
@@ -130,12 +120,7 @@ final class QuantumNativeFiberScenario implements TestScenario {
                 ctx,
                 X + 1,
                 Z,
-                AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .drive()
-                    .maybeStack(1)
-                    .get());
+                aeStack(aeBlocks().drive()));
             stage = 2;
             return;
         }
@@ -196,12 +181,7 @@ final class QuantumNativeFiberScenario implements TestScenario {
         host = (TileCableBus) ctx.world()
             .getTileEntity(X, Y, Z);
         ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, node, owner);
-        ItemStack stack = AEApi.instance()
-            .definitions()
-            .parts()
-            .quartzFiber()
-            .maybeStack(1)
-            .get();
+        ItemStack stack = aeStack(aeParts().quartzFiber());
         TestWorldFixtures.require(
             ctx,
             host.addPart(stack, FIBER_FACE, owner) == FIBER_FACE && host.getPart(FIBER_FACE) instanceof PartQuartzFiber,
@@ -211,22 +191,12 @@ final class QuantumNativeFiberScenario implements TestScenario {
             ctx,
             X - 1,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .drive()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().drive()));
         Item fluidCell = GameRegistry.findItem("ae2fc", "fluid_storage1");
         TestWorldFixtures.require(ctx, fluidCell != null, "The registered GTNH fluid storage cell is available");
         local.setInventorySlotContents(
             0,
-            AEApi.instance()
-                .definitions()
-                .items()
-                .cell1k()
-                .maybeStack(1)
-                .get());
+            aeStack(aeItems().cell1k()));
         local.setInventorySlotContents(1, new ItemStack(fluidCell));
     }
 

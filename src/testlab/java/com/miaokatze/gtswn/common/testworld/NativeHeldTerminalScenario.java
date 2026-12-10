@@ -3,6 +3,24 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.actorId;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.aeStack;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.conflict;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.connected;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.edgeBetween;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.grid;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.itemCell;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.node;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.online;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.path;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.physicalAmount;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.powered;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.require;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.security;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.serverTick;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -12,7 +30,6 @@ import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -27,16 +44,12 @@ import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.definitions.IBlocks;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
-import appeng.api.networking.energy.IEnergyGrid;
-import appeng.api.networking.pathing.ControllerState;
-import appeng.api.networking.pathing.IPathingGrid;
 import appeng.api.networking.security.BaseActionSource;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.ISecurityGrid;
@@ -54,8 +67,6 @@ import appeng.helpers.MonitorableAction;
 import appeng.me.cache.NetworkMonitor;
 import appeng.tile.AEBaseTile;
 import appeng.tile.misc.TileInterface;
-import appeng.util.item.AEItemStack;
-import appeng.util.item.AEItemStackType;
 
 /** Keeps an actual server-side AE terminal container open across native grid conflict and recovery. */
 final class NativeHeldTerminalScenario implements TestScenario {
@@ -164,9 +175,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
         member = TestActors.player(ctx.world(), "member");
         outsider = TestActors.player(ctx.world(), "outsider");
         NativeSecurityMatrix.assertOrdinaryActors(ctx, "Held terminal actors", owner, member, outsider);
-        IBlocks definitions = AEApi.instance()
-            .definitions()
-            .blocks();
+        IBlocks definitions = aeBlocks();
         anchor = place(
             ctx,
             0,
@@ -940,12 +949,7 @@ final class NativeHeldTerminalScenario implements TestScenario {
     }
 
     private static IPart attach(TestContext ctx, IPartHost bus, ForgeDirection side, FakePlayer actor) {
-        ItemStack stack = AEApi.instance()
-            .definitions()
-            .parts()
-            .terminal()
-            .maybeStack(1)
-            .get();
+        ItemStack stack = aeStack(aeParts().terminal());
         require(
             ctx,
             bus.addPart(stack, side, actor) == side && bus.getPart(side) instanceof ITerminalHost,
@@ -954,19 +958,9 @@ final class NativeHeldTerminalScenario implements TestScenario {
     }
 
     private TileEntity drive(TestContext ctx, int x, int z, Block marker, int stock) {
-        ItemStack driveItem = AEApi.instance()
-            .definitions()
-            .blocks()
-            .drive()
-            .maybeStack(1)
-            .get();
+        ItemStack driveItem = aeStack(aeBlocks().drive());
         TileEntity drive = place(ctx, x, z, driveItem, owner);
-        ItemStack disk = AEApi.instance()
-            .definitions()
-            .items()
-            .cell1k()
-            .maybeStack(1)
-            .get();
+        ItemStack disk = aeStack(aeItems().cell1k());
         require(
             ctx,
             cell(disk).getCellInv()
@@ -999,97 +993,20 @@ final class NativeHeldTerminalScenario implements TestScenario {
             "Empty fixture position " + x + "," + z);
     }
 
-    private static IGridConnection edgeBetween(IGridNode first, IGridNode second) {
-        for (IGridConnection edge : first.getConnections()) {
-            if (connected(edge, first, second)) return edge;
-        }
-        return null;
-    }
-
-    private static boolean connected(IGridConnection edge, IGridNode first, IGridNode second) {
-        return edge != null && first != null
-            && second != null
-            && first.getConnections()
-                .contains(edge)
-            && second.getConnections()
-                .contains(edge)
-            && edge.getOtherSide(first) == second
-            && edge.getOtherSide(second) == first;
-    }
-
-    @SuppressWarnings("unchecked")
     private static ICellInventoryHandler<IAEItemStack> cell(ItemStack disk) {
-        return (ICellInventoryHandler<IAEItemStack>) AEApi.instance()
-            .registries()
-            .cell()
-            .getCellInventory(disk, null, AEItemStackType.ITEM_STACK_TYPE);
+        return itemCell(disk);
     }
 
     private static long physical(TileEntity drive, Block marker) {
-        ItemStack disk = ((IInventory) drive).getStackInSlot(0);
-        IAEItemStack stored = cell(disk).getCellInv()
-            .getAvailableItems(
-                AEApi.instance()
-                    .storage()
-                    .createItemList())
-            .findPrecise(stack(marker, 1));
-        return stored == null ? 0 : stored.getStackSize();
+        return physicalAmount(drive, marker);
     }
 
     private static IAEItemStack stack(Block block, int quantity) {
-        return AEItemStack.create(new ItemStack(block, quantity));
-    }
-
-    private static int serverTick() {
-        return MinecraftServer.getServer()
-            .getTickCounter();
-    }
-
-    private static int actorId(FakePlayer actor) {
-        return AEApi.instance()
-            .registries()
-            .players()
-            .getID(actor);
-    }
-
-    private static IGridNode node(TileEntity tile) {
-        return NativeSecurityStationSupport.node(tile);
-    }
-
-    private static IGrid grid(IGridNode node) {
-        return node == null ? null : node.getGrid();
+        return aeStack(block, quantity);
     }
 
     private static boolean active(IGridNode node) {
-        return grid(node) != null && node.isActive() && node.meetsChannelRequirements();
-    }
-
-    private static boolean powered(IGrid grid) {
-        IEnergyGrid energy = grid.getCache(IEnergyGrid.class);
-        return energy.isNetworkPowered();
-    }
-
-    private static IPathingGrid path(IGrid grid) {
-        return grid.getCache(IPathingGrid.class);
-    }
-
-    private static boolean online(IGrid grid) {
-        return grid != null && powered(grid)
-            && !path(grid).isNetworkBooting()
-            && path(grid).getControllerState() == ControllerState.CONTROLLER_ONLINE;
-    }
-
-    private static boolean conflict(IGrid grid) {
-        return grid != null && !path(grid).isNetworkBooting()
-            && path(grid).getControllerState() == ControllerState.CONTROLLER_CONFLICT;
-    }
-
-    private static ISecurityGrid security(IGrid grid) {
-        return grid.getCache(ISecurityGrid.class);
-    }
-
-    private static void require(TestContext ctx, boolean condition, String detail) {
-        TestWorldFixtures.require(ctx, condition, detail);
+        return TestWorldScenarioOps.activeWithChannels(node);
     }
 
     private boolean quantized(TestContext ctx) {

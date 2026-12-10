@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
@@ -15,7 +17,6 @@ import net.minecraft.tileentity.TileEntity;
 import com.miaokatze.gtswn.common.storage.WirelessStorageStatus;
 import com.miaokatze.gtswn.config.Config;
 
-import appeng.api.AEApi;
 import appeng.api.config.PowerUnits;
 import appeng.api.implementations.items.IAEItemPowerStorage;
 import cofh.api.energy.IEnergyContainerItem;
@@ -39,9 +40,7 @@ final class WirelessStorageFixtures {
 
     static ItemStack original(int type, int energy) {
         if (type >= 2) return BlockItemCapBank.createItemStackWithPower(type, energy);
-        var blocks = AEApi.instance()
-            .definitions()
-            .blocks();
+        var blocks = aeBlocks();
         ItemStack stack = (type == 0 ? blocks.energyCell() : blocks.energyCellDense()).maybeStack(1)
             .get();
         if (energy != 0) ((IAEItemPowerStorage) stack.getItem()).injectAEPower(stack, energy);

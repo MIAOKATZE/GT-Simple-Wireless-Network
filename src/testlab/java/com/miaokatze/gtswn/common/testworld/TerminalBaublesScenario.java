@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.Container;
@@ -369,10 +371,6 @@ final class TerminalBaublesScenario implements TestScenario {
 
     private static int[] dedicated(String type) {
         return BaubleExpandedSlots.getIndexesOfAssignedSlotsOfType(type);
-    }
-
-    private static void require(TestContext ctx, boolean condition, String message) {
-        TestWorldFixtures.require(ctx, condition, message);
     }
 
     public void tick(TestContext ctx) {

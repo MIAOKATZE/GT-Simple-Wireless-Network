@@ -3,6 +3,12 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.clearBlockNoDrops;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.grid;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.require;
+
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -40,7 +46,6 @@ import appeng.api.networking.security.ISecurityProvider;
 import appeng.api.util.AEColor;
 import appeng.me.helpers.IGridProxyable;
 import appeng.parts.networking.PartCable;
-import appeng.tile.AEBaseTile;
 import appeng.tile.networking.TileCableBus;
 
 /** Reproduces the deliberate ordinary-cable isolation, then proves recovery through a supported native topology. */
@@ -116,12 +121,7 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
             X,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().controller()),
             owner);
         placeCable(ctx, X + 1);
         placeCable(ctx, X + 2);
@@ -136,12 +136,7 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
             X + 8,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().controller()),
             owner);
         ctx.event("transport", "Synthetic non-OP server actors and real native callbacks; no TCP or client claim");
     }
@@ -627,12 +622,7 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
             ctx.world()
                 .isAirBlock(X, Y + 1, Z),
             "Direct security-station placement target is empty");
-        ItemStack placed = AEApi.instance()
-            .definitions()
-            .blocks()
-            .security()
-            .maybeStack(1)
-            .get();
+        ItemStack placed = aeStack(aeBlocks().security());
         owner.inventory.setInventorySlotContents(0, placed);
         net.minecraftforge.event.entity.player.PlayerInteractEvent event = new net.minecraftforge.event.entity.player.PlayerInteractEvent(
             owner,
@@ -755,11 +745,7 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
 
     private void placeCable(TestContext ctx, int x) {
         TestWorldFixtures.place(ctx.world(), x, Y - 1, Z, Blocks.stone, 0);
-        ItemStack cable = AEApi.instance()
-            .definitions()
-            .parts()
-            .cableGlass()
-            .stack(AEColor.Transparent, 1);
+        ItemStack cable = aeParts().cableGlass().stack(AEColor.Transparent, 1);
         owner.inventory.setInventorySlotContents(0, cable);
         owner.theItemInWorldManager.activateBlockOrUseItem(owner, ctx.world(), cable, x, Y - 1, Z, 1, .5f, .5f, .5f);
         TileEntity placed = ctx.world()
@@ -778,12 +764,7 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
             x,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .security()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().security()),
             owner);
     }
 
@@ -799,14 +780,8 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         NativeSecurityMatrix.assertOrdinaryActors(ctx, "topology all native grants", owner, member);
         HashMap<Integer, EnumSet<SecurityPermissions>> cards = new HashMap<>();
         ((ISecurityProvider) station).readPermissions(cards);
-        int actor = AEApi.instance()
-            .registries()
-            .players()
-            .getID(member);
-        int nativeOwner = AEApi.instance()
-            .registries()
-            .players()
-            .getID(owner);
+        int actor = actorId(member);
+        int nativeOwner = actorId(owner);
         require(
             ctx,
             nativeOwner >= 0 && actor >= 0 && nativeOwner != actor,
@@ -858,11 +833,6 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
             .getLocatableBy(key);
     }
 
-    private IGrid grid(TileEntity tile) {
-        return NativeSecurityStationSupport.node(tile)
-            .getGrid();
-    }
-
     private EnumSet<ForgeDirection> proxySides() {
         return ((IGridProxyable) controller).getProxy()
             .getConnectableSides();
@@ -898,16 +868,8 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         ctx.event("stage", id() + ":" + value);
     }
 
-    private static void require(TestContext ctx, boolean value, String detail) {
-        TestWorldFixtures.require(ctx, value, detail);
-    }
-
     private void remove(TestContext ctx, int x, int y) {
-        TileEntity tile = ctx.world()
-            .getTileEntity(x, y, Z);
-        if (tile instanceof AEBaseTile) ((AEBaseTile) tile).disableDrops();
-        ctx.world()
-            .setBlockToAir(x, y, Z);
+        clearBlockNoDrops(ctx.world(), x, y, Z);
     }
 
     @Override

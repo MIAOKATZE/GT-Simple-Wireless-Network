@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.UUID;
@@ -26,7 +28,6 @@ import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.register.BlockRegistrar;
 
-import appeng.api.AEApi;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
@@ -223,22 +224,12 @@ final class QuantumNativeReloadScenario implements TestScenario {
             ctx,
             AX,
             AZ,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().controller()));
         station = place(
             ctx,
             AX + 1,
             AZ,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .security()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().security()));
         TestWorldFixtures.place(ctx.world(), X + 4, Y, Z + 2, Blocks.chest, 2);
         chest = (TileEntityChest) ctx.world()
             .getTileEntity(X + 4, Y, Z + 2);
@@ -287,18 +278,9 @@ final class QuantumNativeReloadScenario implements TestScenario {
                 ctx,
                 X - 1,
                 Z,
-                AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .iface()
-                    .maybeStack(1)
-                    .get());
+                aeStack(aeBlocks().iface()));
             TestWorldFixtures.place(ctx.world(), X + 1, Y - 1, Z, Blocks.stone, 0);
-            ItemStack wire = AEApi.instance()
-                .definitions()
-                .parts()
-                .cableGlass()
-                .stack(AEColor.Transparent, 1);
+            ItemStack wire = aeParts().cableGlass().stack(AEColor.Transparent, 1);
             owner.inventory.setInventorySlotContents(0, wire);
             owner.theItemInWorldManager
                 .activateBlockOrUseItem(owner, ctx.world(), wire, X + 1, Y - 1, Z, 1, .5f, .5f, .5f);
@@ -312,12 +294,7 @@ final class QuantumNativeReloadScenario implements TestScenario {
                 ctx,
                 X + 2,
                 Z,
-                AEApi.instance()
-                    .definitions()
-                    .blocks()
-                    .iface()
-                    .maybeStack(1)
-                    .get());
+                aeStack(aeBlocks().iface()));
             TestWorldFixtures.place(ctx.world(), X, Y, Z - 1, BlockRegistrar.networkInfoPanel, 3);
             panel = (TileEntityNetworkInfoPanel) ctx.world()
                 .getTileEntity(X, Y, Z - 1);
@@ -344,10 +321,7 @@ final class QuantumNativeReloadScenario implements TestScenario {
         NativeSecurityMatrix.assertOrdinaryActors(ctx, "completed", owner, member);
         TestWorldFixtures.require(
             ctx,
-            node.getNativeOwnerID() == AEApi.instance()
-                .registries()
-                .players()
-                .getID(member),
+            node.getNativeOwnerID() == actorId(member),
             "Persisted native node owner is the ordinary member");
         ISecurityGrid security = NativeSecurityStationSupport.node(controller)
             .getGrid()
@@ -431,10 +405,7 @@ final class QuantumNativeReloadScenario implements TestScenario {
     }
 
     private static void click(TestContext ctx, FakePlayer actor, ItemStack held, int x, int y, int z) {
-        actor.inventory.setInventorySlotContents(0, held);
-        actor.setSneaking(false);
-        ((ItemNetworkQuantumTerminal) held.getItem())
-            .onItemUseFirst(held, actor, ctx.world(), x, y, z, 1, .5f, .5f, .5f);
+        useQuantumTerminal(ctx, actor, held, x, y, z);
     }
 
     @Override

@@ -3,6 +3,13 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.actorId;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.clearPositionsNoDrops;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.placeAeTrackedPos;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.require;
+
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,11 +31,9 @@ import com.miaokatze.gtswn.common.testworld.NativeSecurityStationSupport.Recordi
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
 
-import appeng.api.AEApi;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.security.ISecurityGrid;
-import appeng.tile.AEBaseTile;
 
 /** Native server callbacks only: clicking actor authority and historical node placement authority differ. */
 final class NativeHistoricalNodeScenario implements TestScenario {
@@ -92,23 +97,13 @@ final class NativeHistoricalNodeScenario implements TestScenario {
             X,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().controller()));
         station = place(
             ctx,
             X + 1,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .security()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().security()));
         for (int z : new int[] { Z, NZ }) {
             positions.add(new int[] { NX, Y - 1, z });
             positions.add(new int[] { NX, Y, z });
@@ -268,8 +263,7 @@ final class NativeHistoricalNodeScenario implements TestScenario {
     }
 
     private TileEntity place(TestContext ctx, int x, int y, int z, ItemStack item) {
-        positions.add(new int[] { x, y, z });
-        return TestWorldFixtures.aeOwnedBlock(ctx.world(), x, y, z, item, owner);
+        return placeAeTrackedPos(ctx, positions, x, y, z, item, owner);
     }
 
     private static boolean noEntry(TestContext ctx, int x, int y, int z) {
@@ -310,16 +304,7 @@ final class NativeHistoricalNodeScenario implements TestScenario {
     }
 
     private ISecurityGrid security() {
-        return NativeSecurityStationSupport.node(controller)
-            .getGrid()
-            .getCache(ISecurityGrid.class);
-    }
-
-    private static int actorId(RecordingActor actor) {
-        return AEApi.instance()
-            .registries()
-            .players()
-            .getID(actor);
+        return TestWorldScenarioOps.security(controller);
     }
 
     private boolean policy(TestContext ctx) {
@@ -369,19 +354,8 @@ final class NativeHistoricalNodeScenario implements TestScenario {
         return (NBTTagCompound) n.copy();
     }
 
-    private static void require(TestContext ctx, boolean condition, String detail) {
-        TestWorldFixtures.require(ctx, condition, detail);
-    }
-
     public void cleanup(TestContext ctx) {
-        for (int i = positions.size() - 1; i >= 0; i--) {
-            int[] p = positions.get(i);
-            TileEntity tile = ctx.world()
-                .getTileEntity(p[0], p[1], p[2]);
-            if (tile instanceof AEBaseTile) ((AEBaseTile) tile).disableDrops();
-            ctx.world()
-                .setBlockToAir(p[0], p[1], p[2]);
-        }
+        clearPositionsNoDrops(ctx.world(), positions);
         if (controller != null) QuantumControllerRegistry.get(ctx.world())
             .dequantize(X, Y, Z);
         for (long key : introduced) TestFixtureAccess

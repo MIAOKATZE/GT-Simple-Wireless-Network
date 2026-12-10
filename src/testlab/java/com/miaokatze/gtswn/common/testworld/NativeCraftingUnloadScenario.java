@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -33,13 +35,11 @@ import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
 import com.miaokatze.gtswn.common.quantum.QuantumTileLifecycle;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.definitions.IBlocks;
 import appeng.api.definitions.IItemDefinition;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridConnection;
-import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.crafting.CraftingItemList;
 import appeng.api.networking.crafting.ICraftingGrid;
@@ -48,14 +48,12 @@ import appeng.api.networking.crafting.ICraftingLink;
 import appeng.api.networking.crafting.ICraftingPostPatternChangeListener;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.MachineSource;
-import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.container.ContainerNull;
 import appeng.helpers.PatternHelper;
 import appeng.me.cache.CraftingGridCache;
 import appeng.me.cluster.implementations.CraftingCPUCluster;
-import appeng.tile.AEBaseTile;
 import appeng.tile.misc.TileInterface;
 import appeng.tile.networking.TileController;
 import appeng.tile.storage.TileDrive;
@@ -114,9 +112,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
         owner.setPosition(ANCHOR + .5, Y, Z + 2.5);
         terminal = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
         owner.inventory.setInventorySlotContents(0, terminal);
-        IBlocks ae = AEApi.instance()
-            .definitions()
-            .blocks();
+        IBlocks ae = aeBlocks();
         quantum = new Network("quantum", place(ctx, ANCHOR, Z, ae.controller()));
         place(ctx, ANCHOR - 1, Z, ae.energyCellCreative());
         first = center(ctx, FIRST);
@@ -136,11 +132,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
             ae.multiPart()
                 .maybeBlock()
                 .get());
-        ItemStack cable = AEApi.instance()
-            .definitions()
-            .parts()
-            .cableGlass()
-            .stack(appeng.api.util.AEColor.Transparent, 1);
+        ItemStack cable = aeParts().cableGlass().stack(appeng.api.util.AEColor.Transparent, 1);
         require(
             ctx,
             cable != null && ((appeng.api.parts.IPartHost) ordinary).addPart(cable, ForgeDirection.UNKNOWN, owner)
@@ -159,20 +151,13 @@ final class NativeCraftingUnloadScenario implements TestScenario {
     }
 
     private void buildStorage(TestContext ctx, Network network, int x) {
-        IBlocks ae = AEApi.instance()
-            .definitions()
-            .blocks();
+        IBlocks ae = aeBlocks();
         network.provider = (TileInterface) place(ctx, x + 1, Z, ae.iface());
         network.assembler = place(ctx, x + 2, Z, ae.molecularAssembler());
         TileDrive drive = (TileDrive) place(ctx, x, Z + 1, ae.drive());
         drive.setInventorySlotContents(
             0,
-            AEApi.instance()
-                .definitions()
-                .items()
-                .cell1k()
-                .maybeStack(1)
-                .get());
+            aeStack(aeItems().cell1k()));
         network.drive = drive;
         place(ctx, x, Z - 1, ae.craftingStorage1k());
     }
@@ -281,7 +266,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
         if (!first.isLinked() || !second.isLinked()
             || !quantum.ready()
             || !wired.ready()
-            || !Network.joined(secondProvider, quantum.grid())) return false;
+            || !joined(secondProvider, quantum.grid())) return false;
         require(
             ctx,
             quantum.grid() != wired.grid(),
@@ -385,11 +370,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
     }
 
     private static IGridNode nativeNode(TileEntity tile) {
-        return ((IGridHost) tile).getGridNode(ForgeDirection.UNKNOWN);
-    }
-
-    private static void require(TestContext ctx, boolean condition, String text) {
-        TestWorldFixtures.require(ctx, condition, text);
+        return node(tile);
     }
 
     @Override
@@ -399,12 +380,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
         if (quantum != null) QuantumControllerRegistry.get(ctx.world())
             .dequantize(ANCHOR, Y, Z);
         for (int encoded : blocks) {
-            int x = encoded >> 16, z = (short) encoded;
-            TileEntity tile = ctx.world()
-                .getTileEntity(x, Y, z);
-            if (tile instanceof AEBaseTile) ((AEBaseTile) tile).disableDrops();
-            ctx.world()
-                .setBlockToAir(x, Y, z);
+            clearBlockNoDrops(ctx.world(), encoded >> 16, Y, (short) encoded);
         }
         blocks.clear();
         if (owner != null) owner.inventory.clearInventory(null, -1);
@@ -469,12 +445,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
             data.setBoolean("crafting", true);
             data.setTag("in", inputList);
             data.setTag("out", outputList);
-            ItemStack stack = AEApi.instance()
-                .definitions()
-                .items()
-                .encodedPattern()
-                .maybeStack(1)
-                .get();
+            ItemStack stack = aeStack(aeItems().encodedPattern());
             stack.setTagCompound(data);
             PatternHelper nativePattern = new PatternHelper(stack, ctx.world());
             IAEItemStack material = AEItemStack.create(template.material), result = AEItemStack.create(output);
@@ -591,7 +562,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
         }
 
         private IGrid grid() {
-            return nativeNode(controller).getGrid();
+            return TestWorldScenarioOps.grid(controller);
         }
 
         private CraftingGridCache crafting() {
@@ -599,7 +570,7 @@ final class NativeCraftingUnloadScenario implements TestScenario {
         }
 
         private IMEMonitor<IAEItemStack> storage() {
-            return ((IStorageGrid) grid().getCache(IStorageGrid.class)).getItemInventory();
+            return monitor(grid());
         }
 
         boolean ready() {
@@ -610,11 +581,6 @@ final class NativeCraftingUnloadScenario implements TestScenario {
                 && joined(assembler, anchor.getGrid())
                 && crafting().getCpus()
                     .size() == 1;
-        }
-
-        private static boolean joined(TileEntity tile, IGrid grid) {
-            IGridNode node = nativeNode(tile);
-            return node != null && node.getGrid() == grid && node.isActive();
         }
 
         boolean publishes(WorldServer world, Pattern expected) {

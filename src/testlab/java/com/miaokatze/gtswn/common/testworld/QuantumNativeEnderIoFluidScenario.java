@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.lang.reflect.Method;
 
 import net.minecraft.block.Block;
@@ -93,9 +95,7 @@ final class QuantumNativeEnderIoFluidScenario implements TestScenario {
         ownsFixtures = true;
         seededAt = -1;
         owner = NativeSecurityStationSupport.actor(ctx, "owner");
-        var blocks = AEApi.instance()
-            .definitions()
-            .blocks();
+        var blocks = aeBlocks();
         anchor = (TileController) placeAe(ctx, QUANTUM_X, ANCHOR_Z, blocks.controller());
         placeAe(ctx, QUANTUM_X, ANCHOR_Z - 1, blocks.energyCellCreative());
         wiredController = (TileController) placeAe(ctx, WIRED_X - 2, Z, blocks.controller());
@@ -207,9 +207,7 @@ final class QuantumNativeEnderIoFluidScenario implements TestScenario {
             ctx,
             x - 1,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
+            aeBlocks()
                 .drive());
         drive.setInventorySlotContents(0, new ItemStack(cellItem));
         TestWorldFixtures.place(world, x + 2, Y, Z, tankBlock, 0);

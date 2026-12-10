@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
@@ -37,7 +39,6 @@ import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 import com.miaokatze.gtswn.register.BlockRegistrar;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.me.GridAccessException;
 import appeng.me.helpers.IGridProxyable;
@@ -448,12 +449,7 @@ public final class TestUiKit {
             TestWorldFixtures.CONTROLLER_X,
             TestWorldFixtures.Y,
             TestWorldFixtures.CONTROLLER_Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().controller()),
             player);
         ((IGridProxyable) controller).getProxy()
             .setOwner(player);

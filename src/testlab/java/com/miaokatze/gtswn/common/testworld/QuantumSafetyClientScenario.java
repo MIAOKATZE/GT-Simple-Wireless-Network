@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -54,7 +56,6 @@ import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.network.PacketRequestQuantumTerminalData;
 import com.miaokatze.gtswn.network.PacketSetQuantumNetworkSafety;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.implementations.items.IBiometricCard;
@@ -215,12 +216,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
             X,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().controller()),
             owner);
         stationPlaced = true;
         station = TestWorldFixtures.aeOwnedBlock(
@@ -228,12 +224,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
             X + 1,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .security()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().security()),
             owner);
         channel = NetworkRegistry.INSTANCE.getChannel("gtswn", Side.SERVER);
         require(channel != null, "Native server FML channel exists");
@@ -475,10 +466,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         power();
         if (stage == 0) {
             if (!ready()) return;
-            int ownerId = AEApi.instance()
-                .registries()
-                .players()
-                .getID(owner);
+            int ownerId = actorId(owner);
             require(
                 ((ISecurityProvider) station).getOwner() == ownerId
                     && ((IGridHost) controller).getGridNode(ForgeDirection.UNKNOWN)
@@ -492,9 +480,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
             card = NativeSecurityStationSupport.card(actor, SecurityPermissions.BUILD);
             IAEItemStack remainder = ((ITerminalHost) station).getItemInventory()
                 .injectItems(
-                    AEApi.instance()
-                        .storage()
-                        .createItemStack(card.copy()),
+                    aeStack(card.copy()),
                     Actionable.MODULATE,
                     new PlayerSource(owner, (IActionHost) station));
             require(remainder == null, "Real actor BUILD-only card inserted natively");
@@ -602,10 +588,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
             if (buildNode != null && buildNode.isLinked()) {
                 IGridConnection connection = (IGridConnection) field(buildNode, "connection");
                 require(
-                    buildNode.getNativeOwnerID() == AEApi.instance()
-                        .registries()
-                        .players()
-                        .getID(actor) && buildNode.getNativeOwnerID() != ((ISecurityProvider) station).getOwner(),
+                    buildNode.getNativeOwnerID() == actorId(actor) && buildNode.getNativeOwnerID() != ((ISecurityProvider) station).getOwner(),
                     "Actual C08-created node carries teammate native actor, distinct from owner");
                 require(
                     buildNode.getAnchorDim() == ctx.world().provider.dimensionId && buildNode.getAnchorX() == X
@@ -683,10 +666,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                     allNativePermissions() && policy() && !MonitoringProfiles.hasProfileReference(terminal),
                     "All-native-grants C08 operation retains ON policy and no managed Profile");
                 require(
-                    allGrantsNode.getNativeOwnerID() == AEApi.instance()
-                        .registries()
-                        .players()
-                        .getID(actor) && allGrantsNode.getNativeOwnerID() != ((ISecurityProvider) station).getOwner(),
+                    allGrantsNode.getNativeOwnerID() == actorId(actor) && allGrantsNode.getNativeOwnerID() != ((ISecurityProvider) station).getOwner(),
                     "Second real C08 node carries nonowner full-grants teammate actor");
                 require(
                     allGrantsNode.getAnchorDim() == ctx.world().provider.dimensionId && allGrantsNode.getAnchorX() == X
@@ -722,9 +702,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                 require(
                     ((ITerminalHost) station).getItemInventory()
                         .injectItems(
-                            AEApi.instance()
-                                .storage()
-                                .createItemStack(card.copy()),
+                            aeStack(card.copy()),
                             Actionable.MODULATE,
                             new PlayerSource(owner, (IActionHost) station))
                         == null,
@@ -957,9 +935,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
             run.require(
                 ((ITerminalHost) run.station).getItemInventory()
                     .injectItems(
-                        AEApi.instance()
-                            .storage()
-                            .createItemStack(run.card.copy()),
+                        aeStack(run.card.copy()),
                         Actionable.MODULATE,
                         new PlayerSource(run.owner, (IActionHost) run.station))
                     == null,
@@ -970,9 +946,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
             run.requireLiveContext();
             IAEItemStack extracted = ((ITerminalHost) run.station).getItemInventory()
                 .extractItems(
-                    AEApi.instance()
-                        .storage()
-                        .createItemStack(run.card),
+                    aeStack(run.card),
                     Actionable.MODULATE,
                     new PlayerSource(run.owner, (IActionHost) run.station));
             run.require(
@@ -1007,9 +981,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
     private void extractActorCard() {
         IAEItemStack removed = ((ITerminalHost) station).getItemInventory()
             .extractItems(
-                AEApi.instance()
-                    .storage()
-                    .createItemStack(card),
+                aeStack(card),
                 Actionable.MODULATE,
                 new PlayerSource(owner, (IActionHost) station));
         require(removed != null && removed.getStackSize() == 1, "Owner extracts exact real actor biometric card");
@@ -1267,10 +1239,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         try {
             facts.put(
                 "nativeActorId",
-                AEApi.instance()
-                    .registries()
-                    .players()
-                    .getID(actor));
+                actorId(actor));
             facts.put("nativeStationOwnerId", station == null ? null : ((ISecurityProvider) station).getOwner());
             facts.put(
                 "keyMatchesNativeStation",
@@ -1313,21 +1282,15 @@ public final class QuantumSafetyClientScenario implements TestScenario {
     }
 
     private ISecurityGrid security() {
-        return ((IGridHost) controller).getGridNode(ForgeDirection.UNKNOWN)
-            .getGrid()
-            .getCache(ISecurityGrid.class);
+        return TestWorldScenarioOps.security(controller);
     }
 
     private boolean ready() {
-        IGridNode a = ((IGridHost) controller).getGridNode(ForgeDirection.UNKNOWN),
-            b = ((IGridHost) station).getGridNode(ForgeDirection.UNKNOWN);
+        IGridNode a = node(controller), b = node(station);
         if (a == null || b == null || a.getGrid() != b.getGrid()) return false;
         try {
-            return ((IGridProxyable) controller).getProxy()
-                .getPath()
-                .getControllerState() == ControllerState.CONTROLLER_ONLINE && ((IGridProxyable) controller).getProxy()
-                    .getEnergy()
-                    .isNetworkPowered()
+            return ((IGridProxyable) controller).getProxy().getPath().getControllerState() == ControllerState.CONTROLLER_ONLINE
+                && ((IGridProxyable) controller).getProxy().getEnergy().isNetworkPowered()
                 && security().isAvailable();
         } catch (GridAccessException warmingUp) {
             return false;
@@ -1335,13 +1298,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
     }
 
     private void power() {
-        if (controller == null || !((IGridProxyable) controller).getProxy()
-            .isReady()) return;
-        try {
-            ((IGridProxyable) controller).getProxy()
-                .getEnergy()
-                .injectPower(200, Actionable.MODULATE);
-        } catch (GridAccessException warmingUp) { /* Natural AE ticks establish the grid. */ }
+        TestWorldScenarioOps.power(controller);
     }
 
     private static Object field(Object target, String name) throws Exception {
@@ -1398,20 +1355,12 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                     .setBlockToAir(NODE_X, NODE_Y - 1, NODE_Z);
             }
             if (stationPlaced) {
-                TileEntity tile = ctx.world()
-                    .getTileEntity(X + 1, Y, Z);
-                if (tile instanceof AEBaseTile) ((AEBaseTile) tile).disableDrops();
-                ctx.world()
-                    .setBlockToAir(X + 1, Y, Z);
+                clearBlockNoDrops(ctx.world(), X + 1, Y, Z);
             }
             if (controllerPlaced) {
                 QuantumControllerRegistry.get(ctx.world())
                     .dequantize(X, Y, Z);
-                TileEntity tile = ctx.world()
-                    .getTileEntity(X, Y, Z);
-                if (tile instanceof AEBaseTile) ((AEBaseTile) tile).disableDrops();
-                ctx.world()
-                    .setBlockToAir(X, Y, Z);
+                clearBlockNoDrops(ctx.world(), X, Y, Z);
             }
             if (introducedProvider) TestFixtureAccess.forgetProvider(
                 QuantumNetworkSecurityRegistry.providerRegistry(ctx.world()),

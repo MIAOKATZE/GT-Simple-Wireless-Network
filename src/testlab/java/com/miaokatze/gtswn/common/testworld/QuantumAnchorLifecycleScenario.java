@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
@@ -32,8 +34,6 @@ import com.miaokatze.gtswn.common.quantum.QuantumPolicyEpoch;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
-import appeng.api.AEApi;
-import appeng.api.config.Actionable;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.pathing.ControllerState;
@@ -42,7 +42,6 @@ import appeng.me.GridAccessException;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
 import appeng.parts.networking.PartCable;
-import appeng.tile.AEBaseTile;
 import appeng.tile.networking.TileCableBus;
 import appeng.tile.networking.TileController;
 import cpw.mods.fml.common.eventhandler.EventPriority;
@@ -356,11 +355,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
         TestWorldFixtures.place(ctx.world(), X + 6, Y, Z, Blocks.stone, 0);
         TestWorldProbes.addPosition(X + 7, Y, Z);
         owner.setPosition(X + 6.5, Y, Z + 2.5);
-        ItemStack positive = AEApi.instance()
-            .definitions()
-            .parts()
-            .cableGlass()
-            .stack(AEColor.Transparent, 1);
+        ItemStack positive = aeParts().cableGlass().stack(AEColor.Transparent, 1);
         require(ctx, placeThroughManager(ctx, X + 6, positive), "Real AE glass cable places on an ordinary stone face");
         TileEntity cable = ctx.world()
             .getTileEntity(X + 7, Y, Z);
@@ -375,11 +370,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
             ctx.world()
                 .isAirBlock(X + 2, Y, Z),
             "Quantum-face cable target starts empty");
-        ItemStack negative = AEApi.instance()
-            .definitions()
-            .parts()
-            .cableGlass()
-            .stack(AEColor.Transparent, 1);
+        ItemStack negative = aeParts().cableGlass().stack(AEColor.Transparent, 1);
         int canceledBefore = observer.cableCancellations;
         require(
             ctx,
@@ -572,12 +563,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
     }
 
     private static ItemStack controllerStack() {
-        return AEApi.instance()
-            .definitions()
-            .blocks()
-            .controller()
-            .maybeStack(1)
-            .get();
+        return aeStack(aeBlocks().controller());
     }
 
     private static long pos(int offset) {
@@ -611,13 +597,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
     private static void power(TestContext ctx) {
         for (int offset = 0; offset < 4; offset++) {
             TileEntity tile = tile(ctx, offset);
-            if (!(tile instanceof TileController) || tile.isInvalid()) continue;
-            AENetworkProxy proxy = ((IGridProxyable) tile).getProxy();
-            if (!proxy.isReady()) continue;
-            try {
-                proxy.getEnergy()
-                    .injectPower(200, Actionable.MODULATE);
-            } catch (GridAccessException ignored) { /* Wait for natural AE readiness. */ }
+            if (tile instanceof TileController) TestWorldScenarioOps.power(tile);
         }
     }
 
@@ -625,10 +605,6 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
         stage = value;
         stageTick = ctx.tick();
         ctx.event("stage", id() + ":" + value);
-    }
-
-    private static void require(TestContext ctx, boolean condition, String detail) {
-        TestWorldFixtures.require(ctx, condition, detail);
     }
 
     private void unregisterObserver() {
@@ -645,26 +621,16 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
         QuantumControllerRegistry registry = QuantumControllerRegistry.get(ctx.world());
         for (int offset = 0; offset < 4; offset++) {
             registry.dequantize(pos(offset));
-            TileEntity tile = tile(ctx, offset);
-            if (tile instanceof AEBaseTile) ((AEBaseTile) tile).disableDrops();
             TestWorldProbes.addPosition(X + offset, Y, Z);
-            ctx.world()
-                .setBlockToAir(X + offset, Y, Z);
+            clearBlockNoDrops(ctx.world(), X + offset, Y, Z);
         }
         if (!preserveRecoveryNode) {
-            TileEntity tile = ctx.world()
-                .getTileEntity(X + 5, Y, Z);
-            if (tile instanceof AEBaseTile) ((AEBaseTile) tile).disableDrops();
             TestWorldProbes.addPosition(X + 5, Y, Z);
-            ctx.world()
-                .setBlockToAir(X + 5, Y, Z);
+            clearBlockNoDrops(ctx.world(), X + 5, Y, Z);
         }
         for (int offset = 6; offset <= 7; offset++) {
-            TileEntity tile = tile(ctx, offset);
-            if (tile instanceof AEBaseTile) ((AEBaseTile) tile).disableDrops();
             TestWorldProbes.addPosition(X + offset, Y, Z);
-            ctx.world()
-                .setBlockToAir(X + offset, Y, Z);
+            clearBlockNoDrops(ctx.world(), X + offset, Y, Z);
         }
     }
 
@@ -719,9 +685,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
                 || event.x != X + 1
                 || event.y != Y
                 || event.z != Z
-                || !AEApi.instance()
-                    .definitions()
-                    .parts()
+                || !aeParts()
                     .cableGlass()
                     .sameAs(AEColor.Transparent, actor.getHeldItem()))
                 return;

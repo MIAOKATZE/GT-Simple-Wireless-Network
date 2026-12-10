@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -24,14 +26,11 @@ import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridConnection;
-import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.security.PlayerSource;
-import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.parts.IPartHost;
 import appeng.api.storage.ICellInventoryHandler;
 import appeng.api.storage.IMEMonitor;
@@ -41,8 +40,6 @@ import appeng.api.util.AEColor;
 import appeng.parts.networking.PartCable;
 import appeng.tile.AEBaseTile;
 import appeng.tile.networking.TileController;
-import appeng.util.item.AEItemStack;
-import appeng.util.item.AEItemStackType;
 
 /** Explicit native cases for cable rerouting and shared-hub center retirement. */
 final class NativeRouteIsolationScenario implements TestScenario {
@@ -280,12 +277,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
             actor,
             -24,
             z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().controller()),
             true);
     }
 
@@ -309,21 +301,11 @@ final class NativeRouteIsolationScenario implements TestScenario {
             actor,
             x,
             z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .drive()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().drive()),
             false);
         ((IInventory) tile).setInventorySlotContents(
             0,
-            AEApi.instance()
-                .definitions()
-                .items()
-                .cell1k()
-                .maybeStack(1)
-                .get());
+            aeStack(aeItems().cell1k()));
         return tile;
     }
 
@@ -333,12 +315,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
             actor,
             x,
             z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .energyCellCreative()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().energyCellCreative()),
             false);
     }
 
@@ -371,12 +348,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
     }
 
     private static Block multipartBlock() {
-        return AEApi.instance()
-            .definitions()
-            .blocks()
-            .multiPart()
-            .maybeBlock()
-            .get();
+        return aeBlock(aeBlocks().multiPart());
     }
 
     private static void bind(TestContext ctx, Network network) {
@@ -410,11 +382,7 @@ final class NativeRouteIsolationScenario implements TestScenario {
             }
         }
         OwnedFixture fixture = reserve(ctx, x, Y, z, multipartBlock(), false);
-        ItemStack glass = AEApi.instance()
-            .definitions()
-            .parts()
-            .cableGlass()
-            .stack(AEColor.Transparent, 1);
+        ItemStack glass = aeParts().cableGlass().stack(AEColor.Transparent, 1);
         a.actor.setPosition(x + .5, Y, z + 1.5);
         a.actor.inventory.setInventorySlotContents(0, glass);
         try {
@@ -470,15 +438,6 @@ final class NativeRouteIsolationScenario implements TestScenario {
         return edgeBetween(first, second) != null;
     }
 
-    private static IGridConnection edgeBetween(IGridNode first, IGridNode second) {
-        if (first == null || second == null) return null;
-        for (IGridConnection edge : first.getConnections()) {
-            if (edge.getOtherSide(first) == second && second.getConnections()
-                .contains(edge)) return edge;
-        }
-        return null;
-    }
-
     private void unchangedOthers(TestContext ctx, IGrid bGrid, IGrid cGrid, IMEMonitor<IAEItemStack> bItems,
         IMEMonitor<IAEItemStack> cItems) {
         require(
@@ -501,24 +460,9 @@ final class NativeRouteIsolationScenario implements TestScenario {
 
     private static void accountPhysicalCell(TestContext ctx, Network network, int stone, int cobble, int dirt) {
         ItemStack disk = ((IInventory) network.drive).getStackInSlot(0);
-        Object handler = AEApi.instance()
-            .registries()
-            .cell()
-            .getCellInventory(disk, null, AEItemStackType.ITEM_STACK_TYPE);
-        require(ctx, handler instanceof ICellInventoryHandler, "The original physical ME storage cell remains present");
-        @SuppressWarnings("unchecked")
-        ICellInventoryHandler<IAEItemStack> cell = (ICellInventoryHandler<IAEItemStack>) handler;
-        account(
-            ctx,
-            cell.getCellInv()
-                .getAvailableItems(
-                    AEApi.instance()
-                        .storage()
-                        .createItemList()),
-            "Original physical ME cell",
-            stone,
-            cobble,
-            dirt);
+        ICellInventoryHandler<IAEItemStack> cell = itemCell(disk);
+        require(ctx, cell != null, "The original physical ME storage cell remains present");
+        account(ctx, cell.getCellInv().getAvailableItems(aeItemList()), "Original physical ME cell", stone, cobble, dirt);
     }
 
     private static void account(TestContext ctx, IItemList<IAEItemStack> inventory, String source, int stone,
@@ -555,28 +499,12 @@ final class NativeRouteIsolationScenario implements TestScenario {
     }
 
     private static IAEItemStack stack(Block item, int amount) {
-        return AEItemStack.create(new ItemStack(item, amount));
-    }
-
-    private static IGridNode node(TileEntity tile) {
-        return ((IGridHost) tile).getGridNode(ForgeDirection.UNKNOWN);
-    }
-
-    private static boolean active(IGridNode node) {
-        return node != null && node.getGrid() != null && node.isActive();
-    }
-
-    private static IMEMonitor<IAEItemStack> monitor(IGrid grid) {
-        return ((IStorageGrid) grid.getCache(IStorageGrid.class)).getItemInventory();
+        return aeStack(item, amount);
     }
 
     private void advance(TestContext ctx) {
         changedAt = ctx.tick();
         stage++;
-    }
-
-    private static void require(TestContext ctx, boolean condition, String message) {
-        TestWorldFixtures.require(ctx, condition, message);
     }
 
     @Override

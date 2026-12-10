@@ -3,6 +3,13 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.actorId;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.clearPositionsNoDrops;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.placeAeTrackedPos;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.require;
+
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,14 +36,12 @@ import com.miaokatze.gtswn.common.util.PlayerRequestQueue;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.network.PacketQuantumIncorporation;
 
-import appeng.api.AEApi;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.networking.security.ISecurityProvider;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.me.GridAccessException;
 import appeng.me.helpers.IGridProxyable;
-import appeng.tile.AEBaseTile;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -118,45 +123,25 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
             X,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().controller()));
         station = place(
             ctx,
             X + 1,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .security()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().security()));
         deviceA = place(
             ctx,
             DX,
             Y,
             Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .energyCell()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().energyCell()));
         deviceB = place(
             ctx,
             DX,
             Y,
             BZ,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .energyCell()
-                .maybeStack(1)
-                .get());
+            aeStack(aeBlocks().energyCell()));
         FMLCommonHandler.instance()
             .bus()
             .register(this);
@@ -577,17 +562,8 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
         return true;
     }
 
-    private static int actorId(RecordingActor actor) {
-        return AEApi.instance()
-            .registries()
-            .players()
-            .getID(actor);
-    }
-
     private ISecurityGrid security() {
-        return NativeSecurityStationSupport.node(controller)
-            .getGrid()
-            .getCache(ISecurityGrid.class);
+        return TestWorldScenarioOps.security(controller);
     }
 
     private boolean allNativePermissions() {
@@ -621,12 +597,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
     }
 
     private TileEntity place(TestContext ctx, int x, int y, int z, ItemStack stack) {
-        positions.add(new int[] { x, y, z });
-        return TestWorldFixtures.aeOwnedBlock(ctx.world(), x, y, z, stack, owner);
-    }
-
-    private static void require(TestContext ctx, boolean condition, String detail) {
-        TestWorldFixtures.require(ctx, condition, detail);
+        return placeAeTrackedPos(ctx, positions, x, y, z, stack, owner);
     }
 
     public void cleanup(TestContext ctx) throws Exception {
@@ -666,14 +637,7 @@ public final class NativeIncorporationScopeScenario implements TestScenario {
                     "Exact captured entry owner performs cleanup removal");
             }
         }
-        for (int i = positions.size() - 1; i >= 0; i--) {
-            int[] p = positions.get(i);
-            TileEntity tile = ctx.world()
-                .getTileEntity(p[0], p[1], p[2]);
-            if (tile instanceof AEBaseTile) ((AEBaseTile) tile).disableDrops();
-            ctx.world()
-                .setBlockToAir(p[0], p[1], p[2]);
-        }
+        clearPositionsNoDrops(ctx.world(), positions);
         if (controller != null) QuantumControllerRegistry.get(ctx.world())
             .dequantize(X, Y, Z);
         for (long key : introduced) TestFixtureAccess

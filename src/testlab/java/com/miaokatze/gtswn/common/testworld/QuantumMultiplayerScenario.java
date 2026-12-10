@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
@@ -701,9 +703,7 @@ public final class QuantumMultiplayerScenario implements TestScenario {
     private long physicalStock() {
         ICellInventory<IAEItemStack> cell = cellInventory(stockCell);
         IAEItemStack stone = cell.getAvailableItems(
-            AEApi.instance()
-                .storage()
-                .createItemList())
+            aeItemList())
             .findPrecise(AEItemStack.create(new ItemStack(Blocks.stone)));
         long count = stone == null ? 0 : stone.getStackSize();
         require(count == cell.getStoredItemCount(), "Foreign material in the original player-test cell");
@@ -853,12 +853,7 @@ public final class QuantumMultiplayerScenario implements TestScenario {
             ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, center, owner);
             require(
                 center.hasAnchor() && host.addPart(
-                    AEApi.instance()
-                        .definitions()
-                        .parts()
-                        .terminal()
-                        .maybeStack(1)
-                        .get(),
+                    aeStack(aeParts().terminal()),
                     ForgeDirection.SOUTH,
                     owner) == ForgeDirection.SOUTH,
                 "Bound center accepts a native ME terminal");

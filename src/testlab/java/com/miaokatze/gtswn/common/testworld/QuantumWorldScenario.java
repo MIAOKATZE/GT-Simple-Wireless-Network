@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
+
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
@@ -20,11 +22,7 @@ import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
 
-import appeng.api.AEApi;
-import appeng.api.config.Actionable;
 import appeng.api.networking.IGridHost;
-import appeng.me.GridAccessException;
-import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
 import appeng.tile.networking.TileController;
 
@@ -119,12 +117,7 @@ final class QuantumWorldScenario implements TestScenario {
             TestWorldFixtures.INCORPORATION_X,
             TestWorldFixtures.Y,
             TestWorldFixtures.INCORPORATION_Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .energyCell()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().energyCell()),
             player);
         ((IGridProxyable) incorporated).getProxy()
             .setOwner(player);
@@ -137,12 +130,7 @@ final class QuantumWorldScenario implements TestScenario {
             x,
             TestWorldFixtures.Y,
             TestWorldFixtures.CONTROLLER_Z,
-            AEApi.instance()
-                .definitions()
-                .blocks()
-                .controller()
-                .maybeStack(1)
-                .get(),
+            aeStack(aeBlocks().controller()),
             player);
         ((IGridProxyable) tile).getProxy()
             .setOwner(player);
@@ -167,10 +155,7 @@ final class QuantumWorldScenario implements TestScenario {
                 ctx,
                 ((IGridHost) controller).getGridNode(ForgeDirection.UNKNOWN)
                     .getPlayerID()
-                    == AEApi.instance()
-                        .registries()
-                        .players()
-                        .getID(player),
+                    == actorId(player),
                 "Native AE item placement assigned the actual controller grid owner to the synthetic actor");
             clickController(ctx, false);
             TestWorldFixtures.require(
@@ -188,10 +173,7 @@ final class QuantumWorldScenario implements TestScenario {
             if (!node.isLinked()) return;
             TestWorldFixtures.require(
                 ctx,
-                node.getNativeOwnerID() == AEApi.instance()
-                    .registries()
-                    .players()
-                    .getID(player),
+                node.getNativeOwnerID() == actorId(player),
                 "Production node placer owns the actual AE grid node");
             TestWorldFixtures.require(
                 ctx,
@@ -534,16 +516,6 @@ final class QuantumWorldScenario implements TestScenario {
         ctx.world()
             .setBlockToAir(station.xCoord, station.yCoord, station.zCoord);
         station = null;
-    }
-
-    private static void power(TileEntity tile) {
-        if (tile == null || tile.isInvalid()) return;
-        AENetworkProxy proxy = ((IGridProxyable) tile).getProxy();
-        if (!proxy.isReady()) return;
-        try {
-            proxy.getEnergy()
-                .injectPower(200, Actionable.MODULATE);
-        } catch (GridAccessException ignored) { /* Ordinary AE boot-up is observed on following natural ticks. */ }
     }
 
     private void clickController(TestContext ctx, boolean sneak) {
