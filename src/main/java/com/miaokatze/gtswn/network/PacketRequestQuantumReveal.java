@@ -57,11 +57,15 @@ public class PacketRequestQuantumReveal implements IMessage {
         }
     }
 
+    private static final NetworkPacketQueue.SinglePerPlayerMap<Request> QUEUE = new NetworkPacketQueue.SinglePerPlayerMap<>(
+        PENDING,
+        PacketRequestQuantumReveal::handle,
+        "[量子检索] 请求失败");
+
     /** Shares the existing per-player pending slot, authorization and reveal cooldown. */
     public static void enqueueWheel(EntityPlayerMP player, ItemStack stack) {
         if (player != null && stack != null && stack.getItem() instanceof ItemNetworkQuantumTerminal) {
-            PENDING.putIfAbsent(player.getUniqueID(), new Request(player, stack));
-            DRAIN_TRIGGER.arm();
+            QUEUE.enqueueIfAbsent(player.getUniqueID(), new Request(player, stack));
         }
     }
 
@@ -71,50 +75,31 @@ public class PacketRequestQuantumReveal implements IMessage {
     @Override
     public void toBytes(ByteBuf buffer) {}
 
-    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
-        PacketRequestQuantumReveal::drainPending,
-        () -> !PENDING.isEmpty());
-
     public static class Handler implements IMessageHandler<PacketRequestQuantumReveal, IMessage> {
 
         @Override
         public IMessage onMessage(PacketRequestQuantumReveal message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().playerEntity;
-            if (player != null) {
-                PENDING.putIfAbsent(player.getUniqueID(), new Request(player, null));
-                DRAIN_TRIGGER.arm();
-            }
+            if (player != null) QUEUE.enqueueIfAbsent(player.getUniqueID(), new Request(player, null));
             return null;
         }
     }
 
     /** Pending actions belong to the old server, not the next integrated save. */
     public static void clearServerState() {
-        PENDING.clear();
-    }
-
-    private static void drainPending() {
-        for (Map.Entry<UUID, Request> entry : PENDING.entrySet()) {
-            if (PENDING.remove(entry.getKey(), entry.getValue())) {
-                try {
-                    handle(entry.getValue());
-                } catch (RuntimeException failure) {
-                    com.miaokatze.gtswn.main.GTSimpleWirelessNetwork.LOG.error("[量子检索] 请求失败", failure);
-                }
-            }
-        }
+        QUEUE.clear();
     }
 
     public static class Drain {
 
         @SubscribeEvent
         public void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-            PENDING.forEach((id, request) -> { if (request.player == event.player) PENDING.remove(id, request); });
+            QUEUE.discardPlayer(event.player, request -> request.player);
         }
 
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
-            drainPending();
+            QUEUE.drain();
         }
     }
 

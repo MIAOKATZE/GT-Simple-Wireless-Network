@@ -94,11 +94,7 @@ public final class DashboardIcons {
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            GL11.glColor4f(
-                (color >> 16 & 255) / 255f,
-                (color >> 8 & 255) / 255f,
-                (color & 255) / 255f,
-                (color >>> 24) / 255f);
+            com.miaokatze.gtswn.client.gui.GtswnGuiDrawing.glColorArgb(color);
             GL11.glBegin(GL11.GL_QUADS);
             for (int i = 0; i < 100; i++) if (pixels[i]) {
                 double left = x + i % 10 * scale, top = y + i / 10 * scale;

@@ -25,7 +25,7 @@ import io.netty.buffer.ByteBuf;
 public final class PacketDeviceTeleportRequest implements IMessage {
 
     private static final byte OPEN_SETTINGS = 0, CONFIRM = 1, CANCEL = 2;
-    private static volatile Queue queue = new Queue();
+    private static volatile NetworkPacketQueue.PerPlayer<Job> queue = newQueue();
     private byte action = -1;
     private UUID terminalId;
     private int sourceSlot;
@@ -78,20 +78,13 @@ public final class PacketDeviceTeleportRequest implements IMessage {
         if (!valid()) action = -1;
     }
 
-    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
-        () -> queue.drain(),
-        () -> !queue.isEmpty());
-
     public static final class Handler implements IMessageHandler<PacketDeviceTeleportRequest, IMessage> {
 
         @Override
         public IMessage onMessage(PacketDeviceTeleportRequest message, MessageContext context) {
             if (context.side.isServer() && message.valid()) {
                 EntityPlayerMP player = context.getServerHandler().playerEntity;
-                if (player != null) {
-                    queue.offerRequest(new Job(player, message));
-                    DRAIN_TRIGGER.arm();
-                }
+                if (player != null) queue.enqueue(player, new Job(player, message));
             }
             return null;
         }
@@ -113,34 +106,20 @@ public final class PacketDeviceTeleportRequest implements IMessage {
     }
 
     public static void clearPending() {
-        queue = new Queue();
+        queue = newQueue();
         DeviceTerminalTeleport.clear();
     }
 
-    private static final class Queue extends PlayerRequestQueue<Job> {
-
-        void offerRequest(Job job) {
-            offer(job.player, job);
-        }
-
-        void drain() {
-            drainAtMost(8);
-        }
-
-        @Override
-        protected EntityPlayerMP playerOf(Job job) {
-            return job.player;
-        }
-
-        @Override
-        protected void process(Job job) {
+    private static NetworkPacketQueue.PerPlayer<Job> newQueue() {
+        return new NetworkPacketQueue.PerPlayer<>(8, job -> job.player, job -> {
             EntityPlayerMP player = job.player;
-            if (!isOnline(player) || player.worldObj != job.world || player.dimension != job.dimension) return;
+            if (!PlayerRequestQueue.isOnline(player) || player.worldObj != job.world || player.dimension != job.dimension)
+                return;
             PacketDeviceTeleportRequest message = job.message;
             if (message.action == OPEN_SETTINGS)
                 DeviceTerminalSettingsGuiFactory.open(player, message.terminalId, message.sourceSlot);
             else DeviceTerminalTeleport.confirm(player, message.token, message.action == CONFIRM);
-        }
+        });
     }
 
     private static final class Job {

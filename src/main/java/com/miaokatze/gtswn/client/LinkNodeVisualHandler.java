@@ -53,6 +53,7 @@ public final class LinkNodeVisualHandler {
     private final Set<TileEntity> dynamos = Collections.newSetFromMap(new IdentityHashMap<>());
     private final List<Source> visible = new ArrayList<>();
     private final List<Source> eligible = new ArrayList<>();
+    private final List<TileEntity> candidateScratch = new ArrayList<>();
     private final double[][] cellLight = new double[2][LinkNodeVisuals.CELLS.size()];
     private final double[] cellDepth = new double[LinkNodeVisuals.CELLS.size()];
     private PackedBridge packed;
@@ -100,11 +101,12 @@ public final class LinkNodeVisualHandler {
         }
         hosts.removeIf(host -> !present(host) || !hasNode(host));
         visible.clear();
-        List<TileEntity> candidates = new ArrayList<>(hosts);
-        candidates.sort(
+        candidateScratch.clear();
+        candidateScratch.addAll(hosts);
+        candidateScratch.sort(
             java.util.Comparator.comparingDouble(host -> host.getDistanceFrom(camera.posX, camera.posY, camera.posZ)));
-        for (int i = 0, count = Math.min(128, candidates.size()); i < count; i++) {
-            TileEntity host = candidates.get(i);
+        for (int i = 0, count = Math.min(128, candidateScratch.size()); i < count; i++) {
+            TileEntity host = candidateScratch.get(i);
             if (!withinDistance(host, camera.posX, camera.posY, camera.posZ)) continue;
             for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
                 Object cover = ((ICoverable) host).getCoverAtSide(side);
@@ -116,6 +118,7 @@ public final class LinkNodeVisualHandler {
             }
             if (visible.size() >= 128) break;
         }
+        candidateScratch.clear();
         dynamos.removeIf(
             host -> !present(host)
                 || !(((IGregTechTileEntity) host).getMetaTileEntity() instanceof WirelessLinkDynamoHatch));
@@ -250,6 +253,7 @@ public final class LinkNodeVisualHandler {
         dynamos.clear();
         visible.clear();
         eligible.clear();
+        candidateScratch.clear();
         particles.clear();
         installations.clear();
         installationTargets.clear();
@@ -308,7 +312,11 @@ public final class LinkNodeVisualHandler {
             }
         }
         float oldX = OpenGlHelper.lastBrightnessX, oldY = OpenGlHelper.lastBrightnessY;
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_TEXTURE_BIT);
         GL11.glPushMatrix();
         try {
             GL11.glTranslated(-x, -y, -z);

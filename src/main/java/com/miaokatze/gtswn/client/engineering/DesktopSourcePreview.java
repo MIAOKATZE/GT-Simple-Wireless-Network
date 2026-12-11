@@ -104,8 +104,7 @@ final class DesktopSourcePreview {
 
     static void line(FontRenderer font, UiRenderer renderer, String text, UiRect bounds, int x, int y, int color) {
         int width = Math.max(0, (int) bounds.width - x - 5);
-        String clipped = font.getStringWidth(text) <= width ? text
-            : font.trimStringToWidth(text, Math.max(0, width - font.getStringWidth("…"))) + "…";
+        String clipped = com.miaokatze.gtswn.client.gui.GuiLayoutMath.ellipsis(text, width, "…", font::getStringWidth);
         renderer.text(clipped, bounds.x + x, bounds.y + y, color);
     }
 }

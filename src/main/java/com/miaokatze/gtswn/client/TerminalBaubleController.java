@@ -429,7 +429,8 @@ public final class TerminalBaubleController {
         for (String line : lines) widest = Math.max(widest, font.getStringWidth(line));
         float scale = Math.min(1, Math.max(1, width) / (float) (widest + 20));
         scale = Math.min(scale, Math.max(1, height) / (float) (lines.size() * 11 + 12));
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(x + width / 2f, y, 0);

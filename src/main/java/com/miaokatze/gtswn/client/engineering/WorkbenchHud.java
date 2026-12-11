@@ -867,8 +867,10 @@ final class WorkbenchHud extends Gui {
         if (railModel.maximum() > 0 && bottom > top) {
             Rect bar = new Rect(r.x + r.w - 5, top, 4, bottom - top);
             box(bar, HEADER);
-            int thumb = Math.max(10, bar.h * Math.max(1, count) / Math.max(1, rows.size()));
-            int at = bar.y + (bar.h - thumb) * railScroll / railModel.maximum();
+            int thumb = com.miaokatze.gtswn.client.gui.GuiLayoutMath
+                .thumbSize(bar.h, Math.max(1, count), Math.max(1, rows.size()), 10);
+            int at = com.miaokatze.gtswn.client.gui.GuiLayoutMath
+                .thumbOffset(bar.y, bar.h, thumb, railScroll, railModel.maximum());
             drawRect(bar.x, at, bar.x + bar.w, at + thumb, ACCENT);
             scrollBars.add(new ScrollHit(new Rect(bar.x - 3, bar.y, 8, bar.h), railModel));
         }
@@ -1607,10 +1609,19 @@ final class WorkbenchHud extends Gui {
         for (int i = 0; i < visible && offset + i < lines.size(); i++)
             text(f, lines.get(offset + i), x, y + i * 13, color, width);
         if (model.maximum() > 0 && visible > 0) {
-            int trackHeight = bottom - y, thumb = Math.max(8, trackHeight * visible / lines.size());
-            int at = y + (trackHeight - thumb) * offset / model.maximum();
-            drawRect(x + width - 3, y, x + width, bottom, HEADER);
-            drawRect(x + width - 3, at, x + width, at + thumb, ACCENT);
+            int trackHeight = bottom - y;
+            com.miaokatze.gtswn.client.gui.GtswnGuiDrawing.drawScrollbar(
+                x + width - 3,
+                y,
+                3,
+                trackHeight,
+                visible,
+                lines.size(),
+                8,
+                offset,
+                model.maximum(),
+                HEADER,
+                ACCENT);
             if (model == sidebarModel || model == detailModel)
                 scrollBars.add(new ScrollHit(new Rect(x + width - 6, y, 8, trackHeight), model));
         }

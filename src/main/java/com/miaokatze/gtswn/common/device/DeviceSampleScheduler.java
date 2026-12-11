@@ -4,10 +4,14 @@
 package com.miaokatze.gtswn.common.device;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 
@@ -54,6 +58,8 @@ public class DeviceSampleScheduler {
             scheduler.samplingWorld = null;
             scheduler.workQueue.clear();
             scheduler.samplingTerminals.clear();
+            scheduler.terminalIndex.clear();
+            scheduler.terminalIndexBuilt = false;
             scheduler.fifoStates.clear();
             scheduler.intervalCounter = 0;
         }
@@ -72,6 +78,101 @@ public class DeviceSampleScheduler {
     private int intervalCounter = 0;
     private World samplingWorld;
     private final List<Map.Entry<UUID, DeviceTerminalDataStore.TerminalData>> samplingTerminals = new ArrayList<>();
+    private final ReverseIndex<Map.Entry<UUID, DeviceTerminalDataStore.TerminalData>> terminalIndex = new ReverseIndex<>();
+    private boolean terminalIndexBuilt = false;
+
+    /**
+     * Reverse index mapping {@code machineKey -> LinkedHashSet<T>} (preserving terminal registration order)
+     * alongside {@code terminal -> Set<String>} for O(deg) incremental updates and removals.
+     */
+    public static final class ReverseIndex<T> {
+
+        private final Map<String, LinkedHashSet<T>> keyToTerminals = new HashMap<>();
+        private final Map<T, LinkedHashSet<String>> terminalToKeys = new LinkedHashMap<>();
+
+        public void subscribe(T terminal, String machineKey) {
+            if (terminal == null || machineKey == null) return;
+            terminalToKeys.computeIfAbsent(terminal, ignored -> new LinkedHashSet<>())
+                .add(machineKey);
+            keyToTerminals.computeIfAbsent(machineKey, ignored -> new LinkedHashSet<>())
+                .add(terminal);
+        }
+
+        public void subscribeAll(T terminal, Collection<String> machineKeys) {
+            if (terminal == null || machineKeys == null || machineKeys.isEmpty()) return;
+            LinkedHashSet<String> keys = terminalToKeys.computeIfAbsent(terminal, ignored -> new LinkedHashSet<>());
+            for (String key : machineKeys) {
+                if (key == null) continue;
+                keys.add(key);
+                keyToTerminals.computeIfAbsent(key, ignored -> new LinkedHashSet<>())
+                    .add(terminal);
+            }
+            if (keys.isEmpty()) terminalToKeys.remove(terminal);
+        }
+
+        public void unsubscribe(T terminal, String machineKey) {
+            if (terminal == null || machineKey == null) return;
+            LinkedHashSet<String> keys = terminalToKeys.get(terminal);
+            if (keys != null && keys.remove(machineKey) && keys.isEmpty()) {
+                terminalToKeys.remove(terminal);
+            }
+            LinkedHashSet<T> terminals = keyToTerminals.get(machineKey);
+            if (terminals != null && terminals.remove(terminal) && terminals.isEmpty()) {
+                keyToTerminals.remove(machineKey);
+            }
+        }
+
+        public void replaceSubscriptions(T terminal, Collection<String> machineKeys) {
+            removeTerminal(terminal);
+            subscribeAll(terminal, machineKeys);
+        }
+
+        public void removeTerminal(T terminal) {
+            if (terminal == null) return;
+            LinkedHashSet<String> keys = terminalToKeys.remove(terminal);
+            if (keys == null) return;
+            for (String key : keys) {
+                LinkedHashSet<T> terminals = keyToTerminals.get(key);
+                if (terminals != null && terminals.remove(terminal) && terminals.isEmpty()) {
+                    keyToTerminals.remove(key);
+                }
+            }
+        }
+
+        public void removeKey(String machineKey) {
+            if (machineKey == null) return;
+            LinkedHashSet<T> terminals = keyToTerminals.remove(machineKey);
+            if (terminals == null) return;
+            for (T terminal : terminals) {
+                LinkedHashSet<String> keys = terminalToKeys.get(terminal);
+                if (keys != null && keys.remove(machineKey) && keys.isEmpty()) {
+                    terminalToKeys.remove(terminal);
+                }
+            }
+        }
+
+        public Set<T> lookup(String machineKey) {
+            LinkedHashSet<T> terminals = keyToTerminals.get(machineKey);
+            return terminals == null ? Collections.emptySet() : Collections.unmodifiableSet(terminals);
+        }
+
+        public void clear() {
+            keyToTerminals.clear();
+            terminalToKeys.clear();
+        }
+
+        public boolean isEmpty() {
+            return keyToTerminals.isEmpty() && terminalToKeys.isEmpty();
+        }
+
+        public int keyCount() {
+            return keyToTerminals.size();
+        }
+
+        public int terminalCount() {
+            return terminalToKeys.size();
+        }
+    }
 
     /** FIFO 增量均值会话缓存：机器键 →（终端 UUID → 上次推进后的 runningSum 状态）。 */
     private final Map<String, Map<UUID, FifoState>> fifoStates = new HashMap<>();
@@ -117,6 +218,8 @@ public class DeviceSampleScheduler {
         if (samplingWorld != overworld) {
             samplingWorld = overworld;
             samplingTerminals.clear();
+            terminalIndex.clear();
+            terminalIndexBuilt = false;
             workQueue.clear();
             fifoStates.clear();
             intervalCounter = 0;
@@ -164,10 +267,21 @@ public class DeviceSampleScheduler {
             .get(overworld);
         samplingTerminals.clear();
         samplingTerminals.addAll(profiles.samplingTerminals(store, overworld.getTotalWorldTime()));
+        rebuildTerminalIndex();
         for (Map.Entry<UUID, DeviceTerminalDataStore.TerminalData> entry : samplingTerminals)
             if (profiles.maySample(entry.getKey())) this.workQueue.addAll(entry.getValue().boundKeys);
         this.fifoStates.keySet()
             .retainAll(this.workQueue);
+    }
+
+    private void rebuildTerminalIndex() {
+        terminalIndex.clear();
+        for (Map.Entry<UUID, DeviceTerminalDataStore.TerminalData> entry : samplingTerminals) {
+            if (entry != null && entry.getValue() != null) {
+                terminalIndex.subscribeAll(entry, entry.getValue().boundKeys);
+            }
+        }
+        terminalIndexBuilt = true;
     }
 
     /**
@@ -176,13 +290,17 @@ public class DeviceSampleScheduler {
     private void drainSamples(MinecraftServer server, World overworld) {
         long drainStarted = PerformanceAudit.startSlice();
         try {
+            if (!terminalIndexBuilt && !samplingTerminals.isEmpty()) {
+                rebuildTerminalIndex();
+            }
             Deadline deadline = Deadline.startingAt(nanoClock.getAsLong(), PER_TICK_BUDGET_NANOS);
             int processed = 0;
             boolean anyRecordWritten = false;
             DeviceTerminalDataStore store = null;
             DeviceRegistryData registry = null;
-            // 活跃终端快照（本 tick 内复用：同键分发到含它的所有活跃终端）
-            List<Map.Entry<UUID, DeviceTerminalDataStore.TerminalData>> activeTerminals = null;
+            com.miaokatze.gtswn.common.monitoring.MonitoringProfiles profiles = null;
+            Map<UUID, Boolean> terminalAllowed = null;
+            List<Map.Entry<UUID, DeviceTerminalDataStore.TerminalData>> activeForKey = new ArrayList<>();
             java.util.Iterator<String> it = this.workQueue.iterator();
             // 即使权限初始化已耗尽预算，也推进首项；未出队的后续项保留原顺序，下一 tick 继续。
             while (it.hasNext() && processed < PER_TICK_BUDGET
@@ -195,10 +313,11 @@ public class DeviceSampleScheduler {
                     // 键格式损坏（正常路径不可达，仅存档手改/损坏时）：自愈出册级联解绑
                     if (registry == null) {
                         registry = DeviceRegistryData.get(overworld);
-                        store = DeviceTerminalDataStore.get(overworld);
+                        if (store == null) store = DeviceTerminalDataStore.get(overworld);
                     }
                     registry.unregister(key);
                     store.removeKeyFromAll(key);
+                    terminalIndex.removeKey(key);
                     // 各终端该键记录已级联销毁：增量均值会话缓存整键清除
                     this.fifoStates.remove(key);
                     continue;
@@ -207,7 +326,7 @@ public class DeviceSampleScheduler {
                 if (world == null || world.getChunkProvider() == null
                     || !world.getChunkProvider()
                         .chunkExists(pos[1] >> 4, pos[3] >> 4)) {
-                    for (Map.Entry<UUID, DeviceTerminalDataStore.TerminalData> terminal : samplingTerminals) {
+                    for (Map.Entry<UUID, DeviceTerminalDataStore.TerminalData> terminal : terminalIndex.lookup(key)) {
                         DeviceTerminalDataStore.MachineRecord record = terminal.getValue().records.get(key);
                         if (record != null && record.applyLinkSummary(DeviceLinkSummary.UNVERIFIED)) {
                             terminal.getValue().version++;
@@ -223,22 +342,27 @@ public class DeviceSampleScheduler {
                     // 区块已加载但 TE 不再是可监控机器 → 自愈：出册 + 级联解绑（version++），下一台继续
                     if (registry == null) {
                         registry = DeviceRegistryData.get(overworld);
-                        store = DeviceTerminalDataStore.get(overworld);
+                        if (store == null) store = DeviceTerminalDataStore.get(overworld);
                     }
                     registry.unregister(key);
                     store.removeKeyFromAll(key);
+                    terminalIndex.removeKey(key);
                     // 各终端该键记录已级联销毁：增量均值会话缓存整键清除
+                    this.fifoStates.remove(key);
+                    continue;
+                }
+                Set<Map.Entry<UUID, DeviceTerminalDataStore.TerminalData>> boundTerminals = terminalIndex.lookup(key);
+                if (boundTerminals.isEmpty()) {
+                    DeviceFlowMonitor.forget(mte);
                     this.fifoStates.remove(key);
                     continue;
                 }
                 // 三态经基座委托（BaseMetaTileEntity 实现 IMachineProgress），cast 基座而非 mte
                 int liveMetaTileId = gtTE.getMetaTileID();
-                if (activeTerminals == null) {
-                    store = DeviceTerminalDataStore.get(overworld);
-                    activeTerminals = new ArrayList<>();
-                    for (Map.Entry<UUID, DeviceTerminalDataStore.TerminalData> entry : samplingTerminals)
-                        if (com.miaokatze.gtswn.common.monitoring.MonitoringProfiles.get(overworld)
-                            .maySample(entry.getKey())) activeTerminals.add(entry);
+                if (store == null) store = DeviceTerminalDataStore.get(overworld);
+                if (profiles == null) {
+                    profiles = com.miaokatze.gtswn.common.monitoring.MonitoringProfiles.get(overworld);
+                    terminalAllowed = new HashMap<>();
                 }
                 boolean observable = false;
                 DeviceLinkTargets.Discovery linkTargets;
@@ -251,7 +375,16 @@ public class DeviceSampleScheduler {
                 DeviceLinkSummary linkSummary = linkTargets.summary;
                 byte machineKind = DeviceMachineIdentity.kind(mte),
                     machineTier = DeviceMachineIdentity.tier(mte, linkTargets);
-                for (Map.Entry<UUID, DeviceTerminalDataStore.TerminalData> entry : activeTerminals) {
+                activeForKey.clear();
+                for (Map.Entry<UUID, DeviceTerminalDataStore.TerminalData> entry : boundTerminals) {
+                    UUID terminalId = entry.getKey();
+                    Boolean allowed = terminalAllowed.get(terminalId);
+                    if (allowed == null) {
+                        allowed = profiles.maySample(terminalId);
+                        terminalAllowed.put(terminalId, allowed);
+                    }
+                    if (!allowed) continue;
+                    activeForKey.add(entry);
                     DeviceTerminalDataStore.MachineRecord record = entry.getValue().records.get(key);
                     if (record != null && (record.applyLinkSummary(linkSummary)
                         | record.applyMachineIdentity(gtTE.getOwnerUuid(), machineKind, machineTier)))
@@ -311,8 +444,9 @@ public class DeviceSampleScheduler {
                 int metaTileId = gtTE.getMetaTileID();
                 byte linkNodeType = DeviceMachineIdentity.linkNodeType(mte, linkTargets);
                 String localName = mte.getLocalName();
-                // 分发到含该键的所有活跃终端
-                for (Map.Entry<UUID, DeviceTerminalDataStore.TerminalData> entry : activeTerminals) {
+                // 分发到含该键的所有活跃终端（经反向索引 O(deg(key)) 精准分发）
+                for (int i = 0; i < activeForKey.size(); i++) {
+                    Map.Entry<UUID, DeviceTerminalDataStore.TerminalData> entry = activeForKey.get(i);
                     DeviceTerminalDataStore.TerminalData data = entry.getValue();
                     if (!data.boundKeys.contains(key)) {
                         continue;
@@ -339,14 +473,12 @@ public class DeviceSampleScheduler {
                     }
                     byte effectiveCapabilities = capabilities;
                     long sampleEuIn = euIn, sampleEuOut = euOut;
-                    double[] sampleInterval = interval.clone();
                     byte sampleEvidence = evidenceKind;
                     if (record.recognitionWarmup) {
                         record.recognitionWarmup = false;
                         Map<UUID, FifoState> warmStates = this.fifoStates.get(key);
                         if (warmStates != null) warmStates.remove(entry.getKey());
                         sampleEuIn = sampleEuOut = 0;
-                        java.util.Arrays.fill(sampleInterval, 0);
                         sampleEvidence = 2;
                     }
                     record.recognitionMode = recognitionMode;
@@ -359,7 +491,7 @@ public class DeviceSampleScheduler {
                             record.idx,
                             record.count,
                             window.sumIn,
-                            sampleInterval[0],
+                            interval[0],
                             window.nonzero,
                             0);
                         double runningSumOut = FifoMath.pushScaled(
@@ -367,11 +499,11 @@ public class DeviceSampleScheduler {
                             record.idx,
                             record.count,
                             window.sumOut,
-                            sampleInterval[1],
+                            interval[1],
                             window.nonzero,
                             1);
-                        record.fifoIn[record.idx] = sampleInterval[0];
-                        record.fifoOut[record.idx] = sampleInterval[1];
+                        record.fifoIn[record.idx] = interval[0];
+                        record.fifoOut[record.idx] = interval[1];
                         record.idx = (record.idx + 1) % DeviceTerminalDataStore.FIFO_SIZE;
                         if (record.count < DeviceTerminalDataStore.FIFO_SIZE) {
                             record.count++;
@@ -406,8 +538,7 @@ public class DeviceSampleScheduler {
                         "",
                         "",
                         nextCapabilities)) data.version++;
-                    com.miaokatze.gtswn.common.monitoring.MonitoringProfiles.get(overworld)
-                        .sampled(entry.getKey(), overworld.getTotalWorldTime());
+                    profiles.sampled(entry.getKey(), overworld.getTotalWorldTime());
                     anyRecordWritten = true;
                 }
             }

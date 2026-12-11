@@ -47,7 +47,7 @@ final class DashboardClockDrawing {
         double angle = turn * Math.PI * 2 - Math.PI / 2;
         double dx = Math.cos(angle), dy = Math.sin(angle);
         double px = -dy * width / 2, py = dx * width / 2;
-        GL11.glColor4f((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, 1);
+        com.miaokatze.gtswn.client.gui.GtswnGuiDrawing.glColorRgb(color);
         GL11.glBegin(GL11.GL_QUADS);
         GL11.glVertex2d(x + dx * from + px, y + dy * from + py);
         GL11.glVertex2d(x + dx * to + px, y + dy * to + py);

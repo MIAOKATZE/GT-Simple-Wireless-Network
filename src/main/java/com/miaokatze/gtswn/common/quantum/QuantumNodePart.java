@@ -5,7 +5,9 @@ package com.miaokatze.gtswn.common.quantum;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import net.minecraft.client.renderer.RenderBlocks;
@@ -30,6 +32,7 @@ import com.miaokatze.gtswn.register.BlockRegistrar;
 import appeng.api.AEApi;
 import appeng.api.config.PowerMultiplier;
 import appeng.api.networking.GridFlags;
+import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.events.MENetworkBootingStatusChange;
 import appeng.api.networking.events.MENetworkCellArrayUpdate;
@@ -66,6 +69,8 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
 
     private static final TickingRequest TICK_REQUEST = new TickingRequest(20, 400, false, false);
     private static final ThreadLocal<PlacementState> PLACEMENT = new ThreadLocal<>();
+    /** Coalesced per-anchor channel-change rechecks drained at ServerTickEvent END after AE2 finalizes channels. */
+    private static final Map<AnchorKey, QuantumNodePart> PENDING_CHANNEL_RECHECKS = new HashMap<>();
 
     private final TileEntityNetworkQuantumNode quantumNode = new TileEntityNetworkQuantumNode();
     private boolean inWorld;
@@ -278,10 +283,63 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
     public void onAe2ChannelsChanged(MENetworkChannelsChanged event) {
         this.quantumNode.onAe2ChannelsChanged(event);
         int used = currentMaxUsedChannels();
-        if (used != this.lastUsedChannels || !this.quantumNode.isLinked()) {
+        boolean changed = used != this.lastUsedChannels;
+        if (changed) {
             this.lastUsedChannels = used;
-            wakeNativePart();
         }
+        if (!this.quantumNode.hasAnchor()) return;
+        if (!this.quantumNode.isLinked()) {
+            this.quantumNode.requestImmediateMaintenance();
+            return;
+        }
+        scheduleChannelRecheck(this);
+    }
+
+    static void scheduleChannelRecheck(QuantumNodePart part) {
+        if (part == null || part.removingFromWorld) return;
+        TileEntityNetworkQuantumNode qn = part.quantumNode;
+        if (!qn.hasAnchor()) return;
+        AnchorKey key = new AnchorKey(qn.getAnchorDim(), qn.getAnchorX(), qn.getAnchorY(), qn.getAnchorZ());
+        if (PENDING_CHANNEL_RECHECKS.putIfAbsent(key, part) == null) {
+            invalidateStatsForPart(part, key);
+        }
+    }
+
+    private static void invalidateStatsForPart(QuantumNodePart part, AnchorKey key) {
+        QuantumNetworkStatsCache.invalidate(key);
+        IGridNode node = part.getProxy() == null ? null : part.getGridNode();
+        if (node != null) {
+            IGrid grid = node.getGrid();
+            if (grid != null) {
+                QuantumNetworkStatsCache.invalidateGrid(grid);
+            }
+        }
+    }
+
+    /** Drain coalesced channel-change rechecks at tick END so overload checks never miss a same-bucket transition. */
+    public static void drainPendingChannelRechecks() {
+        if (PENDING_CHANNEL_RECHECKS.isEmpty()) return;
+        List<Map.Entry<AnchorKey, QuantumNodePart>> pending = new ArrayList<>(PENDING_CHANNEL_RECHECKS.entrySet());
+        PENDING_CHANNEL_RECHECKS.clear();
+        for (Map.Entry<AnchorKey, QuantumNodePart> entry : pending) {
+            AnchorKey key = entry.getKey();
+            QuantumNodePart part = entry.getValue();
+            invalidateStatsForPart(part, key);
+            if (!part.removingFromWorld && part.quantumNode.hasAnchor()) {
+                part.quantumNode.requestImmediateMaintenance();
+            }
+        }
+    }
+
+    public static void clearPendingChannelRechecks() {
+        PENDING_CHANNEL_RECHECKS.clear();
+    }
+
+    public static void clearPendingChannelRechecks(int dimension) {
+        if (PENDING_CHANNEL_RECHECKS.isEmpty()) return;
+        PENDING_CHANNEL_RECHECKS.entrySet()
+            .removeIf(e -> e.getKey()
+                .getDimension() == dimension);
     }
 
     @MENetworkEventSubscribe

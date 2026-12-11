@@ -102,7 +102,7 @@ public final class WirelessNodeRevealRenderer {
         final boolean altColor = (now / 500L) % 2L == 1L;
 
         GL11.glPushMatrix();
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
 
         // 线宽按显示高度自适应，保证不同分辨率下视觉效果一致
         GL11.glLineWidth(BASE_LINE_WIDTH * (mc.displayHeight / BASE_HEIGHT));

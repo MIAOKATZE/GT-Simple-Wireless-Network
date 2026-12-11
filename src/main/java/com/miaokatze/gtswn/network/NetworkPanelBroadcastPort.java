@@ -131,7 +131,7 @@ public final class NetworkPanelBroadcastPort implements PanelBroadcastPort {
         state.aeSource = source == null ? "" : source.toString();
         state.latest = new HashMap<>(monitorLatest);
         state.averages = new HashMap<>(monitorAvg300s);
-        PacketSyncAEMonitorData legacy = null;
+        TelemetryTransport.FrozenSnapshot frozenLegacy = null;
         for (EntityPlayer entity : new ArrayList<EntityPlayer>(world.playerEntities)) {
             if (!(entity instanceof EntityPlayerMP)) continue;
             EntityPlayerMP player = (EntityPlayerMP) entity;
@@ -139,18 +139,12 @@ public final class NetworkPanelBroadcastPort implements PanelBroadcastPort {
             if (MonitorCapabilities.serverSupports(player, MonitorCapabilities.PANELS))
                 sendCompact(panel, state, player);
             else {
-                if (legacy == null) legacy = new PacketSyncAEMonitorData(
-                    x,
-                    y,
-                    z,
-                    chartKey,
-                    chartSamples,
-                    monitorLatest,
-                    monitorAvg300s);
+                if (frozenLegacy == null) frozenLegacy = TelemetryTransport.freezeSnapshot(
+                    new PacketSyncAEMonitorData(x, y, z, chartKey, chartSamples, monitorLatest, monitorAvg300s));
                 TelemetryTransport.offer(
                     player,
                     stream(panel) + ":ae",
-                    legacy,
+                    frozenLegacy,
                     () -> watching(player, panel) && !panel.isInvalid()
                         && player.getDistanceSq(x + .5, y + .5, z + .5) <= 4096,
                     () -> {});
@@ -162,7 +156,7 @@ public final class NetworkPanelBroadcastPort implements PanelBroadcastPort {
     public void broadcastEULiveData(TileEntityNetworkInfoPanel panel) {
         if (panel.getWorldObj() == null || panel.getWorldObj().isRemote) return;
         State state = STATES.computeIfAbsent(panel, ignored -> new State());
-        S35PacketUpdateTileEntity legacy = null, full = null;
+        TelemetryTransport.FrozenSnapshot frozenLegacy = null, frozenFull = null;
         for (EntityPlayer entity : new ArrayList<EntityPlayer>(panel.getWorldObj().playerEntities)) {
             if (!(entity instanceof EntityPlayerMP)) continue;
             EntityPlayerMP player = (EntityPlayerMP) entity;
@@ -173,16 +167,18 @@ public final class NetworkPanelBroadcastPort implements PanelBroadcastPort {
                 Recipient recipient = recipient(state, player);
                 if (recipient == null) continue;
                 final long generation = ++recipient.legacyGeneration;
-                // Build once per broadcast, not per recipient: the shared eight-delta counter advances once.
-                if (legacy == null) legacy = (S35PacketUpdateTileEntity) panel.getLiveDescriptionPacket();
-                if (!recipient.legacyNeedsFull && TelemetryTransport.trySendNativePanel(player, legacy)) continue;
+                // Build and freeze once per broadcast, not per recipient: the shared eight-delta counter advances once.
+                if (frozenLegacy == null) frozenLegacy = TelemetryTransport
+                    .freezeNativePanel((S35PacketUpdateTileEntity) panel.getLiveDescriptionPacket());
+                if (!recipient.legacyNeedsFull && TelemetryTransport.trySend(player, frozenLegacy)) continue;
                 recipient.legacyNeedsFull = true;
                 // Never queue a dependent delta: replacing/dropping it would break the old client's sequence chain.
-                if (full == null) full = (S35PacketUpdateTileEntity) panel.getDescriptionPacket();
-                TelemetryTransport.offerNativePanel(
+                if (frozenFull == null) frozenFull = TelemetryTransport
+                    .freezeNativePanel((S35PacketUpdateTileEntity) panel.getDescriptionPacket());
+                TelemetryTransport.offer(
                     player,
                     stream(panel) + ":eu",
-                    full,
+                    frozenFull,
                     () -> watching(player, panel) && !panel.isInvalid()
                         && !MonitorCapabilities.serverSupports(player, MonitorCapabilities.PANELS),
                     () -> { recipient.legacyFullSent(generation); });

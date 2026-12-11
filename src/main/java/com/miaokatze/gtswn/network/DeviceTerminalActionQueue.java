@@ -28,13 +28,12 @@ public final class DeviceTerminalActionQueue {
     private static final int MAX_PENDING = 1024;
     private static final int MAX_PLAYER_PENDING = 16;
     private static final int TICK_BUDGET = 64;
-    private static final PlayerRequestQueue.Coalescing<Action> PENDING = new PlayerRequestQueue.Coalescing<>(
+    private static final NetworkPacketQueue.Coalescing<Action> PENDING = new NetworkPacketQueue.Coalescing<>(
         MAX_PENDING,
         MAX_PLAYER_PENDING,
-        action -> action.player.getUniqueID());
-    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+        action -> action.player.getUniqueID(),
         DeviceTerminalActionQueue::drain,
-        () -> !PENDING.isEmpty());
+        null);
     private static long cycleSequence;
 
     private DeviceTerminalActionQueue() {}
@@ -74,7 +73,6 @@ public final class DeviceTerminalActionQueue {
                 token,
                 new Action(player, action, column, direction, countMode, key, terminalId, targetMetaTileId));
         }
-        DRAIN_TRIGGER.arm();
     }
 
     /** ServerTickEvent END phase 主线程排空（由 ServerTickTaskQueue 统一调度） */
@@ -92,7 +90,7 @@ public final class DeviceTerminalActionQueue {
             if (!isOnline(player)) continue;
             try {
                 apply(player, action);
-            } catch (Throwable t) {
+            } catch (RuntimeException t) {
                 GTSimpleWirelessNetwork.LOG.error("[DeviceTerminalActionQueue] 动作应用异常（丢弃该条，继续后续）", t);
             }
         }

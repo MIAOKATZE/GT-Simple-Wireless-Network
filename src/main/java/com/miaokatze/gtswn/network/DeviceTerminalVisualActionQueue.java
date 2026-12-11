@@ -38,15 +38,14 @@ public final class DeviceTerminalVisualActionQueue {
     public static final int MAX_PER_PLAYER = 16;
     public static final int MAX_SESSIONS = 512;
     public static final long SESSION_TTL_TICKS = 200;
-    private static final PlayerRequestQueue.Coalescing<Pending> PENDING = new PlayerRequestQueue.Coalescing<>(
-        MAX_PENDING,
-        MAX_PER_PLAYER,
-        pending -> pending.playerId);
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
     private static final Map<UUID, Rate> RATES = new HashMap<>();
-    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+    private static final NetworkPacketQueue.Coalescing<Pending> PENDING = new NetworkPacketQueue.Coalescing<>(
+        MAX_PENDING,
+        MAX_PER_PLAYER,
+        pending -> pending.playerId,
         DeviceTerminalVisualActionQueue::drain,
-        () -> !PENDING.isEmpty() || !SESSIONS.isEmpty() || !RATES.isEmpty());
+        () -> !SESSIONS.isEmpty() || !RATES.isEmpty());
     private static long lastErrorNanos;
 
     private static final class Pending {
@@ -128,7 +127,6 @@ public final class DeviceTerminalVisualActionQueue {
 
     private static void offer(String key, Pending action) {
         PENDING.offer(action.playerId, key, action);
-        DRAIN_TRIGGER.arm();
     }
 
     public void onServerTick(TickEvent.ServerTickEvent event) {

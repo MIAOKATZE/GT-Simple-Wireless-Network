@@ -454,7 +454,13 @@ public final class DeviceTerminalAnchorRenderer {
         if (target != null && drawable(target, mc, frustum, x, y, z)) drawn.add(target);
         for (Anchor anchor : visible) if (anchor != target && drawable(anchor, mc, frustum, x, y, z)) drawn.add(anchor);
         if (drawn.isEmpty()) return;
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_LINE_BIT
+                | GL11.GL_TEXTURE_BIT
+                | GL11.GL_TRANSFORM_BIT);
         GL11.glPushClientAttrib(GL11.GL_CLIENT_VERTEX_ARRAY_BIT);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();

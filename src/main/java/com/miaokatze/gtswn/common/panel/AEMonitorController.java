@@ -143,13 +143,22 @@ public final class AEMonitorController {
         }
     }
 
+    /** Returns true when this panel tracks at least one AE chart or monitor item/fluid key. */
+    public boolean hasTrackedKeys() {
+        return chartItem != null || chartFluid != null || !monitoredItems.isEmpty() || !monitoredFluids.isEmpty();
+    }
+
     /**
-     * A ticking server screen supplies EU/AE sampling demand even with no viewers or open GUI.
-     * Loaded tile ticks and loaded-only portable/profile lookups establish availability; this check
-     * never searches for players or loads chunks. Native connection/account checks remain separate.
+     * A ticking server screen supplies AE sampling demand when it tracks at least one AE key,
+     * independently of player proximity or open GUI. Blank panels skip AE sampling until a key is added.
      */
     public boolean hasSamplingInterest() {
-        return core.getWorldObj() != null && !core.getWorldObj().isRemote && !core.isInvalid();
+        return core.getWorldObj() != null && !core.getWorldObj().isRemote && !core.isInvalid() && hasTrackedKeys();
+    }
+
+    private void wakeForNewKey() {
+        lastAESampleTick = -1L;
+        if (core != null) core.wakeScheduled();
     }
 
     /** Align loaded panels to the same native period; a newly loaded panel gets an immediate sample. */
@@ -201,9 +210,6 @@ public final class AEMonitorController {
                 assembly = assemble(dataSet);
                 AEAssemblyCache.store(this, dataSet, cacheKey, assembly);
             }
-        } catch (Exception e) {
-            // G4 保守回退：缓存路径任何异常退回独立装配（不落缓存、不共享），推送语义不变
-            assembly = assemble(dataSet);
         } finally {
             PerformanceAudit.endSlice("gtswn.monitor.aeProjection", projectionStart);
         }
@@ -330,15 +336,23 @@ public final class AEMonitorController {
         }
         long timeMs = System.currentTimeMillis();
 
-        // G4：合并走势图与监控列表（chart 绑定在前，与原逐段写入顺序一致），按现行策略收集
+        // G4：合并走势图与监控列表（chart 绑定在前，与原逐段写入顺序一致），直接入 Map 避免中间 List 拷贝
         // Keep exact identities only for this sampling round; mutable NBT is read again next round.
         Map<String, ItemStack> items = new LinkedHashMap<>();
-        for (ItemStack item : mergeMonitoredItems()) {
+        if (chartItem != null) {
+            String key = aeKey(chartItem);
+            if (key != null) items.putIfAbsent(key, chartItem);
+        }
+        for (ItemStack item : monitoredItems) {
             String key = aeKey(item);
             if (key != null) items.putIfAbsent(key, item);
         }
         Map<String, FluidStack> fluids = new LinkedHashMap<>();
-        for (FluidStack fluid : mergeMonitoredFluids()) {
+        if (chartFluid != null) {
+            String key = aeKey(chartFluid);
+            if (key != null) fluids.putIfAbsent(key, chartFluid);
+        }
+        for (FluidStack fluid : monitoredFluids) {
             String key = aeKey(fluid);
             if (key != null) fluids.putIfAbsent(key, fluid);
         }
@@ -395,29 +409,9 @@ public final class AEMonitorController {
         // 无论是否写入新采样，都推送一次最新数据给客户端，保证 GUI 状态及时
         // O2-20 空屏推送门控：走势图/监控列表全空的屏不再周期推送空包——
         // 解绑/清空后的客户端清显示由 toggle/clear 操作的即时推送负责（见各移除路径）
-        if (chartItem != null || chartFluid != null || !monitoredItems.isEmpty() || !monitoredFluids.isEmpty()) {
+        if (hasTrackedKeys()) {
             pushNow();
         }
-    }
-
-    /** G4：走势图物品 + 实时监控物品合并（chartItem 在前，与原逐段写入顺序一致） */
-    private List<ItemStack> mergeMonitoredItems() {
-        List<ItemStack> items = new ArrayList<>(1 + monitoredItems.size());
-        if (chartItem != null) {
-            items.add(chartItem);
-        }
-        items.addAll(monitoredItems);
-        return items;
-    }
-
-    /** G4：走势图流体 + 实时监控流体合并（chartFluid 在前，与原逐段写入顺序一致） */
-    private List<FluidStack> mergeMonitoredFluids() {
-        List<FluidStack> fluids = new ArrayList<>(1 + monitoredFluids.size());
-        if (chartFluid != null) {
-            fluids.add(chartFluid);
-        }
-        fluids.addAll(monitoredFluids);
-        return fluids;
     }
 
     /** 单遍批量收集存量（失败时安全返回空 Map，由上层按断网/缺口语义处理）。 */
@@ -562,6 +556,7 @@ public final class AEMonitorController {
         clearAEData(oldItem);
         clearAEData(oldFluid);
         bindingVersion++;
+        if (chartItem != null) wakeForNewKey();
         dirty.markChanged();
         return !same;
     }
@@ -575,6 +570,7 @@ public final class AEMonitorController {
         clearAEData(oldItem);
         clearAEData(oldFluid);
         bindingVersion++;
+        if (chartFluid != null) wakeForNewKey();
         dirty.markChanged();
         return !same;
     }
@@ -635,6 +631,7 @@ public final class AEMonitorController {
         if (monitoredItems.size() < Config.aeMaxMonitoredItems) {
             monitoredItems.add(stack.copy());
             bindingVersion++; // G4：绑定集变化，装配缓存失效
+            wakeForNewKey();
             dirty.markChanged();
             return true;
         }
@@ -658,6 +655,7 @@ public final class AEMonitorController {
         if (monitoredFluids.size() < Config.aeMaxMonitoredItems) {
             monitoredFluids.add(fluid.copy());
             bindingVersion++; // G4：绑定集变化，装配缓存失效
+            wakeForNewKey();
             dirty.markChanged();
             return true;
         }

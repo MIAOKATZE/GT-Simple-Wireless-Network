@@ -22,17 +22,23 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 /** Alt 拆机标记待处理队列（v1.8.22 起；v1.8.23 入队来源改为客户端持续标记包，照 */
 public final class LinkNodeDismantleMarkerQueue {
 
-    /** 待处理请求队列（仅缓存玩家引用，主线程 drain 时再复验在线） */
-    private static final MarkerQueue PENDING = new MarkerQueue();
-    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
-        LinkNodeDismantleMarkerQueue::drain,
-        () -> !PENDING.isEmpty());
-
     /** 已标记玩家 UUID → 原连接及过期时刻（overworld 总 tick + 20）；仅服务端主线程读写 */
     private static final Map<UUID, Mark> MARKED = new HashMap<>();
 
     /** 标记 TTL（tick）：覆盖一次左键挖掘周期，超出自动失效 */
     private static final long MARK_TTL_TICKS = 20L;
+
+    /** 待处理请求队列（仅缓存玩家引用，主线程 drain 时再复验在线） */
+    private static final NetworkPacketQueue.PerPlayer<EntityPlayerMP> PENDING = new NetworkPacketQueue.PerPlayer<>(
+        64,
+        player -> player,
+        player -> {
+            if (PlayerRequestQueue.isOnline(player))
+                MARKED.put(player.getUniqueID(), new Mark(player, nowTicks() + MARK_TTL_TICKS));
+        },
+        LinkNodeDismantleMarkerQueue::pruneExpired,
+        null,
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue::enqueueEnd);
 
     private LinkNodeDismantleMarkerQueue() {}
 
@@ -47,8 +53,7 @@ public final class LinkNodeDismantleMarkerQueue {
 
     /** Netty 线程入队：包 14 Alt 拆机标记（只带玩家引用，Map 写入留给主线程） */
     public static void enqueue(EntityPlayerMP player) {
-        PENDING.enqueue(player);
-        DRAIN_TRIGGER.arm();
+        PENDING.enqueue(player, player);
     }
 
     /**
@@ -90,7 +95,6 @@ public final class LinkNodeDismantleMarkerQueue {
 
     /** One no-payload Alt-held refresh per connection; keep later players ahead of a sender's next refresh. */
     private static void drain() {
-        pruneExpired();
         PENDING.drain();
     }
 
@@ -102,31 +106,6 @@ public final class LinkNodeDismantleMarkerQueue {
         Mark(EntityPlayerMP player, long deadline) {
             this.player = player;
             this.deadline = deadline;
-        }
-    }
-
-    private static final class MarkerQueue extends PlayerRequestQueue<EntityPlayerMP> {
-
-        void enqueue(EntityPlayerMP player) {
-            offer(player, player);
-        }
-
-        void clear() {
-            clearPending();
-        }
-
-        @Override
-        protected EntityPlayerMP playerOf(EntityPlayerMP player) {
-            return player;
-        }
-
-        void drain() {
-            drainAtMost(64);
-        }
-
-        @Override
-        protected void process(EntityPlayerMP player) {
-            if (isOnline(player)) MARKED.put(player.getUniqueID(), new Mark(player, nowTicks() + MARK_TTL_TICKS));
         }
     }
 

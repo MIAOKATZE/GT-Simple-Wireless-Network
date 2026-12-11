@@ -52,7 +52,7 @@ public class AEMonitorSamplingCostTest {
 
     @Test
     public void unobservedLoadedScreenSamplesAtTheConfiguredPeriodWithoutInterestScans() throws Exception {
-        Fixture fixture = new Fixture(false);
+        Fixture fixture = new Fixture(false).withTrackedItem();
         withSamplingEnabled(() -> {
             for (int tick = 0; tick < 1000; tick++) fixture.tick(tick);
             assertEquals(900L, fixture.controller.getLastAESampleTick());
@@ -66,7 +66,7 @@ public class AEMonitorSamplingCostTest {
     public void playerDepartureDoesNotStopTheAlignedSamplingPeriodAtAnyStartupPhase() throws Exception {
         withSamplingEnabled(() -> {
             for (int start = 0; start < 100; start++) {
-                Fixture fixture = new Fixture(true);
+                Fixture fixture = new Fixture(true).withTrackedItem();
                 fixture.tick(start);
                 assertEquals(start, fixture.controller.getLastAESampleTick());
                 for (int tick = start + 1; tick <= 200; tick++) fixture.tick(tick);
@@ -84,7 +84,7 @@ public class AEMonitorSamplingCostTest {
 
     @Test
     public void playerArrivalDoesNotAddAnExtraSamplingRound() throws Exception {
-        Fixture fixture = new Fixture(false);
+        Fixture fixture = new Fixture(false).withTrackedItem();
         withSamplingEnabled(() -> {
             fixture.tick(7);
             fixture.players.add(player());
@@ -140,7 +140,11 @@ public class AEMonitorSamplingCostTest {
 
     @Test
     public void loadedScreenSamplingEligibilityDependsOnlyOnServerWorldAndValidity() throws Exception {
-        Fixture fixture = new Fixture(false);
+        Fixture blank = new Fixture(false);
+        blank.world.tick = 100;
+        assertFalse(blank.controller.hasSamplingInterest());
+
+        Fixture fixture = new Fixture(false).withTrackedItem();
         fixture.world.tick = 100;
         assertTrue(fixture.controller.hasSamplingInterest());
         fixture.world.tick = 500;
@@ -152,7 +156,7 @@ public class AEMonitorSamplingCostTest {
     @Test
     public void rollbackAndWorldReplacementKeepUnobservedScreensEligibleButRejectClientAndMissingWorld()
         throws Exception {
-        Fixture fixture = new Fixture(true);
+        Fixture fixture = new Fixture(true).withTrackedItem();
         fixture.world.tick = 100;
         assertTrue(fixture.controller.hasSamplingInterest());
         fixture.world.tick = 110;
@@ -294,6 +298,11 @@ public class AEMonitorSamplingCostTest {
             world.playerEntities = players;
             core.setWorldObj(world);
             if (nearby) players.add(player());
+        }
+
+        Fixture withTrackedItem() throws Exception {
+            field(AEMonitorController.class, "chartItem").set(controller, stack("a"));
+            return this;
         }
 
         void tick(long tick) {

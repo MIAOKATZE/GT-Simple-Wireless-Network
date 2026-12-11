@@ -375,11 +375,7 @@ public final class GuiTerminalWheel extends GtswnMuiScreen {
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         GL11.glDisable(GL11.GL_CULL_FACE);
-        GL11.glColor4f(
-            (color >> 16 & 255) / 255f,
-            (color >> 8 & 255) / 255f,
-            (color & 255) / 255f,
-            (color >>> 24) / 255f);
+        GtswnGuiDrawing.glColorArgb(color);
         Tessellator tess = Tessellator.instance;
         tess.startDrawing(GL11.GL_QUAD_STRIP);
         int steps = Math.max(2, (int) Math.ceil((end - start) * 28));
@@ -606,7 +602,8 @@ public final class GuiTerminalWheel extends GtswnMuiScreen {
         }
 
         private void drawActionIcon(int x, int y, int state) {
-            GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+            GL11.glPushAttrib(
+                GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
             try {
                 mc.getTextureManager()
                     .bindTexture(icons[state]);

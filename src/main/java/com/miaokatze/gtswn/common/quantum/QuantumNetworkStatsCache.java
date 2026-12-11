@@ -4,14 +4,20 @@
 package com.miaokatze.gtswn.common.quantum;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Queue;
 import java.util.Set;
+import java.util.function.LongPredicate;
 
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import com.miaokatze.gtswn.common.performance.PerformanceAudit;
 
@@ -62,18 +68,20 @@ public final class QuantumNetworkStatsCache {
         // v1.6.23：性能审计——统计原始计算切片（gtswn.statsRaw：洪泛+频道公式+网格遍历总时长）
         long sliceT0 = PerformanceAudit.startSlice();
         try {
-            if (!(anchorWorld.getTileEntity(key.getX(), key.getY(), key.getZ()) instanceof TileController)) {
+            if (!anchorWorld.blockExists(key.getX(), key.getY(), key.getZ())) {
                 return null;
             }
-            Set<Long> structure = registry
-                .registeredStructure(QuantumControllerRegistry.pack(key.getX(), key.getY(), key.getZ()));
-            if (structure.isEmpty()) {
-                structure = QuantumControllerRegistry
-                    .floodControllers(anchorWorld, key.getX(), key.getY(), key.getZ());
-            }
-            if (structure.isEmpty()) {
+            TileEntity anchorTile = anchorWorld.getTileEntity(key.getX(), key.getY(), key.getZ());
+            if (!(anchorTile instanceof TileController) || anchorTile.isInvalid()) {
                 return null;
             }
+            long anchorPacked = QuantumControllerRegistry.pack(key.getX(), key.getY(), key.getZ());
+            Set<Long> registered = registry.registeredStructure(anchorPacked);
+            Set<Long> online = onlineStructure(anchorWorld, key.getX(), key.getY(), key.getZ(), registered);
+            if (online.isEmpty()) {
+                return null;
+            }
+            Set<Long> ownershipStructure = registered.isEmpty() ? online : registered;
 
             // v1.6.23：性能审计——其中 AE2 网格部分单独切片（ae2.gridQuery）
             int usedChannels = 0;
@@ -101,11 +109,11 @@ public final class QuantumNetworkStatsCache {
                 PerformanceAudit.endSlice(PerformanceAudit.SLICE_AE2_GRID_QUERY, qT0);
             }
 
-            // v1.8.19：总预算单一口径——只由量子化控制器结构暴露面数决定，
-            // 不随量子节点/桥接连接数膨胀（删除 v1.8.15 桥接镜像项）
-            int totalChannels = QuantumControllerRegistry.computeTotalChannels(structure);
+            // v1.8.19：总预算单一口径——只由当前已加载物理控制器结构暴露面数决定，
+            // 不随量子节点/桥接连接数膨胀，也不计入未加载区块内的控制器块
+            int totalChannels = QuantumControllerRegistry.computeTotalChannels(online);
             int[] incorporation = QuantumIncorporationRegistry
-                .incorporationStats(key.getDimension(), structure, grid, quantumConnections);
+                .incorporationStats(key.getDimension(), ownershipStructure, grid, quantumConnections);
             usedChannels += incorporation[2];
             Snapshot snapshot = new Snapshot(
                 anchorWorld.getTotalWorldTime(),
@@ -114,7 +122,7 @@ public final class QuantumNetworkStatsCache {
                 quantumNodeCount,
                 incorporation[0],
                 incorporation[1],
-                structure);
+                ownershipStructure);
             CACHE.put(key, new CacheEntry(grid, bucket, revision, snapshot));
             return snapshot;
         } finally {
@@ -128,6 +136,79 @@ public final class QuantumNetworkStatsCache {
         QuantumControllerRegistry registry = QuantumControllerRegistry.get(world);
         CacheEntry entry = CACHE.get(registry.canonicalKey(key));
         return entry != null && entry.get() == grid && entry.revision == registry.getRevision() ? entry.snapshot : null;
+    }
+
+    /** Compute the currently loaded physical controller component containing the anchor. */
+    static Set<Long> onlineStructure(World anchorWorld, int x, int y, int z, Set<Long> registered) {
+        if (anchorWorld == null) return Collections.emptySet();
+        long start = QuantumControllerRegistry.pack(x, y, z);
+        return onlineConnectedComponent(start, registered, packed -> {
+            int px = QuantumControllerRegistry.unpackX(packed);
+            int py = QuantumControllerRegistry.unpackY(packed);
+            int pz = QuantumControllerRegistry.unpackZ(packed);
+            if (!anchorWorld.blockExists(px, py, pz)) return false;
+            TileEntity te = anchorWorld.getTileEntity(px, py, pz);
+            return te instanceof TileController && !te.isInvalid();
+        });
+    }
+
+    /** Pure 6-neighbor BFS from {@code start} restricted to loaded controllers (and registered members when non-empty). */
+    static Set<Long> onlineConnectedComponent(long start, Set<Long> registered, LongPredicate isLoadedController) {
+        if (isLoadedController == null) return Collections.emptySet();
+        boolean filterRegistered = registered != null && !registered.isEmpty();
+        if ((filterRegistered && !registered.contains(start)) || !isLoadedController.test(start)) {
+            return Collections.emptySet();
+        }
+        Set<Long> visited = new HashSet<>();
+        Queue<Long> queue = new ArrayDeque<>();
+        visited.add(start);
+        queue.add(start);
+        while (!queue.isEmpty() && visited.size() < 512) {
+            long current = queue.poll();
+            int cx = QuantumControllerRegistry.unpackX(current);
+            int cy = QuantumControllerRegistry.unpackY(current);
+            int cz = QuantumControllerRegistry.unpackZ(current);
+            for (ForgeDirection d : ForgeDirection.VALID_DIRECTIONS) {
+                long next = QuantumControllerRegistry.pack(cx + d.offsetX, cy + d.offsetY, cz + d.offsetZ);
+                if (visited.contains(next)) continue;
+                if (filterRegistered && !registered.contains(next)) continue;
+                if (isLoadedController.test(next)) {
+                    visited.add(next);
+                    queue.add(next);
+                }
+            }
+        }
+        return visited;
+    }
+
+    /** Explicitly invalidate one anchor's cached stats entry (e.g. on channel change or chunk load/unload). */
+    public static void invalidate(AnchorKey key) {
+        if (key == null) return;
+        CACHE.remove(key);
+    }
+
+    /** Explicitly invalidate both raw and canonical cache entries for an anchor in a loaded world. */
+    public static void invalidate(AnchorKey key, World anchorWorld) {
+        if (key == null) return;
+        CACHE.remove(key);
+        if (anchorWorld != null) {
+            AnchorKey canonical = QuantumControllerRegistry.get(anchorWorld)
+                .canonicalKey(key);
+            if (!canonical.equals(key)) {
+                CACHE.remove(canonical);
+            }
+        }
+    }
+
+    /** Explicitly invalidate all cached stats entries bound to a specific AE2 grid. */
+    public static void invalidateGrid(IGrid grid) {
+        if (grid == null || CACHE.isEmpty()) return;
+        CACHE.entrySet()
+            .removeIf(e -> {
+                IGrid cached = e.getValue()
+                    .get();
+                return cached == null || cached == grid;
+            });
     }
 
     /** 清理服务器切换或测试之间的运行时缓存。 */

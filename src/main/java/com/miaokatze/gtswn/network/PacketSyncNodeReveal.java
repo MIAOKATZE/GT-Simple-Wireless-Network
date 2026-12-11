@@ -87,7 +87,7 @@ public class PacketSyncNodeReveal implements IMessage {
                     nodes.set(i, new RevealedNode(node.x, node.y, node.z, node.type, buf.readUnsignedByte()));
                 }
             }
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             // 包体损坏：退化为空列表惰性消息（客户端语义 = 清缓存，不抛异常）
             nodes.clear();
         }

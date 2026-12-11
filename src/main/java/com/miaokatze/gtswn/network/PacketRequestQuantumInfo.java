@@ -30,9 +30,10 @@ import io.netty.buffer.ByteBuf;
 public final class PacketRequestQuantumInfo implements IMessage {
 
     private static final Map<UUID, Job> PENDING = new ConcurrentHashMap<>();
-    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
-        PacketRequestQuantumInfo::drainPending,
-        () -> !PENDING.isEmpty());
+    private static final NetworkPacketQueue.SinglePerPlayerMap<Job> QUEUE = new NetworkPacketQueue.SinglePerPlayerMap<>(
+        PENDING,
+        PacketRequestQuantumInfo::handle,
+        "[Quantum information] Request failed");
     private int x, y, z;
     private int side = -1;
     boolean valid;
@@ -86,23 +87,8 @@ public final class PacketRequestQuantumInfo implements IMessage {
         @Override
         public IMessage onMessage(PacketRequestQuantumInfo message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().playerEntity;
-            if (message.valid && connected(player)) {
-                PENDING.putIfAbsent(player.getUniqueID(), new Job(player, message));
-                DRAIN_TRIGGER.arm();
-            }
+            if (message.valid && connected(player)) QUEUE.enqueueIfAbsent(player.getUniqueID(), new Job(player, message));
             return null;
-        }
-    }
-
-    private static void drainPending() {
-        for (Map.Entry<UUID, Job> pending : PENDING.entrySet()) {
-            if (!PENDING.remove(pending.getKey(), pending.getValue())) continue;
-            try {
-                handle(pending.getValue());
-            } catch (RuntimeException failure) {
-                com.miaokatze.gtswn.main.GTSimpleWirelessNetwork.LOG
-                    .error("[Quantum information] Request failed", failure);
-            }
         }
     }
 
@@ -110,7 +96,7 @@ public final class PacketRequestQuantumInfo implements IMessage {
 
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
-            drainPending();
+            QUEUE.drain();
         }
     }
 

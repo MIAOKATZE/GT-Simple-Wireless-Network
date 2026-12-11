@@ -23,7 +23,12 @@ public final class PortableMonitorIcons {
     public static void draw(PortableMonitorIcon icon, int x, int y, int size) {
         if (icon == null || size <= 0) return;
         Minecraft mc = Minecraft.getMinecraft();
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_LIGHTING_BIT
+                | GL11.GL_TEXTURE_BIT);
         GL11.glPushMatrix();
         try {
             GL11.glColor4f(1, 1, 1, 1);
@@ -54,7 +59,7 @@ public final class PortableMonitorIcons {
                 GL11.glDisable(GL11.GL_LIGHTING);
                 GL11.glDisable(GL11.GL_CULL_FACE);
                 GL11.glEnable(GL11.GL_ALPHA_TEST);
-                GL11.glColor4f((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, 1);
+                GtswnGuiDrawing.glColorRgb(color);
                 Tessellator tess = Tessellator.instance;
                 tess.startDrawingQuads();
                 tess.addVertexWithUV(x, y + size, 0, texture.getMinU(), texture.getMaxV());

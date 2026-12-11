@@ -152,7 +152,7 @@ public class PacketDeviceTerminalAction implements IMessage {
             if (terminalId != null && target) targetMetaTileId = buf.readInt();
             if (terminalId == null && action != ACTION_SET_TELEPORT_COST) action = -1;
             if (buf.readableBytes() != 0) action = -1;
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             // 坏包退化为无动作（action 超界由队列侧忽略）
             action = -1;
             key = "";

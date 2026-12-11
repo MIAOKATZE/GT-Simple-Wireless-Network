@@ -235,7 +235,7 @@ public final class MatrixAssemblyPort {
     }
 
     public boolean pushPattern(ICraftingPatternDetails details, InventoryCrafting table) {
-        return !busy() && group.accept(details, table);
+        return !busy() && group.acceptAlreadyVerified(details, table);
     }
 
     boolean permitsInputAccess() {

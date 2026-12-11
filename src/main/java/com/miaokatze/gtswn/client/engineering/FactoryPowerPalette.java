@@ -89,9 +89,6 @@ final class FactoryPowerPalette {
     }
 
     private static int blend(int from, int to, double fraction) {
-        int red = (int) Math.round((from >> 16 & 255) * (1 - fraction) + (to >> 16 & 255) * fraction);
-        int green = (int) Math.round((from >> 8 & 255) * (1 - fraction) + (to >> 8 & 255) * fraction);
-        int blue = (int) Math.round((from & 255) * (1 - fraction) + (to & 255) * fraction);
-        return 0xFF000000 | red << 16 | green << 8 | blue;
+        return com.miaokatze.gtswn.client.gui.GuiLayoutMath.mixRgb(from, to, fraction);
     }
 }

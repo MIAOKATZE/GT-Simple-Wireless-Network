@@ -3,16 +3,77 @@
 
 package com.miaokatze.gtswn.client.gui;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
 
-/** gtswn GUI 贴图绘制工具层（MC 1.7.10 直绘，无 GlStateManager，不依赖 Gui 重载/SRG 名）。 */
+/** gtswn GUI 贴图与通用 2D 图元绘制工具层（MC 1.7.10 直绘，无 GlStateManager，不依赖 Gui 重载/SRG 名）。 */
 public final class GtswnGuiDrawing {
 
+    private static final int[] DEFAULT_TEX_SIZE = { 256, 256 };
+    private static final Map<ResourceLocation, int[]> TEX_SIZES = new HashMap<>(24);
+
+    static {
+        TEX_SIZES.put(GtswnGuiTextures.PANEL_DEVICE_INFO, new int[] { GtswnGuiTextures.PANEL_DEVICE_INFO_W, GtswnGuiTextures.PANEL_DEVICE_INFO_H });
+        TEX_SIZES.put(GtswnGuiTextures.PANEL_QUANTUM, new int[] { GtswnGuiTextures.PANEL_QUANTUM_W, GtswnGuiTextures.PANEL_QUANTUM_H });
+        TEX_SIZES.put(GtswnGuiTextures.PANEL_NETWORK_INFO, new int[] { GtswnGuiTextures.PANEL_NETWORK_INFO_W, GtswnGuiTextures.PANEL_NETWORK_INFO_H });
+        TEX_SIZES.put(GtswnGuiTextures.BUTTON_NORMAL, new int[] { GtswnGuiTextures.BUTTON_NORMAL_W, GtswnGuiTextures.BUTTON_NORMAL_H });
+        TEX_SIZES.put(GtswnGuiTextures.BUTTON_HOVER, new int[] { GtswnGuiTextures.BUTTON_HOVER_W, GtswnGuiTextures.BUTTON_HOVER_H });
+        TEX_SIZES.put(GtswnGuiTextures.BUTTON_DISABLED, new int[] { GtswnGuiTextures.BUTTON_DISABLED_W, GtswnGuiTextures.BUTTON_DISABLED_H });
+        TEX_SIZES.put(GtswnGuiTextures.TAB_ACTIVE, new int[] { GtswnGuiTextures.TAB_ACTIVE_W, GtswnGuiTextures.TAB_ACTIVE_H });
+        TEX_SIZES.put(GtswnGuiTextures.TAB_INACTIVE, new int[] { GtswnGuiTextures.TAB_INACTIVE_W, GtswnGuiTextures.TAB_INACTIVE_H });
+        TEX_SIZES.put(GtswnGuiTextures.CHIP_NORMAL, new int[] { GtswnGuiTextures.CHIP_NORMAL_W, GtswnGuiTextures.CHIP_NORMAL_H });
+        TEX_SIZES.put(GtswnGuiTextures.CHIP_ACTIVE, new int[] { GtswnGuiTextures.CHIP_ACTIVE_W, GtswnGuiTextures.CHIP_ACTIVE_H });
+        TEX_SIZES.put(GtswnGuiTextures.SCROLLBAR_TRACK, new int[] { GtswnGuiTextures.SCROLLBAR_TRACK_W, GtswnGuiTextures.SCROLLBAR_TRACK_H });
+        TEX_SIZES.put(GtswnGuiTextures.SCROLLBAR_THUMB, new int[] { GtswnGuiTextures.SCROLLBAR_THUMB_W, GtswnGuiTextures.SCROLLBAR_THUMB_H });
+        TEX_SIZES.put(GtswnGuiTextures.ROW_HOVER, new int[] { GtswnGuiTextures.ROW_HOVER_W, GtswnGuiTextures.ROW_HOVER_H });
+        TEX_SIZES.put(GtswnGuiTextures.HUD_BASE, new int[] { GtswnGuiTextures.HUD_BASE_W, GtswnGuiTextures.HUD_BASE_H });
+        TEX_SIZES.put(GtswnGuiTextures.LIST_PANEL, new int[] { GtswnGuiTextures.LIST_PANEL_W, GtswnGuiTextures.LIST_PANEL_H });
+    }
+
     private GtswnGuiDrawing() {}
+
+    /** Sets opaque OpenGL color from packed RGB/ARGB integer (alpha fixed to 1.0). */
+    public static void glColorRgb(int color) {
+        GL11.glColor4f(
+            GuiLayoutMath.red(color) / 255f,
+            GuiLayoutMath.green(color) / 255f,
+            GuiLayoutMath.blue(color) / 255f,
+            1f);
+    }
+
+    /** Sets OpenGL RGBA color from packed ARGB integer. */
+    public static void glColorArgb(int color) {
+        GL11.glColor4f(
+            GuiLayoutMath.red(color) / 255f,
+            GuiLayoutMath.green(color) / 255f,
+            GuiLayoutMath.blue(color) / 255f,
+            GuiLayoutMath.alpha(color) / 255f);
+    }
+
+    /** Draws a 1px bordered filled rectangle. */
+    public static void drawBorderedRect(int x, int y, int width, int height, int borderColor, int fillColor) {
+        Gui.drawRect(x, y, x + width, y + height, borderColor);
+        if (width > 2 && height > 2) {
+            Gui.drawRect(x + 1, y + 1, x + width - 1, y + height - 1, fillColor);
+        }
+    }
+
+    /** Draws a vertical scrollbar track and clamped thumb using {@link GuiLayoutMath}. */
+    public static void drawScrollbar(int x, int y, int width, int trackHeight, int visibleCount, int totalCount,
+        int minThumb, int scrollOffset, int maxScroll, int trackColor, int thumbColor) {
+        if (width <= 0 || trackHeight <= 0 || maxScroll <= 0) return;
+        int thumb = GuiLayoutMath.thumbSize(trackHeight, visibleCount, totalCount, minThumb);
+        int at = GuiLayoutMath.thumbOffset(y, trackHeight, thumb, scrollOffset, maxScroll);
+        Gui.drawRect(x, y, x + width, y + trackHeight, trackColor);
+        Gui.drawRect(x, at, x + width, at + thumb, thumbColor);
+    }
 
     /** 绑定 gtswn GUI 贴图（经 TextureManager，等价原版 GuiButton 的 bindTexture 用法） */
     public static void bind(ResourceLocation rl) {
@@ -92,41 +153,11 @@ public final class GtswnGuiDrawing {
 
     /** 贴图真实像素宽（契约 §3 唯一来源 GtswnGuiTextures；未知贴图回退 256 即原版默认分辨率，避免除零） */
     private static int texW(ResourceLocation rl) {
-        if (GtswnGuiTextures.PANEL_DEVICE_INFO.equals(rl)) return GtswnGuiTextures.PANEL_DEVICE_INFO_W;
-        if (GtswnGuiTextures.PANEL_QUANTUM.equals(rl)) return GtswnGuiTextures.PANEL_QUANTUM_W;
-        if (GtswnGuiTextures.PANEL_NETWORK_INFO.equals(rl)) return GtswnGuiTextures.PANEL_NETWORK_INFO_W;
-        if (GtswnGuiTextures.BUTTON_NORMAL.equals(rl)) return GtswnGuiTextures.BUTTON_NORMAL_W;
-        if (GtswnGuiTextures.BUTTON_HOVER.equals(rl)) return GtswnGuiTextures.BUTTON_HOVER_W;
-        if (GtswnGuiTextures.BUTTON_DISABLED.equals(rl)) return GtswnGuiTextures.BUTTON_DISABLED_W;
-        if (GtswnGuiTextures.TAB_ACTIVE.equals(rl)) return GtswnGuiTextures.TAB_ACTIVE_W;
-        if (GtswnGuiTextures.TAB_INACTIVE.equals(rl)) return GtswnGuiTextures.TAB_INACTIVE_W;
-        if (GtswnGuiTextures.CHIP_NORMAL.equals(rl)) return GtswnGuiTextures.CHIP_NORMAL_W;
-        if (GtswnGuiTextures.CHIP_ACTIVE.equals(rl)) return GtswnGuiTextures.CHIP_ACTIVE_W;
-        if (GtswnGuiTextures.SCROLLBAR_TRACK.equals(rl)) return GtswnGuiTextures.SCROLLBAR_TRACK_W;
-        if (GtswnGuiTextures.SCROLLBAR_THUMB.equals(rl)) return GtswnGuiTextures.SCROLLBAR_THUMB_W;
-        if (GtswnGuiTextures.ROW_HOVER.equals(rl)) return GtswnGuiTextures.ROW_HOVER_W;
-        if (GtswnGuiTextures.HUD_BASE.equals(rl)) return GtswnGuiTextures.HUD_BASE_W;
-        if (GtswnGuiTextures.LIST_PANEL.equals(rl)) return GtswnGuiTextures.LIST_PANEL_W;
-        return 256;
+        return TEX_SIZES.getOrDefault(rl, DEFAULT_TEX_SIZE)[0];
     }
 
     /** 贴图真实像素高（来源与回退语义同 {@link #texW}） */
     private static int texH(ResourceLocation rl) {
-        if (GtswnGuiTextures.PANEL_DEVICE_INFO.equals(rl)) return GtswnGuiTextures.PANEL_DEVICE_INFO_H;
-        if (GtswnGuiTextures.PANEL_QUANTUM.equals(rl)) return GtswnGuiTextures.PANEL_QUANTUM_H;
-        if (GtswnGuiTextures.PANEL_NETWORK_INFO.equals(rl)) return GtswnGuiTextures.PANEL_NETWORK_INFO_H;
-        if (GtswnGuiTextures.BUTTON_NORMAL.equals(rl)) return GtswnGuiTextures.BUTTON_NORMAL_H;
-        if (GtswnGuiTextures.BUTTON_HOVER.equals(rl)) return GtswnGuiTextures.BUTTON_HOVER_H;
-        if (GtswnGuiTextures.BUTTON_DISABLED.equals(rl)) return GtswnGuiTextures.BUTTON_DISABLED_H;
-        if (GtswnGuiTextures.TAB_ACTIVE.equals(rl)) return GtswnGuiTextures.TAB_ACTIVE_H;
-        if (GtswnGuiTextures.TAB_INACTIVE.equals(rl)) return GtswnGuiTextures.TAB_INACTIVE_H;
-        if (GtswnGuiTextures.CHIP_NORMAL.equals(rl)) return GtswnGuiTextures.CHIP_NORMAL_H;
-        if (GtswnGuiTextures.CHIP_ACTIVE.equals(rl)) return GtswnGuiTextures.CHIP_ACTIVE_H;
-        if (GtswnGuiTextures.SCROLLBAR_TRACK.equals(rl)) return GtswnGuiTextures.SCROLLBAR_TRACK_H;
-        if (GtswnGuiTextures.SCROLLBAR_THUMB.equals(rl)) return GtswnGuiTextures.SCROLLBAR_THUMB_H;
-        if (GtswnGuiTextures.ROW_HOVER.equals(rl)) return GtswnGuiTextures.ROW_HOVER_H;
-        if (GtswnGuiTextures.HUD_BASE.equals(rl)) return GtswnGuiTextures.HUD_BASE_H;
-        if (GtswnGuiTextures.LIST_PANEL.equals(rl)) return GtswnGuiTextures.LIST_PANEL_H;
-        return 256;
+        return TEX_SIZES.getOrDefault(rl, DEFAULT_TEX_SIZE)[1];
     }
 }

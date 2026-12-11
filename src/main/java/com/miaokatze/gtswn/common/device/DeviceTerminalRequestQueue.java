@@ -212,7 +212,7 @@ public final class DeviceTerminalRequestQueue extends PlayerRequestQueue<DeviceT
     /** 主线程逐条处理（由 DeviceSampleScheduler 每 tick 调用） */
     public static void drain() {
         World overworld = net.minecraftforge.common.DimensionManager.getWorld(0);
-        if (overworld != null) {
+        if (overworld != null && !SENT.isEmpty()) {
             long now = overworld.getTotalWorldTime();
             if (lastPurgeTick == Long.MIN_VALUE || now < lastPurgeTick || now - lastPurgeTick >= 20) {
                 lastPurgeTick = now;

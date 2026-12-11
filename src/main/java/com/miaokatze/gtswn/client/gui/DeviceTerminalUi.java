@@ -6,8 +6,6 @@ package com.miaokatze.gtswn.client.gui;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-import net.minecraft.client.gui.Gui;
-
 import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
@@ -34,8 +32,7 @@ final class DeviceTerminalUi {
     }
 
     static void drawBox(int x, int y, int width, int height, int border, int fill) {
-        Gui.drawRect(x, y, x + width, y + height, border);
-        Gui.drawRect(x + 1, y + 1, x + width - 1, y + height - 1, fill);
+        GtswnGuiDrawing.drawBorderedRect(x, y, width, height, border, fill);
     }
 
     static ButtonWidget<?> button(String name, String label, int x, int y, int width, int height, Runnable action) {

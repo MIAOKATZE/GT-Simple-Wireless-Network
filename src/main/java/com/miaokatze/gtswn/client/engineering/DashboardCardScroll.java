@@ -170,8 +170,9 @@ final class DashboardCardScroll {
             b.width - node.children()
                 .get(0)
                 .bounds().width);
-        double height = Math.min(b.height, Math.max(width * 1.5, b.height * b.height / Math.max(1, content)));
-        double y = b.y + (b.height - height) * node.scrollY() / Math.max(1, node.maxScrollY());
+        double height = com.miaokatze.gtswn.client.gui.GuiLayoutMath.thumbSizeDouble(b.height, content, width * 1.5);
+        double y = com.miaokatze.gtswn.client.gui.GuiLayoutMath
+            .thumbOffsetDouble(b.y, b.height, height, node.scrollY(), node.maxScrollY());
         return new UiRect(b.right() - width, y, width, height);
     }
 

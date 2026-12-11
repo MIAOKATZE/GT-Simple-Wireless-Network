@@ -4,12 +4,16 @@
 package com.miaokatze.gtswn.common.panel;
 
 import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.PriorityQueue;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.ToLongFunction;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.World;
@@ -29,27 +33,216 @@ public class NetworkInfoMonitorScheduler {
     /** One main-thread server sampler, also shared by accidentally duplicated event handlers. */
     private static final SampleCadence cadence = new SampleCadence();
 
-    /** Loaded server-side info panels mapped to their next due world tick (Long.MIN_VALUE = immediate). */
-    private static final Map<TileEntityNetworkInfoPanel, Long> LOADED_PANELS = new IdentityHashMap<>();
+    /** Per-world min-heap schedules so idle/not-yet-due panels are never iterated on server END ticks. */
+    private static final Map<World, DueTickQueue<TileEntityNetworkInfoPanel>> WORLD_SCHEDULES = new IdentityHashMap<>();
+    private static final Map<TileEntityNetworkInfoPanel, World> PANEL_WORLDS = new IdentityHashMap<>();
 
     public static void registerPanel(TileEntityNetworkInfoPanel panel) {
-        if (panel != null) LOADED_PANELS.put(panel, Long.MIN_VALUE);
+        if (panel == null) return;
+        World world = panel.getWorldObj();
+        if (world == null || world.isRemote || panel.isInvalid()) {
+            unregisterPanel(panel);
+            return;
+        }
+        World previous = PANEL_WORLDS.put(panel, world);
+        if (previous != null && previous != world) {
+            removeFromWorld(previous, panel);
+        }
+        WORLD_SCHEDULES.computeIfAbsent(world, ignored -> new DueTickQueue<>())
+            .register(panel);
     }
 
     public static void unregisterPanel(TileEntityNetworkInfoPanel panel) {
-        if (panel != null) LOADED_PANELS.remove(panel);
+        if (panel == null) return;
+        World world = PANEL_WORLDS.remove(panel);
+        if (world != null) {
+            removeFromWorld(world, panel);
+        }
     }
 
     public static void wakePanel(TileEntityNetworkInfoPanel panel) {
-        if (panel != null && LOADED_PANELS.containsKey(panel)) {
-            LOADED_PANELS.put(panel, Long.MIN_VALUE);
+        if (panel == null) return;
+        World world = PANEL_WORLDS.get(panel);
+        if (world == null) return;
+        DueTickQueue<TileEntityNetworkInfoPanel> queue = WORLD_SCHEDULES.get(world);
+        if (queue != null) queue.wake(panel);
+    }
+
+    private static void removeFromWorld(World world, TileEntityNetworkInfoPanel panel) {
+        DueTickQueue<TileEntityNetworkInfoPanel> queue = WORLD_SCHEDULES.get(world);
+        if (queue == null) return;
+        queue.unregister(panel);
+        if (queue.isEmpty() && !queue.ticking) {
+            WORLD_SCHEDULES.remove(world);
         }
     }
 
     /** The event bus outlives an integrated server: release its identity tokens even without another tick. */
     public static void clearSession() {
         cadence.clear();
-        LOADED_PANELS.clear();
+        for (DueTickQueue<TileEntityNetworkInfoPanel> queue : WORLD_SCHEDULES.values()) {
+            queue.clear();
+        }
+        WORLD_SCHEDULES.clear();
+        PANEL_WORLDS.clear();
+    }
+
+    /**
+     * Min-heap due-tick scheduler with lazy deletion and clock-rewind recovery.
+     * Idle ticks inspect at most the heap head in O(1) instead of scanning all registered panels.
+     */
+    static final class DueTickQueue<T> {
+
+        private static final class Entry<T> {
+
+            final T item;
+            final long dueTick;
+            boolean cancelled;
+
+            Entry(T item, long dueTick) {
+                this.item = item;
+                this.dueTick = dueTick;
+            }
+        }
+
+        private final IdentityHashMap<T, Entry<T>> active = new IdentityHashMap<>();
+        private final PriorityQueue<Entry<T>> heap = new PriorityQueue<>(16, Comparator.comparingLong(e -> e.dueTick));
+        private final List<Entry<T>> deferred = new ArrayList<>();
+        private long lastTick = Long.MIN_VALUE;
+        boolean ticking;
+
+        void register(T item) {
+            if (item == null) return;
+            Entry<T> current = active.get(item);
+            if (current != null) {
+                if (current.dueTick == Long.MIN_VALUE) return;
+                current.cancelled = true;
+            }
+            Entry<T> next = new Entry<>(item, Long.MIN_VALUE);
+            active.put(item, next);
+            enqueue(next);
+        }
+
+        void unregister(T item) {
+            if (item == null) return;
+            Entry<T> current = active.remove(item);
+            if (current == null) return;
+            current.cancelled = true;
+            if (!ticking) {
+                if (active.isEmpty()) {
+                    heap.clear();
+                    deferred.clear();
+                } else {
+                    compactIfNeeded();
+                }
+            }
+        }
+
+        void wake(T item) {
+            if (item == null) return;
+            Entry<T> current = active.get(item);
+            if (current == null || current.dueTick == Long.MIN_VALUE) return;
+            current.cancelled = true;
+            Entry<T> next = new Entry<>(item, Long.MIN_VALUE);
+            active.put(item, next);
+            enqueue(next);
+        }
+
+        int tickDue(long nowTick, ToLongFunction<T> runner) {
+            if (active.isEmpty()) return 0;
+            if (lastTick != Long.MIN_VALUE && nowTick < lastTick) {
+                rewindAll();
+            }
+            lastTick = nowTick;
+            int executed = 0;
+            ticking = true;
+            try {
+                while (!heap.isEmpty()) {
+                    Entry<T> top = heap.peek();
+                    if (top.cancelled) {
+                        heap.poll();
+                        continue;
+                    }
+                    if (top.dueTick != Long.MIN_VALUE && nowTick < top.dueTick) {
+                        break;
+                    }
+                    heap.poll();
+                    long nextDue = runner.applyAsLong(top.item);
+                    executed++;
+                    if (active.get(top.item) == top) {
+                        Entry<T> next = new Entry<>(top.item, nextDue);
+                        active.put(top.item, next);
+                        deferred.add(next);
+                    }
+                }
+            } finally {
+                ticking = false;
+                if (!deferred.isEmpty()) {
+                    for (int i = 0; i < deferred.size(); i++) {
+                        Entry<T> entry = deferred.get(i);
+                        if (!entry.cancelled) heap.offer(entry);
+                    }
+                    deferred.clear();
+                }
+                if (active.isEmpty()) {
+                    heap.clear();
+                } else {
+                    compactIfNeeded();
+                }
+            }
+            return executed;
+        }
+
+        long nextDueTick() {
+            while (!heap.isEmpty() && heap.peek().cancelled) {
+                heap.poll();
+            }
+            return heap.isEmpty() ? Long.MAX_VALUE : heap.peek().dueTick;
+        }
+
+        int size() {
+            return active.size();
+        }
+
+        boolean isEmpty() {
+            return active.isEmpty();
+        }
+
+        void clear() {
+            for (Entry<T> entry : active.values()) {
+                entry.cancelled = true;
+            }
+            active.clear();
+            heap.clear();
+            deferred.clear();
+            lastTick = Long.MIN_VALUE;
+        }
+
+        private void enqueue(Entry<T> entry) {
+            if (ticking) {
+                deferred.add(entry);
+            } else {
+                heap.offer(entry);
+                compactIfNeeded();
+            }
+        }
+
+        private void rewindAll() {
+            heap.clear();
+            for (Map.Entry<T, Entry<T>> e : active.entrySet()) {
+                e.getValue().cancelled = true;
+                Entry<T> immediate = new Entry<>(e.getKey(), Long.MIN_VALUE);
+                e.setValue(immediate);
+                heap.offer(immediate);
+            }
+        }
+
+        private void compactIfNeeded() {
+            if (heap.size() > Math.max(16, active.size() * 4)) {
+                heap.clear();
+                heap.addAll(active.values());
+            }
+        }
     }
 
     /** Main-thread cadence; identity tokens deliberately use reference equality. */
@@ -119,20 +312,44 @@ public class NetworkInfoMonitorScheduler {
     }
 
     private static void tickLoadedPanels(long overworldTick) {
-        if (LOADED_PANELS.isEmpty()) return;
-        for (Iterator<Map.Entry<TileEntityNetworkInfoPanel, Long>> it = LOADED_PANELS.entrySet().iterator(); it
-            .hasNext();) {
-            Map.Entry<TileEntityNetworkInfoPanel, Long> entry = it.next();
-            TileEntityNetworkInfoPanel panel = entry.getKey();
-            World world = panel.getWorldObj();
-            if (panel.isInvalid() || world == null || world.isRemote) {
+        if (WORLD_SCHEDULES.isEmpty()) return;
+        final List<TileEntityNetworkInfoPanel> movedPanels = new ArrayList<>(0);
+        for (Iterator<Map.Entry<World, DueTickQueue<TileEntityNetworkInfoPanel>>> it = WORLD_SCHEDULES.entrySet()
+            .iterator(); it.hasNext();) {
+            Map.Entry<World, DueTickQueue<TileEntityNetworkInfoPanel>> entry = it.next();
+            World world = entry.getKey();
+            DueTickQueue<TileEntityNetworkInfoPanel> queue = entry.getValue();
+            if (world == null || world.isRemote || queue.isEmpty()) {
+                for (Iterator<Map.Entry<TileEntityNetworkInfoPanel, World>> pit = PANEL_WORLDS.entrySet().iterator(); pit
+                    .hasNext();) {
+                    if (pit.next().getValue() == world) pit.remove();
+                }
+                queue.clear();
                 it.remove();
                 continue;
             }
             long panelTick = world.getTotalWorldTime();
-            long due = entry.getValue();
-            if (due != Long.MIN_VALUE && panelTick < due) continue;
-            entry.setValue(panel.tickScheduled(panelTick, overworldTick));
+            queue.tickDue(panelTick, panel -> {
+                World currentWorld = panel.getWorldObj();
+                if (panel.isInvalid() || currentWorld == null || currentWorld.isRemote) {
+                    queue.unregister(panel);
+                    PANEL_WORLDS.remove(panel);
+                    return Long.MAX_VALUE;
+                }
+                if (currentWorld != world) {
+                    queue.unregister(panel);
+                    PANEL_WORLDS.remove(panel);
+                    movedPanels.add(panel);
+                    return Long.MAX_VALUE;
+                }
+                return panel.tickScheduled(panelTick, overworldTick);
+            });
+            if (queue.isEmpty()) {
+                it.remove();
+            }
+        }
+        for (int i = 0; i < movedPanels.size(); i++) {
+            registerPanel(movedPanels.get(i));
         }
     }
 

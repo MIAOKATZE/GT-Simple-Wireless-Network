@@ -89,7 +89,13 @@ public final class GtswnMuiWidgets {
 
     /** Legacy FontRenderer drawing needs the texture/alpha state that native text widgets set themselves. */
     public static void drawLegacy(Runnable painter) {
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_LIGHTING_BIT
+                | GL11.GL_TEXTURE_BIT
+                | GL11.GL_LINE_BIT);
         GL11.glPushMatrix();
         try {
             // MUI's stencil shape pass leaves colour-only drawing active before viewport children are drawn.

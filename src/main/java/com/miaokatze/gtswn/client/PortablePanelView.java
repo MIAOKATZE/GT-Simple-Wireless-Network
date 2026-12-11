@@ -144,7 +144,7 @@ public final class PortablePanelView extends TileEntityNetworkInfoPanel {
             Object item = Item.itemRegistry.getObject(key.substring(5, split));
             return item instanceof Item ? new ItemStack((Item) item, 1, Integer.parseInt(key.substring(split + 1)))
                 : null;
-        } catch (RuntimeException ignored) {
+        } catch (NumberFormatException ignored) {
             return null;
         }
     }

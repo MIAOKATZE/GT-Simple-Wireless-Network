@@ -57,7 +57,7 @@ final class DashboardVisuals extends Gui {
 
     private static void arc(double x, double y, double radius, double thickness, double fraction, int color) {
         if (fraction <= 0) return;
-        GL11.glColor4f((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, 1);
+        com.miaokatze.gtswn.client.gui.GtswnGuiDrawing.glColorRgb(color);
         int segments = Math.max(1, (int) Math.ceil(96 * fraction));
         GL11.glBegin(GL11.GL_QUAD_STRIP);
         for (int i = 0; i <= segments; i++) {
@@ -75,7 +75,7 @@ final class DashboardVisuals extends Gui {
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT | GL11.GL_POINT_BIT);
         try {
             GL11.glDisable(GL11.GL_TEXTURE_2D);
-            GL11.glColor4f((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, 1);
+            com.miaokatze.gtswn.client.gui.GtswnGuiDrawing.glColorRgb(color);
             GL11.glLineWidth(1);
             GL11.glBegin(GL11.GL_LINES);
             for (int i = 1; i < values.length; i++) {

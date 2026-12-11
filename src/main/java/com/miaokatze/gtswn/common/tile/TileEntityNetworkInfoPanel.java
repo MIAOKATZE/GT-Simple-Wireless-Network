@@ -256,7 +256,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         if (!structure.isInitialized() && nextStructureDueTick < nextDue) {
             nextDue = nextStructureDueTick;
         }
-        if (Config.aeChartEnabled && hasMonitoringInterest()) {
+        if (Config.aeChartEnabled && controller.hasSamplingInterest()) {
             long period = Math.max(1, Config.aeSampleInterval);
             long nextAeTick = ((panelTick / period) + 1L) * period;
             if (nextAeTick < nextDue) nextDue = nextAeTick;
@@ -370,9 +370,9 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         }
     }
 
-    /** Server-side screen sampling eligibility; no player proximity, viewing or GUI requirement. */
+    /** Server-side screen monitoring eligibility for EU observation renewal; no player proximity or GUI requirement. */
     public boolean hasMonitoringInterest() {
-        return controller.hasSamplingInterest();
+        return worldObj != null && !worldObj.isRemote && !isInvalid();
     }
 
     /** 查询 AE2 网络中指定物品的存储数量。 */

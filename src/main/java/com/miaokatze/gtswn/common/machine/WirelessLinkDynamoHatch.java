@@ -260,10 +260,11 @@ public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
     }
 
     private void wakeIfStored() {
-        if (canUploadStored()
-            && getBaseMetaTileEntity() instanceof gregtech.api.metatileentity.BaseMetaTileEntity bmte
+        if (getBaseMetaTileEntity() instanceof gregtech.api.metatileentity.BaseMetaTileEntity bmte
+            && bmte.isTickDisabled()
             && bmte.getWorld() != null
-            && bmte.getWorld().loadedTileEntityList != null) {
+            && bmte.getWorld().loadedTileEntityList != null
+            && canUploadStored()) {
             bmte.enableTicking();
         }
     }

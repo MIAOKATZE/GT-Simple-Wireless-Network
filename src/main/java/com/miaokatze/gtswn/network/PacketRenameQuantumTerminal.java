@@ -22,7 +22,7 @@ import io.netty.util.CharsetUtil;
 public final class PacketRenameQuantumTerminal implements IMessage {
 
     private static final int MAX_OLD_NAME_LENGTH = 1024;
-    private static volatile Queue queue = new Queue();
+    private static volatile NetworkPacketQueue.PerPlayer<Job> queue = newQueue();
     private int window;
     private int slot;
     private long token;
@@ -89,20 +89,13 @@ public final class PacketRenameQuantumTerminal implements IMessage {
         valid = buffer.readableBytes() == 0 && validFields();
     }
 
-    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
-        () -> queue.drain(),
-        () -> !queue.isEmpty());
-
     public static final class Handler implements IMessageHandler<PacketRenameQuantumTerminal, IMessage> {
 
         @Override
         public IMessage onMessage(PacketRenameQuantumTerminal message, MessageContext context) {
             if (context.side.isServer() && message.valid) {
                 EntityPlayerMP player = context.getServerHandler().playerEntity;
-                if (player != null) {
-                    queue.enqueue(player, message);
-                    DRAIN_TRIGGER.arm();
-                }
+                if (player != null) queue.enqueue(player, new Job(player, message));
             }
             return null;
         }
@@ -122,28 +115,14 @@ public final class PacketRenameQuantumTerminal implements IMessage {
 
     /** Drop retained players and pending intents when a server stops. */
     public static void clearPending() {
-        queue = new Queue();
+        queue = newQueue();
     }
 
-    private static final class Queue extends PlayerRequestQueue<Job> {
-
-        void enqueue(EntityPlayerMP player, PacketRenameQuantumTerminal message) {
-            offer(player, new Job(player, message));
-        }
-
-        void drain() {
-            drainAtMost(8);
-        }
-
-        @Override
-        protected EntityPlayerMP playerOf(Job job) {
-            return job.player;
-        }
-
-        @Override
-        protected void process(Job job) {
+    private static NetworkPacketQueue.PerPlayer<Job> newQueue() {
+        return new NetworkPacketQueue.PerPlayer<>(8, job -> job.player, job -> {
             EntityPlayerMP player = job.player;
-            if (!isOnline(player) || !(player.openContainer instanceof ContainerTerminal container)) return;
+            if (!PlayerRequestQueue.isOnline(player) || !(player.openContainer instanceof ContainerTerminal container))
+                return;
             PacketRenameQuantumTerminal message = job.message;
             container.renameTerminal(
                 player,
@@ -152,7 +131,7 @@ public final class PacketRenameQuantumTerminal implements IMessage {
                 message.token,
                 message.expectedName,
                 message.name);
-        }
+        });
     }
 
     private static final class Job {

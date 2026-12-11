@@ -97,7 +97,11 @@ public class QuantumNodeHighlightRenderer {
         box = box.getOffsetBoundingBox(px - camX, py - camY, pz - camZ);
 
         GL11.glPushMatrix();
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_LINE_BIT);
 
         // === OpenGL 状态准备（与 WirelessTapHighlightRenderer 相同惯例） ===
         GL11.glEnable(GL11.GL_BLEND);

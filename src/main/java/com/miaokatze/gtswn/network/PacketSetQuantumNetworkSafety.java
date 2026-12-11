@@ -99,20 +99,13 @@ public final class PacketSetQuantumNetworkSafety implements IMessage {
         return context.token;
     }
 
-    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
-        () -> QUEUE.drain(),
-        () -> !QUEUE.isEmpty());
-
     public static final class Handler implements IMessageHandler<PacketSetQuantumNetworkSafety, IMessage> {
 
         @Override
         public IMessage onMessage(PacketSetQuantumNetworkSafety message, MessageContext context) {
             if (context.side.isServer() && message.valid) {
                 EntityPlayerMP player = context.getServerHandler().playerEntity;
-                if (player != null) {
-                    QUEUE.enqueue(player, message);
-                    DRAIN_TRIGGER.arm();
-                }
+                if (player != null) QUEUE.enqueue(player, message);
             }
             return null;
         }
@@ -137,29 +130,19 @@ public final class PacketSetQuantumNetworkSafety implements IMessage {
         QUEUE.clear();
     }
 
-    private static final class Queue extends PlayerRequestQueue<Job> {
+    private static final class Queue extends NetworkPacketQueue.PerPlayer<Job> {
 
-        void drain() {
-            drainAtMost(8);
-        }
-
-        void clear() {
-            clearPending();
+        Queue() {
+            super(8, job -> job.player, Queue::handle);
         }
 
         void enqueue(EntityPlayerMP player, PacketSetQuantumNetworkSafety message) {
-            offer(player, new Job(player, message));
+            enqueue(player, new Job(player, message));
         }
 
-        @Override
-        protected EntityPlayerMP playerOf(Job job) {
-            return job.player;
-        }
-
-        @Override
-        protected void process(Job job) {
+        private static void handle(Job job) {
             EntityPlayerMP player = job.player;
-            if (!isOnline(player)) return;
+            if (!PlayerRequestQueue.isOnline(player)) return;
             try {
                 PacketSetQuantumNetworkSafety message = job.message;
                 ItemStack held = player.getHeldItem();

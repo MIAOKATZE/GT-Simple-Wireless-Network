@@ -24,6 +24,8 @@ import appeng.api.networking.events.MENetworkBootingStatusChange;
 import appeng.api.networking.events.MENetworkChannelsChanged;
 import appeng.api.networking.events.MENetworkEventSubscribe;
 import appeng.api.networking.events.MENetworkPowerStatusChange;
+import appeng.api.util.AECableType;
+import appeng.me.helpers.AENetworkProxy;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.interfaces.ITexture;
@@ -442,6 +444,21 @@ public final class MatrixFluidInputHatch extends MTEHatchInput implements Matrix
     @MENetworkEventSubscribe
     public void onBootingStatusChange(MENetworkBootingStatusChange event) {
         matrix.networkChanged();
+    }
+
+    @Override
+    public AENetworkProxy getProxy() {
+        return MatrixAssemblyHatch.super.getProxy();
+    }
+
+    @Override
+    public AECableType getCableConnectionType(ForgeDirection side) {
+        return MatrixAssemblyHatch.super.getCableConnectionType(side);
+    }
+
+    @Override
+    public void gridChanged() {
+        MatrixAssemblyHatch.super.gridChanged();
     }
 
     @Override

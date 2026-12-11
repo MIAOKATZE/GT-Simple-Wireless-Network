@@ -66,6 +66,7 @@ public final class TelemetryTransport {
     }
 
     public static int encodedBytes(IMessage packet) {
+        if (packet instanceof NativePanelFrame) return ((NativePanelFrame) packet).encodedLength();
         ByteBuf buffer = Unpooled.buffer();
         try {
             packet.toBytes(buffer);
@@ -75,41 +76,72 @@ public final class TelemetryTransport {
         }
     }
 
-    private static FrozenMessage freeze(IMessage message) {
+    /**
+     * Immutable pre-serialized telemetry snapshot. Encodes the source packet once and caches
+     * the wire bytes so multi-recipient broadcasts and queued retries never re-encode.
+     */
+    public static final class FrozenSnapshot {
+
+        final IMessage packet;
+        private final byte[] bytes;
+
+        FrozenSnapshot(IMessage packet, byte[] bytes) {
+            this.packet = packet;
+            this.bytes = bytes;
+        }
+
+        public int encodedBytes() {
+            return bytes.length;
+        }
+
+        public void writeTo(ByteBuf out) {
+            out.writeBytes(bytes);
+        }
+
+        public byte[] copyBytes() {
+            return bytes.clone();
+        }
+
+        public IMessage packet() {
+            return packet;
+        }
+    }
+
+    /** Freeze a telemetry packet once into an immutable snapshot reusable across recipients. */
+    public static FrozenSnapshot freezeSnapshot(IMessage message) {
+        return freeze(message);
+    }
+
+    /** Freeze a native S35 panel packet once into an immutable snapshot reusable across recipients. */
+    public static FrozenSnapshot freezeNativePanel(S35PacketUpdateTileEntity packet) {
+        if (packet == null) return null;
+        return freeze(new NativePanelFrame(packet));
+    }
+
+    private static FrozenSnapshot freeze(IMessage message) {
+        if (message == null) return null;
+        if (message instanceof NativePanelFrame) {
+            NativePanelFrame frame = (NativePanelFrame) message;
+            int len = frame.encodedLength();
+            if (len <= 0 || len > MAX_MESSAGE_BYTES) return null;
+            return new FrozenSnapshot(frame, frame.bytes);
+        }
         ByteBuf buffer = Unpooled.buffer();
         try {
             message.toBytes(buffer);
-            if (buffer.readableBytes() > MAX_MESSAGE_BYTES) return null;
+            int bytes = buffer.readableBytes();
+            if (bytes <= 0 || bytes > MAX_MESSAGE_BYTES) return null;
+            byte[] payload = new byte[bytes];
+            buffer.getBytes(buffer.readerIndex(), payload);
             IMessage copy = message.getClass()
                 .getDeclaredConstructor()
                 .newInstance();
             copy.fromBytes(buffer);
-            // A queued packet must be independently serializable; rejected/truncated decodes never enter the queue.
-            ByteBuf check = Unpooled.buffer();
-            int bytes;
-            try {
-                copy.toBytes(check);
-                bytes = check.readableBytes();
-                if (bytes > MAX_MESSAGE_BYTES) return null;
-            } finally {
-                check.release();
-            }
-            return new FrozenMessage(copy, bytes);
+            return new FrozenSnapshot(copy, payload);
         } catch (ReflectiveOperationException | RuntimeException invalid) {
             return null;
         } finally {
             buffer.release();
-        }
-    }
-
-    private static final class FrozenMessage {
-
-        final IMessage packet;
-        final int bytes;
-
-        FrozenMessage(IMessage packet, int bytes) {
-            this.packet = packet;
-            this.bytes = bytes;
         }
     }
 
@@ -142,17 +174,33 @@ public final class TelemetryTransport {
         return offerStatus(player, key, packet, authorized, accepted) == Admission.SENT;
     }
 
+    public static boolean offer(EntityPlayerMP player, String key, FrozenSnapshot snapshot,
+        java.util.function.BooleanSupplier authorized, Runnable accepted) {
+        return offerStatus(player, key, snapshot, authorized, accepted) == Admission.SENT;
+    }
+
     /** QUEUED means retained; only REJECTED requires producer retry. Callbacks still mean actual channel enqueue. */
     public static Admission offerStatus(EntityPlayerMP player, String key, IMessage packet,
         java.util.function.BooleanSupplier authorized, Runnable accepted) {
         if (!MonitorCapabilities.connected(player) || key == null || authorized == null || !authorized.getAsBoolean())
             return Admission.REJECTED;
-        FrozenMessage frozen = freeze(packet);
+        return offerFrozen(player, key, freeze(packet), authorized, accepted);
+    }
+
+    public static Admission offerStatus(EntityPlayerMP player, String key, FrozenSnapshot snapshot,
+        java.util.function.BooleanSupplier authorized, Runnable accepted) {
+        if (!MonitorCapabilities.connected(player) || key == null || authorized == null || !authorized.getAsBoolean())
+            return Admission.REJECTED;
+        return offerFrozen(player, key, snapshot, authorized, accepted);
+    }
+
+    private static Admission offerFrozen(EntityPlayerMP player, String key, FrozenSnapshot frozen,
+        java.util.function.BooleanSupplier authorized, Runnable accepted) {
         if (frozen == null) {
             rejected++;
             return Admission.REJECTED;
         }
-        int bytes = frozen.bytes;
+        int bytes = frozen.encodedBytes();
         if (bytes <= 0 || bytes > MAX_MESSAGE_BYTES) {
             rejected++;
             return Admission.REJECTED;
@@ -218,6 +266,10 @@ public final class TelemetryTransport {
             }
         }
 
+        int encodedLength() {
+            return bytes.length;
+        }
+
         S35PacketUpdateTileEntity packet() {
             ByteBuf buffer = Unpooled.wrappedBuffer(bytes);
             try {
@@ -245,12 +297,20 @@ public final class TelemetryTransport {
     /** Frozen paginated streams retain their own progress if this returns false. */
     public static boolean trySend(EntityPlayerMP player, IMessage packet) {
         if (!MonitorCapabilities.connected(player)) return false;
-        FrozenMessage frozen = freeze(packet);
+        return trySendFrozen(player, freeze(packet));
+    }
+
+    public static boolean trySend(EntityPlayerMP player, FrozenSnapshot snapshot) {
+        if (!MonitorCapabilities.connected(player)) return false;
+        return trySendFrozen(player, snapshot);
+    }
+
+    private static boolean trySendFrozen(EntityPlayerMP player, FrozenSnapshot frozen) {
         if (frozen == null) {
             rejected++;
             return false;
         }
-        int bytes = frozen.bytes;
+        int bytes = frozen.encodedBytes();
         if (bytes <= 0 || bytes > MAX_MESSAGE_BYTES) {
             rejected++;
             return false;

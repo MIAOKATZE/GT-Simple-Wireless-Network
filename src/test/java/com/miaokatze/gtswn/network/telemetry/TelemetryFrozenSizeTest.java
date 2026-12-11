@@ -48,7 +48,7 @@ public class TelemetryFrozenSizeTest {
             TelemetryTransport.sender = (recipient, message) -> {
                 assertNotSame(input, message);
                 assertEquals(73, ((Payload) message).marker);
-                assertEquals(2, Payload.writes);
+                assertEquals(1, Payload.writes);
                 assertEquals(4, TelemetryTransport.encodedBytes(message));
             };
             assertEquals(

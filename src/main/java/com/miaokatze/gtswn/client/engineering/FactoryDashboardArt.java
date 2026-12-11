@@ -29,11 +29,13 @@ final class FactoryDashboardArt {
     /** A custom pastel remains readable when placed on either paper theme. */
     static int readableAccent(int color) {
         if (theme != DashboardTheme.MINIMAL && theme != DashboardTheme.RETRO) return color;
-        double luminance = .2126 * (color >> 16 & 255) + .7152 * (color >> 8 & 255) + .0722 * (color & 255);
+        double luminance = com.miaokatze.gtswn.client.gui.GuiLayoutMath.luminance(color);
         double scale = luminance <= 115 ? 1 : 115 / luminance;
-        return 0xFF000000 | (int) ((color >> 16 & 255) * scale) << 16
-            | (int) ((color >> 8 & 255) * scale) << 8
-            | (int) ((color & 255) * scale);
+        return com.miaokatze.gtswn.client.gui.GuiLayoutMath.packArgb(
+            255,
+            (int) (com.miaokatze.gtswn.client.gui.GuiLayoutMath.red(color) * scale),
+            (int) (com.miaokatze.gtswn.client.gui.GuiLayoutMath.green(color) * scale),
+            (int) (com.miaokatze.gtswn.client.gui.GuiLayoutMath.blue(color) * scale));
     }
 
     private FactoryDashboardArt() {}
@@ -394,11 +396,7 @@ final class FactoryDashboardArt {
     }
 
     private static void color(int color) {
-        GL11.glColor4f(
-            (color >> 16 & 255) / 255f,
-            (color >> 8 & 255) / 255f,
-            (color & 255) / 255f,
-            (color >>> 24) / 255f);
+        com.miaokatze.gtswn.client.gui.GtswnGuiDrawing.glColorArgb(color);
     }
 
     /** The outer ring is a real fraction, or an unlit track when no denominator is known. */
@@ -426,11 +424,7 @@ final class FactoryDashboardArt {
     }
 
     static void arc(double x, double y, double radius, double thickness, double from, double to, int color) {
-        GL11.glColor4f(
-            (color >> 16 & 255) / 255f,
-            (color >> 8 & 255) / 255f,
-            (color & 255) / 255f,
-            (color >>> 24) / 255f);
+        com.miaokatze.gtswn.client.gui.GtswnGuiDrawing.glColorArgb(color);
         int segments = Math.max(2, (int) Math.ceil((to - from) * 128));
         GL11.glBegin(GL11.GL_QUAD_STRIP);
         for (int i = 0; i <= segments; i++) {

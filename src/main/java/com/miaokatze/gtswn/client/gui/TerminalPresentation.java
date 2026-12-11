@@ -69,7 +69,12 @@ public final class TerminalPresentation {
 
     public static void drawIcon(Minecraft mc, FontRenderer fontRendererObj, ItemStack stack, int x, int y,
         boolean present, float size) {
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_LIGHTING_BIT
+                | GL11.GL_TEXTURE_BIT);
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(x, y, 0);

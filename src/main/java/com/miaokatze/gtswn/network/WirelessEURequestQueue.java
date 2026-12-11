@@ -57,10 +57,11 @@ public final class WirelessEURequestQueue extends PlayerRequestQueue<WirelessEUR
             if (!isOnline(request.player)) {
                 return;
             }
+            UUID ownerId = UUID.fromString(request.ownerUUID);
             // B2-03 持有校验：仅当请求玩家实际持有绑定到该 UUID 的便携监测终端时才查询回发，
             // 封死「仅凭枚举他人 UUID 即可读取其无线电网余额」的信息泄露面；
             // 不持有（含终端已转移/丢弃）时静默丢弃，客户端下轮轮询重试
-            if (!holdsMonitorFor(request.player, request.ownerUUID)) {
+            if (!holdsMonitorFor(request.player, request.ownerUUID, ownerId)) {
                 com.miaokatze.gtswn.network.telemetry.TelemetryTransport
                     .cancel(request.player, "wireless-eu:" + request.ownerUUID);
                 if (com.miaokatze.gtswn.network.telemetry.MonitorCapabilities
@@ -70,7 +71,7 @@ public final class WirelessEURequestQueue extends PlayerRequestQueue<WirelessEUR
                 return;
             }
             com.miaokatze.gtswn.common.monitoring.NativeWirelessEUSnapshot sample = com.miaokatze.gtswn.common.monitoring.NativeWirelessEUSnapshot
-                .read(request.player.worldObj, UUID.fromString(request.ownerUUID));
+                .read(request.player.worldObj, ownerId);
             if (sample == null) return;
             boolean qualified = com.miaokatze.gtswn.network.telemetry.MonitorCapabilities
                 .serverSupports(request.player, com.miaokatze.gtswn.network.telemetry.MonitorCapabilities.EU_SOURCE);
@@ -82,22 +83,21 @@ public final class WirelessEURequestQueue extends PlayerRequestQueue<WirelessEUR
                 request.player,
                 "wireless-eu:" + request.ownerUUID,
                 response,
-                () -> holdsMonitorFor(request.player, request.ownerUUID) && sample.account.equals(
-                    com.miaokatze.gtswn.common.panel.NetworkInfoDataStore
-                        .resolveAccount(UUID.fromString(request.ownerUUID))),
+                () -> holdsMonitorFor(request.player, request.ownerUUID, ownerId) && sample.account.equals(
+                    com.miaokatze.gtswn.common.panel.NetworkInfoDataStore.resolveAccount(ownerId)),
                 null);
             else GTSWNPacketHandler.NETWORK.sendTo(response, request.player);
-        } catch (Throwable t) {
+        } catch (RuntimeException ignored) {
             // 玩家掉线/格式异常：静默丢弃，客户端下轮轮询
         }
     }
 
     /** 持有校验（B2-03）：扫描玩家主手 → Baubles 饰品栏 → 主背包（0-35），槽位口径与客户端 */
-    private static boolean holdsMonitorFor(EntityPlayerMP player, String ownerUUID) {
+    private static boolean holdsMonitorFor(EntityPlayerMP player, String ownerUUID, UUID ownerId) {
         if (ownerUUID == null || ownerUUID.isEmpty()) {
             return false;
         }
-        if (matchesMonitor(player, player.getHeldItem(), ownerUUID)) {
+        if (matchesMonitor(player, player.getHeldItem(), ownerUUID, ownerId)) {
             return true;
         }
         // --- 饰品栏扫描（Baubles 不存在时安全降级，与客户端 scanMonitorInInventory 同款 try/NoClassDefFoundError） ---
@@ -105,7 +105,7 @@ public final class WirelessEURequestQueue extends PlayerRequestQueue<WirelessEUR
             IInventory baubles = BaublesApi.getBaubles(player);
             if (baubles != null) {
                 for (int i = 0; i < baubles.getSizeInventory(); i++) {
-                    if (matchesMonitor(player, baubles.getStackInSlot(i), ownerUUID)) {
+                    if (matchesMonitor(player, baubles.getStackInSlot(i), ownerUUID, ownerId)) {
                         return true;
                     }
                 }
@@ -115,7 +115,7 @@ public final class WirelessEURequestQueue extends PlayerRequestQueue<WirelessEUR
         }
         // --- 主背包扫描（0-35） ---
         for (int i = 0; i < player.inventory.mainInventory.length; i++) {
-            if (matchesMonitor(player, player.inventory.mainInventory[i], ownerUUID)) {
+            if (matchesMonitor(player, player.inventory.mainInventory[i], ownerUUID, ownerId)) {
                 return true;
             }
         }
@@ -125,7 +125,7 @@ public final class WirelessEURequestQueue extends PlayerRequestQueue<WirelessEUR
     /**
      * 检查单个槽位：是绑定到指定 UUID 的便携监测终端则命中（NBT 键名引用物品侧 public 常量）。
      */
-    private static boolean matchesMonitor(EntityPlayerMP player, ItemStack stack, String ownerUUID) {
+    private static boolean matchesMonitor(EntityPlayerMP player, ItemStack stack, String ownerUUID, UUID ownerId) {
         if (stack == null || stack.stackTagCompound == null) {
             return false;
         }
@@ -138,7 +138,7 @@ public final class WirelessEURequestQueue extends PlayerRequestQueue<WirelessEUR
                 .canReadPortableEU(
                     player.getUniqueID(),
                     stack,
-                    com.miaokatze.gtswn.common.panel.NetworkInfoDataStore.resolveAccount(UUID.fromString(ownerUUID)));
+                    com.miaokatze.gtswn.common.panel.NetworkInfoDataStore.resolveAccount(ownerId));
     }
 
     static final class Request {

@@ -1142,6 +1142,10 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
 
     public boolean accept(ICraftingPatternDetails details, InventoryCrafting table) {
         if (!accepting()) return false;
+        return acceptAlreadyVerified(details, table);
+    }
+
+    boolean acceptAlreadyVerified(ICraftingPatternDetails details, InventoryCrafting table) {
         try {
             ItemStack requested = details == null ? null : details.getPattern();
             if (requested == null) {

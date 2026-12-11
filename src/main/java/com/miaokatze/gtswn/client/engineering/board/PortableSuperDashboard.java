@@ -504,12 +504,11 @@ public final class PortableSuperDashboard extends Gui {
         else if (layout.hidden.size() == layout.order.size())
             text(font, tr("hidden.all"), 26, start + 12, MUTED, width - 52);
         if (maxScroll > 0) {
-            int track = Math.max(1, viewBottom - start), thumb = Math.max(14, track * track / (track + maxScroll));
+            int track = Math.max(1, viewBottom - start);
             trackTop = start;
             trackBottom = viewBottom;
-            int at = start + (track - thumb) * scroll / Math.max(1, maxScroll);
-            drawRect(width - 15, start, width - 12, viewBottom, HEADER);
-            drawRect(width - 15, at, width - 12, at + thumb, ACCENT);
+            com.miaokatze.gtswn.client.gui.GtswnGuiDrawing
+                .drawScrollbar(width - 15, start, 3, track, track, track + maxScroll, 14, scroll, maxScroll, HEADER, ACCENT);
         }
         text(font, saveFailed ? tr("save.failed") : tr("hint"), 20, height - 21, saveFailed ? WARN : MUTED, width - 40);
         if (settings) drawSettings(font);

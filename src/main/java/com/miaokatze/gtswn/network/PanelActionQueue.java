@@ -16,7 +16,6 @@ import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.common.util.PlayerRequestQueue;
-import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -28,15 +27,17 @@ public final class PanelActionQueue {
 
     /** 待处理操作队列（仅缓存载荷，主线程 drain 时再复验在线/距离/TE 类型） */
     private static final int MAX_PENDING = 1024, TICK_BUDGET = 64;
-    private static final ArrayBlockingQueue<PanelAction> PENDING = new ArrayBlockingQueue<>(MAX_PENDING);
-    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
-        PanelActionQueue::drain,
-        () -> !PENDING.isEmpty());
+    private static final NetworkPacketQueue.BoundedFifo<PanelAction> QUEUE = new NetworkPacketQueue.BoundedFifo<>(
+        MAX_PENDING,
+        TICK_BUDGET,
+        PanelActionQueue::processAction,
+        "[PanelActionQueue] 面板操作应用异常（丢弃该条，继续后续）");
+    private static final ArrayBlockingQueue<PanelAction> PENDING = QUEUE.backing();
 
     private PanelActionQueue() {}
 
     /**
-     * 注册自宿主登出监听（排空由 {@link #DRAIN_TRIGGER} 自武装驱动，空闲 tick 零轮询）。
+     * 注册自宿主登出监听（排空由自武装队列驱动，空闲 tick 零轮询）。
      */
     public static void register() {
         PanelActionQueue listener = new PanelActionQueue();
@@ -49,10 +50,7 @@ public final class PanelActionQueue {
     public static void enqueueConfig(EntityPlayerMP player, int x, int y, int z, int action, String chartConfig) {
         if (player == null) return;
         ConfigAction pending = new ConfigAction(player, x, y, z, action, chartConfig);
-        if (PENDING.offer(pending)) {
-            pending.trace(false);
-            DRAIN_TRIGGER.arm();
-        }
+        if (QUEUE.offer(pending)) pending.trace(false);
     }
 
     /** Netty 线程入队：包 3 AE 标签页切换与监视列表操作 */
@@ -60,10 +58,7 @@ public final class PanelActionQueue {
         NBTTagCompound stackData) {
         if (player == null) return;
         AETabAction pending = new AETabAction(player, x, y, z, actionType, tabIndex, stackData);
-        if (PENDING.offer(pending)) {
-            pending.trace(false);
-            DRAIN_TRIGGER.arm();
-        }
+        if (QUEUE.offer(pending)) pending.trace(false);
     }
 
     /**
@@ -72,29 +67,19 @@ public final class PanelActionQueue {
      * 复验失败（掉线/远离/方块已破坏替换）静默丢弃，与旧 Netty 直改路径的 8 格拦截语义一致。
      */
     public static void drain() {
-        for (int processed = 0; processed < TICK_BUDGET; processed++) {
-            PanelAction action = PENDING.poll();
-            if (action == null) break;
-            EntityPlayerMP player = action.player;
-            if (!PlayerRequestQueue.isOnline(player) || player.dimension != action.dimension) {
-                continue;
-            }
-            World world = player.worldObj;
-            if (world == null || player.getDistanceSq(action.x + 0.5D, action.y + 0.5D, action.z + 0.5D) > 64D) {
-                continue;
-            }
-            if (!world.blockExists(action.x, action.y, action.z)) continue;
-            TileEntity tile = world.getTileEntity(action.x, action.y, action.z);
-            if (!(tile instanceof TileEntityNetworkInfoPanel)) {
-                continue;
-            }
-            try {
-                action.apply((TileEntityNetworkInfoPanel) tile);
-                action.trace(true);
-            } catch (Throwable t) {
-                GTSimpleWirelessNetwork.LOG.error("[PanelActionQueue] 面板操作应用异常（丢弃该条，继续后续）", t);
-            }
-        }
+        QUEUE.drain();
+    }
+
+    private static void processAction(PanelAction action) {
+        EntityPlayerMP player = action.player;
+        if (!PlayerRequestQueue.isOnline(player) || player.dimension != action.dimension) return;
+        World world = player.worldObj;
+        if (world == null || player.getDistanceSq(action.x + 0.5D, action.y + 0.5D, action.z + 0.5D) > 64D) return;
+        if (!world.blockExists(action.x, action.y, action.z)) return;
+        TileEntity tile = world.getTileEntity(action.x, action.y, action.z);
+        if (!(tile instanceof TileEntityNetworkInfoPanel)) return;
+        action.apply((TileEntityNetworkInfoPanel) tile);
+        action.trace(true);
     }
 
     /** ServerTickEvent END phase 主线程排空（由 ServerTickTaskQueue 统一调度） */
@@ -107,13 +92,13 @@ public final class PanelActionQueue {
     public void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (!(event.player instanceof EntityPlayerMP)) return;
         EntityPlayerMP player = (EntityPlayerMP) event.player;
-        PENDING.removeIf(action -> action.player == player);
+        QUEUE.removeIf(action -> action.player == player);
         WirelessEURequestQueue.onLogout(player);
         com.miaokatze.gtswn.common.quantum.QuantumTerminalRequestQueue.onLogout(player);
     }
 
     public static void clear() {
-        PENDING.clear();
+        QUEUE.clear();
     }
 
     /** 面板操作载荷：发起玩家 + 目标信息屏坐标，apply 为逐字搬迁的操作逻辑 */

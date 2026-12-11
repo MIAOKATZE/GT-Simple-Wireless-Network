@@ -277,11 +277,23 @@ public class QuantumControllerEventHandler {
         if (event.world == null || event.world.isRemote) return;
         QuantumControllerRegistry registry = QuantumControllerRegistry.get(event.world);
         if (registry.isEmpty()) return;
+        int chunkX = event.getChunk().xPosition;
+        int chunkZ = event.getChunk().zPosition;
+        registry.invalidateChunkStats(chunkX, chunkZ);
         DirtyControllerQueue queue = DIRTY_BY_WORLD.computeIfAbsent(event.world, ignored -> new DirtyControllerQueue());
-        registry.enqueueChunkControllers(event.getChunk().xPosition, event.getChunk().zPosition, queue);
+        registry.enqueueChunkControllers(chunkX, chunkZ, queue);
         if (queue.isEmpty()) {
             DIRTY_BY_WORLD.remove(event.world);
         }
+    }
+
+    /** Chunk unload: invalidate cached stats for any controller anchor spanning the unloading chunk. */
+    @SubscribeEvent
+    public void onChunkUnload(ChunkEvent.Unload event) {
+        if (event.world == null || event.world.isRemote) return;
+        QuantumControllerRegistry registry = QuantumControllerRegistry.get(event.world);
+        if (registry.isEmpty()) return;
+        registry.invalidateChunkStats(event.getChunk().xPosition, event.getChunk().zPosition);
     }
 
     public static void markDirtyPosition(World world, long packedPos) {
@@ -345,6 +357,9 @@ public class QuantumControllerEventHandler {
     @SubscribeEvent
     public void onWorldUnload(WorldEvent.Unload event) {
         DIRTY_BY_WORLD.remove(event.world);
+        if (event.world != null && !event.world.isRemote) {
+            QuantumNodePart.clearPendingChannelRechecks(event.world.provider.dimensionId);
+        }
         if (pendingPlacements == null) return;
         pendingPlacements.removeIf(pending -> pending.event.world == event.world);
         if (pendingPlacements.isEmpty()) pendingPlacements = null;
@@ -430,11 +445,13 @@ public class QuantumControllerEventHandler {
             this.lastCooldownPruneTick = -1L;
             this.lastBlockedMsgTick.clear();
             DIRTY_BY_WORLD.clear();
+            QuantumNodePart.clearPendingChannelRechecks();
             QuantumNetworkStatsCache.clear();
             QuantumNetworkData.clearCache();
             QuantumOverloadCountdown.clear();
         }
         commitPendingPlacements();
+        QuantumNodePart.drainPendingChannelRechecks();
         // v1.6.1 问题 4b：每 tick 在主线程排空量子终端数据请求队列（独立于下方事件驱动对账）
         QuantumTerminalRequestQueue.drain();
         // v1.6.19：每 tick 在主线程排空无线 EU 查询请求队列（WirelessNetworkManager 主线程安全）

@@ -784,11 +784,7 @@ public final class EngineeringHud extends Gui {
             project(x1, y, z2, w, h) };
         for (int[] p : points) if (p == null) return;
         GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glColor4f(
-            (color >> 16 & 255) / 255f,
-            (color >> 8 & 255) / 255f,
-            (color & 255) / 255f,
-            (color >>> 24) / 255f);
+        com.miaokatze.gtswn.client.gui.GtswnGuiDrawing.glColorArgb(color);
         GL11.glBegin(GL11.GL_QUADS);
         for (int[] p : points) GL11.glVertex2i(p[0], p[1]);
         GL11.glEnd();

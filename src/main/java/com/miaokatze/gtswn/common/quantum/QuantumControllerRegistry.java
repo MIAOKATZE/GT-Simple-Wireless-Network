@@ -52,6 +52,9 @@ public class QuantumControllerRegistry extends WorldSavedData {
     /** 已量子化控制器坐标集（long 打包值，fastutil 原始类型无装箱） */
     private final LongOpenHashSet controllers = new LongOpenHashSet();
 
+    /** Per-chunk index: packed (chunkX, chunkZ) -> packed controller coordinates in that chunk. */
+    private final Long2ObjectOpenHashMap<LongOpenHashSet> controllersByChunk = new Long2ObjectOpenHashMap<>();
+
     private final Long2ObjectOpenHashMap<String> identities = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<TileEntity> loadedTiles = new Long2ObjectOpenHashMap<>();
     private static final int ANCHOR_SCHEMA = 3;
@@ -135,13 +138,60 @@ public class QuantumControllerRegistry extends WorldSavedData {
         return controllers.isEmpty();
     }
 
+    static long packChunkKey(int chunkX, int chunkZ) {
+        return (((long) chunkX) << 32) | (chunkZ & 0xFFFFFFFFL);
+    }
+
+    private static long chunkKeyForBlock(long packedBlock) {
+        return packChunkKey(unpackX(packedBlock) >> 4, unpackZ(packedBlock) >> 4);
+    }
+
+    private void indexControllerChunk(long packed) {
+        long chunkKey = chunkKeyForBlock(packed);
+        LongOpenHashSet bucket = controllersByChunk.get(chunkKey);
+        if (bucket == null) {
+            bucket = new LongOpenHashSet(4);
+            controllersByChunk.put(chunkKey, bucket);
+        }
+        bucket.add(packed);
+    }
+
+    private void unindexControllerChunk(long packed) {
+        long chunkKey = chunkKeyForBlock(packed);
+        LongOpenHashSet bucket = controllersByChunk.get(chunkKey);
+        if (bucket != null) {
+            bucket.remove(packed);
+            if (bucket.isEmpty()) {
+                controllersByChunk.remove(chunkKey);
+            }
+        }
+    }
+
     public void enqueueChunkControllers(int chunkX, int chunkZ, DirtyControllerQueue queue) {
-        if (controllers.isEmpty() || queue == null) return;
-        it.unimi.dsi.fastutil.longs.LongIterator it = controllers.iterator();
+        if (controllersByChunk.isEmpty() || queue == null) return;
+        LongOpenHashSet bucket = controllersByChunk.get(packChunkKey(chunkX, chunkZ));
+        if (bucket == null || bucket.isEmpty()) return;
+        LongIterator it = bucket.iterator();
+        while (it.hasNext()) {
+            queue.enqueue(it.nextLong());
+        }
+    }
+
+    /** Invalidate cached stats for any canonical anchor owning a controller inside (chunkX, chunkZ). */
+    public void invalidateChunkStats(int chunkX, int chunkZ) {
+        if (controllersByChunk.isEmpty()) return;
+        LongOpenHashSet bucket = controllersByChunk.get(packChunkKey(chunkX, chunkZ));
+        if (bucket == null || bucket.isEmpty()) return;
+        LongIterator it = bucket.iterator();
         while (it.hasNext()) {
             long packed = it.nextLong();
-            if ((unpackX(packed) >> 4) == chunkX && (unpackZ(packed) >> 4) == chunkZ) {
-                queue.enqueue(packed);
+            CanonicalAnchor anchor = canonicalAnchor(packed);
+            long target = anchor != null ? anchor.position : packed;
+            QuantumNetworkStatsCache.invalidate(
+                new AnchorKey(dimensionId, unpackX(target), unpackY(target), unpackZ(target)));
+            if (target != packed) {
+                QuantumNetworkStatsCache.invalidate(
+                    new AnchorKey(dimensionId, unpackX(packed), unpackY(packed), unpackZ(packed)));
             }
         }
     }
@@ -399,7 +449,10 @@ public class QuantumControllerRegistry extends WorldSavedData {
                     generationCounts.put(generation, generationCounts.getOrDefault(generation, 0) + 1);
                 }
             }
-            for (long packed : added) rememberIdentity(packed);
+            for (long packed : added) {
+                indexControllerChunk(packed);
+                rememberIdentity(packed);
+            }
             this.revision++;
             markDirty();
             QuantumTerminalSyncEpoch.bindingsChanged();
@@ -642,6 +695,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
     public void dequantize(long packed) {
         if (controllers.contains(packed)) rememberRecoveryGroup(packed);
         if (this.controllers.remove(packed)) {
+            unindexControllerChunk(packed);
             if (world != null && !world.isRemote) QuantumNetworkSecurityRegistry.get(world)
                 .remove(Collections.singleton(packed));
             identities.remove(packed);
@@ -904,6 +958,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
         Map<String, Set<Long>> missingCanonicals = new HashMap<>();
         Map<String, Long> missingDefaults = new HashMap<>();
         this.controllers.clear();
+        this.controllersByChunk.clear();
         this.identities.clear();
         this.loadedTiles.clear();
         memberGenerations.clear();
@@ -926,7 +981,10 @@ public class QuantumControllerRegistry extends WorldSavedData {
         int[] flat = tag.getIntArray(NBT_CONTROLLERS);
         for (int i = 0; i + 3 < flat.length; i += 4) {
             // perWorldStorage 已按维度隔离，dim（flat[i]）仅作冗余记录，读取时忽略
-            this.controllers.add(pack(flat[i + 1], flat[i + 2], flat[i + 3]));
+            long packed = pack(flat[i + 1], flat[i + 2], flat[i + 3]);
+            if (this.controllers.add(packed)) {
+                indexControllerChunk(packed);
+            }
         }
         NBTTagList list = tag.getTagList("identities", 10);
         for (int i = 0; i < list.tagCount(); i++) {

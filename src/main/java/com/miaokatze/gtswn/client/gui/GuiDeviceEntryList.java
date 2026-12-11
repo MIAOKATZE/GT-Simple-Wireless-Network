@@ -400,30 +400,7 @@ class GuiDeviceEntryList extends ListWidget<IWidget, GuiDeviceEntryList> {
     }
 
     static String ellipsis(FontRenderer font, String text, int width) {
-        if (text == null || text.isEmpty() || width <= 0) return "";
-        if (font.getStringWidth(text) <= width) return text;
-        String suffix = "...";
-        int leadingEnd = 0;
-        while (leadingEnd + 1 < text.length() && text.charAt(leadingEnd) == '§') leadingEnd += 2;
-        String initial = text.substring(0, leadingEnd) + suffix;
-        String best = font.getStringWidth(initial) <= width ? initial : "";
-        StringBuilder prefix = new StringBuilder();
-        for (int index = 0; index < text.length();) {
-            int next;
-            if (text.charAt(index) == '§') {
-                if (index + 1 == text.length()) break;
-                next = index + 2;
-            } else {
-                next = text.offsetByCodePoints(index, 1);
-            }
-            prefix.append(text, index, next);
-            String visible = prefix.toString();
-            if (font.getStringWidth(visible) > width) break;
-            String candidate = visible + suffix;
-            if (font.getStringWidth(candidate) <= width) best = candidate;
-            index = next;
-        }
-        return best;
+        return font == null ? "" : GuiLayoutMath.ellipsis(text, width, "...", font::getStringWidth);
     }
 
 }

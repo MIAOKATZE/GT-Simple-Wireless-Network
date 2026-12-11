@@ -35,12 +35,20 @@ import gregtech.common.covers.Cover;
 /** 节点显形请求待处理队列（照 {@link DeviceTerminalActionQueue} 的「Netty 入队 → 主线程 drain」 */
 public final class NodeRevealRequestQueue {
 
-    /** 待处理请求队列（仅缓存玩家引用，主线程 drain 时再复验在线/存活/手持） */
-    private static final RevealQueue PENDING = new RevealQueue();
-    private static final int REGISTRATIONS_PER_TICK = 1024;
-
     /** 待注册覆盖板挂起清单（v1.7.21 节点显形修复：旧世界 NBT 恢复自愈）。 */
     private static final ConcurrentLinkedQueue<PendingNodeRegistration> PENDING_NODE_REGISTRATIONS = new ConcurrentLinkedQueue<>();
+
+    private static final Map<EntityPlayerMP, LinkNodeRevealSession> REVEAL_SESSIONS = new WeakHashMap<>();
+
+    /** 待处理请求队列（仅缓存玩家引用，主线程 drain 时再复验在线/存活/手持） */
+    private static final NetworkPacketQueue.PerPlayer<RevealRequest> PENDING = new NetworkPacketQueue.PerPlayer<>(
+        8,
+        request -> request.player,
+        NodeRevealRequestQueue::processReveal,
+        NodeRevealRequestQueue::beforeDrain,
+        () -> !PENDING_NODE_REGISTRATIONS.isEmpty() || !REVEAL_SESSIONS.isEmpty(),
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue::enqueueEnd);
+    private static final int REGISTRATIONS_PER_TICK = 1024;
 
     /** 世界未就绪条目的尝试上限；每条每 tick 至多一次，大批区块加载时随预算顺延。 */
     private static final int MAX_REGISTRATION_ATTEMPTS = 100;
@@ -55,15 +63,10 @@ public final class NodeRevealRequestQueue {
     /** 显形持续时长（tick，15s），服务端权威下发给客户端渲染缓存 */
     public static final int REVEAL_DURATION_TICKS = 300;
 
-    private static final Map<EntityPlayerMP, LinkNodeRevealSession> REVEAL_SESSIONS = new WeakHashMap<>();
-    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
-        NodeRevealRequestQueue::drainAll,
-        () -> !PENDING.isEmpty() || !PENDING_NODE_REGISTRATIONS.isEmpty() || !REVEAL_SESSIONS.isEmpty());
-
     private NodeRevealRequestQueue() {}
 
     /**
-     * 注册登出清理监听（排空由 {@link #DRAIN_TRIGGER} 自武装驱动，空闲 tick 零轮询）。
+     * 注册登出清理监听（排空由自武装队列驱动，空闲 tick 零轮询）。
      */
     public static void register() {
         NodeRevealRequestQueue listener = new NodeRevealRequestQueue();
@@ -74,15 +77,13 @@ public final class NodeRevealRequestQueue {
 
     /** Netty 线程入队：包 11 显形请求（只带玩家引用，世界访问留给主线程） */
     public static void enqueue(EntityPlayerMP player) {
-        PENDING.enqueue(player, null);
-        DRAIN_TRIGGER.arm();
+        PENDING.enqueue(player, new RevealRequest(player, null));
     }
 
     /** Uses the same per-player coalescing and eight-request server tick budget as held reveals. */
     public static void enqueueWheel(EntityPlayerMP player, ItemStack stack) {
         if (player != null && stack != null && stack.getItem() instanceof WirelessEnergyTap) {
-            PENDING.enqueue(player, stack);
-            DRAIN_TRIGGER.arm();
+            PENDING.enqueue(player, new RevealRequest(player, stack));
         }
     }
 
@@ -93,11 +94,11 @@ public final class NodeRevealRequestQueue {
     public static void enqueueNodeRegistration(GTswnCoverWirelessBase cover) {
         if (cover != null) {
             PENDING_NODE_REGISTRATIONS.add(new PendingNodeRegistration(cover));
-            DRAIN_TRIGGER.arm();
+            PENDING.arm();
         }
     }
 
-    private static void drainAll() {
+    private static void beforeDrain() {
         if (!REVEAL_SESSIONS.isEmpty()) {
             long now = System.currentTimeMillis();
             REVEAL_SESSIONS.entrySet()
@@ -106,13 +107,12 @@ public final class NodeRevealRequestQueue {
                         .isActive(entry.getKey().worldObj, now));
         }
         drainNodeRegistrations();
-        drain();
     }
 
     /** ServerTickEvent END phase 主线程排空（由 ServerTickTaskQueue 统一调度） */
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
-        drainAll();
+        PENDING.drain();
     }
 
     /** 主线程排空待注册覆盖板清单：空清单早退（常态零开销）→ 逐条回调 */
@@ -137,7 +137,7 @@ public final class NodeRevealRequestQueue {
                 } else {
                     GTSimpleWirelessNetwork.LOG.warn("[NodeRevealRequestQueue] 覆盖板节点注册重试超限（world 未就绪），丢弃等待下次区块加载自愈");
                 }
-            } catch (Throwable t) {
+            } catch (RuntimeException t) {
                 GTSimpleWirelessNetwork.LOG.error("[NodeRevealRequestQueue] 覆盖板节点注册异常（丢弃该条，继续后续）", t);
             }
         }
@@ -165,6 +165,16 @@ public final class NodeRevealRequestQueue {
         PENDING.drain();
     }
 
+    private static void processReveal(RevealRequest request) {
+        EntityPlayerMP player = request.player;
+        if (!PlayerRequestQueue.isOnline(player) || !player.isEntityAlive()) return;
+        try {
+            handle(player, request.wheelStack);
+        } catch (RuntimeException t) {
+            GTSimpleWirelessNetwork.LOG.error("[NodeRevealRequestQueue] 显形请求处理异常（丢弃该条，继续后续）", t);
+        }
+    }
+
     private static final class RevealRequest {
 
         final EntityPlayerMP player;
@@ -173,37 +183,6 @@ public final class NodeRevealRequestQueue {
         RevealRequest(EntityPlayerMP player, ItemStack wheelStack) {
             this.player = player;
             this.wheelStack = wheelStack;
-        }
-    }
-
-    private static final class RevealQueue extends PlayerRequestQueue<RevealRequest> {
-
-        void enqueue(EntityPlayerMP player, ItemStack stack) {
-            offer(player, new RevealRequest(player, stack));
-        }
-
-        void clear() {
-            clearPending();
-        }
-
-        @Override
-        protected EntityPlayerMP playerOf(RevealRequest request) {
-            return request.player;
-        }
-
-        void drain() {
-            drainAtMost(8);
-        }
-
-        @Override
-        protected void process(RevealRequest request) {
-            EntityPlayerMP player = request.player;
-            if (!isOnline(player) || !player.isEntityAlive()) return;
-            try {
-                handle(player, request.wheelStack);
-            } catch (Throwable t) {
-                GTSimpleWirelessNetwork.LOG.error("[NodeRevealRequestQueue] 显形请求处理异常（丢弃该条，继续后续）", t);
-            }
         }
     }
 

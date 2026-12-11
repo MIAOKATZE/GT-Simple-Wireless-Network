@@ -49,7 +49,7 @@ public final class PortableMonitorCharts {
         GL11.glBegin(directional ? GL11.GL_LINES : GL11.GL_LINE_STRIP);
         if (!directional) {
             int color = palette == null ? fallback : palette.segmentColor(0, 0, rate);
-            GL11.glColor4f((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, 1);
+            GtswnGuiDrawing.glColorRgb(color);
             // End strips across unavailable points so a missing sample cannot fabricate a trend.
             for (int i = 0; i < values.length; i++) {
                 if (!Double.isFinite(values[i])) {
@@ -62,7 +62,7 @@ public final class PortableMonitorCharts {
         } else for (int i = 1; i < values.length; i++) {
             if (!Double.isFinite(values[i - 1]) || !Double.isFinite(values[i])) continue;
             int color = palette == null ? fallback : palette.segmentColor(values[i - 1], values[i], rate);
-            GL11.glColor4f((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, 1);
+            GtswnGuiDrawing.glColorRgb(color);
             GL11.glVertex2d(x + (i - 1) * width / (double) (values.length - 1), y + height * (1 - values[i - 1]));
             GL11.glVertex2d(x + i * width / (double) (values.length - 1), y + height * (1 - values[i]));
         }
