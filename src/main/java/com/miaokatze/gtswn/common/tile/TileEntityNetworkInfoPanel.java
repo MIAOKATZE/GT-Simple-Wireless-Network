@@ -26,12 +26,14 @@ import net.minecraftforge.fluids.FluidStack;
 import com.miaokatze.gtswn.common.panel.AEMonitorController;
 import com.miaokatze.gtswn.common.panel.AEMonitorSample;
 import com.miaokatze.gtswn.common.panel.EUCacheBridge;
+import com.miaokatze.gtswn.common.panel.NetworkInfoMonitorScheduler;
 import com.miaokatze.gtswn.common.panel.NetworkInfoSample;
 import com.miaokatze.gtswn.common.panel.NetworkScreen;
 import com.miaokatze.gtswn.common.panel.PanelBroadcastPort;
 import com.miaokatze.gtswn.common.panel.PanelConfigStore;
 import com.miaokatze.gtswn.common.panel.WindowLabel;
 import com.miaokatze.gtswn.common.tile.screen.ScreenStructure;
+import com.miaokatze.gtswn.config.Config;
 
 import appeng.api.networking.GridFlags;
 import appeng.api.networking.IGridNode;
@@ -41,6 +43,7 @@ import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IItemList;
 import appeng.api.util.AECableType;
 import appeng.api.util.DimensionalCoord;
+import appeng.hooks.TickHandler;
 import appeng.me.GridAccessException;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
@@ -197,8 +200,8 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
     /** G2：EU 轮询门控间隔（tick）——overworld 取数与 bridge.tickServer 至多每 100t 执行一次 */
     private static final int EU_POLL_INTERVAL_TICKS = 100;
 
-    /** G2：EU 轮询段倒计数（实例字段；0 起步使冷启动/重载后首 tick 即执行不延迟） */
-    private int euPollCountdown = 0;
+    private long nextStructureDueTick = Long.MIN_VALUE;
+    private long nextEuDueTick = Long.MIN_VALUE;
 
     /** Current loaded overworld clock, queried only inside the existing 100-tick polling gate. */
     private static long cachedOverworldTick() {
@@ -211,37 +214,63 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
     }
 
     @Override
+    public boolean canUpdate() {
+        return false;
+    }
+
+    private void initProxyIfNeeded() {
+        if (worldObj == null || worldObj.isRemote || isInvalid()) return;
+        if (pendingProxyNBT != null) {
+            getProxy().readFromNBT(pendingProxyNBT);
+            pendingProxyNBT = null;
+        }
+        if (!aeProxyReady) {
+            getProxy().onReady();
+            aeProxyReady = true;
+        }
+    }
+
+    public void wakeScheduled() {
+        nextStructureDueTick = Long.MIN_VALUE;
+        nextEuDueTick = Long.MIN_VALUE;
+        NetworkInfoMonitorScheduler.wakePanel(this);
+    }
+
+    /** Driven by NetworkInfoMonitorScheduler instead of per-tick TileEntity.updateEntity(). */
+    public long tickScheduled(long panelTick, long overworldTick) {
+        if (worldObj == null || worldObj.isRemote || isInvalid()) return Long.MAX_VALUE;
+        initProxyIfNeeded();
+        if (!structure.isInitialized()
+            && (nextStructureDueTick == Long.MIN_VALUE || panelTick >= nextStructureDueTick
+                || panelTick < nextStructureDueTick - 20L)) {
+            structure.rebuild();
+            nextStructureDueTick = structure.isInitialized() ? Long.MAX_VALUE : panelTick + 20L;
+        }
+        if (nextEuDueTick == Long.MIN_VALUE || panelTick >= nextEuDueTick
+            || panelTick < nextEuDueTick - EU_POLL_INTERVAL_TICKS) {
+            bridge.tickServer(overworldTick >= 0L ? overworldTick : cachedOverworldTick());
+            nextEuDueTick = panelTick + EU_POLL_INTERVAL_TICKS;
+        }
+        controller.tickSampling(panelTick);
+        long nextDue = nextEuDueTick;
+        if (!structure.isInitialized() && nextStructureDueTick < nextDue) {
+            nextDue = nextStructureDueTick;
+        }
+        if (Config.aeChartEnabled && hasMonitoringInterest()) {
+            long period = Math.max(1, Config.aeSampleInterval);
+            long nextAeTick = ((panelTick / period) + 1L) * period;
+            if (nextAeTick < nextDue) nextDue = nextAeTick;
+        }
+        return nextDue;
+    }
+
+    @Override
     public void updateEntity() {
         super.updateEntity();
-        if (worldObj == null) {
+        if (worldObj == null || worldObj.isRemote) {
             return;
         }
-        long tick = worldObj.getTotalWorldTime();
-        if (!worldObj.isRemote) {
-            if (pendingProxyNBT != null) {
-                getProxy().readFromNBT(pendingProxyNBT);
-                pendingProxyNBT = null;
-            }
-            if (!aeProxyReady) {
-                getProxy().onReady();
-                aeProxyReady = true;
-            }
-            structure.tick();
-
-            // G2：整段 100t 门控——tickServer 内三段均无每 tick 必要逻辑
-            // （实际轮询间隔 101t，由 120t 短租约覆盖；冷启动刷新一次性；
-            // newest() 轮询仅影响显示时效），markBlockForUpdate 链路完整保留、至多延迟 100t；
-            // 冷启动/重载后首 tick 即触发（倒计数 0 起步），无冷启动空窗
-            if (euPollCountdown <= 0) {
-                euPollCountdown = EU_POLL_INTERVAL_TICKS;
-                bridge.tickServer(cachedOverworldTick());
-            } else {
-                euPollCountdown--;
-            }
-
-            // G2：不受 EU 门控影响——tickSampling 内部自有 aeSampleInterval 门控，节奏逐字保持
-            controller.tickSampling(tick);
-        }
+        initProxyIfNeeded();
     }
 
     @Override
@@ -250,12 +279,24 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         if (gridProxy != null) {
             gridProxy.validate();
         }
+        if (worldObj != null && !worldObj.isRemote) {
+            nextStructureDueTick = Long.MIN_VALUE;
+            nextEuDueTick = Long.MIN_VALUE;
+            NetworkInfoMonitorScheduler.registerPanel(this);
+            TickHandler.INSTANCE.addCallable(worldObj, ignored -> {
+                initProxyIfNeeded();
+                return null;
+            });
+        }
     }
 
     @Override
     public void invalidate() {
         super.invalidate();
+        NetworkInfoMonitorScheduler.unregisterPanel(this);
         aeProxyReady = false;
+        nextStructureDueTick = Long.MIN_VALUE;
+        nextEuDueTick = Long.MIN_VALUE;
         structure.invalidate();
         if (gridProxy != null) {
             gridProxy.invalidate();
@@ -265,7 +306,10 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
     @Override
     public void onChunkUnload() {
         super.onChunkUnload();
+        NetworkInfoMonitorScheduler.unregisterPanel(this);
         aeProxyReady = false;
+        nextStructureDueTick = Long.MIN_VALUE;
+        nextEuDueTick = Long.MIN_VALUE;
         structure.invalidate();
         if (gridProxy != null) {
             gridProxy.onChunkUnload();
@@ -455,6 +499,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
     /** 切换当前标签页 */
     public void setCurrentTab(int tab) {
         controller.setCurrentTab(tab);
+        wakeScheduled();
     }
 
     public int getCurrentTab() {
@@ -467,12 +512,16 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
      * @return true=新绑定, false=清除绑定
      */
     public boolean setChartItem(ItemStack stack) {
-        return controller.setChartItem(stack);
+        boolean result = controller.setChartItem(stack);
+        wakeScheduled();
+        return result;
     }
 
     /** 绑定走势图流体 */
     public boolean setChartFluid(FluidStack fluid) {
-        return controller.setChartFluid(fluid);
+        boolean result = controller.setChartFluid(fluid);
+        wakeScheduled();
+        return result;
     }
 
     public ItemStack getChartItem() {
@@ -486,11 +535,13 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
     /** 清除走势图所有绑定 */
     public void clearAEBinding() {
         controller.clearAEBinding();
+        wakeScheduled();
     }
 
     /** 一键清除 AE 实时监控列表中的所有物品与流体监控 */
     public void clearAllAEMonitors() {
         controller.clearAllAEMonitors();
+        wakeScheduled();
     }
 
     /**
@@ -499,12 +550,16 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
      * @return true=已添加, false=已移除
      */
     public boolean toggleItemMonitor(ItemStack stack) {
-        return controller.toggleItemMonitor(stack);
+        boolean result = controller.toggleItemMonitor(stack);
+        wakeScheduled();
+        return result;
     }
 
     /** 切换流体监视（添加/移除） */
     public boolean toggleFluidMonitor(FluidStack fluid) {
-        return controller.toggleFluidMonitor(fluid);
+        boolean result = controller.toggleFluidMonitor(fluid);
+        wakeScheduled();
+        return result;
     }
 
     public List<ItemStack> getMonitoredItems() {
@@ -555,6 +610,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
             bridge.onOwnerBound();
             bridge.markDataRefreshNeeded();
             markDirty();
+            wakeScheduled();
         }
     }
 
@@ -790,6 +846,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
      */
     public void applyAEChartConfig(String payload) {
         store.applyAEChartConfig(payload);
+        wakeScheduled();
     }
 
     /**
@@ -811,6 +868,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
             // 立即推送新窗口数据给客户端，避免等待下次采样才刷新
             controller.pushNow();
         }
+        wakeScheduled();
         markDirtyAndSync();
     }
 
@@ -819,6 +877,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
      */
     public void applyChartConfig(String payload) {
         store.applyChartConfig(payload);
+        wakeScheduled();
     }
 
     /** 值变更副作用出口：Store DirtyListener 与 applyConfigAction 编排共用 */
@@ -844,6 +903,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         }
         store.readPlacement(tag);
         bridge.markDataRefreshNeeded();
+        wakeScheduled();
     }
 
     /** 写入区块 NBT 持久化数据（注意：此方法同时被 writeToNBT 区块持久化和 getDrops 物品掉落使用） */
@@ -870,6 +930,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
      */
     public void rebuildScreen() {
         structure.rebuild();
+        wakeScheduled();
     }
 
     @Override

@@ -84,6 +84,7 @@ import appeng.api.networking.events.MENetworkPowerStatusChange;
 import appeng.api.networking.events.MENetworkPowerStorage;
 import appeng.api.networking.events.MENetworkSecurityChange;
 import appeng.api.networking.events.MENetworkStorageEvent;
+import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.parts.IFacadeContainer;
 import appeng.api.parts.IPart;
 import appeng.api.parts.IPartHost;
@@ -238,6 +239,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     /** An explicit first binding may precede the native host's addToWorld callback. */
     private boolean firstNativeJoinPending;
     private boolean firstColdMaintenancePending;
+    private boolean lastOverloadActive;
 
     /** 建连成功时的锚点快照：锚点被改指（setAnchor 再次调用）后旧连接不再有效，需销毁重建 */
     private int connectedAnchorDim = Integer.MIN_VALUE;
@@ -505,11 +507,29 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         return nativePart != null && QuantumNodePart.centerOf(nativeHost) == nativePart && getCoreGridNode() == center;
     }
 
-    public void maintainNativePart() {
+    public TickRateModulation maintainNativePart() {
         refreshNativeLocation();
-        if (!canMaintainNativePart() || DEFERRED_BRIDGES.contains(this) || DEFERRED_COLD_MEMBER_PROOFS.contains(this))
-            return;
+        if (!hasAnchor()) return TickRateModulation.SLEEP;
+        if (!canMaintainNativePart()) return TickRateModulation.SLEEP;
+        if (DEFERRED_BRIDGES.contains(this) || DEFERRED_COLD_MEMBER_PROOFS.contains(this))
+            return TickRateModulation.SLOWER;
         maintainWireless(worldObj.getTotalWorldTime(), PerformanceAudit.start());
+        if (canSleepNativePart()) return TickRateModulation.SLEEP;
+        return lastOverloadActive ? TickRateModulation.SAME : TickRateModulation.SLOWER;
+    }
+
+    public boolean canSleepNativePart() {
+        if (!hasAnchor()) return true;
+        return isLinked() && isAnchorStillQuantized()
+            && securityFailure == QuantumSecurityFailure.NONE
+            && !lastOverloadActive
+            && !firstColdMaintenancePending
+            && !DEFERRED_BRIDGES.contains(this)
+            && !DEFERRED_COLD_MEMBER_PROOFS.contains(this);
+    }
+
+    public void wakeNativePart() {
+        if (nativePart != null) nativePart.wakeNativePart();
     }
 
     private boolean canMaintainNativePart() {
@@ -518,8 +538,10 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     /** A policy change already withdrew the old edge. The new edge still goes through normal authorization. */
     public void retryAfterNativeSecurityChange() {
-        if (nativePart != null && aeProxyReady && !nativeHostUnloading && hasAnchor() && !isInvalid() && !isLinked())
+        if (nativePart != null && aeProxyReady && !nativeHostUnloading && hasAnchor() && !isInvalid() && !isLinked()) {
             enqueueDeferredBridge();
+            wakeNativePart();
+        }
     }
 
     public appeng.api.util.DimensionalCoord sharedHubLoadedCarrierLocation(IGridNode center, World excluded) {
@@ -559,7 +581,10 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     }
 
     public void detachUnloadingAnchor(TileEntity controller) {
-        if (bridgeTargetNode != null && bridgeTargetNode.getMachine() == controller) detachOwnedRelayForUnload();
+        if (bridgeTargetNode != null && bridgeTargetNode.getMachine() == controller) {
+            detachOwnedRelayForUnload();
+            wakeNativePart();
+        }
     }
 
     private void detachOwnedRelayForUnload() {
@@ -692,6 +717,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         replaceAnchor(dim, x, y, z, generation == null ? "" : generation);
         normalizeCanonicalAnchor();
         if (nativePart != null && !placerUUID.isEmpty()) nativePart.activateBoundGrid();
+        wakeNativePart();
     }
 
     private void replaceAnchor(int dim, int x, int y, int z, String generation) {
@@ -742,6 +768,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
                 result.generation.equals(anchorGeneration));
             lastMaintenanceTick = -1L;
             reconnectBackoff = (int) MAINTENANCE_INTERVAL_TICKS;
+            wakeNativePart();
         }
         updateMigrationCursor(result.sequence);
         markDirty();
@@ -1185,6 +1212,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             lastMaintenanceTick = worldObj.getTotalWorldTime();
             syncLinkedStateIfChanged(false);
         }
+        wakeNativePart();
     }
 
     /** Loaded tiles only; this invalidation must also reach nodes in other dimensions. */
@@ -1804,9 +1832,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             QuantumNetworkColorSync.track(this);
             colorTracked = true;
         }
-        if (worldObj.getTotalWorldTime() % 20 == 0 && DimensionManager.getWorld(anchorDim) != null) {
-            setColorIndex(QuantumNetworkColor.resolve(anchorDim, anchorX, anchorY, anchorZ));
-        }
         if (pendingProxyNBT != null) {
             getProxy().readFromNBT(pendingProxyNBT);
             pendingProxyNBT = null;
@@ -2069,6 +2094,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         // AE2 Channels=false already removes the native channel limit. Skip this
         // mod's independent budget, warning, and overflow explosion checks too.
         if (QuantumControllerRegistry.isChannelsInfinite()) {
+            lastOverloadActive = false;
             return;
         }
         // v1.6.10：取锚点维度 world（跨维度桥接时 worldObj 是节点维度，锚点控制器在 anchorWorld）
@@ -2125,6 +2151,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             PerformanceAudit.endSlice(PerformanceAudit.SLICE_AE2_GRID_QUERY, aeT0);
         }
         // 6. 超限倒计时判定（v1.6.19：不再立即爆炸，先 3 分钟倒计时，期间恢复即取消）
+        lastOverloadActive = used > total;
         QuantumOverloadCountdown.Result countdown = QuantumOverloadCountdown
             .check(key, anchorWorld.getTotalWorldTime(), used > total);
         switch (countdown) {
@@ -2484,6 +2511,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
      * 活连接销毁异常保留引用并向上传递，避免把未拆完的连接误记为已移除。
      */
     private void destroyBridgeConnection() {
+        lastOverloadActive = false;
         if (sharedBranch != null) {
             if (!sharedBranch.leave()) return;
             sharedBranch = null;
@@ -2536,6 +2564,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         }
         bridgeTargetNode = null;
         clearAnchorSnapshot();
+        wakeNativePart();
     }
 
     /** 查找两节点间的既有直连（用于收养 ExistingConnectionException 场景）；无则返回 null */

@@ -429,8 +429,8 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
     }
 
     void wakeMaster() {
-        if (master != null) master.matrixPort()
-            .wake();
+        MatrixAssemblyPort port = master == null ? null : master.matrixPort();
+        if (port != null) port.wake();
     }
 
     public boolean isMirror() {
@@ -479,6 +479,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         topologyCheckedTick = Long.MIN_VALUE;
         mirrorCheckedTick = Long.MIN_VALUE;
         invalidateMirrorConsumers();
+        wakeMaster();
     }
 
     private void invalidateMirrorConsumers() {
@@ -1260,6 +1261,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         patternSlot = slot;
         stage = Stage.STAGED;
         reason = "";
+        wakeMaster();
         try {
             dirty();
             requestConsumerChecks();
@@ -1432,6 +1434,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
             .isActive()) return;
         stage = Stage.REFUNDING;
         refunding = true;
+        wakeMaster();
         try {
             MatrixAssemblyPort port = master().matrixPort();
             MachineSource source = new MachineSource(

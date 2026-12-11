@@ -39,9 +39,14 @@ public abstract class WirelessEnergyCellMixin {
         at = @At("RETURN"))
     private void gtswn$saveExtraction(double amount, Actionable mode, PowerMultiplier multiplier,
         CallbackInfoReturnable<Double> cir) {
-        if ((Object) this instanceof WirelessEnergyCell && mode == Actionable.MODULATE && cir.getReturnValueD() > 0) {
+        if ((Object) this instanceof WirelessEnergyCell wirelessCell && mode == Actionable.MODULATE
+            && cir.getReturnValueD() > 0) {
             TileEnergyCell cell = (TileEnergyCell) (Object) this;
-            if (cell.getWorldObj() != null && !cell.getWorldObj().isRemote) cell.markDirty();
+            if (cell.getWorldObj() != null && !cell.getWorldObj().isRemote) {
+                cell.markDirty();
+                wirelessCell.wirelessState()
+                    .wake();
+            }
         }
     }
 }

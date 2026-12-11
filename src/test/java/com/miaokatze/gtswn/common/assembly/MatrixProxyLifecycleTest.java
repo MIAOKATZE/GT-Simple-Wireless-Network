@@ -122,6 +122,8 @@ public class MatrixProxyLifecycleTest {
             (proxy, method, args) -> {
                 if (method.getName()
                     .equals("matrixMirror")) return false;
+                if (method.getName()
+                    .equals("matrixPort")) return null;
                 throw new AssertionError(method);
             });
     }

@@ -343,6 +343,11 @@ public final class MatrixFluidInputHatch extends MTEHatchInput implements Matrix
     }
 
     @Override
+    public boolean isElectric() {
+        return false;
+    }
+
+    @Override
     public void onPostTick(IGregTechTileEntity tile, long timer) {
         if (tile.isServerSide()) {
             updateSlots();

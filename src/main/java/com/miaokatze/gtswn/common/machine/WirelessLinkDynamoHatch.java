@@ -243,21 +243,38 @@ public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
             .getTotalWorldTime();
     }
 
+    private void wakeIfStored() {
+        if (buffer.stored() > 0
+            && getBaseMetaTileEntity() instanceof gregtech.api.metatileentity.BaseMetaTileEntity bmte
+            && bmte.getWorld() != null
+            && bmte.getWorld().loadedTileEntityList != null) {
+            bmte.enableTicking();
+        }
+    }
+
     /** Partial acceptance is meaningful to a controller that can offer the rest to its next dynamo. */
     public long acceptGeneratedEU(long offered) {
-        return isServerTile() ? buffer.receive(offered, false, worldTick()) : 0L;
+        if (!isServerTile()) return 0L;
+        long accepted = buffer.receive(offered, false, worldTick());
+        wakeIfStored();
+        return accepted;
     }
 
     /** The GT base returns a boolean, so a rejected packet must leave the entire packet with its sender. */
     public boolean acceptWholePacket(long offered) {
-        return offered > 0 && isServerTile() && buffer.receive(offered, true, worldTick()) == offered;
+        if (offered <= 0 || !isServerTile()) return false;
+        boolean accepted = buffer.receive(offered, true, worldTick()) == offered;
+        wakeIfStored();
+        return accepted;
     }
 
     @Override
     public void setEUVar(long value) {
         if (value < 0) return;
-        if (isServerTile()) buffer.setAbsolute(value, worldTick());
-        else super.setEUVar(value);
+        if (isServerTile()) {
+            buffer.setAbsolute(value, worldTick());
+            wakeIfStored();
+        } else super.setEUVar(value);
     }
 
     @Override
@@ -270,8 +287,16 @@ public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
     @Override
     public void onPreTick(IGregTechTileEntity tile, long tick) {
         super.onPreTick(tile, tick);
-        if (tile.isServerSide() && tick > 0 && tick % Config.wirelessLinkDynamoSyncIntervalTicks == 0) {
-            buffer.periodic(worldTick());
+        if (tile.isServerSide()) {
+            if (tick > 0 && tick % Config.wirelessLinkDynamoSyncIntervalTicks == 0) {
+                buffer.periodic(worldTick());
+            }
+            if (tick >= 20 && buffer.stored() == 0
+                && tile instanceof gregtech.api.metatileentity.BaseMetaTileEntity bmte
+                && bmte.getWorld() != null
+                && bmte.getWorld().loadedTileEntityList != null) {
+                bmte.tryDisableTicking();
+            }
         }
     }
 

@@ -44,6 +44,7 @@ import appeng.api.networking.events.MENetworkPowerStorage;
 import appeng.api.networking.events.MENetworkSecurityChange;
 import appeng.api.networking.events.MENetworkStorageEvent;
 import appeng.api.networking.ticking.IGridTickable;
+import appeng.api.networking.ticking.ITickManager;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
 import appeng.api.parts.IPart;
@@ -63,7 +64,7 @@ import io.netty.buffer.ByteBuf;
 /** A quantum center installed in the native cable bus. */
 public final class QuantumNodePart extends PartCable implements IGridTickable {
 
-    private static final TickingRequest TICK_REQUEST = new TickingRequest(20, 20, false, false);
+    private static final TickingRequest TICK_REQUEST = new TickingRequest(20, 400, false, false);
     private static final ThreadLocal<PlacementState> PLACEMENT = new ThreadLocal<>();
 
     private final TileEntityNetworkQuantumNode quantumNode = new TileEntityNetworkQuantumNode();
@@ -194,16 +195,27 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
             this.quantumNode.nativePartReady();
             super.addToWorld();
             this.quantumNode.nativePartBound(connectExistingSides);
+            wakeNativePart();
         } catch (RuntimeException | Error failure) {
             removeFromWorld();
             throw failure;
         }
     }
 
+    public void wakeNativePart() {
+        if (this.removingFromWorld) return;
+        IGridNode node = getGridNode();
+        if (node == null || node.getGrid() == null) return;
+        ITickManager tickManager = node.getGrid()
+            .getCache(ITickManager.class);
+        if (tickManager != null) tickManager.wakeDevice(node);
+    }
+
     @Override
     public void gridChanged() {
         super.gridChanged();
         quantumNode.sharedColdGridChanged();
+        wakeNativePart();
     }
 
     @Override
@@ -246,64 +258,74 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
 
     @Override
     public TickRateModulation tickingRequest(IGridNode node, int ticksSinceLastCall) {
-        this.quantumNode.maintainNativePart();
-        return TickRateModulation.SAME;
+        return this.quantumNode.maintainNativePart();
     }
 
     // AE registers listeners on its actual grid machine, which is this part.
     @MENetworkEventSubscribe
     public void onAe2ChannelsChanged(MENetworkChannelsChanged event) {
         this.quantumNode.onAe2ChannelsChanged(event);
+        wakeNativePart();
     }
 
     @MENetworkEventSubscribe
     public void onAe2ControllerChange(MENetworkControllerChange event) {
         this.quantumNode.onAe2ControllerChange(event);
+        wakeNativePart();
     }
 
     @MENetworkEventSubscribe
     public void onAe2PowerStatusChange(MENetworkPowerStatusChange event) {
         this.quantumNode.onAe2PowerStatusChange(event);
+        wakeNativePart();
     }
 
     @MENetworkEventSubscribe
     public void onAe2PowerIdleChange(MENetworkPowerIdleChange event) {
         this.quantumNode.onAe2PowerIdleChange(event);
+        wakeNativePart();
     }
 
     @MENetworkEventSubscribe
     public void onAe2PowerStorage(MENetworkPowerStorage event) {
         this.quantumNode.onAe2PowerStorage(event);
+        wakeNativePart();
     }
 
     @MENetworkEventSubscribe
     public void onAe2StorageEvent(MENetworkStorageEvent event) {
         this.quantumNode.onAe2StorageEvent(event);
+        wakeNativePart();
     }
 
     @MENetworkEventSubscribe
     public void onAe2SecurityChange(MENetworkSecurityChange event) {
         this.quantumNode.onAe2SecurityChange(event);
+        wakeNativePart();
     }
 
     @MENetworkEventSubscribe
     public void onAe2CraftingCpuChange(MENetworkCraftingCpuChange event) {
         this.quantumNode.onAe2CraftingCpuChange(event);
+        wakeNativePart();
     }
 
     @MENetworkEventSubscribe
     public void onAe2CellArrayUpdate(MENetworkCellArrayUpdate event) {
         this.quantumNode.onAe2CellArrayUpdate(event);
+        wakeNativePart();
     }
 
     @MENetworkEventSubscribe
     public void onAe2BootingStatusChange(MENetworkBootingStatusChange event) {
         this.quantumNode.onAe2BootingStatusChange(event);
+        wakeNativePart();
     }
 
     @MENetworkEventSubscribe
     public void onAe2GridCreated(MENetworkPostCacheConstruction event) {
         this.quantumNode.onAe2GridCreated(event);
+        wakeNativePart();
     }
 
     @Override

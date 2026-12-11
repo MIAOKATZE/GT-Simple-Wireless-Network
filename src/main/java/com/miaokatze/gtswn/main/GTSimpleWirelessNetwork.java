@@ -104,6 +104,8 @@ public class GTSimpleWirelessNetwork {
                 .shutdown();
         com.miaokatze.gtswn.common.util.SavedDataUtil.clearAll();
         com.miaokatze.gtswn.common.util.ServerTickTaskQueue.clearTasks();
+        com.miaokatze.gtswn.common.machine.WirelessEnergyMonitorScheduler.clear();
+        com.miaokatze.gtswn.common.monitoring.WirelessAccountVersions.clear();
         com.miaokatze.gtswn.common.monitoring.ae.AEGridIdentityData.endSession();
         com.miaokatze.gtswn.common.monitoring.MonitoringRuntime.stop();
         AnimationQualityHints.clear();

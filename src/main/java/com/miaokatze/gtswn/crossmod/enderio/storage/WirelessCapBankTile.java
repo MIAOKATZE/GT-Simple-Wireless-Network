@@ -123,12 +123,12 @@ public final class WirelessCapBankTile extends TileCapBank implements WirelessSt
     }
 
     private void refillNetwork(ICapBankNetwork network, long now) {
+        long missing = network.getMaxEnergyStoredL() - network.getEnergyStoredL();
+        if (owner == null || missing <= 0) return;
         long due = now + wirelessKind().intervalTicks();
         for (TileCapBank member : network.getMembers()) {
             ((WirelessCapBankTile) member).schedule(due);
         }
-        long missing = network.getMaxEnergyStoredL() - network.getEnergyStoredL();
-        if (owner == null || missing <= 0) return;
         WirelessStoragePower.refill(
             owner,
             wirelessKind(),

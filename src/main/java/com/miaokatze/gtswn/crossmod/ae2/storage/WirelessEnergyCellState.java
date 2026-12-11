@@ -126,12 +126,20 @@ public final class WirelessEnergyCellState {
     TickRateModulation tick(IGridNode node) {
         World world = tile.getWorldObj();
         if (world == null || world.isRemote || tile.isInvalid()) return TickRateModulation.SLEEP;
+        double before = tile.getAECurrentPower();
+        double capacity = tile.getAEMaxPower();
+        if (owner == null || !(before < capacity) || !Double.isFinite(capacity)) {
+            return TickRateModulation.SLEEP;
+        }
         long now = world.getTotalWorldTime();
         if (nextRefill < 0) ensureDeadline();
         if (now >= nextRefill) {
             nextRefill = now + kind.intervalTicks();
             tile.markDirty();
             refill();
+            if (!(tile.getAECurrentPower() < capacity)) {
+                return TickRateModulation.SLEEP;
+            }
         }
         if (gridDelay != delayUntilRefill()) {
             // Re-arming inside tickingRequest would enqueue both the old and new AE TickTracker.
@@ -146,6 +154,18 @@ public final class WirelessEnergyCellState {
             });
         }
         return TickRateModulation.SAME;
+    }
+
+    public void wake() {
+        World world = tile.getWorldObj();
+        if (world == null || world.isRemote || tile.isInvalid() || owner == null) return;
+        IGridNode node = tile.getProxy()
+            .getNode();
+        if (node != null && node.getGrid() != null) {
+            ITickManager manager = node.getGrid()
+                .getCache(ITickManager.class);
+            if (manager != null) manager.wakeDevice(node);
+        }
     }
 
     private int delayUntilRefill() {

@@ -11,6 +11,8 @@ import net.minecraft.tileentity.TileEntity;
 
 import com.miaokatze.gtswn.common.panel.NetworkScreen;
 
+import appeng.hooks.TickHandler;
+
 public class TileEntityNetworkInfoPanelExtender extends TileEntity {
 
     private int coreX;
@@ -18,7 +20,40 @@ public class TileEntityNetworkInfoPanelExtender extends TileEntity {
     private int coreZ;
     private boolean partOfScreen;
     private NetworkScreen screen;
-    private int membershipCheckTicks;
+
+    @Override
+    public boolean canUpdate() {
+        return false;
+    }
+
+    @Override
+    public void validate() {
+        super.validate();
+        if (partOfScreen && worldObj != null && !worldObj.isRemote) {
+            TickHandler.INSTANCE.addCallable(worldObj, ignored -> {
+                checkStaleCoreMembership();
+                return null;
+            });
+        }
+    }
+
+    void checkStaleCoreMembership() {
+        if (isInvalid() || !partOfScreen || worldObj == null || worldObj.isRemote) return;
+        // Unload alone is not deletion. Once the core is loaded, stale saved attachments can be retired.
+        if (!worldObj.blockExists(coreX, coreY, coreZ)) return;
+        TileEntityNetworkInfoPanel core = getCore();
+        if (core == null) {
+            detachFromCore();
+            return;
+        }
+        NetworkScreen current = core.getScreen();
+        if (current != null && (xCoord < current.minX || xCoord > current.maxX
+            || yCoord < current.minY
+            || yCoord > current.maxY
+            || zCoord < current.minZ
+            || zCoord > current.maxZ
+            || getBlockMetadata() != current.facing)) detachFromCore();
+    }
 
     public void attachToCore(TileEntityNetworkInfoPanel core, NetworkScreen nextScreen) {
         coreX = core.xCoord;
@@ -55,26 +90,6 @@ public class TileEntityNetworkInfoPanelExtender extends TileEntity {
             return (TileEntityNetworkInfoPanel) tile;
         }
         return null;
-    }
-
-    @Override
-    public void updateEntity() {
-        if (!partOfScreen || worldObj == null || worldObj.isRemote || --membershipCheckTicks > 0) return;
-        membershipCheckTicks = 20;
-        // Unload alone is not deletion. Once the core is loaded, stale saved attachments can be retired.
-        if (!worldObj.blockExists(coreX, coreY, coreZ)) return;
-        TileEntityNetworkInfoPanel core = getCore();
-        if (core == null) {
-            detachFromCore();
-            return;
-        }
-        NetworkScreen current = core.getScreen();
-        if (current != null && (xCoord < current.minX || xCoord > current.maxX
-            || yCoord < current.minY
-            || yCoord > current.maxY
-            || zCoord < current.minZ
-            || zCoord > current.maxZ
-            || getBlockMetadata() != current.facing)) detachFromCore();
     }
 
     public NetworkScreen getScreen() {

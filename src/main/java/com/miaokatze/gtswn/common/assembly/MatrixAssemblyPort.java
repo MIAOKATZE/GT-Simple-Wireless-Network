@@ -188,10 +188,10 @@ public final class MatrixAssemblyPort {
             ((gregtech.api.metatileentity.BaseMetaTileEntity) member.getBaseMetaTileEntity()).enableTicking();
     }
 
-    private void sleepIfIdle(long tick) {
+    void sleepIfIdle(long tick) {
         if (tick < 20 || !supportsTickSleep()) return;
         if (group == null || !group.canMemberSleep(member)) return;
-        if (group.master() == member && patternChange) return;
+        if (group.master() == member && patternChange && !member.matrixMirror() && getProxy().isActive()) return;
         ((gregtech.api.metatileentity.BaseMetaTileEntity) member.getBaseMetaTileEntity()).tryDisableTicking();
     }
 

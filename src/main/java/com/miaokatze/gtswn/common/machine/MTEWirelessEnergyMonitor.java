@@ -32,6 +32,8 @@ import com.miaokatze.gtswn.common.machine.base.MTEMonitor;
 import com.miaokatze.gtswn.common.machine.widgets.ScientificTextFieldWidget;
 import com.miaokatze.gtswn.common.monitoring.NativeEUHistory;
 import com.miaokatze.gtswn.common.monitoring.NativeWirelessEUSnapshot;
+import com.miaokatze.gtswn.common.monitoring.WirelessAccountVersions;
+import com.miaokatze.gtswn.common.panel.NetworkInfoDataStore;
 import com.miaokatze.gtswn.common.util.DeviceTooltip;
 import com.miaokatze.gtswn.common.util.EUDataSet;
 import com.miaokatze.gtswn.common.util.FormatUtil;
@@ -89,10 +91,15 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
     private BigInteger param2Value = BigInteger.ZERO; // 参数2数值
     private boolean redstoneOutput = false; // 红石输出状态
 
-    // v1.2.4：长时卸载重载后的红石延迟计数器（ticks）
-    // >0 时跳过 updateRedstoneOutput，保持 mSidedRedstone[] 缓存的红石信号
+    // v2.1.96: world-clock deadline for long-unload redstone reload delay (600 ticks = 30s)
     // 不需要持久化：重载时由 gap 检测重新设置
-    private int redstoneReloadDelay = 0;
+    private long redstoneReloadUntilTick = Long.MIN_VALUE;
+    private long lastSteppedWorldTick = Long.MIN_VALUE;
+    private UUID lastEvaluatedAccount;
+    private long lastEvaluatedVersion = Long.MIN_VALUE;
+    private boolean redstoneSettingsDirty = true;
+    private boolean hasEvaluatedRedstone = false;
+    private boolean textCacheDirty = true;
 
     // 构造函数：用于注册
     public MTEWirelessEnergyMonitor(int aID, String aName, String aNameRegional) {
@@ -144,85 +151,103 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
     }
 
     @Override
+    public void onFirstTick(IGregTechTileEntity aBaseMetaTileEntity) {
+        super.onFirstTick(aBaseMetaTileEntity);
+        if (aBaseMetaTileEntity.isServerSide()) {
+            WirelessEnergyMonitorScheduler.register(this);
+        }
+    }
+
+    @Override
+    public void onRemoval() {
+        WirelessEnergyMonitorScheduler.unregister(this);
+        super.onRemoval();
+    }
+
+    @Override
+    public void onUnload() {
+        WirelessEnergyMonitorScheduler.unregister(this);
+        super.onUnload();
+    }
+
+    @Override
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
         super.onPostTick(aBaseMetaTileEntity, aTick);
 
         if (aBaseMetaTileEntity.isServerSide()) {
-            // v1.1.11 修复：改用 getTotalWorldTime() 替代 aTick(=mTickTimer) 作为时间轴
-            // 原因：mTickTimer 不持久化，世界重启后由 validate() 重置为 0，
-            // 而持久化的 lastCheckTick/lastRedstoneCheckTick 保留旧大值，
-            // 导致 aTick - lastCheckTick 为负数，UI 更新分支永不触发。
-            // getTotalWorldTime() 持久化于 WorldInfo，重启后继续累计，时间轴一致。
-            long worldTick = aBaseMetaTileEntity.getWorld()
-                .getTotalWorldTime();
-            observeNativeClock(worldTick);
-            // Only read when an existing 2t control or 100t UI path is due; reuse one snapshot & bind per cycle.
-            boolean uiDue = dataSet.isEmpty() || worldTick < lastCheckTick || worldTick - lastCheckTick >= 100L;
-            boolean redstoneDue = redstoneReloadDelay <= 0
-                && (dataSet.isEmpty() || worldTick - lastRedstoneCheckTick >= REDSTONE_CHECK_INTERVAL);
-            NativeWirelessEUSnapshot tickSnapshot = null;
-            boolean sourceReady = true;
-            if (uiDue || redstoneDue) {
-                tickSnapshot = redstoneDue && anchorMode == 0
-                    ? NativeWirelessEUSnapshot.readForControl(aBaseMetaTileEntity.getWorld(), ownerUUID)
-                    : nativeSnapshot();
-                sourceReady = bindNativeHistory(tickSnapshot, false);
+            WirelessEnergyMonitorScheduler.register(this);
+            stepServer(aBaseMetaTileEntity);
+            if (aTick >= 20L
+                && aBaseMetaTileEntity instanceof gregtech.api.metatileentity.BaseMetaTileEntity bmte
+                && bmte.getWorld() != null
+                && bmte.getWorld().loadedTileEntityList != null) {
+                bmte.tryDisableTicking();
             }
+        }
+    }
 
-            // v1.2.4：gap 检测前置（必须在 dataSet.isEmpty() 短路之前执行）
-            // 检测长时卸载重载：lastCheckTick > 0 排除首次放置，gap > 200L = 10秒
-            // - 长时卸载（>10秒）：清空数据集（避免跨卸载斜率错误），触发30秒红石延迟
-            // - 短时卸载（≤10秒）：保留旧样本，直接续传（斜率误差 ≤3.3%，可接受）
-            if (lastCheckTick > 0) {
-                long gap = worldTick - lastCheckTick;
-                if (gap > 200L && sourceReady) {
-                    dataSet.clear();
-                    redstoneReloadDelay = 600; // 30秒 = 600 ticks
-                }
-            }
+    void stepServer(IGregTechTileEntity aBaseMetaTileEntity) {
+        if (aBaseMetaTileEntity == null || !aBaseMetaTileEntity.isServerSide()
+            || aBaseMetaTileEntity.getWorld() == null) return;
+        long worldTick = aBaseMetaTileEntity.getWorld()
+            .getTotalWorldTime();
+        if (lastSteppedWorldTick == worldTick) return;
+        lastSteppedWorldTick = worldTick;
 
-            // 红石检测：如果处于红石延迟期，跳过更新（保持 mSidedRedstone[] 缓存的红石信号）；
-            // 否则每 2 ticks（0.1s）检测一次
-            // 设计说明：红石检测频率(2 ticks)高于 EU/t 刷新频率(100 ticks)是有意为之
-            // - 红石需要快速响应（0.1秒），避免漏检临界值
-            // - EU/t 均值需要长窗口稳定（5秒），避免瞬时波动误判
-            // 当 anchorMode=1 时，红石基于陈旧的 euPerTick 值判断，最多有 5 秒延迟，属可接受行为
-            if (redstoneReloadDelay > 0) {
-                redstoneReloadDelay--;
-            } else if (dataSet.isEmpty() || worldTick - lastRedstoneCheckTick >= REDSTONE_CHECK_INTERVAL) {
-                updateRedstoneOutput(tickSnapshot, sourceReady);
+        observeNativeClock(worldTick);
+        if (redstoneReloadUntilTick != Long.MIN_VALUE && worldTick >= redstoneReloadUntilTick) {
+            redstoneReloadUntilTick = Long.MIN_VALUE;
+            textCacheDirty = true;
+        }
+        boolean inReloadDelay = redstoneReloadUntilTick != Long.MIN_VALUE;
+        boolean uiDue = dataSet.isEmpty() || worldTick < lastCheckTick || worldTick - lastCheckTick >= 100L;
+        boolean redstoneDue = !inReloadDelay && (redstoneMode != 0 || redstoneOutput)
+            && (redstoneSettingsDirty || (anchorMode == 0
+                ? (dataSet.isEmpty() || worldTick - lastRedstoneCheckTick >= REDSTONE_CHECK_INTERVAL)
+                : uiDue));
+        if (!uiDue && !redstoneDue) {
+            return;
+        }
+
+        // O(1) version-gated fast path for idle balance-anchored redstone checks.
+        if (!uiDue && redstoneDue
+            && anchorMode == 0
+            && !redstoneSettingsDirty
+            && hasEvaluatedRedstone
+            && ownerUUID != null
+            && (redstoneMode == 1 || redstoneMode == 2 || param1Value.compareTo(param2Value) >= 0)) {
+            UUID currentAccount = NetworkInfoDataStore.resolveAccountReadOnly(ownerUUID);
+            if (currentAccount != null && currentAccount.equals(lastEvaluatedAccount)
+                && WirelessAccountVersions.version(currentAccount) == lastEvaluatedVersion) {
                 lastRedstoneCheckTick = worldTick;
+                return;
             }
-            // UI 更新 + EU/t 计算：每 100 ticks（5秒）
-            // 关键修复：使用差值检查（worldTick - lastCheckTick >= 100）替代 modulo
-            // 原因：服务器卡顿跳过 100 倍数的 tick 时，modulo 检查会错过检测
-            // 首次测量加速：dataSet 为空时立即记录第一个数据点
-            if (dataSet.isEmpty() || worldTick - lastCheckTick >= 100L) {
-                // 服务端执行 EU/t 计算和缓存文本更新
-                // 客户端不执行：避免覆盖 StringSyncValue 同步过来的服务端真实值
-                // （客户端的 getWirelessEU() 返回 ZERO，会导致状态恒为"无变化"）
-                // calculateSmartEUT 返回电网状态文本（formatEUTStatus 内部已格式化，含 size<2/eut==0 分支）
-                String calculatedStatus = calculateSmartEUT(worldTick, tickSnapshot, sourceReady);
+        }
 
-                // 显示优先级：重载延迟 > 正常计算
-                // 重载期间红石逻辑维持不变（避免误切换），UI 显示"重载计算中"提示用户
-                if (redstoneReloadDelay > 0) {
-                    cachedStatusText = StatCollector.translateToLocal("gtswn.ui.network.status.reload");
-                    cachedRealtimeStatusText = StatCollector
-                        .translateToLocal("gtswn.ui.network.realtime_status.reload");
-                } else {
-                    cachedStatusText = calculatedStatus;
-                    cachedRealtimeStatusText = nativeHistoryAvailable ? formatRealtimeEUTStatus() : "...";
-                }
+        NativeWirelessEUSnapshot tickSnapshot = redstoneDue && anchorMode == 0
+            ? NativeWirelessEUSnapshot.readForControl(aBaseMetaTileEntity.getWorld(), ownerUUID)
+            : nativeSnapshot();
+        boolean sourceReady = bindNativeHistory(tickSnapshot, false);
 
-                // 更新缓存文本（仅服务端），由 StringSyncValue 自动 S2C 同步给客户端
-                cachedModeText = getModeTextForDisplayMode(displayMode);
-                cachedEUText = getWirelessEUText(tickSnapshot);
-                cachedRedstoneModeText = getRedstoneModeText();
-                cachedRedstoneOutputText = redstoneOutput ? translate("gtswn.ui.redstone.output.on")
-                    : translate("gtswn.ui.redstone.output.off");
-                cachedModeDescText = getModeDescText();
+        if (lastCheckTick > 0) {
+            long gap = worldTick - lastCheckTick;
+            if (gap > 200L && sourceReady) {
+                dataSet.clear();
+                redstoneReloadUntilTick = worldTick + 600L;
+                inReloadDelay = true;
+                redstoneDue = false;
+                textCacheDirty = true;
             }
+        }
+
+        if (redstoneDue) {
+            updateRedstoneOutput(tickSnapshot, sourceReady);
+            lastRedstoneCheckTick = worldTick;
+        }
+
+        if (uiDue) {
+            updateSmartEUT(worldTick, tickSnapshot, sourceReady);
+            textCacheDirty = true;
         }
     }
 
@@ -235,7 +260,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
     }
 
     /** 红石模式判定纯函数（O2-11：getGeneralRS / updateRedstoneOutput / loadNBTData */
-    private static boolean computeRedstoneOutput(int mode, BigInteger currentEU, BigInteger param1, BigInteger param2,
+    static boolean computeRedstoneOutput(int mode, BigInteger currentEU, BigInteger param1, BigInteger param2,
         boolean currentOutput) {
         switch (mode) {
             case 1: // 正向：电量 > 参数1 时输出
@@ -276,56 +301,94 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
 
     // 更新红石输出状态（复用本 tick 已绑定的快照，避免重复查账与 bindNativeHistory）
     private void updateRedstoneOutput(NativeWirelessEUSnapshot tickSnapshot, boolean bound) {
+        if (redstoneMode == 0) {
+            redstoneSettingsDirty = false;
+            if (redstoneOutput) applyRedstoneOutput(false);
+            return;
+        }
         // 锚定值：anchorMode=0 时为电网电量，anchorMode=1 时为 EU/t（long 截断）
         BigInteger currentEU = resolveAnchorValue(tickSnapshot, bound);
         if (currentEU == null) return; // Unavailable data must not invent a threshold crossing.
         boolean newOutput = computeRedstoneOutput(redstoneMode, currentEU, param1Value, param2Value, redstoneOutput);
-
-        // 如果红石状态发生变化，更新输出
+        if (anchorMode == 0 && tickSnapshot != null) {
+            lastEvaluatedAccount = tickSnapshot.account;
+            lastEvaluatedVersion = WirelessAccountVersions.version(tickSnapshot.account);
+            hasEvaluatedRedstone = true;
+        }
+        redstoneSettingsDirty = false;
         if (newOutput != redstoneOutput) {
-            redstoneOutput = newOutput;
-            if (getBaseMetaTileEntity() != null) {
-                getBaseMetaTileEntity().markDirty();
-                // 更新 BaseMetaTileEntity 的红石信号数组
-                byte signalStrength = newOutput ? (byte) 15 : (byte) 0;
-                for (int i = 0; i < 6; i++) {
-                    getBaseMetaTileEntity().setOutputRedstoneSignal(ForgeDirection.getOrientation(i), signalStrength);
-                }
-                // 通知周围方块红石信号变化
-                IGregTechTileEntity baseMeta = getBaseMetaTileEntity();
-                if (baseMeta.getWorld() != null && !baseMeta.getWorld().isRemote) {
-                    baseMeta.getWorld()
-                        .notifyBlocksOfNeighborChange(
-                            baseMeta.getXCoord(),
-                            baseMeta.getYCoord(),
-                            baseMeta.getZCoord(),
-                            baseMeta.getWorld()
-                                .getBlock(baseMeta.getXCoord(), baseMeta.getYCoord(), baseMeta.getZCoord()));
-                }
+            applyRedstoneOutput(newOutput);
+        }
+    }
+
+    private void applyRedstoneOutput(boolean newOutput) {
+        redstoneOutput = newOutput;
+        textCacheDirty = true;
+        if (getBaseMetaTileEntity() != null) {
+            getBaseMetaTileEntity().markDirty();
+            byte signalStrength = newOutput ? (byte) 15 : (byte) 0;
+            for (int i = 0; i < 6; i++) {
+                getBaseMetaTileEntity().setOutputRedstoneSignal(ForgeDirection.getOrientation(i), signalStrength);
+            }
+            IGregTechTileEntity baseMeta = getBaseMetaTileEntity();
+            if (baseMeta.getWorld() != null && !baseMeta.getWorld().isRemote) {
+                baseMeta.getWorld()
+                    .notifyBlocksOfNeighborChange(
+                        baseMeta.getXCoord(),
+                        baseMeta.getYCoord(),
+                        baseMeta.getZCoord(),
+                        baseMeta.getWorld()
+                            .getBlock(baseMeta.getXCoord(), baseMeta.getYCoord(), baseMeta.getZCoord()));
             }
         }
     }
 
-    // 智能 EU/t 计算（与 HUD 逻辑一致，复用本 tick 已绑定的快照）
-    // 返回值：电网状态显示文本（由 formatEUTStatus 格式化，含 size<2/eut==0/|eut|<1 分支）
-    // 副作用：更新 euPerTick（用于红石）、dataSet、lastCheckTick
-    private String calculateSmartEUT(long currentTick, NativeWirelessEUSnapshot observation, boolean bound) {
+    private void updateSmartEUT(long currentTick, NativeWirelessEUSnapshot observation, boolean bound) {
         if (observation == null) {
             nativeHistoryAvailable = false;
-            return "...";
+            return;
         }
-        if (!bound) return "History archive limit";
-        BigInteger currentEU = observation.amount;
-
-        // 记录到数据集（替代 FormatUtil.recordMeasurement，EUDataSet 内部自动 FIFO 老化）
-        dataSet.add(currentEU, currentTick);
-
-        // 计算并格式化：formatEUTStatus 内部更新 euPerTick 字段
-        String statusText = formatEUTStatus();
-
+        if (!bound) return;
+        dataSet.add(observation.amount, currentTick);
+        if (dataSet.size() < 2) {
+            euPerTick = 0.0;
+            realtimeEuPerTick = 0.0;
+        } else {
+            euPerTick = dataSet.calculateEUT();
+            realtimeEuPerTick = dataSet.calculateRecentEUT();
+        }
         lastCheckTick = currentTick;
+    }
 
-        return statusText;
+    private void ensureTextCacheFresh() {
+        if (!textCacheDirty) return;
+        IGregTechTileEntity base = getBaseMetaTileEntity();
+        if (base == null || !base.isServerSide() || base.getWorld() == null) return;
+        textCacheDirty = false;
+        long worldTick = base.getWorld()
+            .getTotalWorldTime();
+        NativeWirelessEUSnapshot observation = nativeSnapshot();
+        boolean bound = bindNativeHistory(observation, false);
+        boolean inReloadDelay = redstoneReloadUntilTick != Long.MIN_VALUE && worldTick < redstoneReloadUntilTick;
+        if (inReloadDelay) {
+            cachedStatusText = StatCollector.translateToLocal("gtswn.ui.network.status.reload");
+            cachedRealtimeStatusText = StatCollector.translateToLocal("gtswn.ui.network.realtime_status.reload");
+        } else if (observation == null) {
+            cachedStatusText = "...";
+            cachedRealtimeStatusText = "...";
+        } else if (!bound) {
+            cachedStatusText = "History archive limit";
+            cachedRealtimeStatusText = "...";
+        } else {
+            cachedStatusText = formatEUTStatus();
+            cachedRealtimeStatusText = nativeHistoryAvailable ? formatRealtimeEUTStatus() : "...";
+        }
+        cachedModeText = getModeTextForDisplayMode(displayMode);
+        cachedEUText = getWirelessEUText(observation);
+        cachedRedstoneModeText = getRedstoneModeText();
+        cachedRedstoneOutputText = redstoneOutput ? translate("gtswn.ui.redstone.output.on")
+            : translate("gtswn.ui.redstone.output.off");
+        cachedModeDescText = getModeDescText();
     }
 
     /** 根据数据集计算 EU/t 并格式化显示文本。 */
@@ -431,6 +494,9 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
             nativeHistoryAvailable = nativeHistory.breakClockContinuity(dataSet);
             euPerTick = realtimeEuPerTick = 0;
             lastCheckTick = lastRedstoneCheckTick = tick;
+            redstoneReloadUntilTick = Long.MIN_VALUE;
+            redstoneSettingsDirty = true;
+            textCacheDirty = true;
             IGregTechTileEntity base = getBaseMetaTileEntity();
             if (base != null) base.markDirty();
         }
@@ -533,6 +599,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
      */
     @Override
     public String[] getInfoData() {
+        ensureTextCacheFresh();
         return new String[] {
             // 标题行：机器名称（蓝色）
             EnumChatFormatting.BLUE + getLocalName() + EnumChatFormatting.RESET,
@@ -597,6 +664,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
     /** 构建 ModularUI 2 主面板 */
     @Override
     public ModularPanel buildUI(PosGuiData guiData, PanelSyncManager syncManager, UISettings uiSettings) {
+        ensureTextCacheFresh();
         // === 同步值注册（先注册，再构建 UI 以便引用） ===
 
         // 显示模式（客户端可写，允许玩家点击按钮切换）
@@ -850,6 +918,8 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
      */
     public void setRedstoneMode(int mode) {
         this.redstoneMode = mode;
+        redstoneSettingsDirty = true;
+        textCacheDirty = true;
         // 立即更新缓存文本，实现实时 UI 响应（无需等 30 秒 onPostTick）
         cachedRedstoneModeText = getRedstoneModeText();
         cachedModeDescText = getModeDescText();
@@ -871,6 +941,8 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
      */
     public void setAnchorMode(int mode) {
         this.anchorMode = Math.max(0, Math.min(2, mode));
+        redstoneSettingsDirty = true;
+        textCacheDirty = true;
         if (getBaseMetaTileEntity() != null) {
             getBaseMetaTileEntity().markDirty();
         }
@@ -898,6 +970,8 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
     public void setParam1Value(long val) {
         // 支持负数：不再截断为 0
         this.param1Value = BigInteger.valueOf(val);
+        redstoneSettingsDirty = true;
+        textCacheDirty = true;
         if (getBaseMetaTileEntity() != null) {
             getBaseMetaTileEntity().markDirty();
         }
@@ -925,6 +999,8 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
     public void setParam2Value(long val) {
         // 支持负数：不再截断为 0
         this.param2Value = BigInteger.valueOf(val);
+        redstoneSettingsDirty = true;
+        textCacheDirty = true;
         if (getBaseMetaTileEntity() != null) {
             getBaseMetaTileEntity().markDirty();
         }
@@ -934,6 +1010,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
      * 获取模式文本（用于 StringSyncValue 同步）
      */
     public String getCachedModeText() {
+        ensureTextCacheFresh();
         return cachedModeText;
     }
 
@@ -948,6 +1025,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
      * 获取能量文本（用于 StringSyncValue 同步）
      */
     public String getCachedEUText() {
+        ensureTextCacheFresh();
         return cachedEUText;
     }
 
@@ -962,6 +1040,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
      * 获取状态文本（用于 StringSyncValue 同步）
      */
     public String getCachedStatusText() {
+        ensureTextCacheFresh();
         return cachedStatusText;
     }
 
@@ -973,6 +1052,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
     }
 
     public String getCachedRealtimeStatusText() {
+        ensureTextCacheFresh();
         return cachedRealtimeStatusText;
     }
 
@@ -984,6 +1064,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
      * 获取红石模式文本（用于 StringSyncValue 同步）
      */
     public String getCachedRedstoneModeText() {
+        ensureTextCacheFresh();
         return cachedRedstoneModeText;
     }
 
@@ -998,6 +1079,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
      * 获取红石输出文本（用于 StringSyncValue 同步）
      */
     public String getCachedRedstoneOutputText() {
+        ensureTextCacheFresh();
         return cachedRedstoneOutputText;
     }
 
@@ -1012,6 +1094,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
      * 获取模式说明文本（用于 StringSyncValue 同步）
      */
     public String getCachedModeDescText() {
+        ensureTextCacheFresh();
         return cachedModeDescText;
     }
 
@@ -1166,6 +1249,10 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
             // 如果无法获取电网能量，使用保存的状态
             redstoneOutput = savedRedstoneOutput;
         }
+        redstoneSettingsDirty = true;
+        hasEvaluatedRedstone = false;
+        lastEvaluatedVersion = Long.MIN_VALUE;
+        textCacheDirty = true;
 
         // 通知方块更新（刷新贴图）
         if (getBaseMetaTileEntity() != null) {

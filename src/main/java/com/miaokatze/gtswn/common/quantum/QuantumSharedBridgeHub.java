@@ -118,6 +118,7 @@ public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
 
         public void finishNativeCenterRemoval() {
             leaving = false;
+            owner.wakeNativePart();
         }
 
         public boolean move(AnchorKey destination, String generation) {
@@ -652,6 +653,9 @@ public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
                     signalConflict(formerTargetGrid, null);
             } finally {
                 if (cuttingPath != null) cuttingPath.gtswn$endSharedInventoryChange();
+                for (TileEntityNetworkQuantumNode owner : new ArrayList<>(members.keySet())) {
+                    owner.wakeNativePart();
+                }
             }
         }
     }
@@ -671,6 +675,7 @@ public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
             retireIfEmpty();
         } finally {
             branch.leaving = false;
+            branch.owner.wakeNativePart();
         }
     }
 

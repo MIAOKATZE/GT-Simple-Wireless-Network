@@ -4,6 +4,8 @@
 package com.miaokatze.gtswn.common.panel;
 
 import java.math.BigInteger;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -12,12 +14,13 @@ import java.util.function.Function;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.World;
 
+import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
-/** 无线 EU 监控调度器（per-player 全局采样）。 */
+/** 无线 EU 监控调度器（per-player 全局采样 + 已加载信息屏按需调度）。 */
 public class NetworkInfoMonitorScheduler {
 
     /** 采样间隔（100t = 5s） */
@@ -26,9 +29,27 @@ public class NetworkInfoMonitorScheduler {
     /** One main-thread server sampler, also shared by accidentally duplicated event handlers. */
     private static final SampleCadence cadence = new SampleCadence();
 
+    /** Loaded server-side info panels mapped to their next due world tick (Long.MIN_VALUE = immediate). */
+    private static final Map<TileEntityNetworkInfoPanel, Long> LOADED_PANELS = new IdentityHashMap<>();
+
+    public static void registerPanel(TileEntityNetworkInfoPanel panel) {
+        if (panel != null) LOADED_PANELS.put(panel, Long.MIN_VALUE);
+    }
+
+    public static void unregisterPanel(TileEntityNetworkInfoPanel panel) {
+        if (panel != null) LOADED_PANELS.remove(panel);
+    }
+
+    public static void wakePanel(TileEntityNetworkInfoPanel panel) {
+        if (panel != null && LOADED_PANELS.containsKey(panel)) {
+            LOADED_PANELS.put(panel, Long.MIN_VALUE);
+        }
+    }
+
     /** The event bus outlives an integrated server: release its identity tokens even without another tick. */
     public static void clearSession() {
         cadence.clear();
+        LOADED_PANELS.clear();
     }
 
     /** Main-thread cadence; identity tokens deliberately use reference equality. */
@@ -88,9 +109,30 @@ public class NetworkInfoMonitorScheduler {
         if (overworld == null) return;
         long tick = overworld.getTotalWorldTime();
 
+        // Advance loaded panels (canUpdate() == false) before global sampling so observation leases renew first.
+        tickLoadedPanels(tick);
+
         // 每 100t 采样一次
         if (cadence.shouldSample(server, overworld, tick)) {
             sampleAllActive(overworld, tick, cadence.clockRewound);
+        }
+    }
+
+    private static void tickLoadedPanels(long overworldTick) {
+        if (LOADED_PANELS.isEmpty()) return;
+        for (Iterator<Map.Entry<TileEntityNetworkInfoPanel, Long>> it = LOADED_PANELS.entrySet().iterator(); it
+            .hasNext();) {
+            Map.Entry<TileEntityNetworkInfoPanel, Long> entry = it.next();
+            TileEntityNetworkInfoPanel panel = entry.getKey();
+            World world = panel.getWorldObj();
+            if (panel.isInvalid() || world == null || world.isRemote) {
+                it.remove();
+                continue;
+            }
+            long panelTick = world.getTotalWorldTime();
+            long due = entry.getValue();
+            if (due != Long.MIN_VALUE && panelTick < due) continue;
+            entry.setValue(panel.tickScheduled(panelTick, overworldTick));
         }
     }
 

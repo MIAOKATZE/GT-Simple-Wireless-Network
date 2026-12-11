@@ -115,6 +115,8 @@ public class MatrixDiagnosticsTest {
                         .equals("orderedMemberId")) return id;
                     if (method.getName()
                         .equals("matrixMirror")) return false;
+                    if (method.getName()
+                        .equals("matrixPort")) return null;
                     throw new AssertionError(method);
                 }));
         field("items").set(group, members);

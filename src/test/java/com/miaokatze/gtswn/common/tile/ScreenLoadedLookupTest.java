@@ -103,7 +103,8 @@ public class ScreenLoadedLookupTest {
         assertTrue(part.isPartOfScreen());
         world.tiles.remove("15:64:0");
         world.loadedMaxX = 31;
-        part.updateEntity();
+        assertFalse(part.canUpdate());
+        part.checkStaleCoreMembership();
         assertFalse(part.isPartOfScreen());
         assertNull(part.getScreen());
     }
@@ -116,12 +117,13 @@ public class ScreenLoadedLookupTest {
         NetworkScreen saved = screen(15, 16, 64);
         core.screen = saved;
         part.attachToCore(core, saved);
-        part.updateEntity();
+        assertFalse(part.canUpdate());
+        part.checkStaleCoreMembership();
         assertTrue(part.isPartOfScreen());
         assertEquals(0, world.reads);
         world.loadedMaxX = 31;
         core.screen = screen(16, 16, 64);
-        for (int tick = 0; tick < 20; tick++) part.updateEntity();
+        part.checkStaleCoreMembership();
         assertFalse(part.isPartOfScreen());
     }
 

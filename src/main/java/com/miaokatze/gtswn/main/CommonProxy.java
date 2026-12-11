@@ -145,6 +145,7 @@ public class CommonProxy {
 
         // 注册单一共享主线程 ServerTickEvent 调度器（替代 18+ 独立包排空监听）
         com.miaokatze.gtswn.common.util.ServerTickTaskQueue.register();
+        com.miaokatze.gtswn.common.machine.WirelessEnergyMonitorScheduler.registerHook();
         // 注册网络包通道（便携监测终端 EU 同步：修复客户端恒显示 0EU 的 Bug）
         GTSWNPacketHandler.register();
         com.miaokatze.gtswn.common.baubles.TerminalBaubles.init();
