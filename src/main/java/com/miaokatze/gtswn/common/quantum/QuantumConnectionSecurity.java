@@ -83,6 +83,7 @@ public final class QuantumConnectionSecurity {
         IGridHost host = node.getMachine();
         return QuantumNodeTypes.core(host) != null
             || host instanceof QuantumNodeBridgeRelay && ((QuantumNodeBridgeRelay) host).isOwned()
+            || QuantumSharedBridgeHub.isRelay(node)
             || QuantumIncorporationRegistry.isBillingHost(host);
     }
 
@@ -260,6 +261,7 @@ public final class QuantumConnectionSecurity {
         for (IGridNode endpoint : new IGridNode[] { connection.a(), connection.b() }) {
             IGridHost host = endpoint.getMachine();
             if (QuantumNodeTypes.core(host) != null || host instanceof QuantumNodeBridgeRelay
+                || QuantumSharedBridgeHub.isRelay(endpoint)
                 || QuantumIncorporationRegistry.isBillingHost(host)) {
                 if (BYPASSED.add(connection)) bypassRevision++;
                 return;
@@ -301,7 +303,10 @@ public final class QuantumConnectionSecurity {
             }
         }
         for (IGridConnection edge : previous) {
-            if (isLive(edge) && !QuantumSharedBridgeHub.removeOverriddenBranch(edge)) edge.destroy();
+            if (isLive(edge)) QuantumSharedBridgeHub.removeOverriddenBranch(edge);
+        }
+        for (IGridConnection edge : previous) {
+            if (isLive(edge) && !QuantumSharedBridgeHub.removeOverriddenUplink(edge)) edge.destroy();
         }
         for (TileEntityNetworkQuantumNode node : refresh) {
             IGridNode core = node.getCoreGridNode();
@@ -374,6 +379,13 @@ public final class QuantumConnectionSecurity {
             node.getAnchorX(),
             node.getAnchorY(),
             node.getAnchorZ());
+        AnchorKey hubAnchor = QuantumSharedBridgeHub.anchorKey(host);
+        if (hubAnchor != null) return new Scope(
+            DimensionManager.getWorld(hubAnchor.getDimension()),
+            hubAnchor.getDimension(),
+            hubAnchor.getX(),
+            hubAnchor.getY(),
+            hubAnchor.getZ());
         AnchorKey anchor = QuantumIncorporationRegistry.billingAnchor(host);
         if (anchor != null) return new Scope(
             DimensionManager.getWorld(anchor.getDimension()),

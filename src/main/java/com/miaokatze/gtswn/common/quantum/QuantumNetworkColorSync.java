@@ -97,6 +97,33 @@ public final class QuantumNetworkColorSync {
         }
     }
 
+    /** Wake loaded nodes bound to any of the given controller positions after a local safety policy change. */
+    public static void wakeNodes(int dimension, Set<Long> members) {
+        if (NODES.isEmpty() || members == null || members.isEmpty()) return;
+        for (TileEntityNetworkQuantumNode node : boundNodes(dimension, members)) {
+            if (!node.isInvalid()) node.wakeForSecurityChange();
+        }
+    }
+
+    /** Wake loaded nodes anchored to any controller on the given grid after a native AE2 security change. */
+    public static void wakeNodesForGrid(appeng.api.networking.IGrid grid) {
+        if (NODES.isEmpty() || grid == null) return;
+        for (Class<? extends appeng.api.networking.IGridHost> type : grid.getMachinesClasses()) {
+            if (!appeng.tile.networking.TileController.class.isAssignableFrom(type)) continue;
+            for (appeng.api.networking.IGridNode candidate : grid.getMachines(type)) {
+                if (!(candidate.getMachine() instanceof TileEntity te) || te.isInvalid()) continue;
+                World world = te.getWorldObj();
+                if (world == null || world.isRemote) continue;
+                Set<TileEntityNetworkQuantumNode> nodes = NODES
+                    .get(new AnchorKey(world.provider.dimensionId, te.xCoord, te.yCoord, te.zCoord));
+                if (nodes == null || nodes.isEmpty()) continue;
+                for (TileEntityNetworkQuantumNode node : new ArrayList<>(nodes)) {
+                    if (!node.isInvalid()) node.wakeForSecurityChange();
+                }
+            }
+        }
+    }
+
     static void controllerUnloading(TileEntity controller) {
         QuantumSharedBridgeHub.controllerUnloading(controller);
         AnchorKey key = new AnchorKey(

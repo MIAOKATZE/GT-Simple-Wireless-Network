@@ -210,6 +210,9 @@ public final class QuantumNetworkSecurityRegistry extends WorldSavedData {
                     .equals(pendingSafety.put(member, enabled))) markDirty();
             } else if (pendingSafety.remove(member) != null) markDirty();
         }
+        if (world != null && !world.isRemote) {
+            QuantumNetworkColorSync.wakeNodes(world.provider.dimensionId, members);
+        }
     }
 
     private void synchronizeSafety(World world, Set<Long> members, boolean enabled) {

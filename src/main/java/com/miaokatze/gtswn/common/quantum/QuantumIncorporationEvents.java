@@ -7,6 +7,7 @@ import java.util.Iterator;
 
 import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.World;
+import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.ExplosionEvent;
 import net.minecraftforge.event.world.WorldEvent;
 
@@ -59,6 +60,15 @@ public class QuantumIncorporationEvents {
             QuantumTileLifecycle.worldLoaded(event.world);
             QuantumIncorporationRegistry.onWorldLoaded(event.world);
         }
+    }
+
+    @SubscribeEvent
+    public void chunkLoad(ChunkEvent.Load event) {
+        if (event.world == null || event.world.isRemote || !QuantumIncorporationRegistry.hasActiveWorlds()) return;
+        QuantumIncorporationRegistry.onAnchorChunkLoaded(
+            event.world.provider.dimensionId,
+            event.getChunk().xPosition,
+            event.getChunk().zPosition);
     }
 
     @SubscribeEvent

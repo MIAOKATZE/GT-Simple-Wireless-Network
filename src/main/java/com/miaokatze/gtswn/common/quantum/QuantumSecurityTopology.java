@@ -44,6 +44,7 @@ public final class QuantumSecurityTopology {
         Object machine = host;
         if (machine instanceof TileController || QuantumNodeTypes.core(host) != null
             || host instanceof QuantumNodeBridgeRelay
+            || QuantumSharedBridgeHub.isRelay(node)
             || host instanceof ISecurityProvider
             || QuantumIncorporationRegistry.isBillingHost(host)) changed();
     }

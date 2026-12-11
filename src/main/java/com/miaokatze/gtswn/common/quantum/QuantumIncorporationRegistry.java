@@ -58,9 +58,36 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
 
     private static final String DATA_NAME = "gtswn_quantum_incorporation";
 
+    private static final class AnchorChunkKey {
+
+        final int dim;
+        final int chunkX;
+        final int chunkZ;
+
+        AnchorChunkKey(int dim, int chunkX, int chunkZ) {
+            this.dim = dim;
+            this.chunkX = chunkX;
+            this.chunkZ = chunkZ;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof AnchorChunkKey key)) return false;
+            return dim == key.dim && chunkX == key.chunkX && chunkZ == key.chunkZ;
+        }
+
+        @Override
+        public int hashCode() {
+            int h = dim * 31 + chunkX;
+            return h * 31 + chunkZ;
+        }
+    }
+
     private final Map<Long, Entry> entries = new HashMap<>();
     private final Map<Long, Map<Long, Entry>> chunks = new HashMap<>();
     private final Map<AnchorKey, Map<Long, Entry>> sources = new HashMap<>();
+    private final Map<AnchorChunkKey, Map<Long, Entry>> anchorChunks = new HashMap<>();
     private final IncorporationScheduleHeap<Entry> scheduleHeap = new IncorporationScheduleHeap<>();
     private final Set<Entry> dormantConnected = Collections.newSetFromMap(new IdentityHashMap<>());
     private boolean scheduleInitialized;
@@ -92,6 +119,46 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
     static void onWorldUnloaded(World world) {
         if (world == null) return;
         ACTIVE_WORLDS.remove(world);
+    }
+
+    static void onAnchorChunkLoaded(int dim, int chunkX, int chunkZ) {
+        if (ACTIVE_WORLDS.isEmpty()) return;
+        for (World world : activeWorldsSnapshot()) {
+            getRaw(world).wakeAnchorChunk(dim, chunkX, chunkZ);
+        }
+    }
+
+    /** Immediately wake disconnected entries whose anchor chunk just loaded, resetting backoff and heap deadline. */
+    int wakeAnchorChunk(int dim, int chunkX, int chunkZ) {
+        Map<Long, Entry> anchored = anchorChunks.get(new AnchorChunkKey(dim, chunkX, chunkZ));
+        if (anchored == null || anchored.isEmpty()) return 0;
+        int woken = 0;
+        for (Entry entry : anchored.values()) {
+            if (!entry.hasLiveConnections()) {
+                entry.nextAttempt = 0L;
+                entry.backoff = 20;
+                dormantConnected.remove(entry);
+                scheduleHeap.schedule(entry, 0L);
+                woken++;
+            }
+        }
+        return woken;
+    }
+
+    long peekScheduledTick() {
+        return scheduleHeap.peekNextTick();
+    }
+
+    void registerForTest(Entry entry) {
+        entries.put(entry.position, entry);
+        index(entry);
+        scheduleInitialized = true;
+    }
+
+    void scheduleForTest(Entry entry, long nextTick) {
+        entry.nextAttempt = nextTick;
+        entry.backoff = 200;
+        scheduleHeap.schedule(entry, nextTick);
     }
 
     static boolean isBillingHost(IGridHost host) {
@@ -406,11 +473,26 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
             QuantumControllerRegistry.unpackZ(entry.position) >> 4);
     }
 
+    private static AnchorChunkKey entryAnchorChunk(Entry entry) {
+        return new AnchorChunkKey(entry.dim, entry.ax >> 4, entry.az >> 4);
+    }
+
     private void index(Entry entry) {
         sources.computeIfAbsent(entry.anchorKey(), ignored -> new java.util.TreeMap<>())
             .put(entry.position, entry);
         chunks.computeIfAbsent(entryChunk(entry), ignored -> new HashMap<>())
             .put(entry.position, entry);
+        anchorChunks.computeIfAbsent(entryAnchorChunk(entry), ignored -> new HashMap<>())
+            .put(entry.position, entry);
+    }
+
+    private void unindexAnchorChunk(int dim, int ax, int az, long position) {
+        AnchorChunkKey key = new AnchorChunkKey(dim, ax >> 4, az >> 4);
+        Map<Long, Entry> bucket = anchorChunks.get(key);
+        if (bucket != null) {
+            bucket.remove(position);
+            if (bucket.isEmpty()) anchorChunks.remove(key);
+        }
     }
 
     public void sweep(World world) {
@@ -525,6 +607,7 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
             chunk.remove(entry.position);
             if (chunk.isEmpty()) chunks.remove(chunkKey);
         }
+        unindexAnchorChunk(entry.dim, entry.ax, entry.az, entry.position);
         scheduleHeap.remove(entry);
         dormantConnected.remove(entry);
         if (entries.isEmpty()) ACTIVE_WORLDS.remove(world);
@@ -585,6 +668,7 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
                     indexed.remove(entry.position);
                     if (indexed.isEmpty()) sources.remove(previous);
                 }
+                unindexAnchorChunk(previous.getDimension(), previous.getX(), previous.getZ(), entry.position);
                 index(entry);
                 markDirty();
                 invalidateStats();
@@ -815,6 +899,7 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
         if (dirty) markDirty();
         if (!changedChunks.isEmpty()) {
             sources.clear();
+            anchorChunks.clear();
             for (Entry entry : entries.values()) index(entry);
             invalidateStats();
         }
@@ -880,6 +965,7 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
         migrationRevision = -1L;
         chunks.clear();
         sources.clear();
+        anchorChunks.clear();
         scheduleHeap.clear();
         dormantConnected.clear();
         scheduleInitialized = false;

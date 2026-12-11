@@ -215,7 +215,8 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
     public void gridChanged() {
         super.gridChanged();
         quantumNode.sharedColdGridChanged();
-        wakeNativePart();
+        if (!quantumNode.isLinked()) quantumNode.requestImmediateMaintenance();
+        else wakeNativePart();
     }
 
     @Override
@@ -271,7 +272,8 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
     @MENetworkEventSubscribe
     public void onAe2ControllerChange(MENetworkControllerChange event) {
         this.quantumNode.onAe2ControllerChange(event);
-        wakeNativePart();
+        if (!this.quantumNode.isLinked()) this.quantumNode.requestImmediateMaintenance();
+        else wakeNativePart();
     }
 
     @MENetworkEventSubscribe
@@ -301,7 +303,7 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
     @MENetworkEventSubscribe
     public void onAe2SecurityChange(MENetworkSecurityChange event) {
         this.quantumNode.onAe2SecurityChange(event);
-        wakeNativePart();
+        this.quantumNode.wakeForSecurityChange();
     }
 
     @MENetworkEventSubscribe

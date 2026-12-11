@@ -33,6 +33,7 @@ import com.miaokatze.gtswn.common.quantum.QuantumNetworkStatsCache;
 import com.miaokatze.gtswn.common.quantum.QuantumPolicyEpoch;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
+import com.miaokatze.gtswn.common.util.SavedDataUtil;
 
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
@@ -377,6 +378,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
         legacy.readFromNBT(old);
         try {
             map.put(QuantumControllerRegistry.DATA_NAME, legacy);
+            SavedDataUtil.evict(ctx.world());
             QuantumControllerRegistry live = QuantumControllerRegistry.get(ctx.world());
             ItemStack oldTerminal = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
             NBTTagCompound tag = new NBTTagCompound();
@@ -409,6 +411,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
                 "Old registry migration fixes one persistent first point across NBT reload");
         } finally {
             map.put(QuantumControllerRegistry.DATA_NAME, original);
+            SavedDataUtil.evict(ctx.world());
             legacy.setDirty(false);
             QuantumNetworkStatsCache.clear();
             QuantumNetworkData.clearCache();

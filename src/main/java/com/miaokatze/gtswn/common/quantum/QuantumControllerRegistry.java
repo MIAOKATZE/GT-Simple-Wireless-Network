@@ -295,6 +295,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
             for (long member : packedCoords) {
                 QuantumControllerEventHandler.markDirtyPosition(world, member);
             }
+            QuantumNetworkColorSync.wakeNodes(world.provider.dimensionId, packedCoords);
         }
         return quantized;
     }

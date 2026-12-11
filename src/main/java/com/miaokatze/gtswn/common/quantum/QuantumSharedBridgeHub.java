@@ -166,6 +166,22 @@ public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
             && ((QuantumSharedBridgeHub) node.getMachine()).node == node;
     }
 
+    static AnchorKey anchorKey(IGridHost host) {
+        return host instanceof QuantumSharedBridgeHub hub && hub.node != null ? hub.key : null;
+    }
+
+    static boolean removeOverriddenUplink(IGridConnection edge) {
+        if (edge == null) return false;
+        QuantumSharedBridgeHub hub = null;
+        if (isRelay(edge.a())) hub = (QuantumSharedBridgeHub) edge.a()
+            .getMachine();
+        else if (isRelay(edge.b())) hub = (QuantumSharedBridgeHub) edge.b()
+            .getMachine();
+        if (hub == null || hub.uplink != edge) return false;
+        hub.dropUplink(true);
+        return true;
+    }
+
     /** Native cache recalc asks only the occupied hub nodes AE already indexes on this Grid. */
     public static boolean standaloneConflicts(IGrid grid) {
         return standaloneConflicts(grid, null);
@@ -629,6 +645,10 @@ public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
     }
 
     private void dropUplink() {
+        dropUplink(false);
+    }
+
+    private void dropUplink(boolean preferTargetPivot) {
         if (uplink == null || cuttingUplink) return;
         cuttingUplink = true;
         IGrid oldHubGrid = node.getGrid();
@@ -636,8 +656,8 @@ public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
         QuantumSharedConflict.Pending cuttingPath = members.isEmpty() ? null
             : QuantumSharedConflict.beginInventoryChange(oldHubGrid);
         try {
-            // On upstream loss retain the live remote component. On final retirement retain the anchor.
-            if (members.isEmpty()) keepPivot(oldTarget, node, uplink);
+            // On upstream loss retain the live remote component. On final retirement or security revoke retain the anchor.
+            if (preferTargetPivot || members.isEmpty()) keepPivot(oldTarget, node, uplink);
             else keepPivot(node, oldTarget, uplink);
             destroy(uplink);
             TARGETS.remove(oldTarget.getMachine(), this);

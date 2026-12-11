@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.miaokatze.gtswn.common.quantum.QuantumNetworkColorSync;
 import com.miaokatze.gtswn.common.quantum.QuantumSecurityScopeIndex;
 import com.miaokatze.gtswn.common.quantum.QuantumSecurityTopology;
 import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
@@ -44,16 +45,20 @@ public abstract class QuantumSecurityGridMixin implements QuantumSecurityTopolog
 
     @Inject(method = "add", at = @At("RETURN"), remap = false, require = 1)
     private void gtswn$coldProviderAdded(GridNode node, CallbackInfo callback) {
-        if (node.getMachine() instanceof ISecurityProvider)
+        if (node.getMachine() instanceof ISecurityProvider) {
             QuantumSharedBridgeHub.coldSecurityChanged((Grid) (Object) this);
+            QuantumNetworkColorSync.wakeNodesForGrid((Grid) (Object) this);
+        }
     }
 
     @Inject(method = "remove", at = @At("RETURN"), remap = false, require = 1)
     private void gtswn$scopeRemoved(GridNode node, CallbackInfo callback) {
         if (gtswn$scopeIndex != null) gtswn$scopeIndex.remove(node);
         QuantumSecurityTopology.membershipChanged(node);
-        if (node.getMachine() instanceof ISecurityProvider)
+        if (node.getMachine() instanceof ISecurityProvider) {
             QuantumSharedBridgeHub.coldSecurityChanged((Grid) (Object) this);
+            QuantumNetworkColorSync.wakeNodesForGrid((Grid) (Object) this);
+        }
     }
 
     @Inject(method = { "add", "remove" }, at = @At("HEAD"), remap = false, require = 2)
@@ -66,6 +71,7 @@ public abstract class QuantumSecurityGridMixin implements QuantumSecurityTopolog
         if (event instanceof MENetworkSecurityChange) {
             QuantumSecurityTopology.changed();
             QuantumSharedBridgeHub.coldSecurityChanged((Grid) (Object) this);
+            QuantumNetworkColorSync.wakeNodesForGrid((Grid) (Object) this);
         }
     }
 }

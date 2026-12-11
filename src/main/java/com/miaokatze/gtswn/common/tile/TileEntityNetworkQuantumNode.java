@@ -240,6 +240,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private boolean firstNativeJoinPending;
     private boolean firstColdMaintenancePending;
     private boolean lastOverloadActive;
+    private boolean wakeMaintenanceRequested;
 
     /** 建连成功时的锚点快照：锚点被改指（setAnchor 再次调用）后旧连接不再有效，需销毁重建 */
     private int connectedAnchorDim = Integer.MIN_VALUE;
@@ -515,7 +516,8 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             return TickRateModulation.SLOWER;
         maintainWireless(worldObj.getTotalWorldTime(), PerformanceAudit.start());
         if (canSleepNativePart()) return TickRateModulation.SLEEP;
-        return lastOverloadActive ? TickRateModulation.SAME : TickRateModulation.SLOWER;
+        if (lastOverloadActive) return TickRateModulation.SAME;
+        return reconnectBackoff <= MAINTENANCE_INTERVAL_TICKS ? TickRateModulation.FASTER : TickRateModulation.SLOWER;
     }
 
     public boolean canSleepNativePart() {
@@ -524,12 +526,26 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             && securityFailure == QuantumSecurityFailure.NONE
             && !lastOverloadActive
             && !firstColdMaintenancePending
+            && !wakeMaintenanceRequested
             && !DEFERRED_BRIDGES.contains(this)
             && !DEFERRED_COLD_MEMBER_PROOFS.contains(this);
     }
 
     public void wakeNativePart() {
         if (nativePart != null) nativePart.wakeNativePart();
+    }
+
+    /** Request an immediate maintenance pass on the next tick, bypassing backoff and phase stagger. */
+    public void requestImmediateMaintenance() {
+        if (isInvalid() || !hasAnchor()) return;
+        wakeMaintenanceRequested = true;
+        reconnectBackoff = (int) MAINTENANCE_INTERVAL_TICKS;
+        wakeNativePart();
+    }
+
+    /** Wake a sleeping or backed-off node immediately when native security or local safety policy changes. */
+    public void wakeForSecurityChange() {
+        requestImmediateMaintenance();
     }
 
     private boolean canMaintainNativePart() {
@@ -933,7 +949,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
                 markDirty();
             }
             setSharedColdPending(false);
-            return true;
+            return false;
         }
         if (!QuantumSharedColdAdmission.waitForAnchor(this)) {
             // Allow the exact active original anchor's normal per-actor bridge attempt to close this wait.
@@ -1861,13 +1877,15 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private void maintainWireless(long tick, long auditT0) {
         boolean linkedNow = isLinked();
         syncLinkedStateIfChanged(linkedNow);
-        if (this.lastMaintenanceTick < 0L) {
+        boolean immediateWake = this.wakeMaintenanceRequested;
+        this.wakeMaintenanceRequested = false;
+        if (!immediateWake && this.lastMaintenanceTick < 0L) {
             int phase = 1 + (int) (Math.abs(xCoord * 31L + yCoord * 7L + zCoord * 13L) % MAINTENANCE_INTERVAL_TICKS);
             this.lastMaintenanceTick = tick - MAINTENANCE_INTERVAL_TICKS + phase;
         }
         boolean firstColdMaintenance = firstColdMaintenancePending;
         firstColdMaintenancePending = false;
-        if (this != servicingBridge && tick - this.lastMaintenanceTick < this.reconnectBackoff) {
+        if (!immediateWake && this != servicingBridge && tick - this.lastMaintenanceTick < this.reconnectBackoff) {
             // Try once after AE's first callback, even if the anchor loaded after this center.
             if (firstColdMaintenance && FIRST_COLD_JOINS.size() < MAX_CONNECTS_PER_TICK
                 && DimensionManager.getWorld(anchorDim) != null) FIRST_COLD_JOINS.add(this);
