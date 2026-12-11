@@ -22,23 +22,7 @@ import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.common.util.FormatUtil;
 import com.miaokatze.gtswn.common.util.GTTierUtil;
 
-/**
- * EU 缓存桥域（O2-03 = E 线 E4，四域拆分第三步）：owner→{@link NetworkInfoDataSet} 的
- * 请求 tick 更新 / 冷启动刷新 / 新数据轮询三段 + EU/EU-t/状态文本/走势样本缓存 + 状态文本格式化。
- * <p>
- * 方法体自 {@code TileEntityNetworkInfoPanel} 逐字搬迁（E4 表 B 行段整体平移），零行为变更；
- * 三段顺序（updateRequestTick→冷启动→轮询）不变，变更驱动的 markDirty + markBlockForUpdate
- * 副作用随段平移。core 引用仅用于 worldObj/ownerUUID 读取与该副作用出口（E2 ScreenStructure
- * 同构模式）；store 引用供 formatStatus 读取 displayMode（单向依赖 B→D）。
- * <p>
- * S35 的 cachedEu/cachedEut/cachedStatus/samples 四键经 {@link #readSync}/{@link #writeSync}
- * 搬运，四键键名逐字不动且任何档位均随包发送。G3（v1.7.14）增量协议：每 owner 序列号
- * euSyncSeq 随包下发，writeSync 三档构包（冷启动/窗口切换/owner 变更/新连接事件推送/兜底轮换
- * =全量整窗，稳态数据变化=最新 1 点增量），readSync 按 seq 连续性判定增量追加或锁定失步等待
- * 全量自愈（D9：不新增 C→S 补齐包，读端不回发）。客户端镜像说明：
- * cachedEu/cachedEut/cachedStatus/cachedSamples 横跨双端（服务端轮询写入、客户端 readSyncData
- * 写入）——数据内聚优先，接受跨端（深查 §2.2 裁决，门面二阶段 E6 前外部消费仍走 TE getter）。
- */
+/** EU 缓存桥域（O2-03 = E 线 E4，四域拆分第三步）：owner→{@link NetworkInfoDataSet} 的 */
 public final class EUCacheBridge {
 
     private final TileEntityNetworkInfoPanel core;
@@ -65,8 +49,6 @@ public final class EUCacheBridge {
     private int cachedOwnerDataSetRevision = -1;
     private UUID cachedNativeAccount;
     private World cachedOwnerWorld;
-
-    // ==================== S35 增量协议状态（G3，v1.7.14）====================
 
     /**
      * 稳态增量构包窗口（世界 tick）：数据变化后仅该窗口内由本次 markBlockForUpdate 触发的
@@ -136,16 +118,8 @@ public final class EUCacheBridge {
         needsDataRefresh = true;
     }
 
-    /**
-     * 服务端 EU 三段（原 updateEntity 中段逐字搬迁，顺序不变）：
-     * 请求 tick 更新 → 冷启动刷新 → 新数据轮询；数据变更驱动 markDirty + markBlockForUpdate。
-     * G3 增量协议：冷启动段置全量档（fullSyncPending），轮询段推进 seq 并开增量构包窗口——
-     * 稳态变化由该 markBlockForUpdate 触发的构包走单点增量，窗口外事件构包回落全量档。
-     *
-     * @param overworldTick 主世界 tick（调度器采样基准，TE 编排头获取后传入）
-     */
+    /** 服务端 EU 三段（原 updateEntity 中段逐字搬迁，顺序不变）： */
     public void tickServer(long overworldTick) {
-        // ===== 更新请求 tick（调度器据此判断是否活跃采样） =====
         // Every loaded, ticking screen renews demand, independently of players and GUI state.
         // Cover the existing 101-tick polling interval; unloading stops renewals, leaving at most
         // 120 ticks of grace unless another screen or an explicit EU API/profile demand renews it.
@@ -154,7 +128,6 @@ public final class EUCacheBridge {
             if (dataSet != null) dataSet.renewObservation(overworldTick, 120L);
         }
 
-        // ===== 冷启动数据刷新（重进存档/放置方块后执行一次） =====
         if (needsDataRefresh && core.getOwnerUUID() != null) {
             needsDataRefresh = false;
             // 从全局数据集拉取该玩家已有数据填入缓存
@@ -179,7 +152,6 @@ public final class EUCacheBridge {
             core.broadcastEULiveData();
         }
 
-        // ===== 轮询全局数据集，检测新采样数据 =====
         if (core.getOwnerUUID() != null) {
             NetworkInfoDataSet dataSet = getOwnerDataSet();
             if (dataSet != null) {
@@ -270,16 +242,7 @@ public final class EUCacheBridge {
         if (core != null && core.getWorldObj() != null && !core.getWorldObj().isRemote) getOwnerDataSet();
     }
 
-    /**
-     * 获取该信息屏所属玩家的全局数据集（统一使用 overworld 数据存储）
-     * 仅服务端调用，客户端返回 null
-     * <p>
-     * O2-28：ownerUUID 绑定不变时数据集引用稳定，缓存解析结果；
-     * store 侧 remove/cleanupStale 推进 revision 时缓存失效，重新 getOrCreate
-     * 取活引用（cleanup_info_data 命令清理后从空数据集重启的语义不变）。
-     *
-     * @return NetworkInfoDataSet 或 null
-     */
+    /** 获取该信息屏所属玩家的全局数据集（统一使用 overworld 数据存储） */
     private NetworkInfoDataSet getOwnerDataSet() {
         if (core == null || core.getWorldObj() == null || core.getWorldObj().isRemote || core.getOwnerUUID() == null)
             return null;
@@ -380,20 +343,7 @@ public final class EUCacheBridge {
         return StatCollector.translateToLocal(key);
     }
 
-    // ==================== S35 序列化段（G3：四键逐字不动 + euSyncSeq/euSyncKind 三档构包）====================
-
-    /**
-     * S35 描述包 EU 缓存段写入（原 TE.writeSyncData 的四键段；G3 三档构包）：
-     * <ul>
-     * <li>全量档（euSyncKind=0）：四键 + samples 整窗（≤61 点）+ seq——冷启动/窗口切换/owner
-     * 变更（fullSyncPending）、数据变化构包窗口外的事件推送（玩家新进入监视范围重发描述包、
-     * 配置变更推送）、连续 {@link #FULL_SYNC_BACKSTOP_INTERVAL} 次增量的兜底轮换与空缓存走此档；</li>
-     * <li>增量档（euSyncKind=1）：四键 + samples 仅最新 1 点 + seq——稳态数据变化后构包窗口内
-     * 由该变化触发的推送走此档，载荷由 61 点缩至 1 点；</li>
-     * <li>读端失步不回发（D9 无 C→S 补齐包），由 readSync 锁定旧窗口 + 兜底全量轮换自愈。</li>
-     * </ul>
-     * 四键 cachedEu/cachedEut/cachedStatus/samples 键名逐字不动，任何档位均随包发送。
-     */
+    /** S35 描述包 EU 缓存段写入（原 TE.writeSyncData 的四键段；G3 三档构包）： */
     public void writeSync(NBTTagCompound tag) {
         writeSync(tag, false);
     }
@@ -434,15 +384,7 @@ public final class EUCacheBridge {
         tag.setInteger("euSyncKind", incremental ? 1 : 0);
     }
 
-    /**
-     * S35 描述包 EU 缓存段读取（原 TE.readSyncData 的四键段，读取全守卫语义保持；G3 三档应用）：
-     * euSyncKind=0 全量 → samples 整窗替换 + 记录 seq + 解除失步锁；
-     * euSyncKind=1 且 seq 等于最近已接收版本 → 幂等 no-op，不改变失步状态；
-     * euSyncKind=1 增量 → 上次 seq+1 == 本次 seq 且未失步时按 tick 去重追加并回卷
-     * {@link WindowChain#CAPACITY}（窗口语义不变 = 始终最新 61 点，与服务端 FIFO 一致），
-     * 否则置失步锁：保留旧窗口、四键照常应用，等待下一次全量档包（冷启动/窗口切换/兜底轮换/
-     * 新连接推送）整体替换自愈。
-     */
+    /** S35 描述包 EU 缓存段读取（原 TE.readSyncData 的四键段，读取全守卫语义保持；G3 三档应用）： */
     public void readSync(NBTTagCompound tag) {
         // S35 may describe the same version more than once or deliver a stale reordered full snapshot.
         if (tag.hasKey("euSyncKind") && tag.hasKey("euSyncSeq") && lastSyncSeq >= 0L) {

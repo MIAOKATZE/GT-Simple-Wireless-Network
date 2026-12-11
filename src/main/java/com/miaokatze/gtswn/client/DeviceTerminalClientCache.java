@@ -12,26 +12,7 @@ import java.util.UUID;
 import com.miaokatze.gtswn.network.PacketRequestDeviceTerminalData;
 import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalData.Entry;
 
-/**
- * 设备信息终端客户端缓存（阶段 D2；写入唯一入口
- * {@code ClientProxy.handleSyncDeviceTerminalData} 经 {@code Minecraft.func_152344_a}
- * 切主线程调用，读取方为阶段 E GUI——本类不引用任何 GUI 类）。
- * <p>
- * 缓存锚点 = 终端实例 UUID（不随 GUI 关闭清空，重开 GUI 立即有上次快照可显示）。
- * <p>
- * 防撕裂 + 增量分页提交（v1.7.14 G5）：服务端每轮最多回 2 页，同 version 分页跨多轮
- * <b>累积</b>（增量页到达只覆盖本页下标，不清空同批其他已收页；批次切换判据用
- * 「已提交版本与在途批次版本的较大者」，修复旧实现在途页逐页重开批导致多页终端
- * 永远等不到到齐的问题）。快照提交两档：
- * <ul>
- * <li><b>整批到齐</b>（0..pageTotal-1 全部收到）：按页序拼装整体替换（同旧语义）；</li>
- * <li><b>连续前缀</b>（未到齐）：拼装自页 0 起的连续前缀（遇缺口即止，绝不展示带洞
- * 数据），仅当前缀不短于当前已显示列表时提交——只增长不回缩，新批次早段 / 同版本
- * 重发不会把已显示的长列表闪缩回短前缀；后续页到达追平或整批到齐再替换。</li>
- * </ul>
- * 两档提交均推进 {@code cached.version}（更高 version 到达即开启新批次、旧批次页作废；
- * 更低 version 旧包迟达整页丢弃），GUI 据版本 + 条目数变化感知前缀增长并重排。
- */
+/** 设备信息终端客户端缓存（阶段 D2；写入唯一入口 */
 public final class DeviceTerminalClientCache {
 
     /** 终端实例 UUID → 缓存条目（仅客户端主线程访问：写入经 func_152344_a 调度，读取在 GUI 线程=主线程） */
@@ -110,11 +91,6 @@ public final class DeviceTerminalClientCache {
     public static int totalPages(UUID terminalId) {
         Cached cached = CACHE.get(terminalId);
         return cached == null ? 0 : cached.pageTotal;
-    }
-
-    public static int totalEntries(UUID terminalId) {
-        Cached cached = CACHE.get(terminalId);
-        return cached == null ? 0 : cached.deltaEntryTotal;
     }
 
     public static boolean isFresh(UUID terminalId, long now) {
@@ -348,12 +324,7 @@ public final class DeviceTerminalClientCache {
         }
     }
 
-    /**
-     * 查询终端当前快照（无数据返回 null；GUI 开屏读缓存先渲染旧值）。
-     * <p>
-     * 增量分页期可能为部分快照（连续前缀）：条目数随批次推进增长，GUI 以版本 + 条目数
-     * 双判据感知变化；空列表仅出现在整批到齐的空终端（无绑定）。
-     */
+    /** 查询终端当前快照（无数据返回 null；GUI 开屏读缓存先渲染旧值）。 */
     public static Snapshot getSnapshot(UUID terminalId) {
         Cached cached = CACHE.get(terminalId);
         return cached == null ? null : cached.snapshot;

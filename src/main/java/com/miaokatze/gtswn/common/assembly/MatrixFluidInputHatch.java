@@ -3,18 +3,11 @@
 
 package com.miaokatze.gtswn.common.assembly;
 
-import static appeng.util.item.AEFluidStackType.FLUID_STACK_TYPE;
-import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
-
-import java.util.UUID;
-
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
-import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -26,27 +19,13 @@ import com.cleanroommc.modularui.factory.PosGuiData;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
-import com.miaokatze.gtswn.assembly.nativeintegration.NativeAssemblyBinding;
-import com.miaokatze.gtswn.assembly.nativeintegration.NativeAssemblySession;
 
-import appeng.api.implementations.IPowerChannelState;
-import appeng.api.networking.IGridNode;
-import appeng.api.networking.crafting.ICraftingPatternDetails;
-import appeng.api.networking.crafting.ICraftingProvider;
-import appeng.api.networking.crafting.ICraftingProviderHelper;
 import appeng.api.networking.events.MENetworkBootingStatusChange;
 import appeng.api.networking.events.MENetworkChannelsChanged;
 import appeng.api.networking.events.MENetworkEventSubscribe;
 import appeng.api.networking.events.MENetworkPowerStatusChange;
-import appeng.api.storage.data.IAEStackType;
-import appeng.api.util.AECableType;
-import appeng.api.util.DimensionalCoord;
-import appeng.api.util.IInterfaceViewable;
-import appeng.me.helpers.AENetworkProxy;
-import appeng.me.helpers.IGridProxyable;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import gregtech.api.interfaces.IDataCopyable;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -55,8 +34,7 @@ import io.netty.buffer.ByteBuf;
 
 /** One physical ordered fluid store; AE delivers whole packages and downstream consumers may drain. */
 @IMetaTileEntity.SkipGenerateDescription
-public final class MatrixFluidInputHatch extends MTEHatchInput implements MatrixAssemblyMember, IGridProxyable,
-    ICraftingProvider, IPowerChannelState, IInterfaceViewable, IDataCopyable {
+public final class MatrixFluidInputHatch extends MTEHatchInput implements MatrixAssemblyHatch {
 
     private final MatrixAssemblyPort matrix = new MatrixAssemblyPort(this);
     private final IInventory interfacePatterns = new MatrixPatternInventoryAdapter(matrix);
@@ -98,21 +76,6 @@ public final class MatrixFluidInputHatch extends MTEHatchInput implements Matrix
     @Override
     public MatrixAssemblyPort matrixPort() {
         return matrix;
-    }
-
-    @Override
-    public UUID orderedMemberId() {
-        return matrix.memberId();
-    }
-
-    @Override
-    public NativeAssemblyBinding orderedAssemblyBinding() {
-        return matrix.group();
-    }
-
-    @Override
-    public void orderedAssemblyStructureChecked(NativeAssemblySession session, boolean formed) {
-        matrix.structureChecked(session, formed);
     }
 
     @Override
@@ -452,78 +415,13 @@ public final class MatrixFluidInputHatch extends MTEHatchInput implements Matrix
     }
 
     @Override
-    public AENetworkProxy getProxy() {
-        return matrix.getProxy();
-    }
-
-    @Override
-    public IGridNode getGridNode(ForgeDirection side) {
-        return matrix.group() != null && matrix.group()
-            .isMirror() ? null : matrix.node();
-    }
-
-    @Override
-    public DimensionalCoord getLocation() {
-        return matrix.location();
-    }
-
-    @Override
-    public int rows() {
-        return MatrixPatternInventory.ROWS;
-    }
-
-    @Override
-    public int rowSize() {
-        return MatrixPatternInventory.COLUMNS;
-    }
-
-    @Override
     public IInventory getPatterns() {
         return interfacePatterns;
     }
 
     @Override
-    public String getName() {
-        return matrix.displayName();
-    }
-
-    @Override
-    public TileEntity getTileEntity() {
-        return (TileEntity) getBaseMetaTileEntity();
-    }
-
-    @Override
-    public boolean shouldDisplay() {
-        return !mirror && matrix.group() != null
-            && !matrix.group()
-                .isMirror()
-            && matrix.group()
-                .master() == this;
-    }
-
-    @Override
-    public boolean allowsPatternOptimization() {
-        return false;
-    }
-
-    private static final class SupportedStackTypes {
-
-        static final IAEStackType<?>[] ALL = new IAEStackType<?>[] { ITEM_STACK_TYPE, FLUID_STACK_TYPE };
-    }
-
-    @Override
-    public IAEStackType<?>[] getSupportedStackTypes() {
-        return SupportedStackTypes.ALL;
-    }
-
-    @Override
     public ItemStack getSelfRep() {
         return getStackForm(1);
-    }
-
-    @Override
-    public void gridChanged() {
-        matrix.networkChanged();
     }
 
     @MENetworkEventSubscribe
@@ -542,14 +440,6 @@ public final class MatrixFluidInputHatch extends MTEHatchInput implements Matrix
     }
 
     @Override
-    public void securityBreak() {}
-
-    @Override
-    public AECableType getCableConnectionType(ForgeDirection side) {
-        return matrix.cableType(side);
-    }
-
-    @Override
     public void onFacingChange() {
         super.onFacingChange();
         matrix.facingChanged();
@@ -559,45 +449,5 @@ public final class MatrixFluidInputHatch extends MTEHatchInput implements Matrix
     public void onMachineBlockUpdate() {
         super.onMachineBlockUpdate();
         matrix.networkChanged();
-    }
-
-    @Override
-    public boolean isPowered() {
-        return getProxy().isPowered();
-    }
-
-    @Override
-    public boolean isActive() {
-        return getProxy().isActive();
-    }
-
-    @Override
-    public void provideCrafting(ICraftingProviderHelper helper) {
-        matrix.provideCrafting(helper);
-    }
-
-    @Override
-    public boolean pushPattern(ICraftingPatternDetails details, InventoryCrafting table) {
-        return matrix.pushPattern(details, table);
-    }
-
-    @Override
-    public boolean isBusy() {
-        return matrix.busy();
-    }
-
-    @Override
-    public String getCopiedDataIdentifier(EntityPlayer player) {
-        return MatrixMirrorLink.DATA_TYPE;
-    }
-
-    @Override
-    public NBTTagCompound getCopiedData(EntityPlayer player) {
-        return matrix.copySource();
-    }
-
-    @Override
-    public boolean pasteCopiedData(EntityPlayer player, NBTTagCompound nbt) {
-        return matrix.bindMirror(nbt);
     }
 }

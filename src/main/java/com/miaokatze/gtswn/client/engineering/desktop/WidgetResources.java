@@ -50,11 +50,6 @@ public final class WidgetResources {
         return Collections.unmodifiableList(result);
     }
 
-    /** All received terminal screen summaries/details; callers still check readScreen before using values. */
-    public static List<Panel> availableScreens() {
-        return Collections.unmodifiableList(panels);
-    }
-
     /** The only unambiguous automatic source is exactly one current mount, even before its first receipt. */
     public static ScreenBinding defaultScreen() {
         List<ScreenBinding> choices = screenChoices();

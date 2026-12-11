@@ -7,20 +7,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * 机器键 {@code "dim:x:y:z"} 纯解析器（v0.8.0 G1 自 DeviceSampleScheduler.parseKey 抽取）。
- * <p>
- * 零 Minecraft 依赖（纯字符串运算，任意线程安全），供采样热点路径复用：
- * <ul>
- * <li>解析结果缓存（{@link ConcurrentHashMap}）：重复解析命中缓存直接返回，不再 split/parseInt</li>
- * <li>坏键也缓存（解析失败写入哨兵，避免坏键每轮反复 split 抛 NumberFormatException）</li>
- * <li>容量上限 {@value #CACHE_LIMIT}：超限整体清空重建（简单清理策略防膨胀；合法键全集受
- * 终端绑定数上限约束，超限只可能来自坏键风暴或会话内海量不同键，整体清空后热点键立即重建）</li>
- * <li>返回值为缓存条目的<b>克隆</b>：调用方可任意持有 / 改写返回数组，不会污染缓存内部条目</li>
- * </ul>
- * 语义与原 parseKey 逐字一致：四段 {@code split(":")} + 逐段 parseInt，负维度 / 负坐标合法，
- * 段数不为 4 或任段非整数（含溢出）返回 null；null 入参返回 null（不缓存）。
- */
+/** 机器键 {@code "dim:x:y:z"} 纯解析器（v0.8.0 G1 自 DeviceSampleScheduler.parseKey 抽取）。 */
 public final class KeyFormat {
 
     /** 解析结果缓存容量上限（超限整体清空重建） */

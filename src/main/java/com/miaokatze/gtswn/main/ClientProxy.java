@@ -112,15 +112,7 @@ public class ClientProxy extends CommonProxy {
             .get();
     }
 
-    /**
-     * HUD 业务控制器唯一实例（O2-B10：原 WirelessMonitorHUD 的 static 可变态收编为
-     * HudState 实例，本字段即「唯一 static 持有点 = ClientProxy 注册处」；
-     * 渲染器与 EU 回包路径经构造/本字段共享同一实例）。
-     * <p>
-     * 【v1.8.18】不在字段初始化器构造：@SidedProxy 实例构造先于 preInit 配置加载，
-     * 而 HudState 数据集容量按 {@code Config.hudUpdateInterval} 计算，须等配置就绪。
-     * 三个使用点（渲染注册 / EU 回包 / 模式切换）均不早于 {@link #init}。
-     */
+    /** HUD 业务控制器唯一实例（O2-B10：原 WirelessMonitorHUD 的 static 可变态收编为 */
     private HudController hudController;
 
     @Override
@@ -257,17 +249,7 @@ public class ClientProxy extends CommonProxy {
         // HUD lifecycle is client-owned; no history is written into terminal NBT on logout.
     }
 
-    /**
-     * 【hotfix v1.5.14】客户端处理 EU 响应包：调度到主线程后写入 HUD 缓存。
-     * <p>
-     * 【线程安全】1.7.10 的 SimpleChannelHandlerWrapper.channelRead0 直接在 Netty 网络线程
-     * 调用 onMessage，而 HUD 渲染在客户端主线程读取 static 缓存，两者并发会竞争 static 字段。
-     * 故用 {@link Minecraft#func_152344_a(Runnable)}（1.7.10 中 addScheduledTask 的 SRG 名）
-     * 把写操作调度到主线程。
-     * <p>
-     * 【类加载安全】本方法在 ClientProxy 中，ClientProxy 只在客户端被 @SidedProxy 机制加载，
-     * 服务端不会加载本类，故可安全引用 {@code Minecraft} 等客户端类。
-     */
+    /** 【hotfix v1.5.14】客户端处理 EU 响应包：调度到主线程后写入 HUD 缓存。 */
     @Override
     public void handleResponseEU(String euStr) {
         // Legacy replies carry no request identity and cannot authorize writes into the current HUD.
@@ -295,17 +277,7 @@ public class ClientProxy extends CommonProxy {
         });
     }
 
-    /**
-     * 【hotfix v1.5.14】客户端处理 AE 监控数据同步包：定位信息屏 TileEntity，切回主线程后写入 AE 缓存。
-     * <p>
-     * 【线程安全】SimpleChannelHandlerWrapper 在 Netty 网络线程调用 onMessage，而 GUI/TESR
-     * 在客户端主线程读取 TileEntity 字段，故用 {@link Minecraft#func_152344_a(Runnable)}
-     * 把写操作调度到主线程，避免并发读到半更新状态。
-     * <p>
-     * 【类加载安全】本方法在 ClientProxy 中，ClientProxy 只在客户端被 @SidedProxy 机制加载，
-     * 服务端不会加载本类，故可安全引用 {@code Minecraft.getMinecraft().theWorld}
-     * （theWorld 字段类型为 WorldClient，@SideOnly(Side.CLIENT)）。
-     */
+    /** 【hotfix v1.5.14】客户端处理 AE 监控数据同步包：定位信息屏 TileEntity，切回主线程后写入 AE 缓存。 */
     @Override
     public void handleSyncAEMonitorData(PacketSyncAEMonitorData msg) {
         inReceivedWorld(world -> {
@@ -328,15 +300,7 @@ public class ClientProxy extends CommonProxy {
         });
     }
 
-    /**
-     * 客户端处理量子终端数据同步包：切主线程后写入 GUI 静态缓存。
-     * <p>
-     * 【线程安全】与 {@link #handleSyncAEMonitorData} 同理：onMessage 运行在 Netty 网络线程，
-     * 而 GuiQuantumTerminal 在客户端主线程读取静态缓存，故用
-     * {@link Minecraft#func_152344_a(Runnable)} 把写操作调度到主线程。
-     * <p>
-     * 【类加载安全】本方法在 ClientProxy 中，仅客户端加载，可安全引用 Minecraft 与 GUI 类。
-     */
+    /** 客户端处理量子终端数据同步包：切主线程后写入 GUI 静态缓存。 */
     @Override
     public void handleSyncQuantumTerminalData(PacketSyncQuantumTerminalData msg) {
         final QuantumNetworkData data = msg.getData();
@@ -347,12 +311,7 @@ public class ClientProxy extends CommonProxy {
         inReceivedWorld(world -> GuiQuantumTerminal.receiveData(data));
     }
 
-    /**
-     * 客户端处理量子终端短回包（disc 7，O2-17）：切主线程后写入 GUI 静态缓存。
-     * <p>
-     * 线程安全与类加载安全模式同 {@link #handleSyncQuantumTerminalData}；
-     * 短包仅 9 字段有效，receiveData 接口不变（GUI 零改动）。
-     */
+    /** 客户端处理量子终端短回包（disc 7，O2-17）：切主线程后写入 GUI 静态缓存。 */
     @Override
     public void handleSyncQuantumTerminalDataLite(PacketSyncQuantumTerminalDataLite msg) {
         final QuantumNetworkData data = msg.getData();
@@ -362,15 +321,7 @@ public class ClientProxy extends CommonProxy {
         inReceivedWorld(world -> GuiQuantumTerminal.receiveData(data));
     }
 
-    /**
-     * 客户端处理设备信息终端数据分页同步包（disc 9，阶段 D2）：切主线程后写
-     * {@link DeviceTerminalClientCache}（分页到齐整体替换防撕裂，缓存锚点=终端 UUID
-     * 不随 GUI 关闭清空）。
-     * <p>
-     * 线程安全与类加载安全模式同 {@link #handleSyncQuantumTerminalData}：onMessage 运行
-     * 在 Netty 网络线程，用 {@link Minecraft#func_152344_a(Runnable)} 切主线程；本方法
-     * 仅客户端加载，可安全引用客户端缓存类。
-     */
+    /** 客户端处理设备信息终端数据分页同步包（disc 9，阶段 D2）：切主线程后写 */
     @Override
     public void handleSyncDeviceTerminalData(PacketSyncDeviceTerminalData msg) {
         final java.util.UUID terminalId = msg.getTerminalId();
@@ -388,15 +339,7 @@ public class ClientProxy extends CommonProxy {
             world -> DeviceTerminalClientCache.receivePage(terminalId, version, pageIndex, pageTotal, page));
     }
 
-    /**
-     * 客户端处理节点显形同步包（disc 12）：切主线程后写
-     * {@link WirelessNodeRevealRenderer} 显形缓存（空列表 = 清缓存语义）。
-     * <p>
-     * 线程安全与类加载安全模式同 {@link #handleSyncDeviceTerminalData}：onMessage 运行
-     * 在 Netty 网络线程，用 {@link Minecraft#func_152344_a(Runnable)} 切主线程；
-     * 维度在主线程取客户端当前世界（服务端围绕请求玩家当前位置查询，玩家必在同维），
-     * 过期锚点由 {@code acceptReveal} 用客户端墙钟（收包时刻 + durationTicks×50ms）计算。
-     */
+    /** 客户端处理节点显形同步包（disc 12）：切主线程后写 */
     @Override
     public void handleSyncNodeReveal(PacketSyncNodeReveal msg) {
         final long serverTotalWorldTime = msg.getServerTotalWorldTime();
@@ -425,16 +368,7 @@ public class ClientProxy extends CommonProxy {
         });
     }
 
-    /**
-     * 客户端打开设备信息终端 GUI（阶段 E3：{@code ItemDeviceInfoTerminal.onItemRightClick}
-     * 非 Shift 右击空气经 @SidedProxy 委托至此）。
-     * <p>
-     * 解析手持优先 → 主背包首台的设备信息终端（与服务端
-     * {@code DeviceTerminalRequestQueue.findTerminalStack} 同序），<b>只读</b>其 DIT_UUID 与
-     * UI 偏好（不生成 UUID——服务端 onItemRightClick 同拍生成并显式 S2FPacketSetSlot 同步；
-     * 未同步到时 GUI 先显示「...」占位，逐 tick 只读重解析自动锚定）后本地 displayGuiScreen。
-     * 未持有终端（防御）静默不打开。
-     */
+    /** 客户端打开设备信息终端 GUI（阶段 E3：{@code ItemDeviceInfoTerminal.onItemRightClick} */
     @Override
     public void openDeviceInfoTerminalGui() {
         Minecraft mc = Minecraft.getMinecraft();

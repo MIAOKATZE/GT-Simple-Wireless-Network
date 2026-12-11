@@ -426,28 +426,4 @@ class GuiDeviceEntryList extends ListWidget<IWidget, GuiDeviceEntryList> {
         return best;
     }
 
-    /**
-     * 全文字加粗 §l（v1.7.2 列表全加粗）：开头拼 {@code §l}，且每个颜色码（§0-§f 会重置
-     * 加粗状态）之后重拼一次，保证与既有 § 颜色码共存时加粗贯穿整串；格式码（§k-§o）
-     * 不重置状态无需重拼。
-     */
-    static String applyBold(String text) {
-        if (text == null || text.isEmpty()) {
-            return text == null ? "" : text;
-        }
-        StringBuilder sb = new StringBuilder("§l");
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            sb.append(c);
-            if (c == '§' && i + 1 < text.length()) {
-                char code = text.charAt(++i);
-                sb.append(code);
-                if ("0123456789abcdef".indexOf(Character.toLowerCase(code)) >= 0) {
-                    sb.append('§')
-                        .append('l');
-                }
-            }
-        }
-        return sb.toString();
-    }
 }

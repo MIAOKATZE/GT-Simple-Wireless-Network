@@ -40,58 +40,6 @@ import com.miaokatze.gtswn.common.util.FormatUtil;
 
 public class RenderNetworkInfoPanel extends TileEntitySpecialRenderer {
 
-    private TileEntityNetworkInfoPanel portableOwner;
-    private PortableCache portableCache;
-    private PortableCache activePortable;
-
-    /** Original complete panel drawing in GUI coordinates. World TESR paths remain unchanged. */
-    public void drawPortablePanel(TileEntityNetworkInfoPanel panel, int width, int height) {
-        if (panel != portableOwner) {
-            portableOwner = panel;
-            portableCache = new PortableCache(panel);
-        }
-        GL11.glPushAttrib(
-            GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT
-                | GL11.GL_COLOR_BUFFER_BIT
-                | GL11.GL_CURRENT_BIT
-                | GL11.GL_LINE_BIT
-                | GL11.GL_TEXTURE_BIT
-                | GL11.GL_LIGHTING_BIT);
-        GL11.glDepthFunc(GL11.GL_LEQUAL);
-        activePortable = portableCache;
-        try {
-            drawPanel(panel, width, height);
-        } finally {
-            activePortable = null;
-            GL11.glPopAttrib();
-        }
-    }
-
-    private static final class PortableCache {
-
-        final double[] energy, power, amounts, rates;
-        final IdentityHashMap<double[], CachedRange> ranges = new IdentityHashMap<>();
-        final IdentityHashMap<double[], Map<Integer, double[][]>> paths = new IdentityHashMap<>();
-
-        PortableCache(TileEntityNetworkInfoPanel panel) {
-            energy = energyValues(panel.getCachedSamples());
-            power = eutValues(panel.getCachedSamples());
-            List<AEMonitorSample> samples = panel.getAEChartSamples();
-            amounts = new double[samples.size()];
-            rates = new double[samples.size()];
-            for (int i = 0; i < samples.size(); i++) {
-                amounts[i] = samples.get(i).amount;
-                rates[i] = samples.get(i).rate;
-            }
-        }
-    }
-
-    private static final class CachedRange {
-
-        Double min, max;
-        double[] value;
-    }
-
     private static final int ENERGY_COLOR = 0x1F6FFF;
     private static final int EUT_COLOR = 0xFF7A18;
     private static final int AXIS_COLOR = 0x4E5964;
@@ -181,12 +129,6 @@ public class RenderNetworkInfoPanel extends TileEntitySpecialRenderer {
         int currentTab = panel.getCurrentTab();
         int briefHeight = Math.max(34, height * 15 / 100);
         briefHeight = Math.min(briefHeight, height - safe * 2 - 50);
-        if (activePortable != null && currentTab != 2) {
-            int briefLines = currentTab == 1 ? 4
-                : 1 + (panel.isShowBriefEnergy() ? 1 : 0) + (panel.isShowBriefStatus() ? 1 : 0);
-            int lineStep = Math.max(10, Math.round(10 * panel.getBriefFontScale()));
-            briefHeight = Math.max(briefHeight, briefLines * lineStep);
-        }
         boolean cullEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
         boolean depthEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
         boolean fogEnabled = GL11.glIsEnabled(GL11.GL_FOG);
@@ -294,13 +236,6 @@ public class RenderNetworkInfoPanel extends TileEntitySpecialRenderer {
 
         List<AEMonitorSample> samples = panel.getAEChartSamples();
         AEMonitorSample newest = samples.isEmpty() ? null : samples.get(samples.size() - 1);
-        if (activePortable != null) {
-            String key = item != null ? TileEntityNetworkInfoPanel.getAEKey(item)
-                : TileEntityNetworkInfoPanel.getAEKey(fluid);
-            AEMonitorSample live = panel.getAEMonitorLatest()
-                .get(key);
-            if (live != null) newest = live;
-        }
         int displayMode = panel.getDisplayMode();
 
         // 第2行：当前存量
@@ -365,10 +300,9 @@ public class RenderNetworkInfoPanel extends TileEntitySpecialRenderer {
                         plotY + plotH / 2 - 4,
                         0x777777);
                 } else {
-                    // 分别提取存量与变化率序列
-                    double[] amounts = activePortable == null ? new double[samples.size()] : activePortable.amounts;
-                    double[] rates = activePortable == null ? new double[samples.size()] : activePortable.rates;
-                    if (activePortable == null) for (int i = 0; i < samples.size(); i++) {
+                    double[] amounts = new double[samples.size()];
+                    double[] rates = new double[samples.size()];
+                    for (int i = 0; i < samples.size(); i++) {
                         AEMonitorSample s = samples.get(i);
                         amounts[i] = s.amount;
                         rates[i] = s.rate;
@@ -388,9 +322,9 @@ public class RenderNetworkInfoPanel extends TileEntitySpecialRenderer {
                             0x777777);
                     } else {
                         // 复用同一 AE Y 轴字段同时约束存量和变化率（简化实现，后续可按需分离）
-                        double[] amountRange = showAmount ? range(amounts, panel.getAEAxisMin(), panel.getAEAxisMax())
+                        double[] amountRange = showAmount ? rawRange(amounts, panel.getAEAxisMin(), panel.getAEAxisMax())
                             : null;
-                        double[] rateRange = showRate ? range(rates, panel.getAEAxisMin(), panel.getAEAxisMax()) : null;
+                        double[] rateRange = showRate ? rawRange(rates, panel.getAEAxisMin(), panel.getAEAxisMax()) : null;
                         drawAEAcademicAxes(
                             panel,
                             font,
@@ -879,17 +813,7 @@ public class RenderNetworkInfoPanel extends TileEntitySpecialRenderer {
         return font.getStringWidth(name);
     }
 
-    /**
-     * 在 TESR 坐标系中渲染物品图标。
-     * <p>
-     * TESR 当前模型视图矩阵 Y 轴为负缩放（1 单位 = 1/128 方块，Y 向下增长），因此传入的 (x,y) 对应图标左上角。
-     * 方法内部保存/恢复矩阵与光照状态，避免影响后续渲染。
-     *
-     * @param stack 物品堆
-     * @param x     图标左上角 X（TESR 单位）
-     * @param y     图标左上角 Y（TESR 单位，向下增长）
-     * @param size  图标边长（TESR 单位）
-     */
+    /** 在 TESR 坐标系中渲染物品图标。 */
     private void drawItemIconTESR(ItemStack stack, int x, int y, int size) {
         if (stack == null) return;
         int iconSize = Math.min(size, 32);
@@ -928,14 +852,7 @@ public class RenderNetworkInfoPanel extends TileEntitySpecialRenderer {
         GL11.glPopMatrix();
     }
 
-    /**
-     * 在 TESR 坐标系中渲染流体颜色块图标。
-     *
-     * @param fluid 流体堆
-     * @param x     图标左上角 X（TESR 单位）
-     * @param y     图标左上角 Y（TESR 单位，向下增长）
-     * @param size  图标边长（TESR 单位）
-     */
+    /** 在 TESR 坐标系中渲染流体颜色块图标。 */
     private void drawFluidIconTESR(FluidStack fluid, int x, int y, int size) {
         if (fluid == null || fluid.getFluid() == null) {
             return;
@@ -1076,16 +993,12 @@ public class RenderNetworkInfoPanel extends TileEntitySpecialRenderer {
             return;
         }
 
-        double[] energyValues = panel.isShowChartEnergy()
-            ? activePortable == null ? energyValues(samples) : activePortable.energy
-            : null;
-        double[] eutValues = panel.isShowChartStatus()
-            ? activePortable == null ? eutValues(samples) : activePortable.power
-            : null;
+        double[] energyValues = panel.isShowChartEnergy() ? energyValues(samples) : null;
+        double[] eutValues = panel.isShowChartStatus() ? eutValues(samples) : null;
         NetworkChartStyle style = panel.getChartStyle();
         double[] energyRange = energyValues == null ? null
-            : range(energyValues, panel.getEnergyAxisMin(), panel.getEnergyAxisMax());
-        double[] eutRange = eutValues == null ? null : range(eutValues, panel.getEutAxisMin(), panel.getEutAxisMax());
+            : rawRange(energyValues, panel.getEnergyAxisMin(), panel.getEnergyAxisMax());
+        double[] eutRange = eutValues == null ? null : rawRange(eutValues, panel.getEutAxisMin(), panel.getEutAxisMax());
         boolean energyBars = style != NetworkChartStyle.LINE;
         boolean eutBars = style == NetworkChartStyle.BAR;
         if (energyBars) energyRange = NetworkChartMath.includeZero(energyRange);
@@ -1269,17 +1182,7 @@ public class RenderNetworkInfoPanel extends TileEntitySpecialRenderer {
         if (values == null || values.length < 2 || h <= 2 || range == null) {
             return;
         }
-        // 样条类型分派：0=过点样条（Fritsch-Carlson 单调 Hermite，默认）、1=拟合样条（Chaikin 切角，
-        // 平滑强度决定切角轮数）、2=折线样条（每段单段插值即直线直连）、3=数字样条（阶跃保持方块波形）
-        double[][] path;
-        int pathKey = splineType * 16 + smoothing;
-        Map<Integer, double[][]> savedPaths = activePortable == null ? null
-            : activePortable.paths.computeIfAbsent(range, ignored -> new HashMap<>());
-        path = savedPaths == null ? null : savedPaths.get(pathKey);
-        if (path == null) {
-            path = chartPath(values, range, splineType, smoothing);
-            if (savedPaths != null) savedPaths.put(pathKey, path);
-        }
+        double[][] path = chartPath(values, range, splineType, smoothing);
 
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glLineWidth(thickness);
@@ -1359,19 +1262,6 @@ public class RenderNetworkInfoPanel extends TileEntitySpecialRenderer {
         return values;
     }
 
-    private double[] range(double[] values, Double customMin, Double customMax) {
-        if (activePortable == null) return rawRange(values, customMin, customMax);
-        CachedRange cached = activePortable.ranges.get(values);
-        if (cached == null || !Objects.equals(cached.min, customMin) || !Objects.equals(cached.max, customMax)) {
-            cached = new CachedRange();
-            cached.min = customMin;
-            cached.max = customMax;
-            cached.value = rawRange(values, customMin, customMax);
-            activePortable.ranges.put(values, cached);
-        }
-        return cached.value;
-    }
-
     private static double[] rawRange(double[] values, Double customMin, Double customMax) {
         double min = Double.POSITIVE_INFINITY;
         double max = Double.NEGATIVE_INFINITY;
@@ -1432,17 +1322,7 @@ public class RenderNetworkInfoPanel extends TileEntitySpecialRenderer {
         return normalized;
     }
 
-    /**
-     * 用 Fritsch-Carlson 单调三次 Hermite 样条在样品点之间生成密集顶点路径。
-     * <p>
-     * 该样条保证在相邻样品点之间保持单调性，避免 Catmull-Rom 样条常见的过冲（overshoot）
-     * 问题，使走势线更贴合实际数据趋势。
-     * X 等间距索引映射：path[i][0] = 索引坐标（浮点），path[i][1] = 值。
-     *
-     * @param values          样品值数组（已按时间索引化，X 等间距）
-     * @param segmentsPerSpan 每相邻两点间的插值段数（≥1；1 = 线性）
-     * @return 密集顶点路径，长度 = (values.length - 1) * segmentsPerSpan + 1
-     */
+    /** 用 Fritsch-Carlson 单调三次 Hermite 样条在样品点之间生成密集顶点路径。 */
     private static double[][] monotoneCubicPath(double[] values, int segmentsPerSpan) {
         int n = values.length;
         if (n < 2 || segmentsPerSpan < 1) {
@@ -1522,25 +1402,12 @@ public class RenderNetworkInfoPanel extends TileEntitySpecialRenderer {
         return path;
     }
 
-    /**
-     * 拟合样条的 Chaikin 切角轮数：平滑强度 0-5 → 1 轮、6-11 → 2 轮、12 → 3 轮切角。
-     *
-     * @param smoothing 平滑强度（0~12）
-     * @return 切角迭代轮数（≥1）
-     */
+    /** 拟合样条的 Chaikin 切角轮数：平滑强度 0-5 → 1 轮、6-11 → 2 轮、12 → 3 轮切角。 */
     private static int fitIterations(int smoothing) {
         return Math.max(1, Math.min(3, 1 + smoothing / 6));
     }
 
-    /**
-     * Chaikin 切角拟合样条：每轮迭代对相邻点对 (a,b) 生成 0.75a+0.25b 与 0.25a+0.75b 两点，
-     * 首尾原点保留；收敛于二次 B 样条，曲线逼近但不经过内部样品点（不要求过点）。
-     * X 等间距索引映射：path[i][0] = 索引坐标（浮点），path[i][1] = 值，格式同 {@link #monotoneCubicPath}。
-     *
-     * @param values     样品值数组（已按时间索引化，X 等间距）
-     * @param iterations 切角迭代轮数（≥1）
-     * @return 密集顶点路径
-     */
+    /** Chaikin 切角拟合样条：每轮迭代对相邻点对 (a,b) 生成 0.75a+0.25b 与 0.25a+0.75b 两点， */
     private static double[][] chaikinPath(double[] values, int iterations) {
         int n = values.length;
         if (n < 2) {
@@ -1584,14 +1451,7 @@ public class RenderNetworkInfoPanel extends TileEntitySpecialRenderer {
         return pts;
     }
 
-    /**
-     * 数字样条：阶跃保持的方块波形——每个样品值水平保持到下一采样点再阶跃，
-     * 形成与数字信号一致的方块波形。
-     * X 等间距索引映射：path[i][0] = 索引坐标（浮点），path[i][1] = 值，格式同 {@link #monotoneCubicPath}。
-     *
-     * @param values 样品值数组（已按时间索引化，X 等间距）
-     * @return 阶跃路径，长度 = 2 * (values.length - 1) + 1
-     */
+    /** 数字样条：阶跃保持的方块波形——每个样品值水平保持到下一采样点再阶跃， */
     private static double[][] stepPath(double[] values) {
         int n = values.length;
         if (n < 2) {

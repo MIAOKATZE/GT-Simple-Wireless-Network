@@ -5,7 +5,6 @@ package com.miaokatze.gtswn.network;
 
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -39,8 +38,10 @@ public final class DeviceTerminalVisualActionQueue {
     public static final int MAX_PER_PLAYER = 16;
     public static final int MAX_SESSIONS = 512;
     public static final long SESSION_TTL_TICKS = 200;
-    private static final LinkedHashMap<String, Pending> PENDING = new LinkedHashMap<>();
-    private static final Map<UUID, Integer> COUNTS = new HashMap<>();
+    private static final PlayerRequestQueue.Coalescing<Pending> PENDING = new PlayerRequestQueue.Coalescing<>(
+        MAX_PENDING,
+        MAX_PER_PLAYER,
+        pending -> pending.playerId);
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
     private static final Map<UUID, Rate> RATES = new HashMap<>();
     private static long lastErrorNanos;
@@ -125,14 +126,7 @@ public final class DeviceTerminalVisualActionQueue {
     }
 
     private static void offer(String key, Pending action) {
-        synchronized (PENDING) {
-            int count = COUNTS.getOrDefault(action.playerId, 0);
-            if (!PENDING.containsKey(key)) {
-                if (PENDING.size() >= MAX_PENDING || count >= MAX_PER_PLAYER) return;
-                COUNTS.put(action.playerId, count + 1);
-            }
-            PENDING.put(key, action);
-        }
+        PENDING.offer(action.playerId, key, action);
     }
 
     public void onServerTick(TickEvent.ServerTickEvent event) {
@@ -178,17 +172,8 @@ public final class DeviceTerminalVisualActionQueue {
             .getTotalWorldTime();
         if (now % 20 == 0) maintain(server, now);
         for (int i = 0; i < 64; i++) {
-            Pending pending;
-            synchronized (PENDING) {
-                Iterator<Pending> it = PENDING.values()
-                    .iterator();
-                if (!it.hasNext()) break;
-                pending = it.next();
-                it.remove();
-                int count = COUNTS.getOrDefault(pending.playerId, 1) - 1;
-                if (count <= 0) COUNTS.remove(pending.playerId);
-                else COUNTS.put(pending.playerId, count);
-            }
+            Pending pending = PENDING.poll();
+            if (pending == null) break;
             EntityPlayerMP player = server.getConfigurationManager()
                 .func_152612_a(pending.playerName);
             if (!pending.belongsTo(player) || !PlayerRequestQueue.isOnline(player)) continue;
@@ -527,20 +512,12 @@ public final class DeviceTerminalVisualActionQueue {
     public static void onLogout(UUID id) {
         SESSIONS.remove(id);
         RATES.remove(id);
-        synchronized (PENDING) {
-            Iterator<Pending> it = PENDING.values()
-                .iterator();
-            while (it.hasNext()) if (it.next().playerId.equals(id)) it.remove();
-            COUNTS.remove(id);
-        }
+        PENDING.removePlayer(id);
     }
 
     public static void clear() {
         SESSIONS.clear();
         RATES.clear();
-        synchronized (PENDING) {
-            PENDING.clear();
-            COUNTS.clear();
-        }
+        PENDING.clear();
     }
 }

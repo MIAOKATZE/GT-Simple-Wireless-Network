@@ -60,8 +60,6 @@ public class PacketQuantumTerminalSwapBus implements IMessage {
     /** Forge 反射无参构造（反序列化时必需） */
     public PacketQuantumTerminalSwapBus() {}
 
-    // ==================== 包字段 ====================
-
     private int x;
     private int y;
     private int z;
@@ -97,8 +95,6 @@ public class PacketQuantumTerminalSwapBus implements IMessage {
         buf.writeInt(this.side);
         buf.writeBoolean(this.removeCore);
     }
-
-    // ==================== 主线程排水（队列 + ServerTickEvent END） ====================
 
     /** 待处理替换作业（Netty 线程入队，主线程 drain 消费） */
     private static final class SwapJob {

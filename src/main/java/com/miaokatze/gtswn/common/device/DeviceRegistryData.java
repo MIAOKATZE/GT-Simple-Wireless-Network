@@ -19,19 +19,7 @@ import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics.Type;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.common.util.SavedDataUtil;
 
-/**
- * 全局设备登记表（每存档一份，阶段 B）。
- * <p>
- * 记录所有可监控 GT 机器（判别式：IGregTechTileEntity + MTEBasicMachine / MTEMultiBlockBase）
- * 的 owner UUID 与本地显示名。机器键为 {@code "dim:x:y:z"}（全维度唯一），
- * 由 {@link #makeKey} 统一生成，是登记表 / 终端数据仓 / 采样调度三方共用的主键。
- * <p>
- * 挂载点：overworld 的 perWorldStorage（机器键含 dim 前缀、绑定关系跟终端走而非维度，
- * 统一挂 overworld 避免同一数据在多维度分裂；调用方可传任意维度的 world，内部解析）。
- * <p>
- * 登记来源：放置事件（{@link DeviceEventHandler}，owner=放置者）与终端右击补登（owner=点击者）；
- * 出册来源：破坏事件（级联解除所有终端绑定）与采样自愈（阶段 C）。
- */
+/** 全局设备登记表（每存档一份，阶段 B）。 */
 public class DeviceRegistryData extends WorldSavedData {
 
     /** WorldSavedData 注册名（全仓唯一，落盘文件名） */
@@ -182,8 +170,6 @@ public class DeviceRegistryData extends WorldSavedData {
     public Map<String, DeviceEntry> snapshotEntries() {
         return new HashMap<>(devices);
     }
-
-    // ==================== NBT 对称读写 ====================
 
     @Override
     public void readFromNBT(NBTTagCompound tag) {

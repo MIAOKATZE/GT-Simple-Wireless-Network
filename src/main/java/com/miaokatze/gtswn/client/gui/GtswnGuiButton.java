@@ -10,16 +10,7 @@ import net.minecraft.client.renderer.OpenGlHelper;
 
 import org.lwjgl.opengl.GL11;
 
-/**
- * gtswn 工业琥珀风格按钮：9-slice 三态贴图（normal/hover/disabled，切片 4px）+ 原版标签逻辑。
- * <p>
- * 几何与交互语义与原版 GuiButton 完全一致（id/x/y/w/h、hover 判定、mousePressed 不变），
- * 仅将 widgets.png 三段贴图替换为 {@link GtswnGuiTextures} 的 button_* 三态 9-slice，
- * 并按契约 §4 复刻原版标签三色：hover 0xFFFFA0、normal 0xE0E0E0（均带阴影）、
- * 禁用 0xA0A0A0（无阴影）。
- * <p>
- * 契约出处：plan/ui/texture-list.md §3 #4-#6、§4 之 GtswnGuiButton。
- */
+/** gtswn 工业琥珀风格按钮：9-slice 三态贴图（normal/hover/disabled，切片 4px）+ 原版标签逻辑。 */
 public class GtswnGuiButton extends GuiButton {
 
     /** 三态贴图 9-slice 角区边长（契约 §3：按钮切片 4px） */

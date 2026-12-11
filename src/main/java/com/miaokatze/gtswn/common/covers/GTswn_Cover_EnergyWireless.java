@@ -24,19 +24,7 @@ import gregtech.api.interfaces.tileentity.ICoverable;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
 import io.netty.buffer.ByteBuf;
 
-/**
- * 链路节点（能源）—— 虚空覆盖板
- * <p>
- * 本质为一个"虚拟电源":内部维护电容量缓冲池,像导线一样每 tick 向机器持续输入 V×A 的 EU。
- * 每基础值 tick(默认 600,Config.interactionRateTicks)从无线电网补满缓冲池(计算下行损耗)。
- * 卸载时将剩余电量发回网络(计算上行损耗)。
- * <p>
- * Link Node (Energy) — a void cover acting as a virtual power source.
- * Maintains an internal capacity buffer, continuously injects V×A EU per tick like a cable.
- * Refills from wireless network every base-value ticks (default 600, Config.interactionRateTicks,
- * with downlink loss).
- * Returns remaining buffer to network on removal (with uplink loss).
- */
+/** 链路节点（能源）—— 虚空覆盖板 */
 public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
 
     private int voltage = 0;
@@ -48,11 +36,6 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
 
     public GTswn_Cover_EnergyWireless(CoverContext context) {
         super(context);
-    }
-
-    /** New copies start empty; updating settings preserves the destination's own energy. */
-    public void fundCopiedBuffer(EntityPlayer placer) {
-        tryFundCopiedBuffer(placer);
     }
 
     /** Funding is optional: a declined debit keeps the installed configuration and its existing buffer. */
@@ -195,13 +178,7 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
         }
     }
 
-    /**
-     * 配置覆盖板:设置电压、安培,计算电容量,并立即从电网补满
-     * Configure cover: set voltage/amperage, compute capacity, and refill from network immediately
-     *
-     * @param voltage  电压 (EU/t)
-     * @param amperage 安培数 (A)
-     */
+    /** 配置覆盖板:设置电压、安培,计算电容量,并立即从电网补满 */
     public void configure(int voltage, int amperage) {
         if (voltage <= 0 || !CoverMaths.validAmperage(amperage)) return;
         this.voltage = voltage;

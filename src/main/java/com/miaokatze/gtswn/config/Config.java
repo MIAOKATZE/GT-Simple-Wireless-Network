@@ -13,29 +13,7 @@ import net.minecraftforge.common.config.Property;
 
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
-/**
- * 模组配置管理类
- * <p>
- * 负责读取和保存模组的配置文件。配置统一放在 {@code config/gtswn/} 目录下：
- * <ul>
- * <li>{@code gtswn.cfg}：仅含 MTE ID 偏移等基础配置</li>
- * <li>{@code gtswn_network.cfg}：无线网络上下行损耗系数 + HUD 显示参数</li>
- * </ul>
- * <p>
- * gtswn_network.cfg 结构：
- * 
- * <pre>
- * general {
- *     DownlinkLossEU / UplinkLossEU   // 上下行损耗
- *     InteractionRateTicks            // 链路节点交互间隔（基础值）
- *     BufferRedundancyTicks           // 链路节点缓冲冗余（与基础值共同决定缓存量）
- *     AllowCopyPasteTool              // 链路节点是否允许配置复制粘贴工具（默认 false）
- * }
- * hud {
- *     HudXOffset / HudYOffset / HudScale  // HUD 偏移与缩放
- * }
- * </pre>
- */
+/** 模组配置管理类 */
 public class Config {
 
     /** Monitoring payload budgets are independent of gameplay EU transfer losses. */
@@ -461,13 +439,7 @@ public class Config {
     // 默认 1024，范围 16~65536 / Default 1024, range 16-65536
     public static int deviceTerminalMaxMachines = 1024;
 
-    /**
-     * 同步主配置文件 (gtswn.cfg)
-     * <p>
-     * 仅处理 MTE ID 偏移等基础配置项。从磁盘读取配置并更新静态变量，如果配置有变动则自动保存。
-     *
-     * @param configFile 配置文件对象 (config/gtswn/gtswn.cfg)
-     */
+    /** 同步主配置文件 (gtswn.cfg) */
     public static void synchronizeConfiguration(File configFile) {
         mainConfigFile = configFile;
         Configuration configuration = new Configuration(configFile);
@@ -573,13 +545,7 @@ public class Config {
         }
     }
 
-    /**
-     * 同步无线网络配置文件 (gtswn_network.cfg)
-     * <p>
-     * 处理无线覆盖板的上下行损耗系数。从磁盘读取配置并更新静态变量，如果配置有变动则自动保存。
-     *
-     * @param configFile 配置文件对象 (config/gtswn/gtswn_network.cfg)
-     */
+    /** 同步无线网络配置文件 (gtswn_network.cfg) */
     public static void synchronizeNetworkConfiguration(File configFile) {
         networkConfigFile = configFile;
         Configuration configuration = new Configuration(configFile);
@@ -909,15 +875,7 @@ public class Config {
         }
     }
 
-    /**
-     * 迁移 v1.8.15 及更早版本 {@link #saveHudConfiguration} 参数序 bug 产生的垃圾类目。
-     * <p>
-     * 旧实现把 {@link Configuration#get} 的 category 与 key 两个参数颠倒（get 的参数序为
-     * {@code (category, key, ...)}，与 {@code getInt(name, category, ...)} 相反），每次保存都把 HUD 值
-     * 写进垃圾类目 {@code [HudXOffset]/[HudYOffset]/[HudScale]}（其下属性键名为 hud），而 [hud] 类目
-     * 始终停留在首次加载落盘的默认值，客户端重启后 HUD 位置随之归位。此处在加载时把垃圾类目中的值
-     * 迁移回 [hud] 类目并删除垃圾类目（一次性，删除后不再触发）。
-     */
+    /** 迁移 v1.8.15 及更早版本 {@link #saveHudConfiguration} 参数序 bug 产生的垃圾类目。 */
     private static void migrateLegacyHudCategories(Configuration configuration) {
         String[] legacyCategoryNames = { "HudXOffset", "HudYOffset", "HudScale" };
         for (String legacyName : legacyCategoryNames) {
@@ -976,16 +934,7 @@ public class Config {
         }
     }
 
-    /**
-     * 同步 AE2 网络监视配置文件
-     * <p>
-     * 处理 AE2 信息屏的采样间隔、最大监视项数与启用开关（B2-11：移除零消费的 aeMaxSamplePoints 死配置，
-     * 实际容量由 {@code WindowChain.CAPACITY} 固定 61，Forge 对配置文件残留键静默忽略）。
-     * 从传入的 {@link Configuration} 中读取 {@code [ae2]} 类目，更新静态变量；
-     * 如果配置有变动则自动保存。
-     *
-     * @param configuration 已打开的 AE2 配置 {@link Configuration} 对象
-     */
+    /** 同步 AE2 网络监视配置文件 */
     public static void synchronizeAEConfiguration(Configuration configuration) {
         aeConfigFile = configuration.getConfigFile();
         // 设置 [ae2] 类目注释 / Set [ae2] category comment

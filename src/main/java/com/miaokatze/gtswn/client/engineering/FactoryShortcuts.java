@@ -171,10 +171,6 @@ public final class FactoryShortcuts {
         KeyBinding.unPressAllKeys();
     }
 
-    public static void beginToggleBinding() {
-        beginBinding(Action.TOGGLE);
-    }
-
     public static String bindingPrompt() {
         return binding == null ? ""
             : StatCollector.translateToLocalFormatted(

@@ -6,13 +6,7 @@ package com.miaokatze.gtswn.common.quantum;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * 量子网络频道超限爆炸倒计时（v1.6.19）。
- * <p>
- * 检测到 used &gt; total 时启动 3 分钟倒计时，在剩余 3/2/1 分钟与 10 秒处各公告一次；
- * 期间频道恢复即取消。状态按锚点维度+坐标共享，同一锚点的多个量子节点共用一份倒计时。
- * 仅服务端主线程调用；服务器切换时由外部调用 {@link #clear()} 清理。
- */
+/** 量子网络频道超限爆炸倒计时（v1.6.19）。 */
 public final class QuantumOverloadCountdown {
 
     /** 倒计时总长：3 分钟 = 180 秒 = 3600 tick */
@@ -51,14 +45,7 @@ public final class QuantumOverloadCountdown {
         CANCELLED
     }
 
-    /**
-     * 按锚点检查一次超限状态（主线程）。
-     *
-     * @param key        锚点坐标键（调用方持有常驻实例复用，避免高频分配）
-     * @param worldTick  当前世界 tick
-     * @param overloaded 本次采样是否超限（used &gt; total）
-     * @return 需要执行的公告/动作结果
-     */
+    /** 按锚点检查一次超限状态（主线程）。 */
     public static Result check(AnchorKey key, long worldTick, boolean overloaded) {
         if (!overloaded) {
             if (STATES.remove(key) != null) {

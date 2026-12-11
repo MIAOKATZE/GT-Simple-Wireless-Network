@@ -154,10 +154,6 @@ public final class PortablePanelView extends TileEntityNetworkInfoPanel {
         return FluidRegistry.getFluidStack(key.substring(6), 1000);
     }
 
-    public void selectTab(int tab) {
-        viewTab = Math.max(0, Math.min(2, tab));
-    }
-
     @Override
     public int getCurrentTab() {
         return viewTab;

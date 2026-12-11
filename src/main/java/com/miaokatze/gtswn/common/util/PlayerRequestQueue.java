@@ -5,24 +5,19 @@ package com.miaokatze.gtswn.common.util;
 
 import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
 
-/**
- * 「Netty 入队 → 主线程 drain」玩家请求队列泛型基类（O2-16，原 SWN-OPT-09 方案 Q1）。
- * <p>
- * {@code QuantumTerminalRequestQueue} / {@code WirelessEURequestQueue} 此前各持一份
- * 同构骨架：待处理队列 + 同玩家去重门 +
- * ServerTickEvent 主线程排空。差异仅三点——payload 类型、入队审计钩子、异常策略——
- * 前两点由本基类与钩子承载，<b>异常处理整体留子类 process</b>：量子终端的
- * 「装配异常回发离线快照兜底」是 v1.6.1-4b 防卡死契约，基类不得统一吞异常。
- * <p>
- * 1.7.10 无 ServerThreadUtil / MinecraftServer.addScheduledTask（1.8+ 才有），
- * 排空点由子类调用方（ServerTickEvent END phase）保证主线程语义。
- */
+/** 「Netty 入队 → 主线程 drain」玩家请求队列泛型基类（O2-16，原 SWN-OPT-09 方案 Q1）。 */
 public abstract class PlayerRequestQueue<P> {
 
     private static final int MAX_PENDING = 1024;
@@ -103,5 +98,57 @@ public abstract class PlayerRequestQueue<P> {
             && server != null
             && server.getConfigurationManager()
                 .func_152612_a(player.getCommandSenderName()) == player;
+    }
+
+    /** Bounded per-key coalescing FIFO queue with global and per-player pending caps. */
+    public static final class Coalescing<A> {
+
+        private final LinkedHashMap<String, A> pending = new LinkedHashMap<>();
+        private final Map<UUID, Integer> counts = new HashMap<>();
+        private final int maxPending;
+        private final int maxPerPlayer;
+        private final Function<A, UUID> playerIdOf;
+
+        public Coalescing(int maxPending, int maxPerPlayer, Function<A, UUID> playerIdOf) {
+            this.maxPending = maxPending;
+            this.maxPerPlayer = maxPerPlayer;
+            this.playerIdOf = playerIdOf;
+        }
+
+        public synchronized void offer(UUID playerId, String key, A action) {
+            int count = counts.getOrDefault(playerId, 0);
+            if (!pending.containsKey(key)) {
+                if (pending.size() >= maxPending || count >= maxPerPlayer) return;
+                counts.put(playerId, count + 1);
+            }
+            pending.put(key, action);
+        }
+
+        public synchronized A poll() {
+            Iterator<A> it = pending.values()
+                .iterator();
+            if (!it.hasNext()) return null;
+            A action = it.next();
+            it.remove();
+            UUID id = playerIdOf.apply(action);
+            int count = counts.getOrDefault(id, 1) - 1;
+            if (count <= 0) counts.remove(id);
+            else counts.put(id, count);
+            return action;
+        }
+
+        public synchronized void removePlayer(UUID playerId) {
+            Iterator<A> it = pending.values()
+                .iterator();
+            while (it.hasNext()) {
+                if (playerId.equals(playerIdOf.apply(it.next()))) it.remove();
+            }
+            counts.remove(playerId);
+        }
+
+        public synchronized void clear() {
+            pending.clear();
+            counts.clear();
+        }
     }
 }

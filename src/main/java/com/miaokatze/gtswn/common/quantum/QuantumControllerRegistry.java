@@ -34,20 +34,7 @@ import appeng.core.AEConfig;
 import appeng.core.features.AEFeature;
 import appeng.tile.networking.TileController;
 
-/**
- * 量子化控制器注册表（WorldSavedData，每世界一份）。
- * <p>
- * 职责（见 plan_20260722152445.md §5.3）：
- * <ul>
- * <li>记录本世界全部「已量子化」的 ME 控制器方块坐标</li>
- * <li>量子化 = 该控制器被 {@code AENetworkProxy.setValidSides} 过滤为
- * 仅允许同伴控制器 / 能量接收器 / 石英纤维朝向面连接（能量交互白名单）</li>
- * <li>perWorldStorage 每维度独立存储，NBT 结构按 §5.3 保留 dim 字段以便未来扩展</li>
- * </ul>
- * <p>
- * 坐标存储：内部用 long 打包（仿 1.8+ BlockPos 位布局），NBT 落盘为 int[N][4] = {dim, x, y, z}。
- * 量子化状态只存世界，不存终端/节点——终端 NBT 仅是绑定指针。
- */
+/** 量子化控制器注册表（WorldSavedData，每世界一份）。 */
 public class QuantumControllerRegistry extends WorldSavedData {
 
     /** WorldSavedData 注册名（mapName），落盘文件 gtswn_quantum_controllers.dat */
@@ -117,7 +104,6 @@ public class QuantumControllerRegistry extends WorldSavedData {
         return data;
     }
 
-    // ==================== 坐标打包工具（long） ====================
     // 位布局仿 1.8+ BlockPos：x 占高 26bit | y 占中 12bit | z 占低 26bit。
     // 1.7.10 世界边界 ±30,000,000 < 2^25，26bit（含 1 符号位）足够；y ∈ [0,255]，12bit 足够。
     // 负数处理：打包时按掩码取低 N 位（补码含符号位），解包时左移把符号位顶到 long 最高位后算术右移还原。
@@ -141,8 +127,6 @@ public class QuantumControllerRegistry extends WorldSavedData {
     public static int unpackZ(long packed) {
         return PackedBlockPosition.unpackZ(packed);
     }
-
-    // ==================== 入册 / 出册 / 查询 ====================
 
     /** 入册单个坐标（已存在则无效果）；修改后标记 dirty 触发落盘 */
     public void quantize(int x, int y, int z) {
@@ -657,18 +641,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
         return this.controllers.contains(packed) && !suspendedGenerations.contains(memberGenerations.get(packed));
     }
 
-    /**
-     * 获取全部已量子化坐标的快照（打包值集合）。
-     * <p>
-     * 返回副本以避免遍历期间被修改（tick 巡检中可能并发出册）。
-     * v1.6.20：revision 未变化时复用上次拷贝，避免每 20t 每世界重复分配；
-     * revision 变化的路径（quantize / quantizeAll / dequantize / readFromNBT）全部递增，
-     * 快照惰性重建——巡检循环内的自修改只影响下一轮，与逐点拷贝语义等价。
-     * <p>
-     * B2-13：快照冻结为 {@link Collections#unmodifiableSet}（与 QuantumNetworkStatsCache /
-     * QuantumNetworkData 缓存口径对齐）——复用窗口内任何持引用的写入都会污染共享实例，
-     * 冻结后此类误用立即抛异常而非静默漂移；调用方只读遍历，零改动。
-     */
+    /** 获取全部已量子化坐标的快照（打包值集合）。 */
     public Set<Long> getAll() {
         if (this.snapshot == null || this.snapshotRevision != this.revision) {
             Set<Long> active = new HashSet<>(controllers);
@@ -825,17 +798,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
         markDirty();
     }
 
-    // ==================== 洪泛与频道公式（静态工具） ====================
-
-    /**
-     * 从起点 BFS 洪泛 6 邻接的全部 ME 控制器方块（D10 整结构语义）。
-     *
-     * @param world 世界
-     * @param x     起点 X（本身必须是 TileController，否则返回空集）
-     * @param y     起点 Y
-     * @param z     起点 Z
-     * @return 整结构控制器坐标集（打包值，含起点）
-     */
+    /** 从起点 BFS 洪泛 6 邻接的全部 ME 控制器方块（D10 整结构语义）。 */
     public static Set<Long> floodControllers(World world, int x, int y, int z) {
         Set<Long> visited = new HashSet<>();
         if (!world.blockExists(x, y, z)) return visited;
@@ -871,28 +834,12 @@ public class QuantumControllerRegistry extends WorldSavedData {
         return visited;
     }
 
-    /**
-     * Returns whether AE2 has disabled channel accounting globally.
-     *
-     * AE2's NetworkFeatures.Channels=false setting is represented by the absence
-     * of AEFeature.Channels from its feature flags. If AE2 has not finished
-     * initializing, retain the finite-channel behavior.
-     */
+    /** Returns whether AE2 has disabled channel accounting globally. */
     public static boolean isChannelsInfinite() {
         return AEConfig.instance != null && !AEConfig.instance.isFeatureEnabled(AEFeature.Channels);
     }
 
-    /**
-     * 计算结构总频道数（规划 §1 需求 2 / §6 公式）。
-     * <p>
-     * 总频道 =（控制器数量 × 6 − 与其他控制器相连的面数）× 32
-     * = 控制器暴露于非控制器面的面数 × 32。
-     * 实现：对每块统计 6 邻接同属集合的次数 sharedFaces——每个相邻关系恰被计 2 次
-     * （每侧各 1 次），与公式中「相连面数」语义一致。
-     *
-     * @param structure 洪泛得到的结构坐标集（打包值）
-     * @return 总频道数
-     */
+    /** 计算结构总频道数（规划 §1 需求 2 / §6 公式）。 */
     public static int computeTotalChannels(Set<Long> structure) {
         int n = structure.size();
         int sharedFaces = 0;
@@ -908,8 +855,6 @@ public class QuantumControllerRegistry extends WorldSavedData {
         }
         return (n * 6 - sharedFaces) * 32;
     }
-
-    // ==================== NBT 持久化（§5.3：int[N][4] = {dim, x, y, z}） ====================
 
     @Override
     public void readFromNBT(NBTTagCompound tag) {

@@ -34,27 +34,7 @@ import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
 import appeng.api.networking.IGrid;
 
-/**
- * AE 监控网络语义域（O2-04 = E 线 E5，四域拆分第四步）：采样门控与推送、标签页状态与绑定操作、
- * 客户端镜像缓存。
- * <p>
- * 方法体自 {@code TileEntityNetworkInfoPanel} 逐字搬迁（E5 表 C 行段整体平移），零行为变更；
- * core 引用仅用于 world/坐标访问与广播端口出口（E2/E4 同构模式），store 引用供推送读
- * AE 检测窗口（单向依赖 C→D），值变更副作用经构造注入的 DirtyListener（markDirty +
- * markBlockForUpdate）。
- * <p>
- * AE2 gridProxy 只读查询经 {@link AEQuery} 接口注入——proxy 调用权留在 TE（深查 §三-2 硬约束：
- * 域对象不得持有 {@code getProxy()} 调用权）。客户端镜像字段（aeChartSamples/aeMonitorLatest/
- * aeMonitorAvg300s）仅客户端写入（PacketSyncAEMonitorData → ClientProxy → TE 门面 → 此处），
- * 横跨双端为数据内聚优先的既定裁决。序列化键名逐字不动：区块 NBT 的 currentTab/chartItem/
- * chartFluid/monitoredItems/monitoredFluids 与 S35 同键 + aeChartSamples。
- * <p>
- * G4（v1.7.14）：采样段经 {@link AESamplingStrategy} 双实现收敛——PerKey（现状逐 key
- * findPrecise）与 SingleIteration（一次迭代 storage list 收全部 key，经 {@link AEQuery#bulkAmounts}）
- * 同 tick 对账，观察期零失配才切 SingleIteration 常态，失配计数&gt;0 立即永久降级 PerKey +
- * 一次性 warning；推送段装配产物入 {@link AEAssemblyCache}（键 = panelKey/窗口/绑定集版本/
- * dataSet revision，弱引用校验数据集身份），结果不变跳过重建。
- */
+/** AE 监控网络语义域（O2-04 = E 线 E5，四域拆分第四步）：采样门控与推送、标签页状态与绑定操作、 */
 public final class AEMonitorController {
 
     /** AE2 gridProxy 只读查询口——实现由 TE 提供（isAEConnected/getAEItemAmount/getAEFluidAmount/bulkAmounts） */
@@ -71,12 +51,7 @@ public final class AEMonitorController {
 
         long fluidAmount(FluidStack fluid);
 
-        /**
-         * G4：一次迭代批量收集——单遍遍历本屏 AE2 item/fluid storage list，以 aeKey 匹配
-         * 全部被监视 key（首中即记，未命中以 0 计）。每屏 gridProxy 各自独立、跨维度屏各自
-         * 世界，收集天然按本屏节点分组；网络重组/断电后 grid 不可达抛 GridAccessException
-         * 时实现方抛出异常，由控制器跳过该轮，不能当成零库存样本。
-         */
+        /** G4：一次迭代批量收集——单遍遍历本屏 AE2 item/fluid storage list，以 aeKey 匹配 */
         Map<String, Long> bulkAmounts(List<ItemStack> items, List<FluidStack> fluids);
     }
 
@@ -118,8 +93,6 @@ public final class AEMonitorController {
 
     /** 客户端 AE 实时监控 300s 平均变化率缓存（key → 每分钟数量变化） */
     private final Map<String, Double> aeMonitorAvg300s = new HashMap<>();
-
-    // ==================== G4（v1.7.14）：采样策略对账降级 + 装配缓存失效维度 ====================
 
     /** G4：对账观察期（tick）——期内每采样轮 PerKey/SingleIteration 同 tick 双跑对账 */
     private static final long RECONCILE_WINDOW_TICKS = 600L;
@@ -169,14 +142,7 @@ public final class AEMonitorController {
         this.dirty = dirty;
     }
 
-    // ==================== 采样与推送（仅服务端）====================
-
-    /**
-     * 服务端每 {@code Config.aeSampleInterval} ticks 执行一次 AE 采样并推送给客户端
-     * （原 updateEntity AE 门控段逐字搬迁）。
-     *
-     * @param worldTick 当前世界 tick
-     */
+    /** 服务端每 {@code Config.aeSampleInterval} ticks 执行一次 AE 采样并推送给客户端 */
     public void tickSampling(long worldTick) {
         if (core.getWorldObj() == null || core.getWorldObj().isRemote) return;
         if (samplingWorld == core.getWorldObj() && worldTick < lastObservedTick && sourceDataKey != null) {
@@ -229,14 +195,7 @@ public final class AEMonitorController {
     @Deprecated
     public void renewMonitoringJobInterest(long ticks) {}
 
-    /**
-     * 服务端将当前 AE 走势图样本与实时监控最新值推送给周围客户端（原 sendAEMonitorDataToClients）。
-     * <p>
-     * G4：装配段加缓存——键 =（panelKey, trackingWindow, 绑定集版本, dataSet revision），任一变化
-     * 即失效重建；dataSet 弱引用失配（store remove / 破坏重放 / 世界重载）不命中；同键命中直接
-     * 复用不可变产物跳过 61 点走势 + 双 Map 三段集合的重建（消费端 Packet 构造自深拷贝，无共享
-     * 可变态），缓存路径异常回退独立装配，推送语义不变。
-     */
+    /** 服务端将当前 AE 走势图样本与实时监控最新值推送给周围客户端（原 sendAEMonitorDataToClients）。 */
     public void pushNow() {
         if (core.getWorldObj() == null || core.getWorldObj().isRemote) {
             return;
@@ -346,12 +305,7 @@ public final class AEMonitorController {
             Collections.unmodifiableMap(monitorAvg300s));
     }
 
-    /**
-     * O2-21：64 格（与推送 TargetPoint 半径一致）内是否存在玩家接收者。
-     * <p>
-     * 只查本维度 {@code worldObj.playerEntities}（sendToAllAround 的 TargetPoint 也限定本维度）；
-     * 平方距离比较避免开方。
-     */
+    /** O2-21：64 格（与推送 TargetPoint 半径一致）内是否存在玩家接收者。 */
     private boolean hasNearbyReceiver() {
         double sq = 64.0D * 64.0D;
         for (EntityPlayer player : core.getWorldObj().playerEntities) {
@@ -365,15 +319,7 @@ public final class AEMonitorController {
         return false;
     }
 
-    /**
-     * AE 断网时的空推送（B2-02）：向周围客户端推送空数据集，客户端 {@code receiveAEMonitorData}
-     * 的 clear+addAll 语义会把走势图/实时监控缓存清空，避免断网后 GUI/TESR 无限期显示陈旧值。
-     * <p>
-     * 不复用 {@link #pushNow()}：该方法在 dataSet == null 时直接返回，
-     * 且 dataSet 存在时推送的是 WSD 旧值而非空态，均达不到清显示的目的。
-     * 服务端 WSD 历史不动，重连后由 {@link #sampleAENetwork(long)} 重新采样推送恢复；
-     * 节律 = 断网期间每 {@code Config.aeSampleInterval} 一次空包，与在线推送同频。
-     */
+    /** AE 断网时的空推送（B2-02）：向周围客户端推送空数据集，客户端 {@code receiveAEMonitorData} */
     private void pushAEMonitorOffline() {
         if (core.getWorldObj() == null || core.getWorldObj().isRemote) {
             return;
@@ -390,13 +336,7 @@ public final class AEMonitorController {
             Collections.<String, Double>emptyMap());
     }
 
-    /**
-     * 服务端执行 AE 网络采样：走势图绑定与实时监控列表的全部 key 经现行 {@link AESamplingStrategy}
-     * 收集 AE 存量后，按 per-key 采样锁逐 key 写入数据集（G4：原逐段 lock→query→add 收敛为
-     * 策略批量收集 + lock→add 写入环；同 aeKey 首个 stack 优先的口径不变）。
-     *
-     * @param tick 当前世界 tick
-     */
+    /** 服务端执行 AE 网络采样：走势图绑定与实时监控列表的全部 key 经现行 {@link AESamplingStrategy} */
     private void sampleAENetwork(long tick) {
         if (!query.isConnected()) {
             // B2-02：断网时改为空推送——清掉客户端走势图/监控缓存，避免 GUI 无限期显示陈旧值；
@@ -517,17 +457,7 @@ public final class AEMonitorController {
         return fluids;
     }
 
-    /**
-     * G4：按现行策略收集存量，双实现对账（观察期每采样轮、常态期低频抽查、失配后不再对账）。
-     * <ul>
-     * <li>观察期（首 {@link #RECONCILE_WINDOW_TICKS} tick）：PerKey 与 SingleIteration 同 tick
-     * 双跑，结果 Map 相等性对账；零失配且非空双跑 ≥ {@link #MIN_RECONCILE_RUNS} 次才切
-     * SingleIteration 常态（一次性 info 说明）</li>
-     * <li>常态期：每 {@link #RECONCILE_SPOT_INTERVAL_TICKS} tick 抽查一次</li>
-     * <li>任何失配或策略异常：立即永久降级 PerKey + 一次性 warning（含失配 key 样例）</li>
-     * </ul>
-     * 对账轮与降级后一律以 PerKey 结果为写入基准（保守：未证实路径的数据不落数据集）。
-     */
+    /** G4：按现行策略收集存量，双实现对账（观察期每采样轮、常态期低频抽查、失配后不再对账）。 */
     private Map<String, Long> collectWithReconciliation(long tick, List<ItemStack> items, List<FluidStack> fluids) {
         AESamplingStrategy current = samplingStrategy;
         Map<String, Long> result = safeCollect(current, items, fluids);
@@ -674,14 +604,7 @@ public final class AEMonitorController {
         }
     }
 
-    // ==================== 静态 key 工具（Render/Gui 经 TE 静态门面消费，签名不变）====================
-
-    /**
-     * Source-qualified history locator. Coordinates locate a panel but never prove AE network identity.
-     * Legacy coordinate-only entries remain readable archives and are not silently merged.
-     *
-     * @return current/last proven source locator; unknown sources return null
-     */
+    /** Source-qualified history locator. Coordinates locate a panel but never prove AE network identity. */
     public static String dataKey(TileEntity te) {
         if (!(te instanceof TileEntityNetworkInfoPanel)) return null;
         return ((TileEntityNetworkInfoPanel) te).getAEMonitorDataKey();
@@ -747,29 +670,17 @@ public final class AEMonitorController {
         return dimension + ":" + x + ":" + y + ":" + z + "#" + panel + "#" + source;
     }
 
-    /**
-     * 生成 AE 走势图/实时监控的物品 key。
-     *
-     * @param stack 物品堆（null 或空返回 null）
-     * @return versioned item identity including the complete tag digest; quantity is ignored
-     */
+    /** 生成 AE 走势图/实时监控的物品 key。 */
     public static String aeKey(ItemStack stack) {
         if (stack == null || stack.getItem() == null) return null;
         return AEMonitorIdentity.key(stack);
     }
 
-    /**
-     * 生成 AE 走势图/实时监控的流体 key。
-     *
-     * @param fluid 流体堆（null 或空返回 null）
-     * @return versioned fluid identity including the complete tag digest; quantity is ignored
-     */
+    /** 生成 AE 走势图/实时监控的流体 key。 */
     public static String aeKey(FluidStack fluid) {
         if (fluid == null || fluid.getFluid() == null) return null;
         return AEMonitorIdentity.key(fluid);
     }
-
-    // ==================== 标签页与绑定操作（PacketUpdateAETabState 七 actionType 的服务端入口）====================
 
     /** 切换当前标签页 */
     public void setCurrentTab(int tab) {
@@ -904,8 +815,6 @@ public final class AEMonitorController {
         return monitoredFluids;
     }
 
-    // ==================== 客户端镜像（字段仅客户端写入）====================
-
     /**
      * 获取客户端 AE 走势图样本缓存（只读）。
      *
@@ -924,13 +833,7 @@ public final class AEMonitorController {
         return Collections.unmodifiableMap(aeMonitorLatest);
     }
 
-    /**
-     * 客户端接收服务端推送的 AE 监控数据，深拷贝后写入本地缓存。
-     *
-     * @param chartSamples   走势图样本列表
-     * @param monitorLatest  实时监控列表最新值
-     * @param monitorAvg300s 实时监控 300s 平均变化率
-     */
+    /** 客户端接收服务端推送的 AE 监控数据，深拷贝后写入本地缓存。 */
     public void receiveAEMonitorData(List<AEMonitorSample> chartSamples, Map<String, AEMonitorSample> monitorLatest,
         Map<String, Double> monitorAvg300s) {
         aeChartSamples.clear();
@@ -955,8 +858,6 @@ public final class AEMonitorController {
     public Map<String, Double> getAEMonitorAvg300s() {
         return Collections.unmodifiableMap(aeMonitorAvg300s);
     }
-
-    // ==================== 序列化通道（键名逐字不动；装配顺序由 TE 编排）====================
 
     /** 区块 NBT 标签页状态段写入（原 TE.writeToNBT 的 AE 标签页字段段） */
     public void writeTabState(NBTTagCompound tag) {

@@ -108,27 +108,7 @@ import ic2.api.tile.IWrenchable;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 
-/**
- * ME 网络量子节点 TileEntity（T4：AE 网络桥接核心，规划 plan_20260722152445.md §3/§5.2/§9）。
- * <p>
- * 本质是一条「无频道上限的 ME 线缆」：持有 {@link AENetworkProxy}（DENSE_CAPACITY = 32 频道容量，
- * AE2 单连接上限，即规划定的最高形态），通过 {@code AEApi.createGridConnection} 向锚点控制器的
- * GridNode 建立一条无方向的桥接连接（已核实：GridConnection 构造不校验方向位/邻接，仅查自重、
- * 安全、重复——见 appeng/core/Api.java:109 与 appeng/me/GridConnection.java:204-246），把相邻设备
- * 以普通 AE 邻接连接（每连接 ≤32 频道）接入锚点所属 ME 网络。
- * <p>
- * 生命周期严格仿本项目 {@link TileEntityNetworkInfoPanel}：proxy 懒加载构造、
- * validate/invalidate/onChunkUnload/updateEntity 接入 proxy 生命周期、NBT 键名 "proxy" 一致。
- * 桥接连接为运行时字段不持久化，每 20 tick 执行一次连接维护，并通过确定性相位错开
- * 区块重载后的首轮重连；失败时指数退避且受单 tick 全局预算限制，消除批量重连风暴。
- * 连接存活则跳过，否则按自然加载状态和 D7（锚点破坏离线）规则尝试重建；
- * 本节点不主动申请 ForgeChunkManager Ticket，节点与锚点持续工作依赖服务器或其他模组提供的区块加载；
- * invalidate/onChunkUnload 先显式 destroy 桥接连接再走 proxy 生命周期，防止网格残留幽灵节点。
- * <p>
- * v1.8.5：原生接收 AE2 部件——TE 组合模式实现 {@link IPartHost}，持有
- * {@link CableBusContainer}（仿 TileCableBus）。量子节点自身占据中心线缆位，支持普通线缆
- * 的侧部件；中心虚拟部件复用宿主 proxy，容器与六面真实部件保持原生生命周期。
- */
+/** ME 网络量子节点 TileEntity（T4：AE 网络桥接核心，规划 plan_20260722152445.md §3/§5.2/§9）。 */
 public class TileEntityNetworkQuantumNode extends TileEntity implements IGridProxyable, IPartHost, IWrenchable {
 
     static {
@@ -137,8 +117,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         // （preInit）加载，早于任何网格枚举
         QuantumNodeTypes.register(QuantumNodePart.class);
     }
-
-    // ==================== NBT 键名 ====================
 
     /** NBT 键名：锚点控制器维度 */
     private static final String NBT_ANCHOR_DIM = "anchorDim";
@@ -186,8 +164,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     /** v1.8.5：部件客户端同步键名（容器流字节，仅 description packet 用，不持久化） */
     private static final String NBT_SYNC_CB_PARTS = "cbParts";
 
-    // ==================== 锚点字段（T3 已有，NBT 持久化） ====================
-
     /** 锚点控制器维度 ID（未设置时为 Integer.MIN_VALUE，见 {@link #hasAnchor()}） */
     private int anchorDim = Integer.MIN_VALUE;
 
@@ -203,8 +179,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     // Informational placement identity; AE proxy playerID remains the security authority.
     private String placerUUID = "";
     private String placerName = "";
-
-    // ==================== AE2 网络代理（仿 TileEntityNetworkInfoPanel 生命周期） ====================
 
     /** AE2 网络代理，懒加载，首次调用 getProxy() 时初始化 */
     private AENetworkProxy gridProxy = null;
@@ -231,15 +205,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private boolean legacyMigrationInProgress;
     private boolean legacyRemovalProcessed;
 
-    // ==================== AE2 部件容器（v1.8.5，仿 TileCableBus.cb） ====================
-
-    /**
-     * AE2 部件容器（v1.8.5）。
-     * <p>
-     * 非 final：{@link #clearContainer()} 需整容器换新（仿 TileCableBus.clearContainer
-     * setCableBus(new CableBusContainer(this)) 与 fmp/CableBusPart.clearContainer）。
-     * 客户端实例经 description packet 的 "cbParts" 流字节填充；服务端实例为权威。
-     */
+    /** AE2 部件容器（v1.8.5）。 */
     private CableBusContainer partContainer;
 
     private QuantumNodeCablePart cablePart;
@@ -258,8 +224,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private int adjacentConnectionCursor;
 
     private static final String NBT_RECOVERED_PART_DROPS = "recoveredPartDrops";
-
-    // ==================== 桥接运行时状态（不持久化） ====================
 
     /** 当前桥接连接（运行时缓存；AE2 的连接本就是运行时对象，重启后靠维护循环重建） */
     private IGridConnection connection = null;
@@ -311,8 +275,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     /** 锚点坐标键常驻实例（checkNetworkOverload 复用，锚点改指时按四字段比对重建；不持久化） */
     private AnchorKey anchorKey = null;
 
-    // ==================== 离线原因枚举 ====================
-
     /**
      * 节点离线原因（规划 §9 风险行对应：无锚点/跨维度 D6/锚点不可达 D7/无权限/网络未就绪）。
      */
@@ -331,16 +293,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         ANCHOR_NOT_QUANTIZED
     }
 
-    // ==================== 锚点写入（量子终端放置节点时调用） ====================
-
-    /**
-     * 设置锚点控制器坐标（量子终端放置节点时写入）。
-     *
-     * @param dim 锚点控制器所在维度 ID
-     * @param x   锚点控制器 X 坐标
-     * @param y   锚点控制器 Y 坐标
-     * @param z   锚点控制器 Z 坐标
-     */
+    /** 设置锚点控制器坐标（量子终端放置节点时写入）。 */
     private int colorIndex;
     private boolean colorTracked;
     private long lastAppliedMigration;
@@ -832,18 +785,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         return true;
     }
 
-    /**
-     * 记录放置者身份（量子终端放置节点时调用）。
-     * <p>
-     * 对应 AE2 标准放置路径 {@code AEBaseItemBlock} 中的
-     * {@code ((IGridProxyable) tile).getProxy().setOwner(player)}：本节点由终端经
-     * {@code world.setBlock} 放置、绕过了 ItemBlock 放置路径，必须手动补上 owner，
-     * 否则节点 GridNode 的 playerID 恒为默认值 -1——在带安全终端的网络上
-     * {@code Platform.securityCheck} 会因 -1 无任何权限而恒抛 SecurityConnectionException，
-     * 连合法网络主人自己的网络也桥接不上。设置后：放置者有权限则正常桥接，
-     * 放置者无权限（≠ 网络 owner）则按规划 §9 风险行捕获安全异常并置离线（NO_PERMISSION）。
-     * owner 在 proxy 节点创建时被冲刷进 GridNode.playerID 并随 "proxy" NBT 持久化。
-     */
+    /** 记录放置者身份（量子终端放置节点时调用）。 */
     public void setPlacer(EntityPlayer player) {
         if (player == null || worldObj == null || worldObj.isRemote) {
             return;
@@ -1055,16 +997,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         return this.anchorZ;
     }
 
-    // ==================== 状态查询（供 T5 统计与方块右键状态显示） ====================
-
-    /**
-     * 桥接连接是否存活（节点已接入锚点所属 ME 网络）。
-     * <p>
-     * 判活依据：连接被任一端销毁后会同时从两端 GridNode.connections 移除
-     * （GridConnection.destroy() → sideA/sideB.removeConnection；
-     * 锚点控制器失效时其 GridNode.destroy() 会连带销毁全部连接），
-     * 故「本节点连接列表仍含该连接」是最稳的存活判据（IGridConnection 接口本身无 isValid 类方法）。
-     */
+    /** 桥接连接是否存活（节点已接入锚点所属 ME 网络）。 */
     public boolean isLinked() {
         if (worldObj == null || worldObj.isRemote || this.connection == null || this.gridProxy == null) {
             return false;
@@ -1148,17 +1081,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         }
     }
 
-    /**
-     * 当前状态对应的 lang 键（在线返回在线提示键，离线返回原因提示键）。
-     * <p>
-     * 键位映射（尽量复用已有键）：
-     * NONE → gtswn.chat.quantum.node_online（新增）；
-     * NO_PERMISSION → gtswn.chat.quantum.node_actor_no_permission（节点连接身份，不是查看者）；
-     * ANCHOR_NOT_QUANTIZED → gtswn.chat.quantum.node_offline_not_quantized（v1.6.1 新增，lang 由任务 B 补）；
-     * 其余（无锚点/锚点不可达/网络未就绪）→ gtswn.chat.quantum.node_offline（已有）。
-     * <p>
-     * v1.6.10：移除 CROSS_DIMENSION 离线原因（已支持跨维度桥接），node_offline_crossdim 键同步删除。
-     */
+    /** 当前状态对应的 lang 键（在线返回在线提示键，离线返回原因提示键）。 */
     public String getOfflineReasonKey() {
         switch (this.offlineReason) {
             case NONE:
@@ -1180,8 +1103,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
                 return "gtswn.chat.quantum.node_offline";
         }
     }
-
-    // ==================== IGridProxyable 接口实现（仿 TileEntityNetworkInfoPanel） ====================
 
     @Override
     public AENetworkProxy getProxy() {
@@ -1313,8 +1234,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     public ItemStack getWrenchDrop(EntityPlayer player) {
         return null;
     }
-
-    // ==================== IPartHost 实现（v1.8.5，宿主面自实现 + 其余委托容器） ====================
 
     /** 是否装有 AE2 部件/外观（双端可查：服务端为权威容器，客户端经 cbParts 流同步） */
     public boolean hasParts() {
@@ -1820,8 +1739,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         recoveredPartDrops.clear();
     }
 
-    // ==================== AE2 网络节点生命周期（仿 TileEntityNetworkInfoPanel） ====================
-
     @Override
     public void validate() {
         super.validate();
@@ -1883,7 +1800,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         }
         // v1.6.19：性能审计——本节点单 tick 耗时采样起点（开关关闭时零开销）
         long auditT0 = PerformanceAudit.start();
-        // ===== proxy 就绪流程（照样板：暂存 NBT 重放 → onReady 一次性调用） =====
         if (!colorTracked) {
             QuantumNetworkColorSync.track(this);
             colorTracked = true;
@@ -2036,17 +1952,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         return legacyLoadData != null && !hasRestoredLegacyParts();
     }
 
-    // ==================== 桥接逻辑（仅服务端） ====================
-
-    /**
-     * 连接维护主循环（每 20 tick 一次）。
-     * <ol>
-     * <li>连接存活、锚点未改指且锚点仍量子化 → 跳过；</li>
-     * <li>连接在但锚点已改指 / 锚点已取消量子化（v1.6.1 问题 5）→ 销毁旧连接后重建（重建时按规则离线）；</li>
-     * <li>无连接 → 按 D6/D7 规则尝试建连，失败记录离线原因待下轮重试。</li>
-     * <li>节点与锚点区块由外部区块加载器自然加载；区块加载后本循环负责自动恢复连接。</li>
-     * </ol>
-     */
+    /** 连接维护主循环（每 20 tick 一次）。 */
     private void maintainConnection() {
         // v1.6.19：性能审计——连接维护计数
         PerformanceAudit.recordQuantumMaintenance();
@@ -2120,7 +2026,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
                 return;
             }
         }
-        // ===== 原有逻辑保持不变 =====
         if (this.connection != null) {
             // Reuse only this callback's earlier check, after ruling out overload/lifecycle/retarget changes.
             boolean unchangedAuthorization = checkedConnection == connection && checkedCore != null
@@ -2157,22 +2062,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             && QuantumConnectionSecurity.hasUnchangedOverride(connection, anchorConnection);
     }
 
-    // ==================== v1.6.8：网络过载爆炸 + 95% 预警 ====================
-
-    /**
-     * v1.6.8：网络过载检查。
-     * <p>
-     * 每 20t 在 maintainConnection 顶部执行：
-     * <ol>
-     * <li>获取锚点控制器 grid</li>
-     * <li>计算 totalChannels（floodControllers + computeTotalChannels）</li>
-     * <li>计算全局 usedChannels（经 QuantumNetworkStatsCache 100t 主线程统计快照取，
-     * 快照内部按全网量子节点连接 max 求和内联自算）</li>
-     * <li>used > total → 启动 3 分钟爆炸倒计时并公告；剩余 2/1 分钟、10 秒处各再公告一次；
-     * 期间频道恢复即取消倒计时并公告；到期仍超限才 explodeControllers（整个控制器结构 TNT 级爆炸）</li>
-     * <li>used >= 95% * total 且本节点频道增长 → warnPlacer（向放置者发聊天警告）</li>
-     * </ol>
-     */
+    /** v1.6.8：网络过载检查。 */
     private void checkNetworkOverload() {
         // v1.6.19：性能审计——过载检查计数
         PerformanceAudit.recordQuantumOverloadCheck();
@@ -2275,15 +2165,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         this.lastNodeUsedChannels = nodeUsed;
     }
 
-    /**
-     * v1.6.8：网络过载爆炸——销毁整个控制器结构 + TNT 级爆炸。
-     * <p>
-     * v1.6.19 起仅在超限倒计时到期仍超限时触发（不再立即爆炸）。
-     * 先 setBlockToAir 全部控制器（同步销毁所有量子节点连接，去重后续节点爆炸检测），
-     * 再在锚点位置 createExplosion 制造 TNT 级爆炸效果（威力 4.0，破坏方块+伤害实体）。
-     *
-     * @param structure floodControllers 返回的整结构坐标集
-     */
+    /** v1.6.8：网络过载爆炸——销毁整个控制器结构 + TNT 级爆炸。 */
     private void explodeControllers(Set<Long> structure) {
         // v1.6.10：取锚点维度 world（跨维度桥接时爆炸须发生在锚点维度，而非节点维度）
         WorldServer anchorWorld = DimensionManager.getWorld(this.anchorDim);
@@ -2302,27 +2184,12 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         anchorWorld.createExplosion(null, this.anchorX + 0.5D, this.anchorY + 0.5D, this.anchorZ + 0.5D, 4.0F, true);
     }
 
-    /**
-     * v1.6.8：95% 预警——向本节点放置者发送聊天警告（委托给 {@link #messagePlacer}）。
-     *
-     * @param used  当前已用频道
-     * @param total 总频道上限
-     */
+    /** v1.6.8：95% 预警——向本节点放置者发送聊天警告（委托给 {@link #messagePlacer}）。 */
     private void warnPlacer(int used, int total) {
         messagePlacer("gtswn.chat.quantum.warning_95", used, total);
     }
 
-    /**
-     * v1.6.19：向本节点放置者发送聊天消息。
-     * <p>
-     * 通过 GridNode.getPlayerID() 反查在线玩家（WorldData.instance().playerData().getPlayerFromID）。
-     * 玩家离线时返回 null，消息静默跳过（符合"仅放置者"语义）。
-     * args 为空时用 {@link StatCollector#translateToLocal}，非空时用
-     * {@link StatCollector#translateToLocalFormatted}。
-     *
-     * @param key  语言键
-     * @param args 格式化参数（可为空）
-     */
+    /** v1.6.19：向本节点放置者发送聊天消息。 */
     private void messagePlacer(String key, Object... args) {
         IGridNode myNode = getProxy().getNode();
         if (myNode == null) {
@@ -2701,7 +2568,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         this.connectedAnchorDim = Integer.MIN_VALUE;
     }
 
-    // ==================== AE2 网格事件监视（v1.6.23） ====================
     // 机制（已对 AE2U rv3 参考源码核实）：NetworkEventBus.readClass 在节点入网时
     // （GridNode.add → 首个该类机器入网即全局注册一次）扫描本类 @MENetworkEventSubscribe
     // 单参方法，postEvent 按事件类型精确查表并对网格内本类全部机器回调——
@@ -2774,8 +2640,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     public void onAe2GridCreated(MENetworkPostCacheConstruction event) {
         PerformanceAudit.recordAe2Event("gridCreated");
     }
-
-    // ==================== NBT 持久化（锚点字段保留现有代码；proxy 键名 "proxy" 与样板一致） ====================
 
     @Override
     public void readFromNBT(NBTTagCompound tag) {
@@ -2908,7 +2772,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         }
     }
 
-    // ==================== 在线状态同步（v1.6.4 任务4：驱动客户端状态材质渲染） ====================
     // 独立小 NBT，不带 readFromNBT/writeToNBT 的 "proxy" GridNode 持久化数据
 
     @Override

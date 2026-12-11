@@ -671,12 +671,6 @@ public final class PortableMonitorClientCache {
             PortableMonitorPins.plot(tab));
     }
 
-    public static boolean toggleGraph(UUID terminal, PacketSyncPortableMonitor.Panel panel, int tab) {
-        PacketSyncPortableMonitor.Row row = new PacketSyncPortableMonitor.Row();
-        row.key = PortableMonitorPins.plot(tab);
-        return togglePin(terminal, panel, row);
-    }
-
     /** Local subscriptions remain editable when remote live content is unavailable. */
     public static List<PacketSyncPortableMonitor.Row> managementRows(UUID terminal,
         PacketSyncPortableMonitor.Panel panel, String[] pins, boolean fresh, String unavailable) {

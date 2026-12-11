@@ -186,14 +186,6 @@ public final class TerminalBaubleController {
         send(PacketTerminalBaubleAction.WHEEL_OPEN + zone, selection);
     }
 
-    public static void beginWheelCharge(int selection) {
-        send(PacketTerminalBaubleAction.WHEEL_BEGIN_CHARGE, selection);
-    }
-
-    public static void cancelWheelCharge(int selection) {
-        send(PacketTerminalBaubleAction.WHEEL_CANCEL_CHARGE, selection);
-    }
-
     private static void send(int action, int selection) {
         GTSWNPacketHandler.NETWORK.sendToServer(new PacketTerminalBaubleAction(action, selection));
     }

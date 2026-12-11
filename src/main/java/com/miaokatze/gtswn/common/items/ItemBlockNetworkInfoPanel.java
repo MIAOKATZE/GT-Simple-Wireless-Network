@@ -24,18 +24,7 @@ public class ItemBlockNetworkInfoPanel extends ItemBlock {
         setMaxStackSize(64);
     }
 
-    /**
-     * 物品 tooltip 显示。
-     *
-     * <p>
-     * 本版本简化：物品破坏后不再保留 NBT（数据归属保留在全局 NetworkInfoDataSet 中），
-     * 因此无需显示 Owner 信息。
-     *
-     * @param stack    物品堆
-     * @param player   查看 tooltip 的玩家
-     * @param lines    tooltip 行列表
-     * @param advanced 是否按住 F3+H 显示高级 tooltip
-     */
+    /** 物品 tooltip 显示。 */
     @Override
     @SuppressWarnings({ "rawtypes", "unchecked" })
     public void addInformation(ItemStack stack, EntityPlayer player, List lines, boolean advanced) {

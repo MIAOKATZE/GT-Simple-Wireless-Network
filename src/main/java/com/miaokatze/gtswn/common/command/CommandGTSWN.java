@@ -27,17 +27,7 @@ import com.miaokatze.gtswn.config.Config;
 import gregtech.common.misc.WirelessNetworkManager;
 import gregtech.common.misc.spaceprojects.SpaceProjectManager;
 
-/**
- * GTSWN 模组命令
- * <p>
- * 子命令:
- * <ul>
- * <li>/gtswn global_energy_trans &lt;fromUUID&gt; &lt;toUUID&gt; — EU 迁移</li>
- * <li>/gtswn global_energy_join &lt;memberUUID&gt; &lt;leaderUUID&gt; — 加入无线网络</li>
- * <li>/gtswn cleanup_info_data &lt;all|player&gt; — 清理网络信息屏历史数据（v1.5.15 新增）</li>
- * </ul>
- * 仅管理员(OP等级4)可用。
- */
+/** GTSWN 模组命令 */
 public class CommandGTSWN extends CommandBase {
 
     private static final String SUBCMD_TRANSFER = "global_energy_trans";
@@ -296,19 +286,7 @@ public class CommandGTSWN extends CommandBase {
                 String.format(StatCollector.translateToLocal("gtswn.command.join.network_eu"), targetEU)));
     }
 
-    /**
-     * 处理 cleanup_info_data 子命令（v1.5.15 新增）。
-     * <p>
-     * 清理网络信息屏历史数据集，支持两种模式：
-     * <ul>
-     * <li>{@code /gtswn cleanup_info_data all} — 清理所有超过 {@link Config#keepHistoryDays} 天未采样的数据集</li>
-     * <li>{@code /gtswn cleanup_info_data <player>} — 清理指定在线玩家（按 UUID）的数据集</li>
-     * </ul>
-     * 注意：清理操作不可逆，被清理的玩家下次放置信息屏时会从空数据集重新开始采集。
-     *
-     * @param sender 命令发送者
-     * @param args   原始参数数组，args[0]=cleanup_info_data，args[1]=all|player
-     */
+    /** 处理 cleanup_info_data 子命令（v1.5.15 新增）。 */
     private void processCleanupInfoData(ICommandSender sender, String[] args) {
         if (args.length < 2) {
             sender.addChatMessage(new ChatComponentText(StatCollector.translateToLocal("gtswn.command.cleanup.usage")));

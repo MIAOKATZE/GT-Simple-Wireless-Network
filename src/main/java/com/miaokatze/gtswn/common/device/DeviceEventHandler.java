@@ -33,18 +33,7 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 
-/**
- * 设备信息终端事件处理器（阶段 B，双总线注册见 CommonProxy）。
- * <ul>
- * <li>Forge 事件总线：PlaceEvent（可工作机器登记 + 放置者终端自动绑定）/
- * BreakEvent（出册 + 级联解除所有终端绑定）</li>
- * <li>FML 事件总线：PlayerLoggedIn / PlayerLoggedOut（维护活跃终端索引，供阶段 C 采样调度）</li>
- * </ul>
- * <p>
- * 性能口径：全部处理只做点查（登记表单键）与终端 Map 遍历（removeKeyFromAll），
- * 无世界 / 区块 / 实体遍历。GT5U ItemMachines.placeBlockAt 在 PlaceEvent 前已同步
- * 挂载 MTE，事件内可直接判别；旁路放置的漏登由终端右击绑定补登兜底。
- */
+/** 设备信息终端事件处理器（阶段 B，双总线注册见 CommonProxy）。 */
 public class DeviceEventHandler {
 
     @SubscribeEvent
@@ -82,8 +71,6 @@ public class DeviceEventHandler {
             event.setCanceled(true);
         }
     }
-
-    // ==================== 放置：登记 + 自动绑定 ====================
 
     /**
      * 方块放置事件：可工作 GT 机器 → 登记（owner=放置者，localName=机器本地名）；
@@ -147,8 +134,6 @@ public class DeviceEventHandler {
         }
     }
 
-    // ==================== 破坏：出册 + 级联解绑 ====================
-
     /**
      * 方块破坏事件：已登记机器 → 登记表出册 + 遍历所有终端删除该键（version++）。
      * 只在确系已登记时级联，普通方块破坏零开销。
@@ -169,8 +154,6 @@ public class DeviceEventHandler {
                 .removeKeyFromAll(key);
         }
     }
-
-    // ==================== 登录 / 登出：活跃终端索引 ====================
 
     /** Loaded chunk lifecycle releases watched machine references immediately. No other chunks are queried. */
     @SubscribeEvent
@@ -213,8 +196,6 @@ public class DeviceEventHandler {
         DeviceTerminalDataStore.onPlayerLoggedOut(event.player.getUniqueID());
         com.miaokatze.gtswn.network.DeviceLinkActionQueue.onLogout(event.player.getUniqueID());
     }
-
-    // ==================== 工具 ====================
 
     /** Read-only holder union. Wearing/using a terminal, not this reconciliation, initializes its identity. */
     static Set<UUID> collectHeldTerminalIds(ItemStack[] mainInventory, IInventory baubles) {

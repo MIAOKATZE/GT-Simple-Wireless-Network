@@ -38,12 +38,7 @@ public class MachineRegistrar {
         // 子类覆盖此方法添加注册
     }
 
-    /**
-     * 添加一个机器注册任务
-     * 
-     * @param mteSupplier 机器实例的提供者（通常使用构造函数引用）
-     * @param container   对应的物品索引枚举项
-     */
+    /** 添加一个机器注册任务 */
     protected void registerMachine(Supplier<IMetaTileEntity> mteSupplier, IItemContainer container) {
         registrations.add(new MachineRegistration(mteSupplier, container));
     }

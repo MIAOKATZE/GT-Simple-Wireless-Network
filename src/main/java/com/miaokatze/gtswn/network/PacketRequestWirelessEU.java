@@ -15,14 +15,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 
-/**
- * 客户端→服务端 请求包：请求指定玩家 UUID 的无线电网 EU 余额。
- * <p>
- * 背景：GlobalEnergy 数据仅存在于服务端，客户端直接调用 {@code WirelessNetworkManager.getUserEU} 恒返 0。
- * 故由客户端（HUD 每 HudUpdateInterval ticks（默认 50t = 2.5 秒，可配置））发送此请求包，服务端查询后通过 {@link PacketResponseWirelessEU} 回包。
- * <p>
- * discriminator = 0（见 {@link GTSWNPacketHandler#register()}）。
- */
+/** 客户端→服务端 请求包：请求指定玩家 UUID 的无线电网 EU 余额。 */
 public class PacketRequestWirelessEU implements IMessage {
 
     /** 拥有者 UUID 字符串（来自便携监测终端 NBT 的 OwnerUUID 字段） */
@@ -65,13 +58,7 @@ public class PacketRequestWirelessEU implements IMessage {
         if (requestToken != 0) buf.writeLong(requestToken);
     }
 
-    /**
-     * 服务端处理：仅入队，不在 Netty 线程直读无线电网。
-     * <p>
-     * v1.6.19：查询切主线程执行——{@code WirelessNetworkManager} 是服务端主线程维护的
-     * HashMap，Netty 网络线程直读存在并发风险。此处仅把 (玩家, UUID) 入队
-     * {@link WirelessEURequestQueue}，由 ServerTickEvent（END phase）在主线程 drain 查询并回包。
-     */
+    /** 服务端处理：仅入队，不在 Netty 线程直读无线电网。 */
     public static class Handler implements IMessageHandler<PacketRequestWirelessEU, IMessage> {
 
         @Override

@@ -10,28 +10,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.common.util.Constants;
 
-/**
- * 8 窗口 61 点 FIFO 采样链泛型骨架（O2-14，原 SWN-OPT-07 方案 C）。
- * 窗口名称是默认采样间隔下的名义档位；实际覆盖时长由首末样本 tick 决定，尤其 AE 采样间隔可配置。
- * <p>
- * EU 侧（{@link NetworkInfoDataSet}）与 AE 侧（{@code AEMonitorDataSet.Chain}）此前
- * 各持一份互为类型替换拷贝的窗口容器与 8 级嵌套流入链——本骨架单源承载：
- * <ul>
- * <li>窗口容器：每窗口固定 61 点 FIFO（超出容量丢弃最旧点），样本类型由 {@code <S>} 参数化</li>
- * <li>流入计数链：5m 每采样录入；1h 每 12 个 5m 点、8h 每 8 个 1h 点、24h 每 3 个 8h 点触发，
- * v1.5.17 拓展 7d 每 7 个 24h、1M 每 4 个 7d、3M 每 3 个 1M、1Y 每 4 个 3M 触发；
- * 派生点 timeMs/tick/总量字段取触发点瞬时值，聚合值（EU=eut / AE=rate）取上一级窗口
- * 最近 N 点算术均值（嵌套均值）</li>
- * <li>窗口 NBT：series 键 {@code series5m..series1Y}、counter 键 {@code counter5m..counter3M}，
- * 与逐字段旧版逐字一致；v1.5.17 旧存档（4 窗口）经 hasKey 守卫跳过缺失键</li>
- * </ul>
- * 样本 NBT 编解码、派生样本构造与聚合字段由子类钩子提供；采样锁
- * （EU 数据集级 / AE per-key）语义差异为共用硬边界，留在各自外壳。
- * <p>
- * 窗口实例化模式：{@code eager=true} 构造即建全 8 窗口（EU 侧语义：toNBT 无条件写全部
- * series 键）；{@code eager=false} 首个采样点到达才建窗口对象（AE 侧语义：未触碰窗口
- * 不写 series 键，与旧版 {@code if (series != null)} 分支一致）。
- */
+/** 8 窗口 61 点 FIFO 采样链泛型骨架（O2-14，原 SWN-OPT-07 方案 C）。 */
 public abstract class WindowChain<S> {
 
     public static final int WINDOW_5_MIN = 0;
@@ -155,12 +134,7 @@ public abstract class WindowChain<S> {
         window(indexOf(window)).add(sample);
     }
 
-    /**
-     * 流入计数链分发（O2-14 循环化，调用方应已把 origin 录入 5m 窗口）：
-     * 本窗口计数 +1；满阈值时以「上一级窗口最近 N 点聚合值均值 + 触发点瞬时值」
-     * 录入下一级窗口并沿链继续；未满阈值则更深层级全部不动
-     * （与原 8 级嵌套 if 链语义一致，source 沿链传递始终为最近一次触发点）。
-     */
+    /** 流入计数链分发（O2-14 循环化，调用方应已把 origin 录入 5m 窗口）： */
     protected void flow(S origin) {
         S source = origin;
         for (int w = 0; w + 1 < WINDOW_COUNT; w++) {

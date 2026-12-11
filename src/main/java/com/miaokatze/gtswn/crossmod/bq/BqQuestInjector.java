@@ -53,41 +53,7 @@ import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
-/**
- * BetterQuesting 运行时任务注入器（任务注入 PoC）。
- * <p>
- * 本 mod 内全部 betterquesting 类型引用都收敛在这一个类中，
- * 且只在 {@link BqCompat#isBqLoaded()} 为 true 时才会被类加载
- * （BQ 缺席环境下本类永不加载，无需 @Optional 字节码剥离）。
- * <p>
- * 挂载点：CommonProxy.serverStarted（FMLServerStartedEvent）。专用服场景
- * （GTNH 2.9.0-beta-3：BQ 3.8.84 + dreamcraft）中，dreamcraft 会在同波次更晚的
- * FMLServerStartingEvent 因 "Modpack has been updated" 整库重载默认任务库，
- * serverStarting 波次内的注入会被整体覆盖；FMLServerStartedEvent 时整波
- * ServerStarting（含 BQ default load 与任何第三方整库重载）已结束、tick 未启动、
- * 无玩家登录，且 BQ 全源码零 FMLServerStartedEvent 订阅，该时点无清库者。
- * 
- * @Mod 的 after:betterquesting 保留为纯排序纵深防御。
- *      <p>
- *      流程（照抄 BQ 官方装载路径 QuestCommandDefaults.load 的同构形状）：
- *      <ol>
- *      <li>读 assets/gtswn/bqquests/index.json 清单（规避 1.7.10 jar 目录枚举）</li>
- *      <li>整包预检资源、UUID 与原生定义解析；失败不写库、不剪枝、不写成功戳</li>
- *      <li>任务与任务线幂等 get-or-create 装载（get(id)==null 才 new + readFromNBT）</li>
- *      <li>QuestLineEntry 挂线（未挂才 put）与 QuestLineDatabase.setOrderIndex（初排序，
- *      最终序由下方前排有序收尾统一覆盖）</li>
- *      <li>版本戳对账（世界目录 gtswn-injected.json vs Tags.VERSION）：不一致时执行
- *      「定义刷新」——快照进度→重读定义→merge 回填，完成/领取状态保留，
- *      挂线坐标同步替换；老世界无版本戳视为待升级刷一次。
- *      由此实现「新任务覆盖老任务」：发新版只需替换 jar，玩家免手动迁移</li>
- *      <li>仅摘除本包线上的过期本包任务；全部挂线后，无其他线引用才移出全局库</li>
- *      <li>进度回填：仅恢复本次重建的本包任务，先旧版 QuestProgress.json，后逐玩家
- *      QuestProgress 目录；已有任务的内存进度保持权威，不用磁盘旧值覆盖</li>
- *      <li>前排有序收尾（条款10）：MIAO 常量表 gtsr→gtswn→gtit 对库内存在线依序
- *      setOrderIndex(i) 覆盖为最终序，必须先于保存及原生登录同步执行</li>
- *      <li>标记定义需要保存；远程玩家由 BQ 原生登录同步接收定义与进度</li>
- *      </ol>
- */
+/** BetterQuesting 运行时任务注入器（任务注入 PoC）。 */
 public final class BqQuestInjector {
 
     /** jar 内任务清单资源路径（index 声明文件树，规避 1.7.10 jar 目录枚举坑） */
@@ -100,14 +66,7 @@ public final class BqQuestInjector {
     /** 本包任务 UUID 高 64 位（ASCII "GTWN" 后补零）；不回放或剪枝其他包。 */
     private static final long MANAGED_QUEST_HIGH = 0x4754574e00000000L;
 
-    /**
-     * MIAO 任务包前排有序表（BQ任务整合规范 §6 条款10，2026-09-07 拍板）：
-     * 线 UUID 高 32 位 pack 标识按展示顺序 gtsr→gtswn→gtit。注入收尾对表内
-     * 库内存在的线依序 {@code setOrderIndex(i)}（i=存在线序位，缺线无空洞），
-     * 幂等且与跨 mod 注入次序无关（每个注入器收尾都跑全表，最后执行者定最终序）；
-     * 未登记 orderIndex 的线沉底（QuestLineDatabase 缺省 -1）。禁用
-     * {@code setOrderedEntries}（其首行整库 clear）。
-     */
+    /** MIAO 任务包前排有序表（BQ任务整合规范 §6 条款10，2026-09-07 拍板）： */
     private static final long[] FRONT_ROW_HIGH_PREFIXES = { 0x47545352L, // "GTSR"
         0x4754574EL, // "GTWN"（本包）
         0x47544954L // "GTIT"
@@ -291,15 +250,7 @@ public final class BqQuestInjector {
         return desired;
     }
 
-    /**
-     * 任务注入入口（serverStarted，整波 ServerStarting 含 BQ default load 与任何
-     * 第三方整库重载已结束之后）。
-     * <p>
-     * 双哨兵加固：BqCompat 探测标志 + Loader.isModLoaded 二次确认；
-     * {@code BQ_Settings.curWorldDir != null} 表示 BQ 已完成世界装载流程，
-     * 任何一项不满足即静默返回（BQ 缺席环境零副作用）。
-     * 整体 try-catch 兜底：注入失败不影响 GTSWN 主功能。
-     */
+    /** 任务注入入口（serverStarted，整波 ServerStarting 含 BQ default load 与任何 */
     public static void inject() {
         if (!BqCompat.isBqLoaded() || !Loader.isModLoaded("betterquesting")) {
             return;
@@ -408,12 +359,7 @@ public final class BqQuestInjector {
         return new UUID(tag.getLong(prefix + "High"), tag.getLong(prefix + "Low"));
     }
 
-    /**
-     * Load a preflighted line. Only owned lines/quests can be refreshed or pruned; defer global
-     * deletion until all declared lines are loaded, then preserve every surviving line reference.
-     *
-     * @return created quests, refreshed quests, detached entries, created lines, skipped quests
-     */
+    /** Load a preflighted line. Only owned lines/quests can be refreshed or pruned; defer global */
     private static int[] loadQuestLine(JsonObject lineSpec, BqDefinitionJournal journal,
         Map<String, NBTTagCompound> resources, Set<UUID> pruneCandidates, Set<UUID> progressTargets) {
         UUID lineId = new UUID(
@@ -517,13 +463,7 @@ public final class BqQuestInjector {
         return new int[] { created, refreshed, pruned, lineCreated ? 1 : 0, skipped };
     }
 
-    /**
-     * 定义刷新（新任务覆盖老任务的核心步骤）：先快照进度，再重读定义，最后 merge 回填。
-     * <p>
-     * 完成状态与奖励领取标记整体保留在 completeUsers；子任务进度随快照回填，
-     * 若新版定义的任务数量/顺序变化，超出部分的子任务细粒度进度被丢弃
-     * （任务级完成与奖励领取不受影响）。
-     */
+    /** 定义刷新（新任务覆盖老任务的核心步骤）：先快照进度，再重读定义，最后 merge 回填。 */
     private static void refreshDefinition(IQuest quest, NBTTagCompound defTag) {
         NBTTagCompound progress = quest.writeProgressToNBT(new NBTTagCompound(), null);
         quest.readFromNBT(defTag);
@@ -544,13 +484,7 @@ public final class BqQuestInjector {
      * 完成戳由 CommitVerifier 在真实数据库落盘校验后发布；写入失败保留 PENDING。
      */
 
-    /**
-     * 前排有序规则收尾（BQ任务整合规范 §6 条款10）：按 {@link #FRONT_ROW_HIGH_PREFIXES}
-     * 顺序对任务线库中实际存在的线依序 {@code setOrderIndex(i)}（i=存在线序位），
-     * 覆盖装载阶段 index.json 的初排序，收敛为 MIAO 前排最终序。
-     *
-     * @return 本次实际重排的线数
-     */
+    /** 前排有序规则收尾（BQ任务整合规范 §6 条款10）：按 {@link #FRONT_ROW_HIGH_PREFIXES} */
     private static int applyFrontRowOrder() {
         int applied = 0;
         for (long prefix : FRONT_ROW_HIGH_PREFIXES) {
@@ -563,12 +497,7 @@ public final class BqQuestInjector {
         return applied;
     }
 
-    /**
-     * 在任务线库中查找高 32 位等于指定 pack 标识的线
-     * （线 UUID 高位约定为 ASCII4&lt;&lt;32，如 gtswn=0x4754574E00000000）。
-     *
-     * @return 命中的线 UUID，库内不存在返回 null
-     */
+    /** 在任务线库中查找高 32 位等于指定 pack 标识的线 */
     private static UUID findLineIdByHighPrefix(long highPrefix) {
         for (UUID id : QuestLineDatabase.INSTANCE.keySet()) {
             if ((id.getMostSignificantBits() >>> 32) == highPrefix) {
@@ -578,15 +507,7 @@ public final class BqQuestInjector {
         return null;
     }
 
-    /**
-     * 从 classloader 资源读 JSON 并转为 NBTTagCompound。
-     * <p>
-     * 与 BQ 官方装载同构：{@code NBTConverter.JSONtoNBT_Object(json, tag, format=true)}
-     * （"键:类型ID" 后缀在此剥离）。dev（classes 目录）与 prod（jar）行为一致。
-     *
-     * @param path 资源路径（相对 assets/gtswn/bqquests/ 的完整 classpath 路径）
-     * @return NBT 化的定义，资源缺失或解析失败返回 null
-     */
+    /** 从 classloader 资源读 JSON 并转为 NBTTagCompound。 */
     private static NBTTagCompound readNbtResource(String path) {
         JsonObject json = readJsonResource(path);
         if (json == null) {
@@ -596,13 +517,7 @@ public final class BqQuestInjector {
         return NBTConverter.JSONtoNBT_Object(json, new NBTTagCompound(), true);
     }
 
-    /**
-     * 从 classloader 资源读 JsonObject（Gson 用 MC 1.7.10 自带 com.google.gson，
-     * 与 BQ JsonHelper.ReadFromFile 的解析方式对齐：UTF-8 + 32KB 缓冲）。
-     *
-     * @param path 资源路径
-     * @return 解析结果，资源缺失或解析失败返回 null
-     */
+    /** 从 classloader 资源读 JsonObject（Gson 用 MC 1.7.10 自带 com.google.gson， */
     private static JsonObject readJsonResource(String path) {
         InputStream is = BqQuestInjector.class.getClassLoader()
             .getResourceAsStream(path);

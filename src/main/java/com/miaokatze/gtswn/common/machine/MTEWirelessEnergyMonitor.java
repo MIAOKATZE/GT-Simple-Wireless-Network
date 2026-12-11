@@ -47,20 +47,7 @@ import gregtech.api.interfaces.metatileentity.IMetricsExporter;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.modularui2.GTGuis;
 
-/**
- * 无线能量监视器 (LV)
- * <p>
- * 用于实时监控玩家所属团队的无线电网能量状态。
- * 此机器不消耗也不产生能量，只是一个信息显示设备。
- * <p>
- * 功能特性：
- * <ul>
- * <li>显示无线电网总能量（支持常规/科学计数）</li>
- * <li>智能计算 EU/t 变化率（带 GT 电压等级显示）</li>
- * <li>5 种红石控制模式（关闭/正向/反向/正向滞后/反向滞后）</li>
- * <li>动态贴图切换（根据红石输出状态）</li>
- * </ul>
- */
+/** 无线能量监视器 (LV) */
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExporter {
 
@@ -247,26 +234,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
         return true;
     }
 
-    /**
-     * 红石模式判定纯函数（O2-11：getGeneralRS / updateRedstoneOutput / loadNBTData
-     * 三处同构 switch 收敛单源，零行为变更）。
-     * <p>
-     * v1.2.1 曾在三份拷贝中各自打补丁修滞后状态机——收敛后此处为唯一权威实现。
-     * <ul>
-     * <li>模式 1/2：电量高于/低于参数1时输出</li>
-     * <li>模式 3：正向区间滞后——未输出看参数1（开启阈值），已输出看参数2（&gt;= 保持，低于才取消）</li>
-     * <li>模式 4：反向区间滞后——未输出看参数2（开启阈值），已输出看参数1（&lt;= 保持，高于才取消）</li>
-     * <li>模式 0/未知：不输出</li>
-     * </ul>
-     *
-     * @param mode          红石模式（0=关闭，1=正向，2=反向，3=正向区间，4=反向区间）
-     * @param currentEU     当前锚定值（anchorMode 决定数据源）
-     * @param param1        参数1（BigInteger）
-     * @param param2        参数2（BigInteger）
-     * @param currentOutput 当前输出状态（滞后模式的状态机输入；NBT 加载站点传 false，
-     *                      即按"未输出"状态判定，现状语义）
-     * @return 是否应输出红石信号
-     */
+    /** 红石模式判定纯函数（O2-11：getGeneralRS / updateRedstoneOutput / loadNBTData */
     private static boolean computeRedstoneOutput(int mode, BigInteger currentEU, BigInteger param1, BigInteger param2,
         boolean currentOutput) {
         switch (mode) {
@@ -360,20 +328,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
         return statusText;
     }
 
-    /**
-     * 根据数据集计算 EU/t 并格式化显示文本。
-     * <p>
-     * 显示逻辑（与 HUD 统一）：
-     * <ul>
-     * <li>size &lt; 2：暂无变化/计算中（数据不足）</li>
-     * <li>eut == 0：0 (静默) —— 绝对无变化</li>
-     * <li>0 &lt; |eut| &lt; 1：0 (&lt;1EU) —— 近似无变化</li>
-     * <li>|eut| &gt;= 1：正常显示（数值 + 电压等级）</li>
-     * </ul>
-     * 副作用：更新 {@link #euPerTick} 字段（用于红石锚定）。
-     *
-     * @return 格式化后的电网状态文本（带 § 颜色代码）
-     */
+    /** 根据数据集计算 EU/t 并格式化显示文本。 */
     private String formatEUTStatus() {
         // 数据不足（仅 0 或 1 个采样点），无法计算斜率
         if (dataSet.size() < 2) {
@@ -514,15 +469,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
         return observation == null ? null : observation.amount;
     }
 
-    /**
-     * 获取当前锚定比较值（统一为 BigInteger 形式）
-     * <p>
-     * anchorMode=0：返回电网电量（getWirelessEU）
-     * anchorMode=1：返回 Math.round(euPerTick) 转 BigInteger
-     * 注：euPerTick 是 double，v1.2.1 修复：使用 Math.round 替代 (long) 强转，
-     * 避免 1234.56 截为 1234 这类小数丢失；负值（电网下降）也保留，
-     * 配合负参数可实现"下降速率超过阈值时输出"
-     */
+    /** 获取当前锚定比较值（统一为 BigInteger 形式） */
     private BigInteger getAnchorValue() {
         IGregTechTileEntity base = getBaseMetaTileEntity();
         // Balance-anchored redstone is control, not telemetry: see native writes later in this same tick.
@@ -565,7 +512,6 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
         }
     }
 
-    // ==================== NC2 工业信息屏集成（方案A+B）====================
     // 通过实现 IGregTechDeviceInformation（已由 MetaTileEntity 间接继承）+ IMetricsExporter，
     // 让 GT 传感器套件右键本机器后能生成传感器卡，将信息显示到 NC2 工业信息屏。
     // 方案A：isGivingInformation() + getInfoData() → 普通传感器卡，同维度监测
@@ -610,13 +556,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
 
     // 右键打开 GUI - 由 MTEMonitor 基类的 onRightclick 处理
 
-    /**
-     * 启用 ModularUI 2
-     * <p>
-     * 此机器使用 MUI2 框架构建 GUI，保留 cover tabs 支持。
-     *
-     * @return 始终返回 true
-     */
+    /** 启用 ModularUI 2 */
     @Override
     protected boolean useMui2() {
         return true;
@@ -654,42 +594,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
         return new ITexture[] { baseTexture };
     }
 
-    /**
-     * 构建 ModularUI 2 主面板
-     * <p>
-     * 布局结构（414×214，禁用物品栏与框外标题，保留 GT cover tabs）：
-     *
-     * <pre>
-     * ┌──────── 深色工业终端背景 ─────────────┐
-     * │ [切换模式按钮]   标题文本              │
-     * │ 模式: 常规计数                        │
-     * │ 无线电网能量: 1,234 EU                │
-     * │ 电网状态: +1.50 EU/t                  │
-     * │ 红石模式: 关闭      [切换红石按钮]    │
-     * │ 红石输出: 关闭                        │
-     * │ 关闭: 不输出红石信号                  │
-     * │ 参数1: [输入框]                       │
-     * │ 参数2: [输入框]                       │
-     * └────────────────────────────────────────┘
-     * </pre>
-     *
-     * 同步值注册：
-     * <ul>
-     * <li>displayMode (IntSyncValue, C2S) - 显示模式</li>
-     * <li>redstoneMode (IntSyncValue, C2S) - 红石模式</li>
-     * <li>anchorMode (IntSyncValue, C2S) - 锚定参数模式</li>
-     * <li>param1Value (LongSyncValue, C2S) - 参数1数值</li>
-     * <li>param2Value (LongSyncValue, C2S) - 参数2数值</li>
-     * <li>cachedModeText/cachedEUText/cachedStatusText/cachedRealtimeStatusText/
-     * cachedRedstoneModeText/cachedRedstoneOutputText/cachedModeDescText (StringSyncValue)
-     * - 7 个动态显示文本</li>
-     * </ul>
-     *
-     * @param guiData     GUI 位置数据
-     * @param syncManager 同步管理器
-     * @param uiSettings  UI 设置
-     * @return 主面板
-     */
+    /** 构建 ModularUI 2 主面板 */
     @Override
     public ModularPanel buildUI(PosGuiData guiData, PanelSyncManager syncManager, UISettings uiSettings) {
         // === 同步值注册（先注册，再构建 UI 以便引用） ===
@@ -1268,14 +1173,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
         }
     }
 
-    // ==================== MUI2 参数按钮饱和运算（SWN-BUG-04） ====================
-
-    /**
-     * ×10 按钮饱和乘法（SWN-BUG-04）：值超出 {@code ±Long.MAX_VALUE/10} 时钳制到对应边界。
-     * <p>
-     * 原裸乘在值 &gt; {@code Long.MAX_VALUE/10} 时回绕为负，导致红石阈值语义反转；
-     * 输入框路径本有全 long 域解析约束（{@code numbersLong}），按钮路径经此对齐。
-     */
+    /** ×10 按钮饱和乘法（SWN-BUG-04）：值超出 {@code ±Long.MAX_VALUE/10} 时钳制到对应边界。 */
     private static long safeMul10(long value) {
         if (value > Long.MAX_VALUE / 10L) {
             return Long.MAX_VALUE;

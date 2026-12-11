@@ -15,21 +15,7 @@ import java.util.TreeMap;
 
 import com.miaokatze.gtswn.common.util.PackedBlockPosition;
 
-/**
- * 无线节点索引编解码与半径选择（纯逻辑类，零 Minecraft / GregTech 依赖，保证单测不加载 MC 类）。
- * <p>
- * 职责：
- * <ul>
- * <li>坐标打包/解包 long：位布局与既有先例 {@code common/quantum/QuantumControllerRegistry} 完全一致
- * （x 高 26bit | y 中 12bit | z 低 26bit，仿 1.8+ BlockPos）</li>
- * <li>{@code Map<Long,Byte>}（打包坐标 → 节点类型）与 {@code (long[] positions, byte[] types)} 双数组互转，
- * decode 全程防御（长度不齐取短、未知 type 丢弃、空/异常输入返回空 Map，不抛异常）</li>
- * <li>半径选择 {@link #selectWithinRadius}：distance² ≤ radiusSq 闭边界，按距离升序排序并截断 limit，
- * 探测三态 {@link ProbeResult} 决定入选 / 修剪 / 跳过</li>
- * </ul>
- * <p>
- * 类型常量 {@link #TYPE_ENERGY}=0 / {@link #TYPE_DYNAMO}=1 为编解码两侧的合法值域单一来源。
- */
+/** 无线节点索引编解码与半径选择（纯逻辑类，零 Minecraft / GregTech 依赖，保证单测不加载 MC 类）。 */
 public final class WirelessNodeIndexCodec {
 
     /** 节点类型：能量无线（接受端） */
@@ -40,7 +26,6 @@ public final class WirelessNodeIndexCodec {
 
     private WirelessNodeIndexCodec() {}
 
-    // ==================== 坐标打包工具（long，布局同 QuantumControllerRegistry） ====================
     // 位布局仿 1.8+ BlockPos：x 占高 26bit | y 占中 12bit | z 占低 26bit。
     // 1.7.10 世界边界 ±30,000,000 < 2^25，26bit（含 1 符号位）足够；y ∈ [0,255]，12bit 足够。
     // 负数处理：打包时按掩码取低 N 位（补码含符号位），解包时左移把符号位顶到 long 最高位后算术右移还原。
@@ -78,8 +63,6 @@ public final class WirelessNodeIndexCodec {
         return type == TYPE_ENERGY || type == TYPE_DYNAMO;
     }
 
-    // ==================== Map <-> 双数组编解码 ====================
-
     /**
      * 编码打包坐标数组：按打包坐标升序输出（NBT 落盘字节稳定，重复保存 diff 最小化）。
      * null / 空 / 含未知 type 或空键空值条目均跳过，不抛异常；返回长度 ≥ 0 数组。
@@ -105,15 +88,7 @@ public final class WirelessNodeIndexCodec {
         return types;
     }
 
-    /**
-     * 防御解码双数组为索引 Map（调用方持有可变副本）。
-     * <ul>
-     * <li>任一数组为 null / 空 → 返回空 Map</li>
-     * <li>两数组长度不齐 → 取短者，多余尾段丢弃</li>
-     * <li>未知 type（非 0/1）→ 丢弃该条</li>
-     * <li>全程不抛异常</li>
-     * </ul>
-     */
+    /** 防御解码双数组为索引 Map（调用方持有可变副本）。 */
     public static Map<Long, Byte> decode(long[] positions, byte[] types) {
         Map<Long, Byte> decoded = new HashMap<>();
         if (positions == null || types == null) {
@@ -143,8 +118,6 @@ public final class WirelessNodeIndexCodec {
         }
         return new ArrayList<>(sorted.keySet());
     }
-
-    // ==================== 半径选择（探测三态） ====================
 
     /**
      * 节点有效性探测接口：由调用方注入（世界/方块访问全部留在调用侧，本类保持零 MC 依赖）。
@@ -220,18 +193,7 @@ public final class WirelessNodeIndexCodec {
         return byDist != 0 ? byDist : Long.compare(a.packed, b.packed);
     };
 
-    /**
-     * 半径选择：遍历索引，distance² ≤ radiusSq（闭边界）的条目经 {@link Probe} 裁决——
-     * VALID 入选、INVALID 进入修剪集、UNLOADED（含 null 返回）跳过且不修剪；
-     * 入选集按 distance² 升序排序后截断 limit（limit ≤ 0 时入选集为空，修剪集照常产出）。
-     *
-     * @param index        节点索引（打包坐标 → 类型），null 视为空索引
-     * @param centerPacked 中心点打包坐标
-     * @param radiusSq     半径平方（闭边界，等于时保留）
-     * @param limit        入选上限（≤ 0 表示不入选，仅产出修剪集）
-     * @param probe        节点有效性探测器，null 直接返回 {@link RadiusSelection#EMPTY}
-     * @return 入选列表 + 修剪集（均不可变）
-     */
+    /** 半径选择：遍历索引，distance² ≤ radiusSq（闭边界）的条目经 {@link Probe} 裁决—— */
     public static RadiusSelection selectWithinRadius(Map<Long, Byte> index, long centerPacked, long radiusSq, int limit,
         Probe probe) {
         if (index == null || index.isEmpty() || probe == null) {

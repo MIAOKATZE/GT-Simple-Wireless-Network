@@ -14,13 +14,7 @@ import com.miaokatze.gtswn.mixins.gregtech.LargeNaquadahReactorAccessor;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.common.tileentities.machines.multi.MTELargeNaquadahReactor;
 
-/**
- * Explicit per-machine power models for output paths outside generic storage observations.
- * GT205 MTELargeNaquadahReactor.trueOutput uses a UniMixins @Accessor (with MethodHandle fallback
- * in untransformed unit tests), and optional Intergalactic DysonSwarm.euPerTick uses a cached
- * MethodHandle getter. The sampler labels these values as models and only uses them when no
- * directly observed energy is available.
- */
+/** Explicit per-machine power models for output paths outside generic storage observations. */
 public final class DeviceSpecialPowerProvider {
 
     private static final MethodType LONG_GETTER = MethodType.methodType(long.class, Object.class);

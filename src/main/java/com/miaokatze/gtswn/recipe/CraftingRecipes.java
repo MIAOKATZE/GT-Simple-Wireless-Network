@@ -209,14 +209,7 @@ public class CraftingRecipes {
                 + " 条。");
     }
 
-    /**
-     * 添加便携无线监测终端的合成配方
-     * <p>
-     * 合成表：
-     * LV接收器 | 钢外壳 | LV接收器
-     * LV接收器 | 玻璃板 | LV接收器
-     * 钢螺丝 | 钢外壳 | 钢螺丝
-     */
+    /** 添加便携无线监测终端的合成配方 */
     private static boolean addPortableMonitorRecipe() {
         // 获取原材料
         ItemStack lvReceiver = ItemList.Sensor_LV.get(1); // LV接收器
@@ -248,14 +241,7 @@ public class CraftingRecipes {
         return true;
     }
 
-    /**
-     * 添加无线网络链路终端的合成配方
-     * <p>
-     * 合成表：
-     * LV发射器 | 钢外壳 | LV发射器
-     * LV发射器 | 玻璃板 | LV发射器
-     * 钢螺丝 | 钢外壳 | 钢螺丝
-     */
+    /** 添加无线网络链路终端的合成配方 */
     private static boolean addWirelessEnergyTapRecipe() {
         // 获取原材料
         ItemStack lvEmitter = ItemList.Emitter_LV.get(1); // LV发射器
@@ -287,14 +273,7 @@ public class CraftingRecipes {
         return true;
     }
 
-    /**
-     * 添加无线能量监视器的合成配方
-     * <p>
-     * 合成表（与便携版类似，但中间改为 LV 机械外壳）：
-     * LV接收器 | 钢外壳 | LV接收器
-     * LV接收器 | LV机械外壳 | LV接收器
-     * 钢螺丝 | 钢外壳 | 钢螺丝
-     */
+    /** 添加无线能量监视器的合成配方 */
     private static boolean addWirelessEnergyMonitorRecipe() {
         // 获取原材料
         ItemStack lvReceiver = ItemList.Sensor_LV.get(1); // LV接收器
@@ -326,14 +305,7 @@ public class CraftingRecipes {
         return true;
     }
 
-    /**
-     * 添加网络信息屏的合成配方
-     * <p>
-     * 合成表（四角=LV传感器，十字=玻璃块，中心=无线能量监视器(MTE)）：
-     * LV传感器 | 玻璃块 | LV传感器
-     * 玻璃块 | 无线能量监视器(MTE) | 玻璃块
-     * LV传感器 | 玻璃块 | LV传感器
-     */
+    /** 添加网络信息屏的合成配方 */
     private static boolean addNetworkInfoPanelRecipe() {
         ItemStack lvSensor = ItemList.Sensor_LV.get(1); // LV传感器（接收器）
         // 原版玻璃块：通配符meta(32767=WILDCARD_VALUE)接受普通玻璃+染色玻璃
@@ -359,16 +331,7 @@ public class CraftingRecipes {
         return true;
     }
 
-    /**
-     * 添加网络信息拓展屏的合成配方
-     * <p>
-     * 合成表（四角=LV接收器，十字=玻璃块，中心=电脑屏幕覆盖板）：
-     * LV接收器 | 玻璃块 | LV接收器
-     * 玻璃块 | 电脑屏幕覆盖板 | 玻璃块
-     * LV接收器 | 玻璃块 | LV接收器
-     * <p>
-     * 输出 2 个拓展屏
-     */
+    /** 添加网络信息拓展屏的合成配方 */
     private static boolean addNetworkInfoPanelExtenderRecipe() {
         ItemStack lvReceiver = ItemList.Sensor_LV.get(1); // LV接收器
         // 原版玻璃块：通配符meta(32767=WILDCARD_VALUE)接受普通玻璃+染色玻璃
@@ -395,14 +358,7 @@ public class CraftingRecipes {
         return true;
     }
 
-    /**
-     * 添加设备信息终端的合成配方
-     * <p>
-     * 合成表：
-     * LV传感器 | 钢板 | LV传感器
-     * LV发射器 | 玻璃板 | LV发射器
-     * 钢板 | 末影珍珠 | 钢板
-     */
+    /** 添加设备信息终端的合成配方 */
     private static boolean addDeviceInfoTerminalRecipe() {
         ItemStack lvSensor = ItemList.Sensor_LV.get(1); // LV传感器
         ItemStack lvEmitter = ItemList.Emitter_LV.get(1); // LV发射器
@@ -433,18 +389,7 @@ public class CraftingRecipes {
         return true;
     }
 
-    /**
-     * 添加 ME 网络量子终端的合成配方
-     * <p>
-     * 合成表（十字结构，中心 C = AE2 控制器）：
-     * 福鲁伊克斯方块 | GT metaitem.01:32680 | 福鲁伊克斯方块
-     * GT metaitem.01:32680 | AE2 控制器 | GT metaitem.01:32680
-     * 福鲁伊克斯方块 | GT metaitem.01:32680 | 福鲁伊克斯方块
-     * <p>
-     * 材料引用遵循 plan/crafting_20260727_094902.java 参考配方：
-     * AE2 方块经 GameRegistry.findItem 解耦（项目无 AE2 方块 OreDict 先例），
-     * GT metaitem.01:32680 经 findItem + meta（动态注册 meta，无 ItemList 静态映射）。
-     */
+    /** 添加 ME 网络量子终端的合成配方 */
     private static boolean addQuantumTerminalRecipe() {
         // A = AE2 福鲁伊克斯方块（appliedenergistics2:tile.BlockFluix）
         Item fluixItem = GameRegistry.findItem("appliedenergistics2", "tile.BlockFluix");

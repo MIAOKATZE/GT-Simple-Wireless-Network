@@ -14,20 +14,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 
-/**
- * C→S 标签页切换 + 监视列表操作包（discriminator=3）。
- * <p>
- * actionType 约定：
- * <ul>
- * <li>0 = 切换标签页（tabIndex 有效）</li>
- * <li>1 = 走势图绑定物品（stackData 含 ItemStack）</li>
- * <li>2 = 走势图绑定流体（stackData 含 FluidStack）</li>
- * <li>3 = 监控列表切换物品（stackData 含 ItemStack）</li>
- * <li>4 = 监控列表切换流体（stackData 含 FluidStack）</li>
- * <li>5 = 清除走势图绑定</li>
- * <li>6 = 清除 AE 实时监控全部物品与流体</li>
- * </ul>
- */
+/** C→S 标签页切换 + 监视列表操作包（discriminator=3）。 */
 public class PacketUpdateAETabState implements IMessage {
 
     private int panelX, panelY, panelZ;

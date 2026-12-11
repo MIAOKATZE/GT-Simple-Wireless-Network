@@ -6,12 +6,7 @@ package com.miaokatze.gtswn.api.monitor;
 import java.math.BigInteger;
 import java.util.UUID;
 
-/**
- * 无线电网最新采样快照（不可变值对象，v1.7.9 引入，v1.7.14 注释口径统一）。
- * <p>
- * 对应监控数据集中 5 分钟窗口的最新采样点（即全局最新点），由调度器每 100t（5s）
- * 从 GT 无线网络读取 EU 总量并计算瞬时 EU/t 后写入。
- */
+/** 无线电网最新采样快照（不可变值对象，v1.7.9 引入，v1.7.14 注释口径统一）。 */
 public final class NetworkSnapshot {
 
     /** 玩家 UUID（数据集 key 来源） */

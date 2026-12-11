@@ -73,15 +73,7 @@ public class DeviceSampleScheduler {
     private World samplingWorld;
     private final List<Map.Entry<UUID, DeviceTerminalDataStore.TerminalData>> samplingTerminals = new ArrayList<>();
 
-    /**
-     * FIFO 增量均值会话缓存：机器键 →（终端 UUID → 上次推进后的 runningSum 状态）。
-     * <p>
-     * 仅服务端主线程访问；不落盘（net/in/out 三通道共用一份 (idx, count) 滚动状态，
-     * 旧档缺新键按 0 兼容）。首次遇到某 (键, 终端) 或缓存状态与记录当前 (idx, count)
-     * 不一致（解绑重绑 / 存档重载
-     * 重建了记录）时，用 {@link FifoMath#rebuildSum} 从三条存量 fifo 各一次性重建（最多 60 点）；
-     * 自愈解绑时整键清除。正确性不依赖登录 / 登出清理（状态对不上即自愈重建）。
-     */
+    /** FIFO 增量均值会话缓存：机器键 →（终端 UUID → 上次推进后的 runningSum 状态）。 */
     private final Map<String, Map<UUID, FifoState>> fifoStates = new HashMap<>();
 
     /** runningSum 会话缓存条目：上次推进后的三通道 (sum, sumIn, sumOut) 与 (idx, count)，须与记录状态一致才可增量推进 */
@@ -153,8 +145,6 @@ public class DeviceSampleScheduler {
             com.miaokatze.gtswn.network.DeviceTerminalActionQueue.onLogout(event.player.getUniqueID());
         }
     }
-
-    // ==================== 工作队列填充 / 排水 ====================
 
     /**
      * 到点填充：全部活跃终端的绑定键去重入队（同键多终端共享只采一次，结果分发到各终端）。
@@ -443,10 +433,6 @@ public class DeviceSampleScheduler {
         }
         return window;
     }
-
-    // ==================== 采样读取工具 ====================
-
-    // ==================== EU 方向统一采集（纯算法核 + 采样接线） ====================
 
     private static long absEut(long signed) {
         return signed == Long.MIN_VALUE ? Long.MAX_VALUE : Math.abs(signed);

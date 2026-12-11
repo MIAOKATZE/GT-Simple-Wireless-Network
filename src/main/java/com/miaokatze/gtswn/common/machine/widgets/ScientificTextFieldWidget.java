@@ -9,39 +9,19 @@ import com.cleanroommc.modularui.screen.viewport.ModularGuiContext;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtswn.common.util.FormatUtil;
 
-/**
- * 支持科学计数法显示的文本输入框
- * <p>
- * 在 displayMode == 1（科学计数法）时，失焦后会将输入框内容格式化为科学计数法（如 1.5E6）。
- * 用户再次编辑时可：
- * <ul>
- * <li>直接在科学计数法字符串上修改（EvalEx 表达式库支持 1E6 / 1.5E5 等格式解析）</li>
- * <li>清空后输入常规数值（如 1500000），失焦后同样会被格式化为科学计数法</li>
- * </ul>
- * 实际数值仍以 long 形式存储于 LongSyncValue，科学计数法仅用于显示。
- */
+/** 支持科学计数法显示的文本输入框 */
 public class ScientificTextFieldWidget extends TextFieldWidget {
 
     /** 显示模式供给器：0=常规计数，1=科学计数（与机器 displayMode 字段同步） */
     private IntSupplier displayModeSupplier = () -> 0;
 
-    /**
-     * 设置显示模式供给器
-     *
-     * @param supplier 返回当前显示模式（0=常规，1=科学计数）
-     * @return this（链式调用）
-     */
+    /** 设置显示模式供给器 */
     public ScientificTextFieldWidget displayMode(IntSupplier supplier) {
         this.displayModeSupplier = supplier;
         return this;
     }
 
-    /**
-     * 失焦回调：父类先解析文本并同步到 LongSyncValue（ stringValue 为纯整数字符串），
-     * 然后若处于科学计数法模式，将显示文本重新格式化为科学计数法。
-     * <p>
-     * 注意：stringValue 已由父类设置为 "1500000" 形式，此处只改显示文本，不影响实际值。
-     */
+    /** 失焦回调：父类先解析文本并同步到 LongSyncValue（ stringValue 为纯整数字符串）， */
     @Override
     public void onRemoveFocus(ModularGuiContext context) {
         // 父类行为：应用 validator 解析文本（EvalEx 支持 1E6 / 1.5E5 / 1500000 等格式），
@@ -54,13 +34,7 @@ public class ScientificTextFieldWidget extends TextFieldWidget {
         }
     }
 
-    /**
-     * 每帧更新：父类会在失焦时将 stringValue（"1500000"）同步到显示文本，
-     * 此处覆盖该行为——若处于科学计数法模式，将显示文本重格式化为科学计数法。
-     * <p>
-     * 同一帧内：父类 setText("1500000") → 此处 setText("1.5E6")，
-     * 最终渲染结果为 "1.5E6"，无视觉闪烁。
-     */
+    /** 每帧更新：父类会在失焦时将 stringValue（"1500000"）同步到显示文本， */
     @Override
     public void onUpdate() {
         // 父类行为：失焦时将 stringValue 同步到显示文本

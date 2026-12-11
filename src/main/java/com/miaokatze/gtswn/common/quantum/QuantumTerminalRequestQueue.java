@@ -13,20 +13,7 @@ import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 import com.miaokatze.gtswn.network.PacketSetQuantumNetworkSafety;
 import com.miaokatze.gtswn.network.PacketSyncQuantumTerminalDataLite;
 
-/**
- * 量子终端数据请求的待处理队列（v1.6.1 问题 4b）。
- * <p>
- * SimpleNetworkWrapper 的 Handler 运行在 Netty 网络线程，不能直接读世界装配
- * {@link QuantumNetworkData}。Handler 仅入队 (player)，由
- * {@code QuantumControllerEventHandler} 的 ServerTickEvent（END phase）在主线程
- * 逐条 drain：装配快照 → 回发同步包；装配异常时回发离线快照兜底，保证 GUI 不卡在「...」。
- * <p>
- * 1.7.10 无 ServerThreadUtil / MinecraftServer.addScheduledTask（1.8+ 才有），
- * 故采用「队列 + ServerTickEvent 排水」模式实现网络线程 → 主线程的切换。
- * <p>
- * O2-16：队列骨架（去重门 + 排空）由 {@link PlayerRequestQueue} 基类承载；
- * 本子类保留 payload=玩家本体、入队审计计数与「任何异常都回发离线快照」的兜底契约。
- */
+/** 量子终端数据请求的待处理队列（v1.6.1 问题 4b）。 */
 public final class QuantumTerminalRequestQueue extends PlayerRequestQueue<EntityPlayerMP> {
 
     private static final QuantumTerminalRequestQueue INSTANCE = new QuantumTerminalRequestQueue();

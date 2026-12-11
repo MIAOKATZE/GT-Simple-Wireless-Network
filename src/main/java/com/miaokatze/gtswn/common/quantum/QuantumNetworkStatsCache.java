@@ -21,15 +21,7 @@ import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.IMachineSet;
 
-/**
- * 主线程量子网络频道统计缓存。
- *
- * <p>
- * 量子节点的维护周期彼此不一定对齐。按锚点、AE 网格实例、注册表 revision
- * 和 100 tick 时间桶缓存后，同一网络的多个节点不会重复洪泛控制器结构或遍历所有
- * 量子节点。此类只允许在服务器主线程调用；缓存内容为不可变快照。
- * </p>
- */
+/** 主线程量子网络频道统计缓存。 */
 public final class QuantumNetworkStatsCache {
 
     /**
@@ -44,14 +36,7 @@ public final class QuantumNetworkStatsCache {
 
     private QuantumNetworkStatsCache() {}
 
-    /**
-     * 获取锚点网络统计；同一 100 tick 桶内只计算一次。
-     *
-     * @param key         锚点坐标键（调用方持有常驻实例复用，避免高频分配）
-     * @param anchorWorld 锚点所在维度世界（仅用于取世界时间算桶）
-     * @param grid        锚点控制器所属 ME 网格
-     * @return 不可变快照；锚点结构不存在或网格暂不可用时返回 null
-     */
+    /** 获取锚点网络统计；同一 100 tick 桶内只计算一次。 */
     public static Snapshot getOrCompute(AnchorKey key, World anchorWorld, IGrid grid) {
         if (anchorWorld == null || grid == null) {
             return null;

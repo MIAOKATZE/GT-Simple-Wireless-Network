@@ -3,10 +3,6 @@
 
 package com.miaokatze.gtswn.network;
 
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -17,10 +13,9 @@ import com.miaokatze.gtswn.common.device.DeviceTerminalRecognitionMode;
 import com.miaokatze.gtswn.common.device.DeviceTerminalRequestQueue;
 import com.miaokatze.gtswn.common.device.DeviceTerminalSettings;
 import com.miaokatze.gtswn.common.items.ItemDeviceInfoTerminal;
+import com.miaokatze.gtswn.common.util.PlayerRequestQueue;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
-import cpw.mods.fml.common.FMLCommonHandler;
-import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
 /**
@@ -30,12 +25,13 @@ import cpw.mods.fml.common.gameevent.TickEvent;
  */
 public final class DeviceTerminalActionQueue {
 
-    /** 待处理动作队列（仅缓存载荷，主线程 drain 时再复验在线/持终端） */
-    private static final LinkedHashMap<String, Action> PENDING = new LinkedHashMap<>();
-    private static final Map<UUID, Integer> PENDING_COUNTS = new HashMap<>();
     private static final int MAX_PENDING = 1024;
     private static final int MAX_PLAYER_PENDING = 16;
     private static final int TICK_BUDGET = 64;
+    private static final PlayerRequestQueue.Coalescing<Action> PENDING = new PlayerRequestQueue.Coalescing<>(
+        MAX_PENDING,
+        MAX_PLAYER_PENDING,
+        action -> action.player.getUniqueID());
     private static long cycleSequence;
 
     private DeviceTerminalActionQueue() {}
@@ -73,12 +69,8 @@ public final class DeviceTerminalActionQueue {
             + terminalId;
         synchronized (PENDING) {
             if (action == PacketDeviceTerminalAction.ACTION_CYCLE_RECOGNITION) token += ":" + (++cycleSequence);
-            int count = PENDING_COUNTS.getOrDefault(id, 0);
-            if (!PENDING.containsKey(token)) {
-                if (PENDING.size() >= MAX_PENDING || count >= MAX_PLAYER_PENDING) return;
-                PENDING_COUNTS.put(id, count + 1);
-            }
-            PENDING.put(
+            PENDING.offer(
+                id,
                 token,
                 new Action(player, action, column, direction, countMode, key, terminalId, targetMetaTileId));
         }
@@ -93,22 +85,10 @@ public final class DeviceTerminalActionQueue {
     /** 主线程逐条处理：复验在线 + 终端持有后应用；单条异常仅记日志丢弃 */
     private static void drain() {
         for (int processed = 0; processed < TICK_BUDGET; processed++) {
-            Action action;
-            synchronized (PENDING) {
-                Iterator<Action> iterator = PENDING.values()
-                    .iterator();
-                if (!iterator.hasNext()) break;
-                action = iterator.next();
-                iterator.remove();
-                UUID id = action.player.getUniqueID();
-                int count = PENDING_COUNTS.getOrDefault(id, 1) - 1;
-                if (count <= 0) PENDING_COUNTS.remove(id);
-                else PENDING_COUNTS.put(id, count);
-            }
+            Action action = PENDING.poll();
+            if (action == null) break;
             EntityPlayerMP player = action.player;
-            if (!isOnline(player)) {
-                continue;
-            }
+            if (!isOnline(player)) continue;
             try {
                 apply(player, action);
             } catch (Throwable t) {
@@ -121,25 +101,14 @@ public final class DeviceTerminalActionQueue {
     public static void onLogout(UUID playerId) {
         com.miaokatze.gtswn.common.device.DeviceTerminalTeleport.onLogout(playerId);
         DeviceTerminalVisualActionQueue.onLogout(playerId);
-        synchronized (PENDING) {
-            Iterator<Action> iterator = PENDING.values()
-                .iterator();
-            while (iterator.hasNext()) {
-                if (iterator.next().player.getUniqueID()
-                    .equals(playerId)) iterator.remove();
-            }
-            PENDING_COUNTS.remove(playerId);
-        }
+        PENDING.removePlayer(playerId);
     }
 
     public static void clear() {
         DeviceLinkActionQueue.clear();
         com.miaokatze.gtswn.common.device.DeviceTerminalTeleport.clear();
         DeviceTerminalVisualActionQueue.clear();
-        synchronized (PENDING) {
-            PENDING.clear();
-            PENDING_COUNTS.clear();
-        }
+        PENDING.clear();
     }
 
     private static boolean isOnline(EntityPlayerMP player) {

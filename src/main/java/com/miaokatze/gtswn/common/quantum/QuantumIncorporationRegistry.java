@@ -996,7 +996,7 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
     }
 
     /** Runtime-only shared 32-channel bottleneck and idle surcharge; AE owns pathing and accounting. */
-    private static final class BillingLeaf implements IGridBlock, IGridHost {
+    private static final class BillingLeaf implements QuantumGridBridgeHost {
 
         private final DimensionalCoord location;
         private final Entry entry;
@@ -1015,57 +1015,13 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
         }
 
         @Override
-        public EnumSet<GridFlags> getFlags() {
-            return EnumSet.of(GridFlags.DENSE_CAPACITY);
-        }
-
-        @Override
-        public boolean isWorldAccessible() {
-            return false;
-        }
-
-        @Override
         public DimensionalCoord getLocation() {
             return location;
         }
 
         @Override
-        public AEColor getGridColor() {
-            return AEColor.Transparent;
-        }
-
-        @Override
-        public void onGridNotification(GridNotification notification) {}
-
-        @Override
-        public void setNetworkStatus(IGrid grid, int channelsInUse) {}
-
-        @Override
-        public EnumSet<ForgeDirection> getConnectableSides() {
-            return EnumSet.noneOf(ForgeDirection.class);
-        }
-
-        @Override
-        public IGridHost getMachine() {
-            return this;
-        }
-
-        @Override
-        public void gridChanged() {}
-
-        @Override
-        public ItemStack getMachineRepresentation() {
-            return null;
-        }
-
-        @Override
         public IGridNode getGridNode(ForgeDirection direction) {
             return node;
-        }
-
-        @Override
-        public AECableType getCableConnectionType(ForgeDirection direction) {
-            return AECableType.NONE;
         }
 
         @Override

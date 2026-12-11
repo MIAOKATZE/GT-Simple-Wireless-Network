@@ -24,15 +24,7 @@ import java.util.Set;
 import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalData;
 import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalData.Entry;
 
-/**
- * Bounded DIT row codec. A delta references the server-acknowledged COMPLETE row dictionary, never a display prefix.
- * Target order is explicit; omitted base indices are removals, -1 introduces a row, and an empty target clears all
- * rows.
- * Unchanged strings/coordinates are absent from deltas. Changed strings share a per-delivery dictionary, also used by
- * full
- * snapshots. Exact long and raw IEEE-754 bits are retained. Authorization, epoch and revision checks belong to
- * transport.
- */
+/** Bounded DIT row codec. A delta references the server-acknowledged COMPLETE row dictionary, never a display prefix. */
 public final class DeviceTerminalDeltaCodec {
 
     public static final int MAX_BYTES = 2 * 1024 * 1024;

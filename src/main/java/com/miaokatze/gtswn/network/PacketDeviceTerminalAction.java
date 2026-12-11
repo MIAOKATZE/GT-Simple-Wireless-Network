@@ -15,22 +15,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 
-/**
- * 客户端→服务端 动作包：设备信息终端 GUI 操作（discriminator = 10，阶段 D3）。
- * <p>
- * 字段：action + 列 + 方向 + 计数法 + key + 实际终端 UUID；解绑/传送另带已显示目标的 metaTileId。
- * 全服经验配置不绑定物品；识别初始引导仅允许显式零 UUID 对应未初始化的当前手持终端。
- * <ul>
- * <li>{@link #ACTION_SORT} = 0 排序（column 0-4 NAME/STATE/INST/AVG/POS + direction 0/1）</li>
- * <li>{@link #ACTION_COUNT_MODE} = 1 计数法（0-3 NORMAL/SCIENTIFIC/THOUSANDS/VOLTAGE）</li>
- * <li>{@link #ACTION_UNBIND} = 2 解绑（key）</li>
- * <li>{@link #ACTION_TELEPORT} = 3 传送（key；3s 冷却 + 经验复查扣减 + 同/跨维传送）</li>
- * </ul>
- * 线程模式照 {@code PanelActionQueue}（Netty 入队 → ServerTickEvent END 主线程 drain）：
- * Handler 仅入队 {@link DeviceTerminalActionQueue}（异质变更序列不去重，FIFO 保到达序）。
- * 动作 0/1 写回物品 NBT 偏好（服务端权威，静默）；动作 2/3 后失效该玩家已收版本，
- * 下轮请求排水立即回发快照。
- */
+/** 客户端→服务端 动作包：设备信息终端 GUI 操作（discriminator = 10，阶段 D3）。 */
 public class PacketDeviceTerminalAction implements IMessage {
 
     /** 动作：GUI 排序偏好写回 */

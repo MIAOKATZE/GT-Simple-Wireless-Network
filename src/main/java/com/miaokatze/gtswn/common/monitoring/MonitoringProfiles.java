@@ -617,11 +617,6 @@ public final class MonitoringProfiles extends WorldSavedData {
                 .size();
     }
 
-    public boolean hasWebConsent(UUID id) {
-        MonitorProfile profile = profiles.get(id);
-        return profile != null && profile.webEnabled;
-    }
-
     /** Native authorization for the operator registry's fixed references; never activates observation. */
     public boolean canPublish(UUID id) {
         MonitorProfile profile = profiles.get(id);
@@ -702,19 +697,6 @@ public final class MonitoringProfiles extends WorldSavedData {
             projectionSample,
             cards,
             Math.max(0, totalCards - cards.size()));
-    }
-
-    /** Compatibility projection; the operator registry uses bounded direct ID lookups instead. */
-    public List<com.miaokatze.gtswn.common.monitoring.web.WebDashboardSnapshot> exportWebSnapshots(int limit) {
-        List<com.miaokatze.gtswn.common.monitoring.web.WebDashboardSnapshot> snapshots = new ArrayList<>();
-        int count = Math
-            .max(0, Math.min(limit, com.miaokatze.gtswn.common.monitoring.web.ReadonlyWebService.maxDashboards()));
-        for (MonitorProfile profile : profiles.values()) {
-            if (snapshots.size() >= count) break;
-            com.miaokatze.gtswn.common.monitoring.web.WebDashboardSnapshot snapshot = exportWebSnapshot(profile.id);
-            if (snapshot != null) snapshots.add(snapshot);
-        }
-        return snapshots;
     }
 
     static double[] rawHistory(double[] fifo, int index, int count) {

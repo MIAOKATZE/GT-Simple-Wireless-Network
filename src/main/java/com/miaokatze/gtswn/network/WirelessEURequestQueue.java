@@ -14,19 +14,7 @@ import com.miaokatze.gtswn.common.util.PlayerRequestQueue;
 
 import baubles.api.BaublesApi;
 
-/**
- * 无线 EU 查询请求的待处理队列（v1.6.19）。
- * <p>
- * {@code WirelessNetworkManager} 是服务端主线程维护的 HashMap，Netty 网络线程直读存在并发风险。
- * {@link PacketRequestWirelessEU.Handler} 仅入队 (player, ownerUUID)，由
- * {@code QuantumControllerEventHandler} 的 ServerTickEvent（END phase）在主线程逐条 drain：
- * 主线程查询 EU 并回发 {@link PacketResponseWirelessEU}；玩家掉线/格式异常时静默丢弃，
- * 客户端下轮轮询重试。与 {@code QuantumTerminalRequestQueue} 同一「Netty 入队 → 主线程 drain」模式。
- * <p>
- * O2-16：队列骨架（去重门 + 排空）由 {@link PlayerRequestQueue} 基类承载；
- * 本子类保留 payload=(player, ownerUUID)、B2-03 持有校验与「掉线/格式异常静默丢弃」策略
- * （与终端侧离线快照兜底契约不同，故异常处理不进基类）。
- */
+/** 无线 EU 查询请求的待处理队列（v1.6.19）。 */
 public final class WirelessEURequestQueue extends PlayerRequestQueue<WirelessEURequestQueue.Request> {
 
     private static final WirelessEURequestQueue INSTANCE = new WirelessEURequestQueue();
@@ -104,17 +92,7 @@ public final class WirelessEURequestQueue extends PlayerRequestQueue<WirelessEUR
         }
     }
 
-    /**
-     * 持有校验（B2-03）：扫描玩家主手 → Baubles 饰品栏 → 主背包（0-35），槽位口径与客户端
-     * {@code HudController.scanMonitorInInventory}（O2-B10 前在 WirelessMonitorHUD）对齐。
-     * <p>
-     * 语义 = 持有即授权：终端物品是能力凭证，物品可合法转移且转移后无需重绑
-     * （跨 owner 显示是既定功能，故不做「UUID == 请求者本人」的身份校验）。
-     *
-     * @param player    请求玩家（服务端）
-     * @param ownerUUID 包体携带的拥有者 UUID 字符串
-     * @return 是否持有绑定到该 UUID 的 {@code PortableWirelessNetworkMonitor}
-     */
+    /** 持有校验（B2-03）：扫描玩家主手 → Baubles 饰品栏 → 主背包（0-35），槽位口径与客户端 */
     private static boolean holdsMonitorFor(EntityPlayerMP player, String ownerUUID) {
         if (ownerUUID == null || ownerUUID.isEmpty()) {
             return false;

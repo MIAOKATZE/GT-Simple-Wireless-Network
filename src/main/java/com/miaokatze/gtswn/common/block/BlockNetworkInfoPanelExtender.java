@@ -3,77 +3,29 @@
 
 package com.miaokatze.gtswn.common.block;
 
-import net.minecraft.block.BlockContainer;
-import net.minecraft.block.material.Material;
-import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.IIcon;
-import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanelExtender;
 import com.miaokatze.gtswn.common.tile.screen.ScreenStructure;
 import com.miaokatze.gtswn.common.tile.screen.ScreenStructureUtil;
-import com.miaokatze.gtswn.register.CreativeTabManager;
 
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
-
-public class BlockNetworkInfoPanelExtender extends BlockContainer {
-
-    private IIcon screenIcon;
-    private final IIcon[] connectedScreenIcons = new IIcon[16];
-    private IIcon backIcon;
-    private IIcon sideIcon;
+public class BlockNetworkInfoPanelExtender extends AbstractNetworkInfoPanelBlock {
 
     public BlockNetworkInfoPanelExtender() {
-        super(Material.iron);
-        setBlockName("NetworkInfoPanelExtender_GTswn");
-        setBlockTextureName("gtswn:network_info_panel/extenderScreen");
-        setHardness(2.0F);
-        setResistance(10.0F);
-        setCreativeTab(CreativeTabManager.CREATIVE_TAB);
+        super(
+            "NetworkInfoPanelExtender_GTswn",
+            "gtswn:network_info_panel/extenderScreen",
+            "gtswn:network_info_panel/extenderBack",
+            "gtswn:network_info_panel/extenderSide");
     }
 
     @Override
     public TileEntity createNewTileEntity(World world, int meta) {
         return new TileEntityNetworkInfoPanelExtender();
-    }
-
-    @Override
-    @SideOnly(Side.CLIENT)
-    public void registerBlockIcons(IIconRegister register) {
-        screenIcon = register.registerIcon("gtswn:network_info_panel/extenderScreen");
-        for (int i = 0; i < connectedScreenIcons.length; i++) {
-            connectedScreenIcons[i] = register.registerIcon("gtswn:network_info_panel/screen_connected_" + i);
-        }
-        backIcon = register.registerIcon("gtswn:network_info_panel/extenderBack");
-        sideIcon = register.registerIcon("gtswn:network_info_panel/extenderSide");
-    }
-
-    @Override
-    public IIcon getIcon(int side, int meta) {
-        // E1（O2-01a）：五工具收敛至 ScreenStructureUtil，本类私有副本已删
-        int facing = ScreenStructureUtil.normalizeFacing(meta);
-        if (side == facing) {
-            return screenIcon;
-        }
-        if (side == ScreenStructureUtil.opposite(facing)) {
-            return backIcon;
-        }
-        return sideIcon;
-    }
-
-    @Override
-    public IIcon getIcon(IBlockAccess world, int x, int y, int z, int side) {
-        int facing = ScreenStructureUtil.normalizeFacing(world.getBlockMetadata(x, y, z));
-        if (side == facing) {
-            return connectedScreenIcons[ScreenStructureUtil.getEdgeMask(world, x, y, z, facing)];
-        }
-        return getIcon(side, facing);
     }
 
     @Override

@@ -14,20 +14,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 
-/**
- * 服务端→客户端 同步包：推送 ME 网络量子终端的网络快照（discriminator = 6）。
- * <p>
- * 字段与 {@link QuantumNetworkData} 一一对应（规划 plan_20260722152445.md §6）：
- * online / anchorDim+xyz / totalChannels / usedChannels / 能量四项 /
- * itemBytesUsed/Total / fluidBytesUsed/Total / essentiaBytesUsed/Total / powerInfinite /
- * totalMachines / entryCount + entries{ItemStack icon, int count} / quantumNodeCount /
- * channelsInfinite（末尾追加，兼容旧包）。
- * <p>
- * 序列化约定：toBytes/fromBytes 严格对称（风格仿 {@link PacketSyncAEMonitorData}）；
- * ItemStack 用 {@link ByteBufUtils#writeItemStack}（图标为 machineRepresentation 小对象，
- * 无大 NBT，直接写入即可）；online=false 时仍写全字段（值为默认 0/空列表），保持读写对称。
- * v1.6.9 末尾追加 quantumNodeCount 保持向后兼容。
- */
+/** 服务端→客户端 同步包：推送 ME 网络量子终端的网络快照（discriminator = 6）。 */
 public class PacketSyncQuantumTerminalData implements IMessage {
 
     /** 网络快照数据（fromBytes 重建；客户端经 getter 读取） */
@@ -154,15 +141,7 @@ public class PacketSyncQuantumTerminalData implements IMessage {
         return data;
     }
 
-    /**
-     * 客户端处理：委托给 {@link com.miaokatze.gtswn.main.CommonProxy#handleSyncQuantumTerminalData}。
-     * <p>
-     * 【hotfix v1.5.14 类加载安全模式】本 Handler 方法体只引用 CommonProxy（双端类型），
-     * 不引用任何 @SideOnly(Side.CLIENT) 客户端类，也不加 @SideOnly 注解——
-     * 否则 registerMessage 时 Handler.class.newInstance() 触发 getDeclaredConstructors0()
-     * 解析方法体引用类型，会在服务端加载客户端类被 SideTransformer 拒绝崩服。
-     * 实际客户端逻辑在 ClientProxy 中实现（func_152344_a 切主线程写 GUI 缓存）。
-     */
+    /** 客户端处理：委托给 {@link com.miaokatze.gtswn.main.CommonProxy#handleSyncQuantumTerminalData}。 */
     public static class Handler implements IMessageHandler<PacketSyncQuantumTerminalData, IMessage> {
 
         @Override

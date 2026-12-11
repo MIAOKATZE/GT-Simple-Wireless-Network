@@ -15,25 +15,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import com.miaokatze.gtswn.common.panel.NetworkInfoSample;
 import com.miaokatze.gtswn.common.util.FormatUtil.Measurement;
 
-/**
- * EU 测量数据集
- * <p>
- * 用于无线电网监视器（MTE / HUD）的 EU 测量历史管理，替代原 {@link FormatUtil} 中的
- * {@code recordMeasurement} / {@code purgeExpired} 窗口管理方法。
- * <p>
- * 设计要点：
- * <ul>
- * <li>实例类（非 static）：每个 MTE 实例持有自己的 dataSet；HUD 持有 static 单例。</li>
- * <li>内部使用 {@link ArrayList}，<b>index 0 = 最旧，index size-1 = 最新</b>，
- * O(1) 追加，NBT 序列化时顺序自然。</li>
- * <li>默认容量 61（0s 首检 + 60 次 100t = 300s，MTE 检测器与信息屏口径）；HUD（便携终端）
- * 按配置检测间隔动态容量（hudCapacityFor，满载窗口恒 300s）。</li>
- * <li>满载时新数据淘汰最旧数据（FIFO 老化），保持窗口恒定。</li>
- * <li>使用 {@link BigDecimal} 精确计算 EU/t 斜率，避免 double 精度损失。</li>
- * </ul>
- * <p>
- * NBT 格式兼容原 {@code measurementHistory} 结构，旧存档可直接加载。
- */
+/** EU 测量数据集 */
 public class EUDataSet {
 
     /** 数据集固定容量（61 个采样点 = 0s 首检 + 60 次 100t 检测 = 300s）；HUD 侧经 hudCapacityFor 按配置间隔动态容量，不使用此默认值 */
@@ -75,33 +57,10 @@ public class EUDataSet {
     private final List<Measurement> data = new ArrayList<>();
     private List<NetworkInfoSample> snapshot;
 
-    /**
-     * 长期静默状态标志。
-     * <p>
-     * 触发条件：静默模式（所有 value 相同）持续 ≥ 300s（tickDiff ≥ 6000）。
-     * <p>
-     * 进入长期静默后，数据集只保留首末两个数据点，每次 add 更新末位 tick。
-     * 当新值与旧值不同时，清空数据集冷启动，重置此标志。
-     * <p>
-     * MTE 持久化此字段；HUD（便携式）不持久化（随退出重置）。
-     */
+    /** 长期静默状态标志。 */
     private boolean longTermSilent = false;
 
-    /**
-     * 添加新测量值（最新）。
-     * <p>
-     * 三种模式：
-     * <ol>
-     * <li>长期静默模式：数据集只保留 2 个数据点（首末），新值相同则更新末位 tick，
-     * 新值不同则清空冷启动。</li>
-     * <li>静默模式（未达长期）：所有 value 相同时只保留首末 2 个数据点；
-     * 当 tickDiff ≥ 6000 时进入长期静默。</li>
-     * <li>正常模式：满载时淘汰最旧数据（FIFO 老化），保持窗口恒定。</li>
-     * </ol>
-     *
-     * @param value 当前 EU 测量值（BigInteger，不可为 null）
-     * @param tick  当前游戏 tick
-     */
+    /** 添加新测量值（最新）。 */
     public void add(BigInteger value, long tick) {
         if (value == null) {
             // null 值不记录，与原 recordMeasurement 行为一致
@@ -163,13 +122,7 @@ public class EUDataSet {
         data.add(new Measurement(tick, value));
     }
 
-    /**
-     * 检测数据集所有 value 是否完全一致。
-     * <p>
-     * 用于判断是否进入静默模式。size &lt; 2 时返回 false。
-     *
-     * @return 所有 value 相同返回 true；否则 false
-     */
+    /** 检测数据集所有 value 是否完全一致。 */
     public boolean isAllSameValue() {
         if (data.size() < 2) {
             return false;
@@ -183,14 +136,7 @@ public class EUDataSet {
         return true;
     }
 
-    /**
-     * 是否处于长期静默状态。
-     * <p>
-     * 长期静默 = 静默模式持续 ≥ 300s。此时数据集只保留 2 个数据点，
-     * 显示标签从"静默"切换为"长期静默"。
-     *
-     * @return 长期静默返回 true；否则 false
-     */
+    /** 是否处于长期静默状态。 */
     public boolean isLongTermSilent() {
         return longTermSilent;
     }
@@ -224,20 +170,7 @@ public class EUDataSet {
         longTermSilent = false;
     }
 
-    /**
-     * 计算 EU/t 变化率（斜率法）。
-     * <p>
-     * 公式：{@code (newest.value - oldest.value) / (newest.tick - oldest.tick)}
-     * <ul>
-     * <li>正值 = 电网上升</li>
-     * <li>负值 = 电网下降</li>
-     * <li>0 = 绝对无变化</li>
-     * </ul>
-     * 使用 {@link BigDecimal} 进行精确除法，保留 6 位小数后转 double，
-     * 避免 BigInteger 直接转 double 时大数精度丢失。
-     *
-     * @return EU/t 变化率；size &lt; 2 或 tickDiff &lt;= 0 时返回 0.0
-     */
+    /** 计算 EU/t 变化率（斜率法）。 */
     public double calculateEUT() {
         // 数据点不足，无法计算斜率
         if (data.size() < 2) {
@@ -285,26 +218,7 @@ public class EUDataSet {
             .doubleValue();
     }
 
-    /**
-     * 序列化到 NBT（兼容旧 measurementHistory 格式）。
-     * <p>
-     * NBT 格式：
-     * 
-     * <pre>
-     * measurementHistory: {
-     *   count: &lt;int&gt;,
-     *   m0: { tick: &lt;long&gt;, value: &lt;string&gt; },   // 最旧
-     *   m1: { tick: &lt;long&gt;, value: &lt;string&gt; },
-     *   ...
-     *   m{count-1}: { tick: &lt;long&gt;, value: &lt;string&gt; }  // 最新
-     * }
-     * </pre>
-     * <p>
-     * value 字段使用 {@link BigInteger#toString()} 转字符串，避免 NBT 没有大整数原生类型。
-     *
-     * @param parent 父 NBT 标签
-     * @param key    存储键名（通常为 "measurementHistory"）
-     */
+    /** 序列化到 NBT（兼容旧 measurementHistory 格式）。 */
     public void saveToNBT(NBTTagCompound parent, String key) {
         NBTTagCompound historyTag = new NBTTagCompound();
         int count = data.size();
@@ -329,20 +243,7 @@ public class EUDataSet {
         parent.setTag(key, historyTag);
     }
 
-    /**
-     * 从 NBT 反序列化。
-     * <p>
-     * 加载流程：
-     * <ol>
-     * <li>清空 data</li>
-     * <li>按 0..count-1 顺序 add（保持最旧在前、最新在后）</li>
-     * <li>若 count &gt; capacity，只加载最后 capacity 个（丢弃最旧的溢出部分）</li>
-     * </ol>
-     * 兼容性：旧存档的 measurementHistory 格式与本格式一致，可直接加载。
-     *
-     * @param parent 父 NBT 标签
-     * @param key    存储键名（通常为 "measurementHistory"）
-     */
+    /** 从 NBT 反序列化。 */
     public void loadFromNBT(NBTTagCompound parent, String key) {
         snapshot = null;
         // 先清空现有数据（含 longTermSilent 标志）

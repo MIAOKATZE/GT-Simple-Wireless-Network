@@ -7,11 +7,9 @@ import java.util.List;
 import java.util.Set;
 
 import net.minecraft.client.renderer.texture.IIconRegister;
-import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumAction;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
@@ -39,72 +37,18 @@ import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 import com.miaokatze.gtswn.network.PacketQuantumTerminalSwapBus;
 
-import appeng.api.features.IWirelessTermHandler;
 import appeng.api.networking.pathing.ControllerState;
 import appeng.api.util.DimensionalCoord;
-import appeng.api.util.IConfigManager;
 import appeng.me.GridAccessException;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
 import appeng.tile.networking.TileController;
-import appeng.util.ConfigManager;
 import appeng.util.Platform;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
-/**
- * ME 网络量子终端（T3 手势逻辑完整实现，规划 plan_20260722152445.md §2 D3 / §5.1 / §7）。
- * <p>
- * 手势表（D3 已确认）：
- * <ul>
- * <li>右击<b>未量子化</b>且正常运行的控制器 = 量子化整结构（D10 洪泛）并绑定</li>
- * <li>右击<b>已量子化</b>控制器 = 绑定 / 改绑（仅写终端 NBT 锚点）</li>
- * <li>Shift+右击已量子化控制器 = 取消量子化并解绑（整结构出册 + 恢复全方向可连接 + 清除终端锚点）</li>
- * <li>右击普通方块（已绑定）= 在点击面放置「ME 网络量子节点」（D4 不消耗物品）</li>
- * <li>Shift+右击空气 = 打开终端 GUI（v1.6.2：有且仅有此路径开 GUI，见 onItemRightClick 射线守卫）</li>
- * <li>Alt+右击完整 AE 方块 = 量子并入；再次 Alt+右击已并入方块 = 解除并入</li>
- * <li>Alt+Shift+对空气长按右键 20 tick = 显形量子网络，由客户端手势处理器发送自定义包</li>
- * </ul>
- * <p>
- * 双端模型（1.7.10 机制，已核实）：客户端 {@code onItemUseFirst} 返回 true 会拦截 C08 包
- * 导致服务端永远收不到交互（AE2 ToolNetworkTool 依赖此行为走自定义包）；返回 false 时
- * 客户端继续走 onBlockActivated 镜像并发 C08，服务端在 processPlayerBlockPlacement 中
- * 再次调用 onItemUseFirst。AE2 的 AEBaseTileBlock.onBlockActivated 整体被
- * {@code !w.isRemote} 门控（客户端直接落到基类 onActivated 返回 false），故客户端放行
- * 不会开出控制器 GUI。普通模式客户端 return false；Alt 模式拦截原版交互并发送并入包，
- * 全部世界修改仍由服务端执行。
- * <p>
- * NBT 结构（§5.1）：QT_Bound(byte) / QT_AnchorDim / QT_AnchorX/Y/Z(int) / QT_BoundName(string)。
- */
-@cpw.mods.fml.common.Optional.InterfaceList({
-    @cpw.mods.fml.common.Optional.Interface(iface = "baubles.api.IBauble", modid = "Baubles"),
-    @cpw.mods.fml.common.Optional.Interface(iface = "baubles.api.expanded.IBaubleExpanded", modid = "Baubles") })
-public class ItemNetworkQuantumTerminal extends Item
-    implements baubles.api.IBauble, baubles.api.expanded.IBaubleExpanded, IWirelessTermHandler {
-
-    /** 仅供社区按类型识别，不接管 AE 无线终端。 */
-    @Override
-    public boolean canHandle(ItemStack stack) {
-        return false;
-    }
-
-    /** 不提供 AE 能源判定。 */
-    @Override
-    public boolean hasPower(EntityPlayer player, double amount, ItemStack stack) {
-        return false;
-    }
-
-    /** 不消耗 AE 能源。 */
-    @Override
-    public boolean usePower(EntityPlayer player, double amount, ItemStack stack) {
-        return false;
-    }
-
-    /** 每次返回独立空配置，不关联终端 NBT。 */
-    @Override
-    public IConfigManager getConfigManager(ItemStack stack) {
-        return new ConfigManager((manager, settingName, newValue) -> {});
-    }
+/** ME 网络量子终端（T3 手势逻辑完整实现，规划 plan_20260722152445.md §2 D3 / §5.1 / §7）。 */
+public class ItemNetworkQuantumTerminal extends AbstractWirelessHandheldItem {
 
     @Override
     public String getEncryptionKey(ItemStack stack) {
@@ -166,17 +110,6 @@ public class ItemNetworkQuantumTerminal extends Item
         return GTSimpleWirelessNetwork.proxy.isQuantumIncorporationMode() || super.hasEffect(stack, pass);
     }
 
-    @Override
-    public EnumAction getItemUseAction(ItemStack stack) {
-        return EnumAction.bow;
-    }
-
-    @Override
-    public int getMaxItemUseDuration(ItemStack stack) {
-        return 72000;
-    }
-
-    // ==================== NBT 键名（规划 §5.1） ====================
     // B2-14：以下五键为全仓唯一定义（QuantumNetworkData 改引此处），
     // 字面量与原双份定义逐字一致——编译期常量内联，NBT 字节级零差异，旧存档终端直接兼容
 
@@ -202,42 +135,21 @@ public class ItemNetworkQuantumTerminal extends Item
      * 构造函数：初始化 ME 网络量子终端的基础属性（仿 PortableWirelessNetworkMonitor）
      */
     public ItemNetworkQuantumTerminal() {
-        super();
-        // 设置未本地化名称 (Unlocalized Name)，用于关联语言文件
+        super(3);
         setUnlocalizedName("MENetworkQuantumTerminal_GTswn");
-        // 设置材质路径 (Texture Name)，指向 assets/gtswn/textures/items/ME_Network_Quantum_Terminal.png
         setTextureName("gtswn:ME_Network_Quantum_Terminal");
-        // 设置创造模式标签页，使其能在游戏中被玩家获取
-        setCreativeTab(CreativeTabs.tabMisc);
-        // 设置最大堆叠数量为 1（绑定类设备不可堆叠）
-        setMaxStackSize(1);
     }
 
     // 未绑定/绑定共用图标；Alt 模式切换到同帧内容、更短帧间隔的动画。
 
-    /**
-     * v1.6.2 修复：Shift+右击量子节点收回时不再误开终端 GUI。
-     * <p>
-     * 1.7.10 机制：潜行持物品右击方块时，若物品的 doesSneakBypassUse 返回 false，
-     * 客户端会跳过方块 onBlockActivated 而直接走 sendUseItem → 服务端 onItemRightClick，
-     * 导致节点收回（方块潜行分支）不执行、反而打开终端 GUI。返回 true 则潜行交互
-     * 正常派发给方块 onBlockActivated，由方块执行收回逻辑。
-     * 仅对量子节点返回 true，其余方块保持默认（潜行时不绕过，等效空手行为不变）。
-     */
+    /** v1.6.2 修复：Shift+右击量子节点收回时不再误开终端 GUI。 */
     @Override
     public boolean doesSneakBypassUse(World world, int x, int y, int z, EntityPlayer player) {
         return (world.isRemote && GTSimpleWirelessNetwork.proxy.isQuantumIncorporationMode())
             || QuantumNodePart.find(world.getTileEntity(x, y, z)) != null;
     }
 
-    // ==================== 手势 1-4：右击方块（onItemUseFirst） ====================
-
-    /**
-     * 右击方块手势分发（D3）。
-     * <p>
-     * 客户端直接放行（返回 false 让 C08 发出）；服务端权威处理并返回 true 拦截后续
-     * onBlockActivated / onItemUse，避免控制器 GUI 被打开或物品被使用。
-     */
+    /** 右击方块手势分发（D3）。 */
     @Override
     public boolean onItemUseFirst(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
         float hitX, float hitY, float hitZ) {
@@ -407,8 +319,6 @@ public class ItemNetworkQuantumTerminal extends Item
         return true;
     }
 
-    // ==================== 手势 5：右击空气（onItemRightClick） ====================
-
     /** Shift+右击空气由服务端打开容器；Alt组合由专用客户端手势处理器截获。 */
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
@@ -439,8 +349,6 @@ public class ItemNetworkQuantumTerminal extends Item
             && tag.getLong(NBT_SYNC_EPOCH) == QuantumTerminalSyncEpoch.current()) return;
         QuantumTerminalAccess.upgradeLoadedItem((EntityPlayer) entity, stack);
     }
-
-    // ==================== 手势实现：量子化 / 取消量子化 / 放置节点 ====================
 
     /**
      * 量子化整结构（手势 1 主体）：洪泛入册 → 逐块应用连接过滤 → 写终端锚点 → 提示。
@@ -483,13 +391,7 @@ public class ItemNetworkQuantumTerminal extends Item
         }
     }
 
-    /**
-     * 取消量子化（手势 3 主体）：洪泛整结构 → 逐块出册 + 恢复全方向可连接 → 提示。
-     * <p>
-     * 恢复 setValidSides 不可遗漏（规划 §9）：出册即恢复，与事件处理器的
-     * {@code restoreAllSides} 共用同一路径；结构本身不合法时 TileController.onNeighborChange
-     * 后续会自行修正 validSides，无需额外处理。
-     */
+    /** 取消量子化（手势 3 主体）：洪泛整结构 → 逐块出册 + 恢复全方向可连接 → 提示。 */
     private boolean dequantizeStructure(EntityPlayer player, World world, QuantumControllerRegistry registry, int x,
         int y, int z) {
         if (!QuantumControllerEventHandler.suspendStructure(world, QuantumControllerRegistry.pack(x, y, z))) {
@@ -515,15 +417,7 @@ public class ItemNetworkQuantumTerminal extends Item
         node.setPlacer(player);
     }
 
-    // ==================== 状态判定与 NBT 工具 ====================
-
-    /**
-     * 判定控制器是否「正常运行」（手势 1 前置条件）。
-     * <p>
-     * TileController 无公开 isFormed/isActive 方法（isValid 为私有字段），此处采用与其自身
-     * {@code updateMeta()} 一致的状态判定路径：proxy 就绪 + 结构在线（formed 且无冲突，
-     * CONTROLLER_ONLINE）+ 网络有电。
-     */
+    /** 判定控制器是否「正常运行」（手势 1 前置条件）。 */
     public static boolean isControllerActive(TileController controller) {
         // 经 IGridProxyable 接口调用 getProxy()：源表达式先上溯为 TileEntity——
         // 直接从 TileController cast 会触发 javac 解析 AEPowerTile 上挂的
@@ -597,13 +491,7 @@ public class ItemNetworkQuantumTerminal extends Item
         return stack != null && stack.stackTagCompound != null && stack.stackTagCompound.getByte(NBT_BOUND) == 1;
     }
 
-    /**
-     * 读取终端绑定的锚点（v1.6.5：客户端 GUI 缓存匹配用）。
-     * <p>
-     * 客户端手持物品的 NBT 由服务端同步，可直接读取。
-     *
-     * @return {dim, x, y, z}；未绑定或入参为空返回 {@code null}
-     */
+    /** 读取终端绑定的锚点（v1.6.5：客户端 GUI 缓存匹配用）。 */
     public static int[] getAnchor(ItemStack stack) {
         if (stack == null || !isBound(stack)) {
             return null;
@@ -613,20 +501,11 @@ public class ItemNetworkQuantumTerminal extends Item
             tag.getInteger(NBT_ANCHOR_Z) };
     }
 
-    /** 确保 ItemStack NBT 存在 */
     private static NBTTagCompound ensureNBT(ItemStack stack) {
-        if (stack.stackTagCompound == null) {
-            stack.stackTagCompound = new NBTTagCompound();
-        }
-        return stack.stackTagCompound;
+        return ensureStackTag(stack);
     }
 
-    /**
-     * 服务端向玩家发送本地化聊天提示（仅服务端调用）。
-     * <p>
-     * v1.8.5 起 public：{@code PacketQuantumTerminalSwapBus} 主线程 drain 复用同一
-     * {@code gtswn.chat.*} 风格提示（勿另建重复的 ChatComponentText 装配）。
-     */
+    /** 服务端向玩家发送本地化聊天提示（仅服务端调用）。 */
     public static void sendMessage(EntityPlayer player, String key, Object... args) {
         player.addChatMessage(new ChatComponentText(StatCollector.translateToLocalFormatted(key, args)));
     }
@@ -639,8 +518,6 @@ public class ItemNetworkQuantumTerminal extends Item
                 TerminalSupplyStore.Kind.ANCHOR,
                 TerminalSupplyStore.count(player, TerminalSupplyStore.Kind.ANCHOR)));
     }
-
-    // ==================== Tooltip（§7） ====================
 
     /**
      * 显示绑定状态与操作提示（布局仿 PortableWirelessNetworkMonitor）。
@@ -702,45 +579,5 @@ public class ItemNetworkQuantumTerminal extends Item
             "gtswn.tooltip.quantum_terminal.usage.reveal",
             "gtswn.tooltip.quantum_terminal.usage.reveal.repeat");
         DeviceTooltip.finish(list);
-    }
-
-    @Override
-    @cpw.mods.fml.common.Optional.Method(modid = "Baubles")
-    public baubles.api.BaubleType getBaubleType(ItemStack stack) {
-        return baubles.api.BaubleType.UNIVERSAL;
-    }
-
-    @Override
-    @cpw.mods.fml.common.Optional.Method(modid = "Baubles")
-    public String[] getBaubleTypes(ItemStack stack) {
-        return new String[] { com.miaokatze.gtswn.common.baubles.TerminalBaubles.TYPES[3] };
-    }
-
-    @Override
-    @cpw.mods.fml.common.Optional.Method(modid = "Baubles")
-    public void onWornTick(ItemStack stack, net.minecraft.entity.EntityLivingBase player) {
-        com.miaokatze.gtswn.common.baubles.TerminalAcquisitionHint.observe(stack, player);
-    }
-
-    @Override
-    @cpw.mods.fml.common.Optional.Method(modid = "Baubles")
-    public void onEquipped(ItemStack stack, net.minecraft.entity.EntityLivingBase player) {
-        com.miaokatze.gtswn.common.baubles.TerminalBaubles.onEquipped(stack, player);
-    }
-
-    @Override
-    @cpw.mods.fml.common.Optional.Method(modid = "Baubles")
-    public void onUnequipped(ItemStack stack, net.minecraft.entity.EntityLivingBase player) {}
-
-    @Override
-    @cpw.mods.fml.common.Optional.Method(modid = "Baubles")
-    public boolean canEquip(ItemStack stack, net.minecraft.entity.EntityLivingBase player) {
-        return stack != null && stack.stackSize == 1;
-    }
-
-    @Override
-    @cpw.mods.fml.common.Optional.Method(modid = "Baubles")
-    public boolean canUnequip(ItemStack stack, net.minecraft.entity.EntityLivingBase player) {
-        return true;
     }
 }

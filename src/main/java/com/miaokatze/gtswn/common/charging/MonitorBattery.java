@@ -149,12 +149,6 @@ public final class MonitorBattery {
         return data(stack).getInteger("Status");
     }
 
-    public static void addTooltip(ItemStack stack, List<String> lines) {
-        addStateTooltip(stack, lines);
-        addDescriptionTooltip(lines);
-        addControlsTooltip(lines);
-    }
-
     public static void addStateTooltip(ItemStack stack, List<String> lines) {
         if (hasBattery(stack)) {
             NBTTagCompound data = data(stack);

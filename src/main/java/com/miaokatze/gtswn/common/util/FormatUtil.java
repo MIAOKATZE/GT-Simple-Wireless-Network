@@ -7,18 +7,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Locale;
 
-/**
- * 公共格式化工具类
- * <p>
- * 提供无线电网监视器（MTE / HUD / 便携物品）共用的数值格式化方法与测量记录类。
- * 仅依赖 JDK，不引用本模组业务类，避免循环依赖。
- * <p>
- * 测量历史管理（窗口老化、EU/t 斜率计算、NBT 序列化）已迁移至 {@link EUDataSet}，
- * 本类仅保留 {@link Measurement} 数据结构与一组纯格式化静态方法。
- * <p>
- * 来源：合并自 {@code MTEWirelessEnergyMonitor} 与 {@code WirelessMonitorHUD} 的重复实现，
- * 以及 {@code PortableWirelessNetworkMonitor#formatBigInteger}。
- */
+/** 公共格式化工具类 */
 public class FormatUtil {
 
     /** Editable scientific text must retain every digit: losing focus parses it back into the control value. */
@@ -33,12 +22,7 @@ public class FormatUtil {
             + exponent;
     }
 
-    /**
-     * 测量记录类（MTE 与 HUD 共用）
-     * <p>
-     * 字段为 public 以兼容原 MTE/HUD 中直接访问 {@code m.tick} / {@code m.value} 的 NBT 持久化代码，
-     * 以及 {@link EUDataSet} 内部直接构造与读取。
-     */
+    /** 测量记录类（MTE 与 HUD 共用） */
     public static class Measurement {
 
         /** 测量时的游戏 tick */
@@ -47,26 +31,14 @@ public class FormatUtil {
         /** 测量值（无线电网能量） */
         public BigInteger value;
 
-        /**
-         * 构造测量记录
-         *
-         * @param tick  游戏 tick
-         * @param value 测量值
-         */
+        /** 构造测量记录 */
         public Measurement(long tick, BigInteger value) {
             this.tick = tick;
             this.value = value;
         }
     }
 
-    /**
-     * 格式化为常规计数（带逗号分隔）
-     * <p>
-     * 合并自 MTE 与 HUD 的同名方法（实现完全一致）。
-     *
-     * @param value 要格式化的 BigInteger 值（可正可负）
-     * @return 格式化后的字符串（例如：269,835,880 / -123,456），null 返回 "0"
-     */
+    /** 格式化为常规计数（带逗号分隔） */
     public static String formatNormal(BigInteger value) {
         if (value == null) return "0";
         // insertThousandSeparators 的契约要求入参为无符号数字串，故先取绝对值插入分隔符，
@@ -77,27 +49,12 @@ public class FormatUtil {
         return value.signum() < 0 ? "-" + digits : digits;
     }
 
-    /**
-     * 格式化 double 为常规计数（带逗号分隔，保留两位小数）
-     * <p>
-     * 合并自 MTE 与 HUD 的同名方法（实现完全一致）。处理负数、千位分隔符。
-     *
-     * @param value 要格式化的 double 值
-     * @return 格式化后的字符串（例如：1,234.56 或 -1,234.56）
-     */
+    /** 格式化 double 为常规计数（带逗号分隔，保留两位小数） */
     public static String formatNormalDouble(double value) {
         return formatNormalDouble(value, 2);
     }
 
-    /**
-     * 格式化 double 为常规计数（带逗号分隔，可指定小数位数）
-     * <p>
-     * decimals=0 时不输出小数点与末尾零，适用于 AE 走势图等无小数需求。
-     *
-     * @param value    要格式化的 double 值
-     * @param decimals 保留的小数位数（必须 >= 0；为 0 时不显示小数点）
-     * @return 格式化后的字符串（例如：decimals=2 时 1,234.56；decimals=0 时 1,235）
-     */
+    /** 格式化 double 为常规计数（带逗号分隔，可指定小数位数） */
     public static String formatNormalDouble(double value, int decimals) {
         if (decimals < 0) {
             throw new IllegalArgumentException("decimals must be non-negative");
@@ -141,31 +98,12 @@ public class FormatUtil {
         return true;
     }
 
-    /**
-     * 格式化为科学计数法字符串（保留两位小数）
-     * <p>
-     * 统一采用 HUD 版本的零值处理（{@code value.equals(BigInteger.ZERO)}），
-     * 比 MTE 原版的 {@code d == 0}（double 比较）更稳健。
-     * <p>
-     * 格式差异说明：MTE 原版使用 {@code %.3f}（三位小数），HUD 原版使用 {@code %.2f}（两位小数）。
-     * 此处统一采用 {@code %.2f}（两位小数），与任务描述示例 {@code 1.23E6} 一致。
-     *
-     * @param value 要格式化的 BigInteger 值
-     * @return 格式化后的字符串（例如：2.70E8），零值或 null 返回 "0"
-     */
+    /** 格式化为科学计数法字符串（保留两位小数） */
     public static String formatScientific(BigInteger value) {
         return formatScientific(value, 2);
     }
 
-    /**
-     * 格式化为科学计数法字符串（可指定系数小数位数）
-     * <p>
-     * decimals 控制系数的小数位数。例如 decimals=0 输出 "1E6"，decimals=2 输出 "1.00E6"。
-     *
-     * @param value    要格式化的 BigInteger 值
-     * @param decimals 系数保留的小数位数（必须 >= 0）
-     * @return 格式化后的字符串（例如：decimals=2 时 2.70E8），零值或 null 返回 "0"
-     */
+    /** 格式化为科学计数法字符串（可指定系数小数位数） */
     public static String formatScientific(BigInteger value, int decimals) {
         if (value == null || value.equals(BigInteger.ZERO)) {
             return "0";
@@ -189,32 +127,12 @@ public class FormatUtil {
         return String.format(Locale.ROOT, "%." + decimals + "fE%d", coefficient, exponent);
     }
 
-    /**
-     * 格式化 double 为科学计数法字符串（保留两位小数）
-     * <p>
-     * 与 {@link #formatScientific(BigInteger)} 对应，用于 EU/t（变化率，double 类型）的科学计数显示。
-     * 处理负数（保留负号）、零值、NaN/Infinity（兜底返回 "0"）。
-     * <p>
-     * 业务前提：调用方已通过 {@code absEut < 1.0} 分支拦截近似零值，故本方法输入 |value| >= 1.0，
-     * 不会出现极小值 log10 精度问题；但仍做零值/NaN 防御以保证方法通用性。
-     *
-     * @param value 要格式化的 double 值（可正可负）
-     * @return 格式化后的字符串（例如：2.70E8 或 -1.50E3），零值/NaN/Infinity 返回 "0"
-     */
+    /** 格式化 double 为科学计数法字符串（保留两位小数） */
     public static String formatScientificDouble(double value) {
         return formatScientificDouble(value, 2);
     }
 
-    /**
-     * 格式化 double 为科学计数法字符串（可指定系数小数位数）
-     * <p>
-     * decimals 控制系数的小数位数。例如 decimals=0 输出 "1E6"，decimals=2 输出 "1.00E6"。
-     * 处理负数（保留负号）、零值、NaN/Infinity（兜底返回 "0"）。
-     *
-     * @param value    要格式化的 double 值（可正可负）
-     * @param decimals 系数保留的小数位数（必须 >= 0）
-     * @return 格式化后的字符串（例如：decimals=2 时 2.70E8 或 -1.50E3），零值/NaN/Infinity 返回 "0"
-     */
+    /** 格式化 double 为科学计数法字符串（可指定系数小数位数） */
     public static String formatScientificDouble(double value, int decimals) {
         // 零值、NaN、Infinity 兜底（与 formatScientific(BigInteger) 的零值处理一致）
         if (value == 0.0 || Double.isNaN(value) || Double.isInfinite(value)) {
@@ -246,15 +164,7 @@ public class FormatUtil {
         return result;
     }
 
-    /**
-     * 千位模式格式化 BigInteger（K/M/G/T/P）
-     * <p>
-     * 使用 1,000 为底（国际单位制词头）对数值进行压缩，不保留小数。
-     * 例如：1,500 格式化为 "1K"，2,700,000 格式化为 "2M"。
-     *
-     * @param value 要格式化的 BigInteger 值
-     * @return 格式化后的字符串（例如：1K / 2M / 3G / 4T / 5P），null 或 0 返回 "0"
-     */
+    /** 千位模式格式化 BigInteger（K/M/G/T/P） */
     public static String formatMetric(BigInteger value) {
         if (value == null || value.equals(BigInteger.ZERO)) {
             return "0";
@@ -282,16 +192,7 @@ public class FormatUtil {
         return value.toString();
     }
 
-    /**
-     * 千位模式格式化 BigInteger（K/M/G/T/P），保留指定小数位
-     * <p>
-     * 使用 1,000 为底（国际单位制词头）对数值进行压缩。
-     * 负数采用前缀负号（例如 -1500 decimals=2 格式化为 "-1.50K"）。
-     *
-     * @param value    要格式化的 BigInteger 值
-     * @param decimals 小数位数（0-6，超出范围被钳制）
-     * @return 格式化后的字符串（例如：1.50K / 2.70M / 3.00G），null 或 0 返回 "0"
-     */
+    /** 千位模式格式化 BigInteger（K/M/G/T/P），保留指定小数位 */
     public static String formatMetric(BigInteger value, int decimals) {
         if (value == null || value.equals(BigInteger.ZERO)) {
             return "0";
@@ -323,15 +224,7 @@ public class FormatUtil {
         return value.signum() < 0 ? "-" + result : result;
     }
 
-    /**
-     * 千位模式格式化 double（K/M/G/T/P）
-     * <p>
-     * 使用 1,000 为底（国际单位制词头）对数值进行压缩，不保留小数。
-     * 负数采用前缀负号（例如 -1500 格式化为 "-1K"）。
-     *
-     * @param value 要格式化的 double 值
-     * @return 格式化后的字符串（例如：1K / 2M / 3G / 4T / 5P 或 -1K），0/NaN/Infinity 返回 "0"
-     */
+    /** 千位模式格式化 double（K/M/G/T/P） */
     public static String formatMetricDouble(double value) {
         // 零值、NaN、Infinity 兜底
         if (value == 0.0 || Double.isNaN(value) || Double.isInfinite(value)) {
@@ -372,15 +265,7 @@ public class FormatUtil {
         return negative ? "-" + result : result;
     }
 
-    /**
-     * 千位模式格式化 double（K/M/G/T/P），保留指定小数位
-     * <p>
-     * 负数采用前缀负号（例如 -1500 decimals=2 格式化为 "-1.50K"）。
-     *
-     * @param value    要格式化的 double 值
-     * @param decimals 小数位数（0-6，超出范围被钳制）
-     * @return 格式化后的字符串，0/NaN/Infinity 返回 "0"
-     */
+    /** 千位模式格式化 double（K/M/G/T/P），保留指定小数位 */
     public static String formatMetricDouble(double value, int decimals) {
         if (value == 0.0 || Double.isNaN(value) || Double.isInfinite(value)) {
             return "0";
@@ -408,18 +293,7 @@ public class FormatUtil {
         return negative ? "-" + result : result;
     }
 
-    /**
-     * 格式化 BigInteger 为易读字符串
-     * <p>
-     * 与 {@link #formatNormal(BigInteger)} 的差异：小数值（&lt; 1,000,000）直接 toString 不加分隔符，
-     * 大数值才使用逗号分隔。
-     * <p>
-     * 注：提取自原 {@code PortableWirelessNetworkMonitor} 的私有实现（提取时在该类中为死代码）；
-     * 该原方法与 {@code TestCoin} 中的历史重复副本均已删除，现由本方法统一提供。
-     *
-     * @param value 要格式化的 BigInteger 值
-     * @return 小数值直接 toString，大数值带逗号分隔；null 返回 "0"
-     */
+    /** 格式化 BigInteger 为易读字符串 */
     public static String formatBigInteger(BigInteger value) {
         if (value == null) return "0";
 
@@ -432,14 +306,7 @@ public class FormatUtil {
         return formatNormal(value);
     }
 
-    /**
-     * 为无符号整数字符串插入千位分隔符（逗号）
-     * <p>
-     * 从右向左每三位插入一个逗号。输入必须是纯数字字符串，不含符号或小数点。
-     *
-     * @param number 无符号整数数字字符串
-     * @return 带逗号分隔的字符串
-     */
+    /** 为无符号整数字符串插入千位分隔符（逗号） */
     private static String insertThousandSeparators(String number) {
         StringBuilder result = new StringBuilder();
         int length = number.length();

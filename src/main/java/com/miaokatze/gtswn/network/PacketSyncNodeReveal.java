@@ -12,25 +12,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 
-/**
- * 服务端→客户端 同步包：手持链路终端节点显形回发（discriminator = 12）。
- * <p>
- * 字段布局：{@code count}（封顶 {@value #MAX_NODES}，读写双侧截断）+ N ×
- * {x(int), y(int), z(int), type(byte：0=能源 / 1=动力，客户端按此着色)} +
- * {@code serverTotalWorldTime}（long，服务端本维世界 tick）+
- * {@code durationTicks}（int，显形时长 300t=15s），末尾可选 N 个网络调色索引 byte。
- * <p>
- * <b>count=0（空列表）语义 = 客户端清缓存</b>（无可见节点 / 全被过滤时服务端也照发）。
- * <p>
- * fromBytes 全防御（照 {@link PacketSyncDeviceTerminalData} 教训）：整体 try-catch +
- * count 封顶截断 + 逐条 readableBytes 预检（单条 13 字节），坏包退化为空列表惰性消息。
- * <p>
- * 客户端 Handler 方法体只引用双端类型（hotfix v1.5.14 类加载安全模式：不得引用
- * {@code @SideOnly(Side.CLIENT)} 客户端类），经 @SidedProxy 委托 →
- * {@code ClientProxy.handleSyncNodeReveal}（后续渲染切片补齐）以
- * {@code Minecraft.func_152344_a} 切主线程调用
- * {@code WirelessNodeRevealRenderer.acceptReveal(dim, serverTotalWorldTime, durationTicks, nodes)}。
- */
+/** 服务端→客户端 同步包：手持链路终端节点显形回发（discriminator = 12）。 */
 public class PacketSyncNodeReveal implements IMessage {
 
     /** 节点条目硬上限（与查询侧 REVEAL_LIMIT 一致，防异常包体内存暴涨） */
@@ -111,8 +93,6 @@ public class PacketSyncNodeReveal implements IMessage {
         }
     }
 
-    // ==================== 客户端读取 getter ====================
-
     /** @return 入选节点（count=0 时为空列表 = 清缓存语义；只读视图） */
     public List<RevealedNode> getNodes() {
         return Collections.unmodifiableList(nodes);
@@ -161,12 +141,7 @@ public class PacketSyncNodeReveal implements IMessage {
         }
     }
 
-    /**
-     * 客户端处理：委托给 {@link com.miaokatze.gtswn.main.CommonProxy#handleSyncNodeReveal}。
-     * <p>
-     * 【hotfix v1.5.14 类加载安全模式】方法体只引用双端类型，实际客户端逻辑（切主线程 +
-     * 写 {@code WirelessNodeRevealRenderer} 缓存）由后续渲染切片在 ClientProxy 重写实现。
-     */
+    /** 客户端处理：委托给 {@link com.miaokatze.gtswn.main.CommonProxy#handleSyncNodeReveal}。 */
     public static class Handler implements IMessageHandler<PacketSyncNodeReveal, IMessage> {
 
         @Override

@@ -15,17 +15,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.common.util.Constants;
 
-/**
- * AE 监视数据集（每网络信息屏一份，每个被监视物品/流体独立维护 8 窗口 × 61 点 FIFO）。
- * <p>
- * key 为数量无关的 v2 完整身份；旧无 descriptor 的 key 保留为 legacy，不猜测归属或拼接。
- * <p>
- * O2-14：每 key 的 8 窗口结构收敛为一条 {@link Chain}（{@link WindowChain} 骨架的 AE 薄壳，
- * 懒创建窗口），原 8 series Map + 7 counter Map 的并行结构改为 {@code Map<String, Chain>} 单维；
- * 流入计数链（5m→1h→8h→24h→7d→1M→3M→1Y，阈值 12/8/3/7/4/3/4，均值录入）与窗口 NBT
- * 编解码由骨架单源承载。本类保留 AE 侧自有状态：per-key 采样锁与 key 级 NBT entry 编排。
- * NBT 键名与 v1.5.17 hasKey 守卫逐字保留。
- */
+/** AE 监视数据集（每网络信息屏一份，每个被监视物品/流体独立维护 8 窗口 × 61 点 FIFO）。 */
 public class AEMonitorDataSet {
 
     // 窗口常量别名（外部 AEMonitorDataSet.WINDOW_* 引用不变；单源定义在 WindowChain）
@@ -179,14 +169,7 @@ public class AEMonitorDataSet {
         return chain;
     }
 
-    /**
-     * 主入口：为指定 key 添加一个原始采样点，按流入计数链分发到各级窗口（均值录入）。
-     *
-     * @param key    被监视物品/流体的字符串标识
-     * @param amount 当前数量（负值会取 0）
-     * @param tick   世界 tick
-     * @param timeMs 真实时间戳（毫秒）
-     */
+    /** 主入口：为指定 key 添加一个原始采样点，按流入计数链分发到各级窗口（均值录入）。 */
     public void addSample(String key, long amount, long tick, long timeMs) {
         if (!observeClock(tick)) return;
         Chain chain = getOrCreateChain(key);
@@ -205,14 +188,7 @@ public class AEMonitorDataSet {
         lastSampleTick.put(key, tick);
     }
 
-    /**
-     * 采样锁：每个 key 独立。距离上次采样 ≥ intervalTicks 才允许触发新采样。
-     *
-     * @param key           被监视物品/流体的字符串标识
-     * @param tick          当前世界 tick
-     * @param intervalTicks 采样间隔（tick），小于等于 0 时按 100 ticks 兜底
-     * @return true=获得锁并已更新 lastSampleTick；false=尚未到下一次采样时间
-     */
+    /** 采样锁：每个 key 独立。距离上次采样 ≥ intervalTicks 才允许触发新采样。 */
     public boolean tryAcquireSampleLock(String key, long tick, int intervalTicks) {
         if (!observeClock(tick)) return false;
         long interval = intervalTicks > 0 ? intervalTicks : 100L;
@@ -224,16 +200,7 @@ public class AEMonitorDataSet {
         return false;
     }
 
-    /**
-     * 计算指定 key 在基础采样窗口实际跨度内的平均变化率（amount / minute）。
-     * <p>
-     * 使用 {@code series5m} 窗口的首尾两个采样点：
-     * {@code (last.amount - first.amount) / (last.tick - first.tick) * 1200.0}。
-     * 其中 1200 = 20 ticks/秒 × 60 秒/分钟，将 tick 差转换为分钟。
-     *
-     * @param key 被监视物品/流体的字符串标识
-     * @return 平均变化率（每分钟数量变化）；样本不足或 tick 差非正则返回 0.0
-     */
+    /** 计算指定 key 在基础采样窗口实际跨度内的平均变化率（amount / minute）。 */
     public double averageRate(String key) {
         Chain chain = chains.get(key);
         if (chain == null || chain.size(WINDOW_5_MIN) < 2) {
@@ -259,25 +226,13 @@ public class AEMonitorDataSet {
         return WindowLabel.spanTicks(query(key, window));
     }
 
-    /**
-     * 查询指定 key 与窗口的数据集副本。
-     *
-     * @param key    被监视物品/流体的字符串标识
-     * @param window 窗口常量（WINDOW_5_MIN / WINDOW_1_HOUR / WINDOW_8_HOUR / WINDOW_24_HOUR / WINDOW_7_DAY / WINDOW_1_MONTH
-     *               / WINDOW_3_MONTH / WINDOW_1_YEAR）
-     * @return 该窗口的 ArrayList 副本；key 不存在返回空列表
-     */
+    /** 查询指定 key 与窗口的数据集副本。 */
     public List<AEMonitorSample> query(String key, int window) {
         Chain chain = chains.get(key);
         return chain == null ? new ArrayList<>() : chain.query(window);
     }
 
-    /**
-     * 取指定 key 的最新采样点（5m 集的最新点）。
-     *
-     * @param key 被监视物品/流体的字符串标识
-     * @return 最新点；key 不存在或空集返回 null
-     */
+    /** 取指定 key 的最新采样点（5m 集的最新点）。 */
     public AEMonitorSample newest(String key) {
         Chain chain = chains.get(key);
         return chain == null ? null : chain.newest();
@@ -367,14 +322,7 @@ public class AEMonitorDataSet {
         return tag;
     }
 
-    /**
-     * NBT 反序列化：读取 keys 列表，恢复每个 key 的 8 个 series、7 个 counter 与 lastSampleTick。
-     * <p>
-     * v1.5.17 向后兼容：旧存档（4 窗口）无 series7d/1M/3M/1Y 与 counter24h/7d/1M/3M 键时，
-     * 通过 hasKey 守卫跳过 series 读取、getInteger 缺省返回 0，确保旧存档可正常加载。
-     *
-     * @param tag 待读取 NBT；null 直接返回
-     */
+    /** NBT 反序列化：读取 keys 列表，恢复每个 key 的 8 个 series、7 个 counter 与 lastSampleTick。 */
     public void readFromNBT(NBTTagCompound tag) {
         clear();
         if (tag == null) {

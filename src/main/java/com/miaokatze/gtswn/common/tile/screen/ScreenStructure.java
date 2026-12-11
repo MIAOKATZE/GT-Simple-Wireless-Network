@@ -20,15 +20,7 @@ import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanelExtender;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 
-/**
- * 信息屏多方块结构域（O2-01b = E 线 E2，四域拆分第一步）：BFS 连通重建 + 最大填满子矩形
- * 识别 + Extender 附着/解除 + 渲染包围盒。
- * <p>
- * 方法体自 {@code TileEntityNetworkInfoPanel} 逐字搬迁（E2 表 A 行段整体平移），零行为变更；
- * core 引用仅用于坐标/世界访问、{@code markDirty} 与 Extender 附着回调。本域不触 NBT/网络/owner
- * ——序列化仍由 TE 装配，经 {@link #getScreen()}/{@link #setScreen(NetworkScreen)} 搬运
- * {@code screen} 键。依赖方向 TE → 本域，单向。
- */
+/** 信息屏多方块结构域（O2-01b = E 线 E2，四域拆分第一步）：BFS 连通重建 + 最大填满子矩形 */
 public final class ScreenStructure {
 
     private final TileEntityNetworkInfoPanel core;
@@ -180,27 +172,7 @@ public final class ScreenStructure {
                 + next.maxZ);
     }
 
-    /**
-     * 在已连通的屏幕方块集合中，找出包含 core 位置的、完全被填满的最大子矩形。
-     * <p>
-     * 算法思路：
-     * <ol>
-     * <li>将 3D 方块坐标投影到 2D 平面（facing 2/3 时水平轴=X，facing 4/5 时水平轴=Z，垂直轴=Y）</li>
-     * <li>枚举垂直行区间 [top, bottom]，增量维护每列是否在该行区间内全部被占用</li>
-     * <li>约束：core 的垂直坐标必须在 [top, bottom] 内，且 core 的水平列必须被占用</li>
-     * <li>从 core 水平坐标向左右扩展连续被占用的最远边界，计算面积</li>
-     * <li>取面积最大的子矩形作为结果</li>
-     * </ol>
-     * <p>
-     * 复杂度 O(rows² × cols)，屏幕规模小（通常 ≤16×16）完全可行。
-     *
-     * @param screenParts 已连通且兼容的屏幕方块坐标集合（不含空气等不兼容方块，key 格式 "x,y,z"）
-     * @param facing      朝向（2/3 为 X 方向展开，4/5 为 Z 方向展开）
-     * @param coreX       主屏 X 坐标
-     * @param coreY       主屏 Y 坐标
-     * @param coreZ       主屏 Z 坐标
-     * @return int[6] = {minX, minY, minZ, maxX, maxY, maxZ} 最大填满子矩形的 3D 边界
-     */
+    /** 在已连通的屏幕方块集合中，找出包含 core 位置的、完全被填满的最大子矩形。 */
     private static int[] findLargestFilledRect(Set<String> screenParts, int facing, int coreX, int coreY, int coreZ) {
         // 确定投影轴：facing 2/3 时水平轴=X，facing 4/5 时水平轴=Z；垂直轴始终=Y
         boolean xAxis = (facing == 2 || facing == 3);
@@ -372,12 +344,7 @@ public final class ScreenStructure {
         }
     }
 
-    /**
-     * A changed far-edge extender can be arbitrarily far from its core. Follow loaded, same-facing
-     * screen parts instead of imposing a search radius. Seeding the four neighbors also handles a
-     * removed block that splits the component; each affected core is rebuilt once after discovery.
-     * A core's own rebuild still defers publication if any frontier is unloaded.
-     */
+    /** A changed far-edge extender can be arbitrarily far from its core. Follow loaded, same-facing */
     public static void rebuildConnected(World world, int x, int y, int z, int facing) {
         if (world == null || world.isRemote) return;
         facing = ScreenStructureUtil.normalizeFacing(facing);

@@ -6,7 +6,6 @@ package com.miaokatze.gtswn.common.items;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.Item;
@@ -31,9 +30,6 @@ import com.miaokatze.gtswn.common.util.DeviceTooltip;
 import com.miaokatze.gtswn.common.util.LaserHatchUtil;
 import com.miaokatze.gtswn.common.util.LinkLossTooltip;
 
-import appeng.api.features.IWirelessTermHandler;
-import appeng.api.util.IConfigManager;
-import appeng.util.ConfigManager;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.covers.CoverPlacer;
@@ -46,62 +42,8 @@ import gregtech.api.metatileentity.implementations.MTEBasicBatteryBuffer;
 import gregtech.api.util.GTUtility;
 import gregtech.common.covers.Cover;
 
-/**
- * 无线网络链路终端
- * <p>
- * 一个便携式的无线网络分接设备，允许玩家将任意能量容器连接到GT无线网络。
- * 功能特性：
- * - 右键空气：切换手持模式（能源/动力），更新材质
- * - Alt + 右击空气：打开终端容器界面
- * - Alt + Shift + 对空气长按右键 1 秒：蓄力扫描节点，穿墙显示 15 秒
- * - 右键能量容器：赋予或取消无线连接状态
- * - Shift + 右键能量容器：切换输入/输出模式
- * - 自动读取目标能量容器的电压等级
- */
-@cpw.mods.fml.common.Optional.InterfaceList({
-    @cpw.mods.fml.common.Optional.Interface(iface = "baubles.api.IBauble", modid = "Baubles"),
-    @cpw.mods.fml.common.Optional.Interface(iface = "baubles.api.expanded.IBaubleExpanded", modid = "Baubles") })
-public class WirelessEnergyTap extends Item
-    implements baubles.api.IBauble, baubles.api.expanded.IBaubleExpanded, IWirelessTermHandler {
-
-    @Override
-    public void onUpdate(ItemStack stack, World world, net.minecraft.entity.Entity entity, int slot, boolean held) {
-        com.miaokatze.gtswn.common.baubles.TerminalAcquisitionHint.observe(stack, entity);
-    }
-
-    /** 仅供社区按类型识别，不接管 AE 无线终端。 */
-    @Override
-    public boolean canHandle(ItemStack stack) {
-        return false;
-    }
-
-    /** 不提供 AE 能源判定。 */
-    @Override
-    public boolean hasPower(EntityPlayer player, double amount, ItemStack stack) {
-        return false;
-    }
-
-    /** 不消耗 AE 能源。 */
-    @Override
-    public boolean usePower(EntityPlayer player, double amount, ItemStack stack) {
-        return false;
-    }
-
-    /** 每次返回独立空配置，不关联终端 NBT。 */
-    @Override
-    public IConfigManager getConfigManager(ItemStack stack) {
-        return new ConfigManager((manager, settingName, newValue) -> {});
-    }
-
-    /** 此终端不保存 AE 配对密钥。 */
-    @Override
-    public String getEncryptionKey(ItemStack stack) {
-        return "";
-    }
-
-    /** 此终端忽略 AE 配对写入。 */
-    @Override
-    public void setEncryptionKey(ItemStack stack, String key, String name) {}
+/** 无线网络链路终端 */
+public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
 
     /** NBT 键名：存储当前输出模式(true=动力, false=能源) */
     private static final String NBT_OUTPUT_MODE = "OutputMode";
@@ -119,33 +61,13 @@ public class WirelessEnergyTap extends Item
      * 构造函数：初始化无线网络链路终端的基础属性
      */
     public WirelessEnergyTap() {
-        super();
-        // 设置未本地化名称 (Unlocalized Name)，用于关联语言文件
+        super(1);
         setUnlocalizedName("wirelessEnergyTap");
-        // 默认材质由 registerIcons + getIconFromDamage 处理，无需在此 setTextureName（v1.2.1 移除冗余调用）
-        // 设置创造模式标签页
-        setCreativeTab(CreativeTabs.tabMisc);
-        // 设置最大堆叠数量为 1
-        setMaxStackSize(1);
-        // 允许显示 tooltip
         setHasSubtypes(true);
     }
 
-    @Override
-    public EnumAction getItemUseAction(ItemStack stack) {
-        return EnumAction.bow;
-    }
-
-    @Override
-    public int getMaxItemUseDuration(ItemStack stack) {
-        return 72000;
-    }
-
-    /** 确保 ItemStack 的 NBT 标签已创建 */
     private void ensureNBT(ItemStack aStack) {
-        if (aStack.stackTagCompound == null) {
-            aStack.stackTagCompound = new NBTTagCompound();
-        }
+        ensureStackTag(aStack);
     }
 
     /** First use, dimension changes, rollback and old NBT establish a fresh four-tick cooldown. */
@@ -155,14 +77,7 @@ public class WirelessEnergyTap extends Item
             .consume(aStack.stackTagCompound, world.getTotalWorldTime(), world.provider.dimensionId);
     }
 
-    /**
-     * 显形冷却消费入口（公共）：语义与 {@link #canTrigger} 完全一致（4 tick 冷却检查 + LastUseTime 更新），
-     * 供网络层 {@code NodeRevealRequestQueue} 主线程 drain 消费节点显形请求。
-     * Consume the reveal cooldown (public): same semantics as canTrigger, for NodeRevealRequestQueue.
-     *
-     * @param player 请求玩家（取其当前手持物品栈参与冷却 NBT 读写）
-     * @return 冷却已消耗（本次允许触发）返回 true；仍在冷却或未手持本物品返回 false
-     */
+    /** 显形冷却消费入口（公共）：语义与 {@link #canTrigger} 完全一致（4 tick 冷却检查 + LastUseTime 更新）， */
     public boolean tryConsumeRevealCooldown(EntityPlayer player) {
         ItemStack held = player.getCurrentEquippedItem();
         if (held == null || held.getItem() != this) {
@@ -191,15 +106,7 @@ public class WirelessEnergyTap extends Item
         return aStack.stackTagCompound.getBoolean(NBT_OUTPUT_MODE);
     }
 
-    /**
-     * 静态方法：获取物品的输出模式（供客户端渲染器等外部调用）
-     * <p>
-     * 返回 true = 动力模式（紫色辅助线），false = 能源模式（黄色辅助线）。
-     * 不修改 NBT，仅读取。
-     *
-     * @param stack 物品栈
-     * @return 是否为动力模式
-     */
+    /** 静态方法：获取物品的输出模式（供客户端渲染器等外部调用） */
     public static boolean getOutputModeStatic(ItemStack stack) {
         if (stack == null || stack.stackTagCompound == null) {
             return false; // 默认能源模式
@@ -218,12 +125,7 @@ public class WirelessEnergyTap extends Item
         return newMode;
     }
 
-    /**
-     * 绑定成功后提示玩家:覆盖板绑定的是机器拥有者的电网,请确认团队已共享电网。
-     * 前 MAX_BIND_NOTIFY 次显示,之后不再提示。计数写入链路终端 NBT。
-     * Notify player after successful bind: cover binds to machine owner's grid, confirm team shared grid.
-     * Shown first MAX_BIND_NOTIFY times, then suppressed. Count stored in tap NBT.
-     */
+    /** 绑定成功后提示玩家:覆盖板绑定的是机器拥有者的电网,请确认团队已共享电网。 */
     private void notifyBindOwner(ItemStack stack, List<IChatComponent> messages) {
         ensureNBT(stack);
         int count = stack.stackTagCompound.getInteger(NBT_BIND_NOTIFY_COUNT);
@@ -575,22 +477,7 @@ public class WirelessEnergyTap extends Item
                 : LinkResult.FAILED;
     }
 
-    /**
-     * 动力模式附着覆盖板（来着全收）
-     * <p>
-     * 动力覆盖板每 tick 读取机器输出 V/A 并取电,存入电容量为 2^63-1 的内部缓冲池,每 600 tick 上送到电网。
-     * 无需读取电压/安培/间隔参数,configure() 不接受参数。
-     * 不输出 chat 调试信息,只提示链接成功+模式。
-     *
-     * @param stack      链路终端物品栈(用于读写绑定提示计数NBT)
-     * @param player     操作玩家
-     * @param world      目标世界(附着成功后入册 {@link WirelessNodeRegistry})
-     * @param x          目标机器 X(入册坐标)
-     * @param y          目标机器 Y(入册坐标)
-     * @param z          目标机器 Z(入册坐标)
-     * @param coverable  目标机器
-     * @param targetSide 附着面
-     */
+    /** 动力模式附着覆盖板（来着全收） */
     private void attachDynamoCoverForFullTake(ItemStack stack, EntityPlayer player, World world, int x, int y, int z,
         ICoverable coverable, ForgeDirection targetSide, boolean notify) {
         ItemStack coverStack = GTSWNItemList.GTswn_Cover_Dynamo_Wireless.get(1);
@@ -717,13 +604,7 @@ public class WirelessEnergyTap extends Item
         return true; // 返回true阻止继续处理
     }
 
-    /**
-     * 处理右键空气事件
-     * <p>
-     * Shift 分支（切换模式）：行为与原版保持一致——客户端直接 return，服务端 canTrigger 冷却检查
-     * 通过后 toggle 模式 + chat 提示。
-     * Alt界面与Alt+Shift蓄力由客户端 {@code RevealTriggerHandler} 发送服务端意图。
-     */
+    /** 处理右键空气事件 */
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
         if (!TerminalAirInteraction.isAir(player)) return stack;
@@ -810,45 +691,5 @@ public class WirelessEnergyTap extends Item
             "gtswn.tooltip.tap.reveal",
             "gtswn.tooltip.tap.reveal.repeat");
         DeviceTooltip.finish(list);
-    }
-
-    @Override
-    @cpw.mods.fml.common.Optional.Method(modid = "Baubles")
-    public baubles.api.BaubleType getBaubleType(ItemStack stack) {
-        return baubles.api.BaubleType.UNIVERSAL;
-    }
-
-    @Override
-    @cpw.mods.fml.common.Optional.Method(modid = "Baubles")
-    public String[] getBaubleTypes(ItemStack stack) {
-        return new String[] { com.miaokatze.gtswn.common.baubles.TerminalBaubles.TYPES[1] };
-    }
-
-    @Override
-    @cpw.mods.fml.common.Optional.Method(modid = "Baubles")
-    public void onWornTick(ItemStack stack, net.minecraft.entity.EntityLivingBase player) {
-        com.miaokatze.gtswn.common.baubles.TerminalAcquisitionHint.observe(stack, player);
-    }
-
-    @Override
-    @cpw.mods.fml.common.Optional.Method(modid = "Baubles")
-    public void onEquipped(ItemStack stack, net.minecraft.entity.EntityLivingBase player) {
-        com.miaokatze.gtswn.common.baubles.TerminalBaubles.onEquipped(stack, player);
-    }
-
-    @Override
-    @cpw.mods.fml.common.Optional.Method(modid = "Baubles")
-    public void onUnequipped(ItemStack stack, net.minecraft.entity.EntityLivingBase player) {}
-
-    @Override
-    @cpw.mods.fml.common.Optional.Method(modid = "Baubles")
-    public boolean canEquip(ItemStack stack, net.minecraft.entity.EntityLivingBase player) {
-        return stack != null && stack.stackSize == 1;
-    }
-
-    @Override
-    @cpw.mods.fml.common.Optional.Method(modid = "Baubles")
-    public boolean canUnequip(ItemStack stack, net.minecraft.entity.EntityLivingBase player) {
-        return true;
     }
 }

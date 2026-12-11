@@ -32,50 +32,14 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 import gregtech.api.interfaces.tileentity.ICoverable;
 import gregtech.common.covers.Cover;
 
-/**
- * 节点显形请求待处理队列（照 {@link DeviceTerminalActionQueue} 的「Netty 入队 → 主线程 drain」
- * 模式）：包 11 的世界态 / 注册表访问全部归位服务端主线程。
- * <p>
- * 设计取舍（与 DeviceTerminalActionQueue 一致）：
- * <ul>
- * <li><b>自宿主 drain</b>：本类自带 @SubscribeEvent ServerTickEvent(END) 监听
- * （1.7.10 该事件挂 FML 总线），{@code CommonProxy.preInit} 与既有队列同址注册一次</li>
- * <li><b>主线程复验</b>：逐条复验在线（playerNetServerHandler 非空）、存活与手持
- * WirelessEnergyTap 后才执行；冷却消费失败静默丢弃（不回包，客户端等待下一轮）</li>
- * </ul>
- * 单条请求流程：
- * <ol>
- * <li>手持复验：{@code player.inventory.getCurrentItem()} 须为 WirelessEnergyTap</li>
- * <li>冷却：{@link WirelessEnergyTap#tryConsumeRevealCooldown}（4 tick，失败丢弃）</li>
- * <li>取 {@link WirelessNodeRegistry} snapshot → 以玩家当前位置为 center →
- * {@link WirelessNodeIndexCodec#selectWithinRadius}（半径²=4096 即 64 格，limit=256）</li>
- * <li>probe 三态：未加载区块 UNLOADED（跳过不修剪）；TE 非法 / 六面无本 mod 覆盖板 INVALID
- * （进修剪集）；记录 type 仍在 VALID；仅存另一 type → 先 unregister + register 实际 type
- * 自愈（同机双类型角落）再按实际 type VALID</li>
- * <li>首次按 tap 当前 OutputMode（true=动力）筛选；15 秒内再次扫描显示两类节点</li>
- * <li>修剪集回传 {@link WirelessNodeRegistry#prune}</li>
- * <li>组 {@link PacketSyncNodeReveal}（服务端 {@code world.getTotalWorldTime()}，
- * durationTicks=300）回发；入选为空也照发（客户端语义 = 清缓存）</li>
- * </ol>
- */
+/** 节点显形请求待处理队列（照 {@link DeviceTerminalActionQueue} 的「Netty 入队 → 主线程 drain」 */
 public final class NodeRevealRequestQueue {
 
     /** 待处理请求队列（仅缓存玩家引用，主线程 drain 时再复验在线/存活/手持） */
     private static final RevealQueue PENDING = new RevealQueue();
     private static final int REGISTRATIONS_PER_TICK = 1024;
 
-    /**
-     * 待注册覆盖板挂起清单（v1.7.21 节点显形修复：旧世界 NBT 恢复自愈）。
-     * <p>
-     * {@code GTswnCoverWirelessBase} 构造（含每次 TE 反序列化/区块加载）时经
-     * {@code enqueueNodeRegistration} 挂起，由 {@link #onServerTick} 的 ServerTick(END)
-     * drain 消费——此时区块加载窗口已结束，{@code worldObj} 已赋值、{@code isRemote}
-     * 可判定，注册入口 {@code registerIntoNodeIndex()} 幂等。复用本类既有 END 挂点，
-     * 不新增独立全局 tick 订阅；空清单早退保证零常驻开销。客户端条目在挂起入口
-     * （effective-side 判定）即被丢弃，不会进入本清单。drain 时世界仍未就绪的条目
-     * 有界重试（{@link #MAX_REGISTRATION_ATTEMPTS} 次后告警丢弃，等待下次区块加载重治愈），
-     * 不做无限静默丢弃。
-     */
+    /** 待注册覆盖板挂起清单（v1.7.21 节点显形修复：旧世界 NBT 恢复自愈）。 */
     private static final ConcurrentLinkedQueue<PendingNodeRegistration> PENDING_NODE_REGISTRATIONS = new ConcurrentLinkedQueue<>();
 
     /** 世界未就绪条目的尝试上限；每条每 tick 至多一次，大批区块加载时随预算顺延。 */
@@ -141,12 +105,7 @@ public final class NodeRevealRequestQueue {
         drain();
     }
 
-    /**
-     * 主线程排空待注册覆盖板清单：空清单早退（常态零开销）→ 逐条回调
-     * {@code GTswnCoverWirelessBase.registerIntoNodeIndex()}（内部完成 world/tile 判空与
-     * isRemote 守卫，注册幂等，{@code false}=world 未就绪）；单条异常仅记日志丢弃；
-     * 未就绪条目有界重试（每轮 drain 计 1 次），超限告警丢弃。
-     */
+    /** 主线程排空待注册覆盖板清单：空清单早退（常态零开销）→ 逐条回调 */
     private static void drainNodeRegistrations() {
         if (PENDING_NODE_REGISTRATIONS.isEmpty()) {
             return;
@@ -309,16 +268,7 @@ public final class NodeRevealRequestQueue {
             .sendTo(new PacketSyncNodeReveal(nodes, world.getTotalWorldTime(), REVEAL_DURATION_TICKS), player);
     }
 
-    /**
-     * 节点有效性探测器（世界/方块访问全部留在本队列侧，主线程执行）：
-     * <ul>
-     * <li>{@code world.blockExists}=false → UNLOADED（跳过且不修剪，区块卸载保留索引语义）</li>
-     * <li>blockExists 但 TE 缺失或非 GT5U ICoverable → INVALID</li>
-     * <li>六面扫描（{@code getCoverAtSide}）无 {@link GTswnCoverWirelessBase} → INVALID；
-     * 有：记录 type 仍在 → VALID；只有另一 type → unregister + register(实际 type) 自愈后
-     * 按实际 type VALID；六面实际类型记入 actualTypeMasks，供显形筛选两类</li>
-     * </ul>
-     */
+    /** 节点有效性探测器（世界/方块访问全部留在本队列侧，主线程执行）： */
     private static final class RevealProbe implements WirelessNodeIndexCodec.Probe {
 
         private final World world;

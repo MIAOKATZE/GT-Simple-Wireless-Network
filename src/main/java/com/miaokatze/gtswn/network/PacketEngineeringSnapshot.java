@@ -35,10 +35,18 @@ public final class PacketEngineeringSnapshot implements IMessage {
 
     @Override
     public void toBytes(ByteBuf b) {
-        EngineeringSnapshot s = snapshot;
+        writeSnapshot(b, snapshot, false);
+    }
+
+    @Override
+    public void fromBytes(ByteBuf b) {
+        snapshot = readSnapshot(b, false);
+    }
+
+    static void writeSnapshot(ByteBuf b, EngineeringSnapshot s, boolean typed) {
         b.writeLong(s.sessionId);
         b.writeByte(s.slot);
-        b.writeLong(s.serverTick);
+        b.writeLong(typed ? 0L : s.serverTick);
         b.writeByte(s.occupiedMask);
         string(b, s.status);
         b.writeInt(s.monitored);
@@ -93,16 +101,20 @@ public final class PacketEngineeringSnapshot implements IMessage {
             string(b, n.ownerName);
             string(b, n.name);
             b.writeBoolean(n.online);
-            b.writeByte(n.mode);
-            b.writeLong(n.voltage);
-            b.writeDouble(n.amperage);
-            b.writeLong(n.stored);
-            b.writeLong(n.capacity);
-            b.writeInt(n.anchorDim);
-            b.writeInt(n.anchorX);
-            b.writeInt(n.anchorY);
-            b.writeInt(n.anchorZ);
-            b.writeInt(n.channels);
+            if (!typed || n.kind == 1) {
+                b.writeByte(n.mode);
+                b.writeLong(n.voltage);
+                b.writeDouble(n.amperage);
+                b.writeLong(n.stored);
+                b.writeLong(n.capacity);
+            }
+            if (!typed || n.kind != 1) {
+                b.writeInt(n.anchorDim);
+                b.writeInt(n.anchorX);
+                b.writeInt(n.anchorY);
+                b.writeInt(n.anchorZ);
+                b.writeInt(n.channels);
+            }
         }
         b.writeByte(s.cells.size());
         for (Cell c : s.cells) {
@@ -114,10 +126,8 @@ public final class PacketEngineeringSnapshot implements IMessage {
         }
     }
 
-    @Override
-    public void fromBytes(ByteBuf b) {
-        snapshot = null;
-        if (b.readableBytes() > 350_000) return;
+    static EngineeringSnapshot readSnapshot(ByteBuf b, boolean typed) {
+        if (b.readableBytes() > 350_000) return null;
         try {
             long id = b.readLong();
             int slot = b.readUnsignedByte();
@@ -152,7 +162,7 @@ public final class PacketEngineeringSnapshot implements IMessage {
             }
             QuantumNetworkData q = null;
             int hasQuantum = b.readUnsignedByte();
-            if (hasQuantum > 1) return;
+            if (hasQuantum > 1) return null;
             if (hasQuantum == 1) {
                 q = new QuantumNetworkData();
                 q.online = bool(b);
@@ -171,13 +181,26 @@ public final class PacketEngineeringSnapshot implements IMessage {
             List<Node> nodes = new ArrayList<>(n);
             for (int i = 0; i < n; i++) {
                 int kind = b.readUnsignedByte(), dim = b.readInt(), x = b.readInt(), y = b.readInt(), z = b.readInt();
-                if (kind < 1 || kind > 3) return;
+                if (kind < 1 || kind > 3) return null;
                 String owner = string(b), ownerName = string(b), name = string(b);
                 boolean online = bool(b);
-                int mode = b.readUnsignedByte();
-                long voltage = b.readLong();
-                double amperage = finite(b.readDouble());
-                long stored = b.readLong(), capacity = b.readLong();
+                int mode = 0, ad = 0, ax = 0, ay = 0, az = 0, channels = 0;
+                long voltage = 0, stored = 0, capacity = 0;
+                double amperage = 0;
+                if (!typed || kind == 1) {
+                    mode = b.readUnsignedByte();
+                    voltage = b.readLong();
+                    amperage = finite(b.readDouble());
+                    stored = b.readLong();
+                    capacity = b.readLong();
+                }
+                if (!typed || kind != 1) {
+                    ad = b.readInt();
+                    ax = b.readInt();
+                    ay = b.readInt();
+                    az = b.readInt();
+                    channels = nonnegative(b.readInt());
+                }
                 nodes.add(
                     new Node(
                         kind,
@@ -194,18 +217,18 @@ public final class PacketEngineeringSnapshot implements IMessage {
                         amperage,
                         stored,
                         capacity,
-                        b.readInt(),
-                        b.readInt(),
-                        b.readInt(),
-                        b.readInt(),
-                        nonnegative(b.readInt())));
+                        ad,
+                        ax,
+                        ay,
+                        az,
+                        channels));
             }
             int c = count(b.readUnsignedByte(), EngineeringGrid.MAX_CELLS);
             List<Cell> cells = new ArrayList<>(c);
             for (int i = 0; i < c; i++) cells
                 .add(new Cell(b.readInt(), b.readInt(), count(b.readInt(), 4096), count(b.readInt(), 4096), power(b)));
-            if (b.isReadable() || id <= 0 || slot > 7 || flags > 31) return;
-            snapshot = new EngineeringSnapshot(
+            if (b.isReadable() || id <= 0 || slot > 7 || flags > 31) return null;
+            return new EngineeringSnapshot(
                 id,
                 slot,
                 tick,
@@ -226,7 +249,7 @@ public final class PacketEngineeringSnapshot implements IMessage {
                 (flags & 16) != 0,
                 review);
         } catch (RuntimeException invalid) {
-            snapshot = null;
+            return null;
         }
     }
 

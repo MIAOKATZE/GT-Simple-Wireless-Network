@@ -85,19 +85,7 @@ public class CommonProxy {
 
     public void registerDynamoVisual(gregtech.api.interfaces.tileentity.IGregTechTileEntity tile) {}
 
-    /**
-     * 链路节点覆盖板专用 placer（v1.6.30，替代 CoverRegistry.INTERCEPTS_RIGHT_CLICK_COVER_PLACER）。
-     * <p>
-     * isGuiClickable=true 使单方块机器正面允许保留该覆盖板（GT5U MTEBasicMachine.allowCoverOnSide
-     * 对正面仅放行 GUI 可点击覆盖板，否则重放机器/扳手换面时 checkDropCover 会把覆盖板顶落）；
-     * allowOnPrimitiveBlock 维持 false 与原行为一致；
-     * 右键交互不受影响——覆盖板 onCoverRightClick 优先拦截显示配置。
-     * <p>
-     * Dedicated CoverPlacer for link-node covers. isGuiClickable=true lets single-block machines
-     * keep the cover on their front face (MTEBasicMachine.allowCoverOnSide only allows GUI-clickable
-     * covers there); allowOnPrimitiveBlock stays false as before; right-click interaction is
-     * unaffected since the cover's onCoverRightClick intercepts first.
-     */
+    /** 链路节点覆盖板专用 placer（v1.6.30，替代 CoverRegistry.INTERCEPTS_RIGHT_CLICK_COVER_PLACER）。 */
     private static final CoverPlacer GTSWN_LINK_TERMINAL_PLACER = CoverPlacer.builder()
         .onlyPlaceIf(
             (side, stack, host) -> !(host instanceof IGregTechTileEntity tile)
@@ -341,13 +329,7 @@ public class CommonProxy {
         com.miaokatze.gtswn.common.monitoring.MonitoringRuntime.start();
     }
 
-    /**
-     * 服务器已启动阶段（v1.5.15 新增）。
-     * <p>
-     * 在此阶段所有世界已加载，可安全获取 overworld 并执行 WorldSavedData 清理。
-     * 用于清理超过 {@link Config#keepHistoryDays} 天未采样的网络信息屏历史数据集，避免内存泄漏；
-     * 同时是 BQ 任务注入的挂载点（见方法体内说明）。
-     */
+    /** 服务器已启动阶段（v1.5.15 新增）。 */
     @SuppressWarnings({ "unused" })
     public void serverStarted(FMLServerStartedEvent event) {
         // BQ 任务注入（FMLServerStartedEvent 时点，专用服兼容）：整波 ServerStarting——含 BQ
@@ -389,19 +371,7 @@ public class CommonProxy {
      */
     public void loadComplete(cpw.mods.fml.common.event.FMLLoadCompleteEvent event) {}
 
-    /**
-     * 【hotfix v1.5.14】处理服务端→客户端 EU 响应包（客户端专用逻辑）。
-     * <p>
-     * 服务端空实现：此包只发往客户端，服务端收到也不会调用本方法。
-     * 客户端逻辑由 {@link ClientProxy#handleResponseEU} 重写。
-     * <p>
-     * 【为什么这样设计】原 {@code PacketResponseWirelessEU.Handler} 直接调用
-     * {@code Minecraft.getMinecraft().func_152344_a(...)}，虽然 Minecraft 类本身无 @SideOnly 注解
-     * 当前不崩溃，但为了一致性和健壮性，统一通过 @SidedProxy 委托，避免 Handler 类方法体
-     * 引用客户端 API。
-     *
-     * @param euStr 服务端传来的 EU 字符串
-     */
+    /** 【hotfix v1.5.14】处理服务端→客户端 EU 响应包（客户端专用逻辑）。 */
     public void handleResponseEU(String euStr) {
         // 服务端空实现：此包只发往客户端
     }
@@ -420,85 +390,27 @@ public class CommonProxy {
         return LinkLossRates.configured();
     }
 
-    /**
-     * 【hotfix v1.5.14】处理服务端→客户端 AE 监控数据同步包（客户端专用逻辑）。
-     * <p>
-     * 服务端空实现：此包只发往客户端，服务端收到也不会调用本方法。
-     * 客户端逻辑由 {@link ClientProxy#handleSyncAEMonitorData} 重写。
-     * <p>
-     * 【为什么这样设计】原 {@code PacketSyncAEMonitorData.Handler} 直接调用
-     * {@code Minecraft.getMinecraft().theWorld}，而 {@code Minecraft.theWorld} 字段
-     * 声明类型是 {@code WorldClient}（@SideOnly(Side.CLIENT)）。在 Java 25 JVM + Forge 1.7.10 下，
-     * {@code SimpleNetworkWrapper.registerMessage} 调用 {@code Handler.class.newInstance()}
-     * 会触发 {@code getDeclaredConstructors0()} 解析方法体引用类型，导致 WorldClient 被加载，
-     * 被 SideTransformer 拒绝，抛出 NoClassDefFoundError 崩服。
-     * 通过 @SidedProxy 委托，Handler 类方法体不再引用任何客户端类，彻底避免类加载触发。
-     *
-     * @param msg AE 监控数据同步包
-     */
+    /** 【hotfix v1.5.14】处理服务端→客户端 AE 监控数据同步包（客户端专用逻辑）。 */
     public void handleSyncAEMonitorData(PacketSyncAEMonitorData msg) {
         // 服务端空实现：此包只发往客户端
     }
 
-    /**
-     * 处理服务端→客户端 量子终端数据同步包（客户端专用逻辑）。
-     * <p>
-     * 服务端空实现：此包只发往客户端，服务端收到也不会调用本方法。
-     * 客户端逻辑由 {@link ClientProxy#handleSyncQuantumTerminalData} 重写。
-     * <p>
-     * 【为什么这样设计】与 {@link #handleSyncAEMonitorData} 相同的 hotfix v1.5.14 模式：
-     * 包 Handler 方法体不得引用 @SideOnly(Side.CLIENT) 客户端类（如 Minecraft/GuiScreen），
-     * 否则 registerMessage 时类加载解析会在服务端被 SideTransformer 拒绝崩服。
-     * 统一经 @SidedProxy 委托，Handler 只引用双端类型。
-     *
-     * @param msg 量子终端数据同步包
-     */
+    /** 处理服务端→客户端 量子终端数据同步包（客户端专用逻辑）。 */
     public void handleSyncQuantumTerminalData(PacketSyncQuantumTerminalData msg) {
         // 服务端空实现：此包只发往客户端
     }
 
-    /**
-     * 处理服务端→客户端 量子终端短回包（disc 7，O2-17，客户端专用逻辑）。
-     * <p>
-     * 服务端空实现：此包只发往客户端。客户端逻辑由
-     * {@link ClientProxy#handleSyncQuantumTerminalDataLite} 重写。
-     * 设计与 {@link #handleSyncQuantumTerminalData} 相同的 hotfix v1.5.14
-     * 类加载安全模式（Handler 只引用双端类型，经 @SidedProxy 委托）。
-     *
-     * @param msg 量子终端数据短回包（仅 9 字段有效）
-     */
+    /** 处理服务端→客户端 量子终端短回包（disc 7，O2-17，客户端专用逻辑）。 */
     public void handleSyncQuantumTerminalDataLite(PacketSyncQuantumTerminalDataLite msg) {
         // 服务端空实现：此包只发往客户端
     }
 
-    /**
-     * 处理服务端→客户端 设备信息终端数据分页同步包（disc 9，阶段 D2，客户端专用逻辑）。
-     * <p>
-     * 服务端空实现：此包只发往客户端，服务端收到也不会调用本方法。
-     * 客户端逻辑由 {@link ClientProxy#handleSyncDeviceTerminalData} 重写。
-     * 设计与 {@link #handleSyncQuantumTerminalData} 相同的 hotfix v1.5.14
-     * 类加载安全模式（Handler 只引用双端类型，经 @SidedProxy 委托；客户端
-     * func_152344_a 切主线程写 DeviceTerminalClientCache，分页到齐整体替换防撕裂）。
-     *
-     * @param msg 设备信息终端数据分页同步包
-     */
+    /** 处理服务端→客户端 设备信息终端数据分页同步包（disc 9，阶段 D2，客户端专用逻辑）。 */
     public void handleSyncDeviceTerminalData(PacketSyncDeviceTerminalData msg) {
         // 服务端空实现：此包只发往客户端
     }
 
-    /**
-     * 处理服务端→客户端 节点显形同步包（disc 12，客户端专用逻辑）。
-     * <p>
-     * 服务端空实现：此包只发往客户端，服务端收到也不会调用本方法。
-     * 设计与 {@link #handleSyncDeviceTerminalData} 相同的 hotfix v1.5.14
-     * 类加载安全模式（Handler 只引用双端类型，经 @SidedProxy 委托）。
-     * <p>
-     * 客户端逻辑由 {@code ClientProxy.handleSyncNodeReveal} 重写（渲染切片补齐）：
-     * {@code Minecraft.func_152344_a} 切主线程调用
-     * {@code WirelessNodeRevealRenderer.acceptReveal(dim, serverTotalWorldTime, durationTicks, nodes)}。
-     *
-     * @param msg 节点显形同步包（空列表 = 客户端清缓存）
-     */
+    /** 处理服务端→客户端 节点显形同步包（disc 12，客户端专用逻辑）。 */
     public void handleSyncNodeReveal(PacketSyncNodeReveal msg) {
         // 服务端空实现：此包只发往客户端
     }
@@ -521,13 +433,7 @@ public class CommonProxy {
 
     public void openQuantumTerminalGui() {}
 
-    /**
-     * 打开设备信息终端 GUI（阶段 E3，客户端专用逻辑）。
-     * <p>
-     * 服务端空实现：GUI 为纯客户端 {@code GuiScreen}（量子终端 v1.6.26 纯客户端打开路径，
-     * 不触碰服务端容器）。客户端逻辑由 {@link ClientProxy#openDeviceInfoTerminalGui} 重写：
-     * 解析手持优先的设备信息终端 → 读 DIT_UUID 与 UI 偏好（只读）→ 本地 displayGuiScreen。
-     */
+    /** 打开设备信息终端 GUI（阶段 E3，客户端专用逻辑）。 */
     public void openDeviceInfoTerminalGui() {}
 
     public void openDeviceInfoTerminalSettingsGui() {}
@@ -558,16 +464,7 @@ public class CommonProxy {
 
     public void handleSyncPanelHistory(com.miaokatze.gtswn.network.PacketSyncPanelHistory message) {}
 
-    /**
-     * HUD 模式切换意图（O2-B10：items→hud 拆环，物品类不再字节码引用客户端类
-     * {@code WirelessMonitorHUD}，类加载安全由「不执行即不解析」惯例升级为 @SidedProxy 结构保证）。
-     * <p>
-     * 服务端空实现：HUD 仅客户端存在。客户端逻辑由 {@link ClientProxy#toggleHudMode} 重写，
-     * 与 {@link #handleResponseEU} 等同用 @SidedProxy 委托范式（包 1/4/6 同源）。
-     *
-     * @param mode      新 HUD 显示模式（0=关闭，1=常规计数，2=科学计数）
-     * @param ownerUUID 拥有者 UUID（可为 null/空，语义同原静态 setter：空值不更新 owner 缓存）
-     */
+    /** HUD 模式切换意图（O2-B10：items→hud 拆环，物品类不再字节码引用客户端类 */
     public void toggleHudMode(int mode, String ownerUUID) {
         // 服务端空实现：HUD 仅客户端
     }

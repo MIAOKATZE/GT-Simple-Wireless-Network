@@ -5,14 +5,7 @@ package com.miaokatze.gtswn.common.util;
 
 import com.miaokatze.gtswn.config.Config;
 
-/**
- * GTswn 覆盖板数学工具（SWN-BUG-06 + SWN-OPT-17/C-4 单源收敛）。
- * <p>
- * 覆盖板缓冲容量公式「电压 × 安培 ×（基础值 + 冗余值）tick」的唯一定义点
- * （Config.interactionRateTicks + Config.bufferRedundancyTicks，默认 600+200=800）——
- * 链路终端的聊天预告与能源覆盖板的实配计算必须共享同一实现，防止公式再次分叉漂移
- * （历史教训：终端侧曾与覆盖板各持一份实现并漏 (long) 提升，导致预告在 GT MAX 档溢出为负）。
- */
+/** GTswn 覆盖板数学工具（SWN-BUG-06 + SWN-OPT-17/C-4 单源收敛）。 */
 public final class CoverMaths {
 
     private CoverMaths() {}

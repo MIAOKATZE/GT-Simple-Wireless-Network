@@ -20,14 +20,7 @@ import com.miaokatze.gtswn.common.util.FormatUtil;
 
 import gregtech.common.misc.WirelessNetworkManager;
 
-/**
- * 测试硬币物品
- * <p>
- * 这是一个基础的 Minecraft 物品，用于验证模组的物品注册流程、创造模式标签页集成以及配方系统。
- * 支持右键操作：
- * - 右键：给操作者的无线电网增加 1,000,000 EU
- * - Shift + 右键：从操作者的无线电网扣除 1,000,000 EU
- */
+/** 测试硬币物品 */
 public class TestCoin extends Item {
 
     /** 每次操作的 EU 变化量 */

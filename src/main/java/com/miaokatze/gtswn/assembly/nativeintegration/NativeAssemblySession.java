@@ -86,10 +86,6 @@ public final class NativeAssemblySession {
         return lastOutputAccepted;
     }
 
-    public boolean nativeRunning() {
-        return controller.mMaxProgresstime > 0;
-    }
-
     /** Intake must also reject an unknown saved controller identity before accepting any resources. */
     public boolean readyForNewWork() {
         return readyForPatternAdvertisement() && controller.mMaxProgresstime == 0;

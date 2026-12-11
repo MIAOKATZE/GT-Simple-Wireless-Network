@@ -9,45 +9,7 @@ import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
 
-/**
- * GTSWN 网络包通道与注册中心。
- * <p>
- * 用于修复「便携无线监测终端在服务器中始终显示 0EU」的 Bug：
- * GlobalEnergy 数据仅存在于服务端，客户端直接调用 {@code WirelessNetworkManager.getUserEU} 恒返 0，
- * 故改为客户端周期性发请求包、服务端查询后回响应包的 C→S→C 模式。
- * <p>
- * discriminator 分配约定：
- * <ul>
- * <li>0 = {@link PacketRequestWirelessEU}（C→S 请求 EU）</li>
- * <li>1 = {@link PacketResponseWirelessEU}（S→C 响应 EU）</li>
- * <li>2 = {@link PacketUpdateNetworkInfoPanelConfig}（C→S 信息屏配置）</li>
- * <li>3 = {@link PacketUpdateAETabState}（C→S AE 标签页+监视列表）</li>
- * <li>4 = {@link PacketSyncAEMonitorData}（S→C AE 监控数据同步）</li>
- * <li>5 = {@link PacketRequestQuantumTerminalData}（C→S 请求量子终端数据）</li>
- * <li>6 = {@link PacketSyncQuantumTerminalData}（S→C 量子终端数据同步，全量 24 字段；
- * O2-17 后不再由包 5 轮询路径发送，保留作协议回退位与 GUI 回扩位）</li>
- * <li>7 = {@link PacketSyncQuantumTerminalDataLite}（S→C 量子终端短回包，仅 GUI 消费的
- * 9 字段固定 30B；O2-17：终端轮询回包 119+~10N→30B，满配 -97.9%）</li>
- * <li>8 = {@link PacketRequestDeviceTerminalData}（C→S 请求设备信息终端数据，无字段；
- * Handler 仅入队 DeviceTerminalRequestQueue，ServerTick END 主线程版本校验分页回发）</li>
- * <li>9 = {@link PacketSyncDeviceTerminalData}（S→C 设备信息终端数据分页同步，
- * 128 条/页 entryTotal 封顶 1024，全防御反序列化，客户端经 @SidedProxy 切主线程写缓存）</li>
- * <li>10 = {@link PacketDeviceTerminalAction}（C→S 设备信息终端 GUI 动作：排序/计数法/
- * 解绑/传送；照 PanelActionQueue 模式 Netty 入队→主线程 drain）</li>
- * <li>11 = {@link PacketRequestNodeReveal}（C→S 手持链路终端节点显形请求，无字段；
- * Handler 仅入队 NodeRevealRequestQueue，ServerTick END 主线程复验手持/存活/冷却后
- * 查询 WirelessNodeRegistry 并按 tap 模式过滤回发）</li>
- * <li>12 = {@link PacketSyncNodeReveal}（S→C 节点显形同步：count 封顶 256 + N×{x,y,z,type} +
- * 服务端本维 world tick + durationTicks=300；空列表语义=客户端清缓存；
- * 客户端经 @SidedProxy 切主线程写 WirelessNodeRevealRenderer 缓存）</li>
- * <li>13 = {@link PacketQuantumTerminalSwapBus}（C→S 量子终端「裸部件 cable-bus 原位替换」：
- * x/y/z/命中面；Netty 入队→本类内聚 ServerTickEvent(END) 主线程 drain，校验+迁移+回滚；
- * 配套客户端拦截处理器由 ClientProxy 注册）</li>
- * <li>14 = {@link PacketAltDismantleMarker}（C→S Alt+扳手左键拆机标记，无字段；
- * Handler 仅入队 LinkNodeDismantleMarkerQueue，ServerTick END 主线程写 20t TTL 标记，
- * 供覆盖板拆机事件处理器在 BlockEvent.BreakEvent 中走静默清除路径）</li>
- * </ul>
- */
+/** GTSWN 网络包通道与注册中心。 */
 public class GTSWNPacketHandler {
 
     /** 模组网络通道名（与 modid 保持一致便于识别） */

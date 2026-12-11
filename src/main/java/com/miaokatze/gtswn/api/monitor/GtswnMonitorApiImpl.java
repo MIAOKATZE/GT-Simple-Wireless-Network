@@ -31,13 +31,7 @@ import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 
-/**
- * 监控 API 默认实现（包私有，不属于公共 javadoc 契约，外部勿直接引用）。
- * <p>
- * 只读查询走 {@code getIfPresent} 防 getOrCreate 副作用；激活/即时采样走
- * {@code getOrCreate}（与信息屏语义一致）。全部方法可安全在客户端逻辑侧调用
- * （返回 empty/false），服务器/overworld 未就绪时同样安全返回。
- */
+/** 监控 API 默认实现（包私有，不属于公共 javadoc 契约，外部勿直接引用）。 */
 class GtswnMonitorApiImpl implements IGtswnMonitorApi, IGtswnMonitorControlApi {
 
     private final Supplier<World> overworld;

@@ -23,28 +23,7 @@ import com.miaokatze.gtswn.network.PacketSyncNodeReveal;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
-/**
- * 手持链路终端节点显形渲染器（RenderWorldLastEvent 穿墙线框）。
- * <p>
- * 数据流（切片接缝）：包 12 客户端 Handler → @SidedProxy → ClientProxy 以
- * {@code Minecraft.func_152344_a} 切主线程 → {@link #acceptReveal} 写入本缓存 →
- * {@code RenderWorldLastEvent} 每帧读取并绘制 12 条边线框（type：0=能源=黄色 /
- * 1=动力=紫色；500ms 相位与白色交替闪烁提高可视性）。
- * <p>
- * 画法（v1.7.22 换血）：逐项照 FindIt {@code fx/BlockHighlighter.java:31-68} +
- * {@code fx/FxHelper.java:41-73} 的 Angelica 实证兼容画法——raw {@code glBegin/glEnd}
- * 立即模式（每盒 24 顶点单条 GL_LINE_STRIP 覆盖 12 条边）、
- * {@code glPushAttrib(GL_ALL_ATTRIB_BITS)/glPopAttrib} 成对整体保管 GL 状态、
- * {@code glDisable(GL_TEXTURE_2D)} + 穿墙 {@code glDisable(GL_DEPTH_TEST)}、
- * 不开 blend、不透明 glColor。坐标基准保持 lastTickPos×partialTicks 插值 +
- * {@code glTranslated(-cam)}（对齐 FindIt BlockHighlighter.java:47-55 语义）。
- * <p>
- * 过期语义（客户端墙钟，v1.7.22 起不再依赖世界 tick）：{@link #expireAt} =
- * 收包时刻 {@code System.currentTimeMillis() + durationTicks×50ms}；
- * {@code serverTotalWorldTime} 仅作契约保留（javadoc 记录用），不参与过期计算。
- * 空列表 {@code acceptReveal(..., empty)} 语义 = 清空缓存（服务端无可见节点时也照发的
- * 约定回执）。{@code WorldEvent.Unload}（{@code isRemote} 侧）清缓存防跨世界残留。
- */
+/** 手持链路终端节点显形渲染器（RenderWorldLastEvent 穿墙线框）。 */
 public final class WirelessNodeRevealRenderer {
 
     /** 显形所在维度（客户端渲染时据此与当前维度比对，跨维度自动跳过） */
@@ -81,18 +60,7 @@ public final class WirelessNodeRevealRenderer {
      */
     public WirelessNodeRevealRenderer() {}
 
-    /**
-     * 主线程写入（由 ClientProxy 调度，勿在 Netty 线程调用）：
-     * 整体替换显形缓存——空列表等价清缓存。
-     * <p>
-     * 过期锚点在本方法用<b>客户端墙钟</b>计算（收包时刻 + {@code durationTicks×50ms}，
-     * 世界 tick 不同源不可靠）；{@code theWorld} 为 null（尚未进世界）时丢弃本次。
-     *
-     * @param dimension            显形所在维度（调用方取客户端当前维度）
-     * @param serverTotalWorldTime 服务端下发的时间锚点（仅契约保留，不参与过期计算）
-     * @param durationTicks        显形时长（tick，服务端权威 300t=15s，1t=50ms）
-     * @param revealedNodes        入选节点（null 视为空 = 清缓存）
-     */
+    /** 主线程写入（由 ClientProxy 调度，勿在 Netty 线程调用）： */
     public static void acceptReveal(int dimension, long serverTotalWorldTime, int durationTicks,
         List<PacketSyncNodeReveal.RevealedNode> revealedNodes) {
         final WorldClient world = Minecraft.getMinecraft().theWorld;
@@ -109,13 +77,7 @@ public final class WirelessNodeRevealRenderer {
         expireAt = System.currentTimeMillis() + durationTicks * 50L;
     }
 
-    /**
-     * 每帧世界末渲染：绘制所有显形节点的 12 条边线框（穿墙）。
-     * <p>
-     * 双守卫：缓存空 / 玩家维度 ≠ 缓存维度 → 跳过；客户端墙钟过 {@link #expireAt} →
-     * 清缓存并跳过。GL 状态照 FindIt BlockHighlighter 成对进出（push/pop attrib），
-     * 额外关深度测试实现穿墙可见。
-     */
+    /** 每帧世界末渲染：绘制所有显形节点的 12 条边线框（穿墙）。 */
     @SubscribeEvent
     public void onRenderWorldLast(RenderWorldLastEvent event) {
         final Minecraft mc = Minecraft.getMinecraft();
@@ -173,15 +135,7 @@ public final class WirelessNodeRevealRenderer {
         }
     }
 
-    /**
-     * 绘制单节点 12 条边线框（照 FindIt {@code FxHelper.renderOutline} 的 24 顶点
-     * 单条 GL_LINE_STRIP，raw glBegin/glEnd 立即模式）：方块真实包围盒 + 0.002 外扩，
-     * 世界坐标（摄像机平移由调用方 {@code glTranslated(-cam)} 统一完成）。
-     * <p>
-     * 节点方块未加载/已被破坏时 {@code getBlock} 退化为 air，绘制默认整格包围盒
-     * （显形语义是"注册表索引位置"，非当前方块形态，仍应可见）。
-     *
-     */
+    /** 绘制单节点 12 条边线框（照 FindIt {@code FxHelper.renderOutline} 的 24 顶点 */
     private static boolean drawNodeBox(World world, PacketSyncNodeReveal.RevealedNode node, boolean altColor) {
         final Block block = world.getBlock(node.x, node.y, node.z);
         block.setBlockBoundsBasedOnState(world, node.x, node.y, node.z);
@@ -264,8 +218,4 @@ public final class WirelessNodeRevealRenderer {
         return Collections.unmodifiableList(NODES);
     }
 
-    /** @return 过期锚点（客户端墙钟 ms，System.currentTimeMillis 基准），超过即显形结束 */
-    public static long getExpireAt() {
-        return expireAt;
-    }
 }

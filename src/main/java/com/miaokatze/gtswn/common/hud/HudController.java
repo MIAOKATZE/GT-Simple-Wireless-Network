@@ -25,17 +25,7 @@ import com.miaokatze.gtswn.network.PacketRequestWirelessEU;
 
 import baubles.api.BaublesApi;
 
-/**
- * 便携监测终端 HUD 业务控制器（O2-B10 / O2-B03-6：原 {@code WirelessMonitorHUD.onRenderOverlay}
- * 的 ①世界切换状态机 / ②背包复合扫描 / ③开关与 gap 检测 / ④数据集更新四段自渲染路径迁出，
- * 渲染方法只留 GL 绘制）。
- *
- * <p>
- * 持有 {@link HudState}（原 11 个 static 态实例化）；唯一实例持有点 = ClientProxy 注册处
- * （渲染器经构造注入共享同一实例）。对监视器 NBT 的读取经
- * {@link PortableWirelessNetworkMonitor} 语义门面，不再直读键名布局。
- * </p>
- */
+/** 便携监测终端 HUD 业务控制器（O2-B10 / O2-B03-6：原 {@code WirelessMonitorHUD.onRenderOverlay} */
 public final class HudController {
 
     /** 背包遍历间隔（ticks），每 20 ticks（1 秒）检查一次 */
@@ -97,13 +87,7 @@ public final class HudController {
         state.tickInventoryRestore();
     }
 
-    /**
-     * 每渲染帧驱动（原 onRenderOverlay ①-④ 段逐字搬迁，tick 口径不变：
-     * 背包扫描 20t、数据集更新按配置（默认 50t）、gap 检测 10s 真实时间）。
-     *
-     * @param player 客户端玩家实体
-     * @return true = 继续 GL 绘制；false = 本帧不渲染
-     */
+    /** 每渲染帧驱动（原 onRenderOverlay ①-④ 段逐字搬迁，tick 口径不变： */
     public boolean updateForFrame(EntityPlayer player) {
         Minecraft mc = Minecraft.getMinecraft();
         Object connection = mc.getNetHandler() == null ? null
@@ -187,14 +171,7 @@ public final class HudController {
         return true;
     }
 
-    /**
-     * 应用物品侧的 HUD 模式切换意图（O2-B10：原 {@code WirelessMonitorHUD.setEnabled(mode > 0, owner)}
-     * + {@code setDisplayMode(mode)} 两步静态调用的单入口替代，经 @SidedProxy 由 ClientProxy 转发；
-     * 同 tick 执行，模式切换即时生效语义不变）。
-     *
-     * @param newMode   新 HUD 显示模式（0=关闭，1=常规计数，2=科学计数）
-     * @param ownerUUID 拥有者 UUID；无有效拥有者时撤销 HUD 显示资格
-     */
+    /** 应用物品侧的 HUD 模式切换意图（O2-B10：原 {@code WirelessMonitorHUD.setEnabled(mode > 0, owner)} */
     public void applyHudToggle(int newMode, String ownerUUID) {
         session.invalidateRequest();
         // An explicit toggle is authoritative, unlike a temporarily empty respawn inventory.
@@ -375,14 +352,7 @@ public final class HudController {
             + StatCollector.translateToLocal("gtswn.hud.charge." + status);
     }
 
-    /**
-     * 单次背包扫描的复合结果（合并原三重同构扫描，见《全局调查-优化建议》OPT-7）。
-     * <p>
-     * 主手 → Baubles 饰品栏 → 主背包一次遍历，返回第一个「已绑定」便携监测终端的
-     * 拥有者 UUID 与 HUD 模式；未找到已绑定终端时 ownerUUID 为 null、hudMode 为 0。
-     * <p>
-     * 保留终端栈供充电状态读取，扫描时随背包同步更新引用。
-     */
+    /** 单次背包扫描的复合结果（合并原三重同构扫描，见《全局调查-优化建议》OPT-7）。 */
     private static final class MonitorScanResult {
 
         /** 未找到已绑定监测终端时的空结果（hudMode=0 与既有默认语义一致） */
@@ -403,16 +373,7 @@ public final class HudController {
         }
     }
 
-    /**
-     * 单次遍历背包查找「已绑定」的便携监测终端（常规模式手持优先；工程模式饰品 → 主背包槽序）。
-     * <p>
-     * 合并原 findMonitorInInventory / findMonitorStackInInventory / getHUDModeFromInventory
-     * 三重同构扫描（每 20t 最多三遍背包遍历 → 一次遍历返回复合结果，调用方各取所需）；
-     * HUD 模式与拥有者提取统一先过物品侧语义门面，与 owner 判定口径一致（BUG-8）。
-     *
-     * @param player 玩家实体
-     * @return 第一个已绑定监测终端的复合结果；未找到返回 {@link MonitorScanResult#NONE}
-     */
+    /** 单次遍历背包查找「已绑定」的便携监测终端（常规模式手持优先；工程模式饰品 → 主背包槽序）。 */
     private MonitorScanResult scanMonitorInInventory(EntityPlayer player) {
         MonitorScanResult result;
         if (engineeringMode || factoryReading) {
@@ -458,13 +419,7 @@ public final class HudController {
             : result;
     }
 
-    /**
-     * 检查单个槽位：是「已绑定」的便携监测终端则打包复合结果（拥有者 UUID + HUD 模式），
-     * 否则返回 null 继续扫描后续槽位（未绑定监视器不参与 HUD 模式判定，BUG-8）。
-     * <p>
-     * O2-B10：绑定判定与 NBT 读取改经 {@link PortableWirelessNetworkMonitor} 物品侧语义门面，
-     * HUD 侧不再直读监视器 NBT 键名布局。
-     */
+    /** 检查单个槽位：是「已绑定」的便携监测终端则打包复合结果（拥有者 UUID + HUD 模式）， */
     private static MonitorScanResult inspectMonitorStack(ItemStack stack) {
         if (!PortableWirelessNetworkMonitor.isMonitorBound(stack)) {
             return null;
@@ -475,15 +430,7 @@ public final class HudController {
             stack);
     }
 
-    /**
-     * 接收服务端同步过来的 EU 字符串（由 {@code PacketResponseWirelessEU.Handler} 通过
-     * {@code ClientProxy.handleResponseEU} 以 {@code Minecraft.func_152344_a} 调度到客户端
-     * 主线程后调用）。
-     * <p>
-     * 承担原 {@code updateCache} 的格式化、记录测量、计算 EU/t 职责；运行在客户端主线程，可安全操作状态。
-     *
-     * @param euStr 服务端传来的 {@code BigInteger.toString()} 字符串
-     */
+    /** 接收服务端同步过来的 EU 字符串（由 {@code PacketResponseWirelessEU.Handler} 通过 */
     public void receiveSyncedEU(String euStr, long requestToken, HudSession.Snapshot snapshot, Object world,
         EntityPlayer player, Object connection) {
         if (euStr == null || euStr.isEmpty()) {
@@ -554,16 +501,7 @@ public final class HudController {
         state.cachedRealtimeEUTText = formatHUDRealtimeStatus();
     }
 
-    /**
-     * 更新 HUD 缓存数据。
-     * <p>
-     * [Bugfix] 不再在客户端直接调用 {@code WirelessNetworkManager.getUserEU}（GlobalEnergy 数据仅在服务端，
-     * 客户端恒返 0）。改为向服务端发送 {@link PacketRequestWirelessEU} 请求包，由服务端查询后回包，
-     * 实际的格式化与 EU/t 计算在 {@link #receiveSyncedEU} 中完成。
-     *
-     * @param currentTick 当前游戏 tick
-     * @param uuid        保留以兼容现有调用点；EU 数据已改为服务端同步，本方法不再直接使用此参数
-     */
+    /** 更新 HUD 缓存数据。 */
     private void updateCache(long currentTick, UUID uuid) {
         // 向服务端发送 EU 请求包（仅当拥有者 UUID 有效时）
         if (state.cachedOwnerUUID != null && !state.cachedOwnerUUID.isEmpty()) {
@@ -585,19 +523,7 @@ public final class HudController {
 
     // 记录/清理方法已迁移至 EUDataSet（T4 公共工具类提取）
 
-    /**
-     * 根据数据集格式化 HUD 电网状态文本。
-     * <p>
-     * 显示逻辑（与 MTE 统一）：
-     * <ul>
-     * <li>size &lt; 2：网络状态：计算中...（标题青色 + 计算中橙黄）—— 首检未完成</li>
-     * <li>eut == 0：0 (静默) —— 绝对无变化</li>
-     * <li>0 &lt; |eut| &lt; 1：0 (&lt;1EU) —— 近似无变化</li>
-     * <li>|eut| &gt;= 1：正常显示（数值 + 电压等级）</li>
-     * </ul>
-     *
-     * @return 格式化后的 HUD 电网状态文本（带 § 颜色代码）
-     */
+    /** 根据数据集格式化 HUD 电网状态文本。 */
     private String formatHUDStatus() {
         // 便携式冷启动：size < 2 时无法计算斜率，显示"网络状态：计算中..."
         // v1.3.2 修正：原阈值 size < 6 为 v1.3.0 前 600t 间隔的过时逻辑，

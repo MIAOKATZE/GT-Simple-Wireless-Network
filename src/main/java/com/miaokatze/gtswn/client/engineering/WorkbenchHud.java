@@ -365,33 +365,6 @@ final class WorkbenchHud extends Gui {
         if (tooltip != null) drawTooltip(f, tooltip, mouseX, mouseY, width, height);
     }
 
-    private static void drawCameraHints(FontRenderer f, Rect r) {
-        Minecraft mc = Minecraft.getMinecraft();
-        List<String> lines = new ArrayList<>();
-        String movement = TerminalKeyNames.name(mc.gameSettings.keyBindForward.getKeyCode()) + "/"
-            + TerminalKeyNames.name(mc.gameSettings.keyBindLeft.getKeyCode())
-            + "/"
-            + TerminalKeyNames.name(mc.gameSettings.keyBindBack.getKeyCode())
-            + "/"
-            + TerminalKeyNames.name(mc.gameSettings.keyBindRight.getKeyCode());
-        lines.add(
-            TerminalBaubleController.row(
-                TerminalBaubleController.action(movement, "factory.pan"),
-                TerminalBaubleController.action(
-                    TerminalKeyNames.name(mc.gameSettings.keyBindJump.getKeyCode()) + "/"
-                        + TerminalKeyNames.name(mc.gameSettings.keyBindSneak.getKeyCode()),
-                    "factory.height")));
-        lines.add(
-            TerminalBaubleController.row(
-                TerminalBaubleController.action(TerminalKeyNames.name(-98), "factory.pan"),
-                TerminalBaubleController.action(TerminalKeyNames.name(-99), "factory.rotate"),
-                TerminalBaubleController.action(tr("input.wheel"), "factory.zoom")));
-        // Return/follow/exit keep their current bindings in the corresponding toolbar tooltips.
-        // Draw and navigation exclusion share this two-line rectangle at the normal font size.
-        box(r, 0xFF101010);
-        for (int i = 0; i < lines.size(); i++) text(f, lines.get(i), r.x + 6, r.y + 2 + i * 11, TEXT, r.w - 12);
-    }
-
     private static void drawControlSettings(FontRenderer f, Rect r, int y) {
         text(f, tr("controls.hint"), r.x + 8, y, MUTED, r.w - 16);
         y += 18;
@@ -1046,20 +1019,6 @@ final class WorkbenchHud extends Gui {
             lines.add(tr("power.hint"));
         } else if (lines.size() == 1) lines.add(tr("power.hud.off"));
         drawLines(f, lines, r.x + 8, r.y + 29, r.w - 16, r.y + r.h - 5, 0, TEXT);
-    }
-
-    private static void drawDashboard(FontRenderer f, Rect r) {
-        List<String> lines = new ArrayList<>();
-        EngineeringTerminalHudSnapshot s = EngineeringTerminalHudSnapshot.capture(Minecraft.getMinecraft().thePlayer);
-        lines.add(tr("device.source") + " · " + originLabel(s.device.origin));
-        lines.add(tr("monitor") + " · " + s.device.devices.size() + " · " + tr(s.device.fresh ? "live" : "waiting"));
-        lines.add(tr("portable.source") + " · " + originLabel(s.portable.origin));
-        lines.addAll(s.portable.basicLines);
-        lines.addAll(EngineeringHud.dataLines());
-        if (s.portable.terminalId == null) lines.add(tr("dashboard.empty"));
-        box(new Rect(r.x, r.y, r.w, Math.min(r.h, 52 + lines.size() * 16)), BACK);
-        text(f, tr("dashboard"), r.x + 10, r.y + 10, ACCENT, r.w - 20);
-        drawLines(f, lines, r.x + 10, r.y + 32, r.w - 20, r.y + r.h - 10, sidebarScroll, TEXT);
     }
 
     private static String sourceLabel(Source source) {

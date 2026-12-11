@@ -610,14 +610,6 @@ final class FactoryDesktop {
         return scene != null && scene.focused() != null && scene.focused().kind == UiNode.Kind.TEXT_INPUT;
     }
 
-    static int pointerX() {
-        return mouseX;
-    }
-
-    static int pointerY() {
-        return mouseY;
-    }
-
     static boolean pointerCaptured() {
         return scene != null && scene.captured() != null;
     }

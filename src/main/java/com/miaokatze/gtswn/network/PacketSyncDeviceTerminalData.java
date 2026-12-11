@@ -21,27 +21,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 
-/**
- * 服务端→客户端 同步包：设备信息终端绑定机器数据分页推送（discriminator = 9，阶段 D2）。
- * <p>
- * 分页协议（128 条/页，满配 1024 条拆 8 页）：terminalUuid / version / pageIndex /
- * pageTotal / entryTotal（封顶 {@value #MAX_ENTRIES}）/ 本页条目
- * {key（正则 {@code dim:x:y:z}）/ name（封 {@value #MAX_NAME_LEN}）/ state（byte 三态）/
- * powerType（byte 0=耗电 / 1=发电，v1.8.0 新增，紧随 state 对称写读）/
- * instIn/instOut（long 瞬时输入/输出 EU/t）/ avgIn/avgOut（double 输入/输出均值）/ dim,x,y,z（int）/ recipeIn + recipeOut
- * （各封 {@value #MAX_RECIPE_LEN}，v1.7.2 双侧配方快照）}。
- * <p>
- * fromBytes 全防御（吸收量子系统 v1.6.1 教训）：整体 try-catch（坏包退化为 terminalId=null
- * 的惰性消息，客户端 Handler 判空丢弃）、条目数 {@link #MAX_ENTRIES} 封顶、逐条
- * readableBytes 预检 + 单条异常截断（保留已解析前缀）、name/recipeIn/recipeOut 读侧截断、
- * key 正则校验非法跳过。
- * <p>
- * 客户端 Handler 方法体只引用双端类型（hotfix v1.5.14 类加载安全模式：不得引用
- * {@code @SideOnly(Side.CLIENT)} 客户端类，否则 registerMessage 类加载解析被
- * SideTransformer 拒绝崩服），经 @SidedProxy 委托 → ClientProxy 以
- * {@code Minecraft.func_152344_a} 切主线程写 {@code client.DeviceTerminalClientCache}
- * （分页到齐才整体替换防撕裂，缓存锚点 = terminalId 不随 GUI 关闭清空）。
- */
+/** 服务端→客户端 同步包：设备信息终端绑定机器数据分页推送（discriminator = 9，阶段 D2）。 */
 public class PacketSyncDeviceTerminalData implements IMessage {
 
     /** 条目总数硬上限（与 Config.deviceTerminalMaxMachines 默认一致，防异常包体内存暴涨） */
@@ -262,8 +242,6 @@ public class PacketSyncDeviceTerminalData implements IMessage {
         if (end > 0 && Character.isHighSurrogate(value.charAt(end - 1))) end--;
         return value.substring(0, end);
     }
-
-    // ==================== 客户端读取 getter ====================
 
     /** @return 终端实例 UUID（坏包为 null，客户端判空丢弃） */
     public UUID getTerminalId() {
@@ -608,12 +586,7 @@ public class PacketSyncDeviceTerminalData implements IMessage {
         }
     }
 
-    /**
-     * 客户端处理：委托给 {@link com.miaokatze.gtswn.main.CommonProxy#handleSyncDeviceTerminalData}。
-     * <p>
-     * 【hotfix v1.5.14 类加载安全模式】方法体只引用双端类型，实际客户端逻辑在 ClientProxy
-     * （func_152344_a 切主线程写 DeviceTerminalClientCache，分页到齐整体替换防撕裂）。
-     */
+    /** 客户端处理：委托给 {@link com.miaokatze.gtswn.main.CommonProxy#handleSyncDeviceTerminalData}。 */
     public static class Handler implements IMessageHandler<PacketSyncDeviceTerminalData, IMessage> {
 
         @Override

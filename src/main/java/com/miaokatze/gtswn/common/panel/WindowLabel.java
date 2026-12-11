@@ -6,16 +6,7 @@ package com.miaokatze.gtswn.common.panel;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * 检测时长窗口枚举（O2-A04 窗口枚举化 = E 线 E4）：统一承载窗口常量 → 短名（TESR 时间轴
- * 标签与 GUI EU 窗口按钮）与 GUI langKey（AE 窗口按钮本地化显示）两套显示映射，外加环进
- * {@link #nextWindow(int)}。
- * <p>
- * 取代四处同构 switch（方法体逐字搬迁语义）：TE {@code getWindowName} /
- * {@link PanelConfigStore} 原 {@code nextTrackingWindow} / Render {@code aeWindowName} /
- * Gui {@code getAEWindowDisplay}。窗口常量值与 {@link WindowChain} 单源一致（0..7，
- * 枚举序与常量值同序）；越界/未知值回落 5m，与原各 switch 的 default 分支语义一致。
- */
+/** 检测时长窗口枚举（O2-A04 窗口枚举化 = E 线 E4）：统一承载窗口常量 → 短名（TESR 时间轴 */
 public enum WindowLabel {
 
     /** 5 分钟 */

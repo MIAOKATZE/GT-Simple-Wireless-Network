@@ -12,13 +12,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 
-/**
- * S2C terminal polling response (discriminator 7). The base network metrics occupy 38 bytes;
- * safety appends global/local/capability booleans, a UTF-8 controller identity, and a response token.
- * Old payloads retain local safety off and capability off. Actor capabilities and tokens are held
- * by the response, never written into the shared anchor snapshot. Client handling delegates through
- * the sided proxy, keeping dedicated-server class loading independent of client classes.
- */
+/** S2C terminal polling response (discriminator 7). The base network metrics occupy 38 bytes; */
 public class PacketSyncQuantumTerminalDataLite implements IMessage {
 
     /** 网络快照数据（fromBytes 重建仅 16 字段；客户端经 getter 读取） */
@@ -149,12 +143,7 @@ public class PacketSyncQuantumTerminalDataLite implements IMessage {
         return data;
     }
 
-    /**
-     * 客户端处理：委托给 {@link com.miaokatze.gtswn.main.CommonProxy#handleSyncQuantumTerminalDataLite}。
-     * <p>
-     * 类加载安全模式与 {@link PacketSyncQuantumTerminalData.Handler} 相同：
-     * 方法体只引用 CommonProxy，实际客户端逻辑在 ClientProxy 中实现。
-     */
+    /** 客户端处理：委托给 {@link com.miaokatze.gtswn.main.CommonProxy#handleSyncQuantumTerminalDataLite}。 */
     public static class Handler implements IMessageHandler<PacketSyncQuantumTerminalDataLite, IMessage> {
 
         @Override

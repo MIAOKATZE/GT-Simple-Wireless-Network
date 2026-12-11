@@ -20,23 +20,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 
-/**
- * 服务端→客户端 同步包：将 AE 走势图样本与实时监控列表最新值推送到客户端信息屏。
- * <p>
- * 服务端 {@code TileEntityNetworkInfoPanel.sendAEMonitorDataToClients()} 在每次 AE 采样后经广播端口
- * （B07：{@code NetworkPanelBroadcastPort}，本包类）构造并发送此包，
- * 客户端 {@link Handler} 收到后将数据写入 TileEntity 的客户端缓存，供 GUI/TESR 渲染读取。
- * <p>
- * discriminator = 4（见 {@link GTSWNPacketHandler#register()}）。
- * <p>
- * 【O2-20 广播第一刀（同 jar 双端，零协议语义变化）】
- * <ul>
- * <li>样本 timeMs 不上线（全 client/ grep 实证零消费，客户端重建以 0 占位）：32→24B/样本</li>
- * <li>monitorLatest / monitorAvg300s 双 Map 合一上线：同 key 只写一次字符串，
- * 1B flags（bit0=hasLatest，bit1=hasAvg）标记各段有无——latest 的 key 集 ⊆ avg 的 key 集
- * （avg 无条件写入，latest 依赖 newest 非空），满配 64 key 约省 1.3KB</li>
- * </ul>
- */
+/** 服务端→客户端 同步包：将 AE 走势图样本与实时监控列表最新值推送到客户端信息屏。 */
 public class PacketSyncAEMonitorData implements IMessage {
 
     /**
@@ -154,12 +138,7 @@ public class PacketSyncAEMonitorData implements IMessage {
         }
     }
 
-    /**
-     * 将一个 AEMonitorSample 写入 ByteBuf。
-     * <p>
-     * O2-20：timeMs 客户端零消费（全 client/ grep 实证），不再上线——样本 32→24B；
-     * 服务端 WSD/NBT 与聚合链的 timeMs 不受影响。
-     */
+    /** 将一个 AEMonitorSample 写入 ByteBuf。 */
     private static void writeSample(ByteBuf buf, AEMonitorSample sample) {
         buf.writeLong(sample.tick);
         buf.writeLong(sample.amount);
@@ -175,21 +154,7 @@ public class PacketSyncAEMonitorData implements IMessage {
         return new AEMonitorSample(0L, tick, amount, rate);
     }
 
-    /**
-     * 客户端处理：委托给 {@link com.miaokatze.gtswn.main.CommonProxy#handleSyncAEMonitorData}。
-     * <p>
-     * 【hotfix v1.5.14】原实现直接调用 {@code Minecraft.getMinecraft().theWorld}，
-     * 而 theWorld 字段类型 WorldClient 是 @SideOnly(Side.CLIENT) 类。在 Java 25 JVM 下，
-     * registerMessage 调用 Handler.class.newInstance() 会触发 getDeclaredConstructors0()
-     * 解析方法体引用类型，导致 WorldClient 被加载，被 SideTransformer 拒绝崩服。
-     * <p>
-     * 现改为通过 @SidedProxy 委托：本 Handler 方法体只引用 CommonProxy（双端类型），
-     * 不引用任何客户端类，从根源上避免类加载触发。实际客户端逻辑在 ClientProxy 中实现。
-     * <p>
-     * 【注意】不要在此类上加 @SideOnly(Side.CLIENT)！registerMessage 需要在双端都传入
-     * Handler 的 Class 对象，加 @SideOnly 会导致服务端 SideTransformer 剥离该类，
-     * 抛出 NoClassDefFoundError 崩服。
-     */
+    /** 客户端处理：委托给 {@link com.miaokatze.gtswn.main.CommonProxy#handleSyncAEMonitorData}。 */
     public static class Handler implements IMessageHandler<PacketSyncAEMonitorData, IMessage> {
 
         @Override
@@ -205,7 +170,6 @@ public class PacketSyncAEMonitorData implements IMessage {
         }
     }
 
-    // ==================== Getter 方法（hotfix v1.5.14 新增）====================
     // 供 ClientProxy 通过 message 对象访问 private 字段，避免破坏封装性
 
     /** @return 目标信息屏 X 坐标 */

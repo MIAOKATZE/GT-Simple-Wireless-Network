@@ -43,31 +43,10 @@ import appeng.util.Platform;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
-/**
- * ME 网络量子节点（T1 存根，桥接逻辑 T4 实现）
- * <p>
- * 规划用途（见 plan_20260722152445.md）：本质是无频道上限的 ME 线缆，
- * 通过 AEApi.createGridConnection 桥接到锚点控制器所属网络，
- * 把相邻设备以普通 AE 邻接连接（每连接 ≤32 频道）接入对应 ME 网络。
- * <p>
- * 本任务（T1）仅完成注册骨架：黑曜石×10 级硬度/抗性、材质、创造 Tab，
- * createNewTileEntity 返回空 TE 存根，不实现任何网络桥接逻辑。
- * <p>
- * v1.6.4 任务4：状态材质——世界内按 TE 在线状态渲染（在线动画 / 离线静态），
- * 物品栏与破坏粒子等无世界上下文路径恒显示在线动画图标。
- * <p>
- * v1.8.5：AE2 部件宿主方块面——右键部件交互、核心∪部件碰撞/选框/射线
- * （仿 AEBaseBlock :188-333）、破坏/受控销毁弹射部件掉落、中键取部件、红石与邻居转发。
- */
+/** ME 网络量子节点（T1 存根，桥接逻辑 T4 实现） */
 public class BlockNetworkQuantumNode extends BlockContainer {
 
-    /**
-     * ISBRH 渲染 ID（v1.6.1 问题 1「线缆形态」）。
-     * <p>
-     * 【双端安全】Block 类只持有本 int 字段（默认 -1 未注册），不直接引用 client 包类，
-     * 避免服务端加载 Block 时触发 NoClassDefFoundError；
-     * 由 {@code ClientProxy.init()} 注册 ISBRH 后回写真实 renderId。
-     */
+    /** ISBRH 渲染 ID（v1.6.1 问题 1「线缆形态」）。 */
     public static int renderId = -1;
 
     /** 在线动画图标（32px、32 帧，mcmeta frametime=2） */
@@ -122,8 +101,6 @@ public class BlockNetworkQuantumNode extends BlockContainer {
         setLightOpacity(0);
     }
 
-    // ==================== v1.6.1 问题 1：线缆形态渲染（非整方块） ====================
-
     /** 非不透明整方块：避免邻居面被剔除（核心四周需可见） */
     @Override
     public boolean isOpaqueCube() {
@@ -155,8 +132,6 @@ public class BlockNetworkQuantumNode extends BlockContainer {
     public boolean canRenderInPass(int pass) {
         return pass == 0 || pass == 1;
     }
-
-    // ==================== v1.6.4 任务4：状态材质（在线动画 / 离线静态） ====================
 
     @Override
     @SideOnly(Side.CLIENT)
@@ -251,16 +226,7 @@ public class BlockNetworkQuantumNode extends BlockContainer {
         return false;
     }
 
-    /**
-     * 右键处理（T4 状态提示 + v1.8.5 部件交互/受控销毁）。
-     * <p>
-     * 优先级：①Shift+量子终端撤去核心并保留原位部件；②命中部件的原生交互；
-     * ③状态提示（客户端直接返回 true，服务端以
-     * {@link TileEntityNetworkQuantumNode#isLinked()} 为权威在线判据，离线时按
-     * {@link TileEntityNetworkQuantumNode#getOfflineReasonKey()} 给出原因提示）。
-     * 瞬态说明：连接刚断开而 20tick 维护循环尚未刷新原因缓存时（≤1 秒窗口），
-     * 离线原因可能仍为 NONE，此时按通用离线键提示，避免误报在线。
-     */
+    /** 右键处理（T4 状态提示 + v1.8.5 部件交互/受控销毁）。 */
     @Override
     public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX,
         float hitY, float hitZ) {
@@ -349,8 +315,6 @@ public class BlockNetworkQuantumNode extends BlockContainer {
             .addToSendQueue(new C08PacketPlayerBlockPlacement(x, y, z, side, player.getHeldItem(), .5F, .5F, .5F));
     }
 
-    // ==================== v1.8.5：AE2 部件方块面（碰撞/选框/射线/掉落/红石/邻居） ====================
-
     /** 取本方块 TE（类型不符/缺失返回 null，所有部件面方法共用） */
     private TileEntityNetworkQuantumNode getNodeTE(IBlockAccess world, int x, int y, int z) {
         TileEntity te = world.getTileEntity(x, y, z);
@@ -398,12 +362,7 @@ public class BlockNetworkQuantumNode extends BlockContainer {
         }
     }
 
-    /**
-     * v1.8.5：选框（仿 AEBaseBlock.getSelectedBoundingBoxFromPool :213-279）。
-     * <p>
-     * 客户端用玩家视线在逐盒射线上取最近命中盒作为选框（避免多盒并集撑满整格）；
-     * 空容器走 super——与 v1.8.3 现状一致（核心盒）。
-     */
+    /** v1.8.5：选框（仿 AEBaseBlock.getSelectedBoundingBoxFromPool :213-279）。 */
     @Override
     @SideOnly(Side.CLIENT)
     public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
@@ -462,13 +421,7 @@ public class BlockNetworkQuantumNode extends BlockContainer {
             .setBounds(union.minX + x, union.minY + y, union.minZ + z, union.maxX + x, union.maxY + y, union.maxZ + z);
     }
 
-    /**
-     * v1.8.5：逐盒射线取最近命中（仿 AEBaseBlock.collisionRayTrace :287-333）。
-     * <p>
-     * AE2 PartPlacement.place :73 依赖宿主本方法把视线定位到具体部件面。
-     * 空容器走 super——与 v1.8.3 现状一致（核心盒射线）。遍历后恢复核心盒
-     * （而非 AE2 的满盒复位）：本方块碰撞/选框以 blockBounds 为权威，必须还原。
-     */
+    /** v1.8.5：逐盒射线取最近命中（仿 AEBaseBlock.collisionRayTrace :287-333）。 */
     @Override
     public MovingObjectPosition collisionRayTrace(World world, int x, int y, int z, Vec3 a, Vec3 b) {
         TileEntityNetworkQuantumNode node = getNodeTE(world, x, y, z);

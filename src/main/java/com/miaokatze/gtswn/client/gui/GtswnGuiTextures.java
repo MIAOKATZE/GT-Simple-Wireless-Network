@@ -5,16 +5,7 @@ package com.miaokatze.gtswn.client.gui;
 
 import net.minecraft.util.ResourceLocation;
 
-/**
- * gtswn 原版风 GUI 贴图资源常量表：15 张贴图的 {@link ResourceLocation} 与真实像素尺寸的唯一权威来源。
- * <p>
- * 尺寸常量（{@code _W}/{@code _H}）与贴图文件一一配对，是 {@link GtswnGuiDrawing} UV 归一化时
- * 唯一允许引用的尺寸来源——绘制代码不得再写死任何纹理分辨率。
- * <p>
- * 契约出处：plan/ui/texture-list.md §3「贴图家族」（15 张，产物直写
- * {@code src/main/resources/assets/gtswn/textures/gui/}）。文件名、尺寸常量与该表逐项对应，
- * 若贴图实际分辨率与常量不符视为贴图侧缺陷，不得修改本表迁就。
- */
+/** gtswn 原版风 GUI 贴图资源常量表：15 张贴图的 {@link ResourceLocation} 与真实像素尺寸的唯一权威来源。 */
 public final class GtswnGuiTextures {
 
     private GtswnGuiTextures() {}
@@ -24,9 +15,7 @@ public final class GtswnGuiTextures {
         return new ResourceLocation("gtswn", "textures/gui/" + name + ".png");
     }
 
-    // ---------------------------------------------------------------------
     // 整版面板（§2 三块整版，整绘 1:1，不用 9-slice）
-    // ---------------------------------------------------------------------
 
     /** §3 #1 设备信息终端整版面板 450×252（GuiDeviceInfoTerminal 背景替换） */
     public static final ResourceLocation PANEL_DEVICE_INFO = rl("panel_device_info");
@@ -49,9 +38,7 @@ public final class GtswnGuiTextures {
     /** #3 高 285 px */
     public static final int PANEL_NETWORK_INFO_H = 285;
 
-    // ---------------------------------------------------------------------
     // 按钮与标签页（64×20，9-slice 切片 4px）
-    // ---------------------------------------------------------------------
 
     /** §3 #4 按钮常态：凸起 BTN_FACE 面芯 + 亮/暗斜面（GtswnGuiButton normal） */
     public static final ResourceLocation BUTTON_NORMAL = rl("button_normal");
@@ -88,9 +75,7 @@ public final class GtswnGuiTextures {
     /** #8 高 20 px */
     public static final int TAB_INACTIVE_H = 20;
 
-    // ---------------------------------------------------------------------
     // 小件（chip 32×16，9-slice 切片 4px）
-    // ---------------------------------------------------------------------
 
     /** §3 #9 chip 常态：凹陷 INSET 小件（清除/传送 chip） */
     public static final ResourceLocation CHIP_NORMAL = rl("chip_normal");
@@ -106,9 +91,7 @@ public final class GtswnGuiTextures {
     /** #10 高 16 px */
     public static final int CHIP_ACTIVE_H = 16;
 
-    // ---------------------------------------------------------------------
     // 滚动条（纵向 9-slice 切片 2px）
-    // ---------------------------------------------------------------------
 
     /** §3 #11 滚动条轨道：INSET 凹陷 + 上下端帽（宽 6 不变） */
     public static final ResourceLocation SCROLLBAR_TRACK = rl("scrollbar_track");
@@ -124,9 +107,7 @@ public final class GtswnGuiTextures {
     /** #12 高 12 px */
     public static final int SCROLLBAR_THUMB_H = 12;
 
-    // ---------------------------------------------------------------------
     // 列表与 HUD
-    // ---------------------------------------------------------------------
 
     /** §3 #13 列表行 hover：ROW_HOVER 填充 + 左缘 2px 琥珀暗线（横向 9-slice 切片 4px） */
     public static final ResourceLocation ROW_HOVER = rl("row_hover");

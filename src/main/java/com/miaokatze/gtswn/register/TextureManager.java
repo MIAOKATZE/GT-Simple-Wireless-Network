@@ -61,46 +61,14 @@ public class TextureManager {
         return getOrCreateTexture("link_node_" + material + (energy ? "_input" : "_output"), icon);
     }
 
-    /**
-     * 获取或创建材质
-     * 如果缓存中不存在该名称的材质，则根据提供的 BlockIcons 创建并缓存
-     * 
-     * @param name 材质的唯一标识名
-     * @param icon GregTech 内置的方块图标枚举
-     * @return 对应的 ITexture 实例
-     */
+    /** 获取或创建材质 */
     public static ITexture getOrCreateTexture(String name, IIconContainer icon) {
         return textureCache.computeIfAbsent(name, k -> TextureFactory.of(icon));
     }
 
-    /**
-     * 从缓存中获取材质
-     * 
-     * @param name 材质的唯一标识名
-     * @return 对应的 ITexture 实例，若不存在则返回 null
-     */
+    /** 从缓存中获取材质 */
     public static ITexture getTexture(String name) {
         return textureCache.get(name);
-    }
-
-    /**
-     * 手动注册材质到缓存
-     * 
-     * @param name    材质的唯一标识名
-     * @param texture 要缓存的 ITexture 实例
-     */
-    public static void registerTexture(String name, ITexture texture) {
-        textureCache.put(name, texture);
-    }
-
-    /**
-     * 创建模组专属的资源位置 (ResourceLocation)
-     * 
-     * @param path 资源路径（不包含命名空间）
-     * @return 完整的 ResourceLocation 对象
-     */
-    public static ResourceLocation createResourceLocation(String path) {
-        return new ResourceLocation("gtswn", path);
     }
 
     /**

@@ -20,12 +20,7 @@ import appeng.api.networking.IGridStorage;
 import appeng.api.networking.pathing.IPathingGrid;
 import appeng.me.GridStorage;
 
-/**
- * AE-native persistence adapter. AE's IGrid.getId() is session-random and is deliberately unused.
- * Storage callbacks carry an O(1) shared origin during boot reconstruction; no ancestry list or
- * coordinate mapping is maintained. Live node migrations use the native synchronous
- * removeNode-to-addNode callback pair; plain removals never revoke a surviving grid.
- */
+/** AE-native persistence adapter. AE's IGrid.getId() is session-random and is deliberately unused. */
 public final class MonitorIdentityGridCache implements IMonitorIdentityCache {
 
     static final String TAG = "gtswnMonitorIdentity";

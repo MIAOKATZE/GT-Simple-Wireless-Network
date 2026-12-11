@@ -3,15 +3,7 @@
 
 package com.miaokatze.gtswn.common.quantum;
 
-/**
- * 锚点坐标值类型（维度 + x/y/z 四字段，全等语义）。
- * <p>
- * 用作统计缓存（{@link QuantumNetworkStatsCache}）、过载倒计时
- * （{@link QuantumOverloadCountdown}）与终端完整快照缓存（{@link QuantumNetworkData}）
- * 的键。不可变值类型：equals / hashCode 按四字段全等，可安全作为 HashMap 键。
- * 节点（{@code TileEntityNetworkQuantumNode}）持有常驻实例按需复用，
- * 避免每 20 tick 每次检查重复分配新键对象。
- */
+/** 锚点坐标值类型（维度 + x/y/z 四字段，全等语义）。 */
 public final class AnchorKey {
 
     private final int dimension;

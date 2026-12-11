@@ -194,22 +194,13 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         }
     }
 
-    // ==================== G2（v1.7.14）：EU 轮询门控 ====================
-
     /** G2：EU 轮询门控间隔（tick）——overworld 取数与 bridge.tickServer 至多每 100t 执行一次 */
     private static final int EU_POLL_INTERVAL_TICKS = 100;
 
     /** G2：EU 轮询段倒计数（实例字段；0 起步使冷启动/重载后首 tick 即执行不延迟） */
     private int euPollCountdown = 0;
 
-    /**
-     * Current loaded overworld clock, queried only inside the existing 100-tick polling gate.
-     * Never reuse a former server's world or initialize an unloaded dimension.
-     * <p>
-     * 调度器使用 overworld tick 作为采样基准，panel 必须用同一基准续租 EU 采样需求。
-     *
-     * @return overworld tick；服务器或世界不可用时 -1（与改造前直查失败语义一致）
-     */
+    /** Current loaded overworld clock, queried only inside the existing 100-tick polling gate. */
     private static long cachedOverworldTick() {
         MinecraftServer server = MinecraftServer.getServer();
         if (server == null) {
@@ -237,7 +228,6 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
             }
             structure.tick();
 
-            // ===== EU 缓存域（E4 迁入 EUCacheBridge）：请求 tick 更新 → 冷启动刷新 → 新数据轮询，三段顺序不变 =====
             // G2：整段 100t 门控——tickServer 内三段均无每 tick 必要逻辑
             // （实际轮询间隔 101t，由 120t 短租约覆盖；冷启动刷新一次性；
             // newest() 轮询仅影响显示时效），markBlockForUpdate 链路完整保留、至多延迟 100t；
@@ -249,13 +239,10 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
                 euPollCountdown--;
             }
 
-            // ===== AE 监控域（E5 迁入 AEMonitorController）：采样门控 + 采样 + 推送，五段顺序末段不变 =====
             // G2：不受 EU 门控影响——tickSampling 内部自有 aeSampleInterval 门控，节奏逐字保持
             controller.tickSampling(tick);
         }
     }
-
-    // ==================== AE2 网络节点生命周期 ====================
 
     @Override
     public void validate() {
@@ -284,8 +271,6 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
             gridProxy.onChunkUnload();
         }
     }
-
-    // ==================== IGridProxyable 接口实现 ====================
 
     @Override
     public AENetworkProxy getProxy() {
@@ -323,8 +308,6 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         // AE2 安全系统回调，不做破坏
     }
 
-    // ==================== AE2 存储读取辅助方法 ====================
-
     /**
      * 判断当前是否已连接到 AE2 网络且网络有电。
      *
@@ -352,11 +335,6 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         }
     }
 
-    /** Loaded-source owner check for server monitoring jobs; profile ACL must be checked separately. */
-    public boolean isMonitoringOwner(UUID owner) {
-        return owner != null && owner.equals(ownerUUID) && getAEMonitorSourceIdentity() != null;
-    }
-
     /** Server-side screen sampling eligibility; no player proximity, viewing or GUI requirement. */
     public boolean hasMonitoringInterest() {
         return controller.hasSamplingInterest();
@@ -374,12 +352,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         controller.renewMonitoringJobInterest(ticks);
     }
 
-    /**
-     * 查询 AE2 网络中指定物品的存储数量。
-     *
-     * @param itemStack 要查询的物品（非 null）
-     * @return 存储数量，未连接或未找到时返回 0
-     */
+    /** 查询 AE2 网络中指定物品的存储数量。 */
     public long getAEItemAmount(net.minecraft.item.ItemStack itemStack) {
         try {
             return readAEItemAmount(itemStack);
@@ -402,12 +375,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         }
     }
 
-    /**
-     * 查询 AE2 网络中指定流体的存储数量。
-     *
-     * @param fluidStack 要查询的流体（非 null）
-     * @return 存储数量，未连接或未找到时返回 0
-     */
+    /** 查询 AE2 网络中指定流体的存储数量。 */
     public long getAEFluidAmount(FluidStack fluidStack) {
         try {
             return readAEFluidAmount(fluidStack);
@@ -430,16 +398,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         }
     }
 
-    /**
-     * 批量收集：每通道只获取一次 storage list，再对绑定使用 AE 原生 findPrecise，
-     * 保留完整 NBT 精确查询语义。未命中 key 以 0 计，与逐 key findPrecise
-     * 未命中返回 0 的现状语义一致；grid 不可达（断电/拆线/网络重组）时抛异常，
-     * 由采样器记录缺口，不伪造零库存样本。
-     *
-     * @param items  被监视物品（chartItem + 监控列表）
-     * @param fluids 被监视流体（chartFluid + 监控列表）
-     * @return aeKey → 存量
-     */
+    /** 批量收集：每通道只获取一次 storage list，再对绑定使用 AE 原生 findPrecise， */
     private Map<String, Long> singleIterationAmounts(List<ItemStack> items, List<FluidStack> fluids) {
         Map<String, Long> result = new HashMap<>();
         if (!isAEConnected()) throw new IllegalStateException("AE source unavailable");
@@ -492,8 +451,6 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
     public static String getAEKey(FluidStack fluid) {
         return AEMonitorController.aeKey(fluid);
     }
-
-    // ==================== AE 标签页与监视列表操作（E5：方法体迁入 AEMonitorController，门面单行委托）====================
 
     /** 切换当前标签页 */
     public void setCurrentTab(int tab) {
@@ -576,13 +533,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         return controller.getAEMonitorLatest();
     }
 
-    /**
-     * 客户端接收服务端推送的 AE 监控数据，深拷贝后写入本地缓存（ClientProxy 调用面）。
-     *
-     * @param chartSamples   走势图样本列表
-     * @param monitorLatest  实时监控列表最新值
-     * @param monitorAvg300s 实时监控 300s 平均变化率
-     */
+    /** 客户端接收服务端推送的 AE 监控数据，深拷贝后写入本地缓存（ClientProxy 调用面）。 */
     public void receiveAEMonitorData(List<AEMonitorSample> chartSamples, Map<String, AEMonitorSample> monitorLatest,
         Map<String, Double> monitorAvg300s) {
         controller.receiveAEMonitorData(chartSamples, monitorLatest, monitorAvg300s);
@@ -753,8 +704,6 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         return store.getScreenBackgroundColor();
     }
 
-    // ==================== AE 图表配置 Getter / Setter（v1.5.4）====================
-
     public int getAETrackingWindow() {
         return store.getAETrackingWindow();
     }
@@ -878,17 +827,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
     }
 
-    /**
-     * 读取放置数据（从区块 NBT 或物品 NBT 恢复）
-     *
-     * <p>
-     * 本版本简化：
-     * <ul>
-     * <li>保留：OwnerUUID、OwnerName、lastAESampleTick、chartConfig</li>
-     * <li>删除：lastSampleTick、eutMeasurementHistory（已迁移到全局 NetworkInfoDataSet）</li>
-     * <li>旧 NBT 中的 lastSampleTick/eutMeasurementHistory key 被自然忽略</li>
-     * </ul>
-     */
+    /** 读取放置数据（从区块 NBT 或物品 NBT 恢复） */
     public void readPlacementData(NBTTagCompound tag) {
         if (tag == null) return;
         if (tag.hasKey("OwnerUUID")) {
@@ -907,16 +846,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         bridge.markDataRefreshNeeded();
     }
 
-    /**
-     * 写入区块 NBT 持久化数据（注意：此方法同时被 writeToNBT 区块持久化和 getDrops 物品掉落使用）
-     *
-     * <p>
-     * 本版本简化：
-     * <ul>
-     * <li>保留：OwnerUUID、OwnerName、lastAESampleTick、chartConfig（这些是区块 NBT 恢复必需的）</li>
-     * <li>删除：lastSampleTick、eutMeasurementHistory（已迁移到全局 NetworkInfoDataSet）</li>
-     * </ul>
-     */
+    /** 写入区块 NBT 持久化数据（注意：此方法同时被 writeToNBT 区块持久化和 getDrops 物品掉落使用） */
     public void writePlacementData(NBTTagCompound tag) {
         if (ownerUUID != null) {
             tag.setString("OwnerUUID", ownerUUID.toString());

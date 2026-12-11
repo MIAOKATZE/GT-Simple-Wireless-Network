@@ -22,18 +22,7 @@ import net.minecraftforge.common.util.Constants;
 import com.miaokatze.gtswn.common.util.SavedDataUtil;
 import com.miaokatze.gtswn.config.Config;
 
-/**
- * 设备信息终端数据仓（每存档一份，阶段 B）。
- * <p>
- * 终端实例 UUID（物品 NBT 的 DIT_UUID）→ {@link TerminalData}（绑定键序 + 机器记录 + 版本号）。
- * 机器键与 {@link DeviceRegistryData} 共用（{@code "dim:x:y:z"}）。挂载点同为 overworld
- * perWorldStorage（终端绑定跟玩家 / 物品走，跨维度右击不得分裂数据）。
- * <p>
- * 版本号语义（防轮询重发）：任一终端的绑定集或记录变化即该终端 {@code version++} 并 markDirty；
- * 请求排水时玩家已收版本 == 当前版本则跳过重发（阶段 D5）。
- * <p>
- * 活跃索引（运行时态，不落盘）：登录扫背包、登出移除，供阶段 C 采样调度只采在线玩家持有的终端。
- */
+/** 设备信息终端数据仓（每存档一份，阶段 B）。 */
 public class DeviceTerminalDataStore extends WorldSavedData {
 
     /** WorldSavedData 注册名（全仓唯一，落盘文件名） */
@@ -75,8 +64,6 @@ public class DeviceTerminalDataStore extends WorldSavedData {
             DeviceTerminalDataStore.class,
             DeviceTerminalDataStore::new);
     }
-
-    // ==================== 绑定操作 ====================
 
     /** 加绑定结果（上限拒绝路径供聊天提示区分） */
     public enum AddResult {
@@ -158,13 +145,7 @@ public class DeviceTerminalDataStore extends WorldSavedData {
         return active;
     }
 
-    /**
-     * 加绑定（右击机器 / 放置自动绑定 / 扫描录入统一入口）。
-     * <p>
-     * 尊重 {@link Config#deviceTerminalMaxMachines} 上限；成功时以 localName 与坐标
-     * 创建初始 MachineRecord（FIFO 空、状态待机、功率分类按调用方传入，采样由阶段 C
-     * 调度持续刷新）。
-     */
+    /** 加绑定（右击机器 / 放置自动绑定 / 扫描录入统一入口）。 */
     public AddResult addBinding(UUID terminalId, String key, String localName, int dim, int x, int y, int z,
         byte powerType) {
         return addBinding(terminalId, key, localName, dim, x, y, z, powerType, -1, (byte) 0);
@@ -375,13 +356,7 @@ public class DeviceTerminalDataStore extends WorldSavedData {
         return true;
     }
 
-    /**
-     * 从所有终端移除指定机器键（破坏事件级联 / 阶段 C 采样自愈统一入口）。
-     * <p>
-     * 只遍历终端 Map 本身（无世界 / 区块 / 实体遍历）；每个受影响终端 version++。
-     *
-     * @return 受影响终端数（0 则不 dirty）
-     */
+    /** 从所有终端移除指定机器键（破坏事件级联 / 阶段 C 采样自愈统一入口）。 */
     public int removeKeyFromAll(String key) {
         int affected = 0;
         for (TerminalData data : terminals.values()) {
@@ -398,8 +373,6 @@ public class DeviceTerminalDataStore extends WorldSavedData {
         }
         return affected;
     }
-
-    // ==================== 活跃终端索引（运行时态，不落盘） ====================
 
     /** 玩家 UUID → 其背包内持有（登录时扫描）的终端 UUID 集 */
     private static final Map<UUID, Set<UUID>> PLAYER_TERMINALS = new HashMap<>();
@@ -463,8 +436,6 @@ public class DeviceTerminalDataStore extends WorldSavedData {
     public static boolean isTerminalActive(UUID terminalId) {
         return ACTIVE_TERMINALS.contains(terminalId);
     }
-
-    // ==================== 数据结构 ====================
 
     /**
      * 单台终端数据：绑定键序（LinkedHashSet 保插入序，GUI 稳定展示）+ 机器记录 + 版本号。
@@ -551,15 +522,7 @@ public class DeviceTerminalDataStore extends WorldSavedData {
         }
     }
 
-    /**
-     * 单台机器采样记录：EU/t 环形 FIFO + 均值 + 三态 + 名字 / 坐标 / 配方快照。
-     * <p>
-     * 三态统一口径：{@code !isAllowedToWork()}→停机 / {@code isActive()}→运行 / 其余待机。
-     * <p>
-     * v1.7.18 起仅存储输入/输出双通道；净值始终由下游按 {@code out - in} 派生。
-     * 旧档的存储型 {@code fifo}/{@code avg} 净通道键会被忽略，缺少新双通道键时按 0
-     * 加载，窗口在新采样后自然回填。
-     */
+    /** 单台机器采样记录：EU/t 环形 FIFO + 均值 + 三态 + 名字 / 坐标 / 配方快照。 */
     public static final class MachineRecord {
 
         /** 流入方向 EU/t 环形缓冲；旧档缺键时保持全 0。 */
@@ -843,8 +806,6 @@ public class DeviceTerminalDataStore extends WorldSavedData {
             tag.setTag(key, list);
         }
     }
-
-    // ==================== NBT 对称读写 ====================
 
     @Override
     public void readFromNBT(NBTTagCompound tag) {

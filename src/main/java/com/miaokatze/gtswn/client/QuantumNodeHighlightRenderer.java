@@ -23,8 +23,6 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 /** Draws the bound terminal's network color at the target from the shared placement resolver. */
 public class QuantumNodeHighlightRenderer {
 
-    // ==================== 预览盒外观 ====================
-
     /** 线框透明度 */
     private static final float LINE_ALPHA = 0.6F;
 
@@ -73,14 +71,7 @@ public class QuantumNodeHighlightRenderer {
         if (swap != null) drawPreviewBox(event, swap.x, swap.y, swap.z);
     }
 
-    /**
-     * 在 (px,py,pz) 处绘制节点小核心预览盒：先画半透明填充（不写深度），再画 12 边线框。
-     *
-     * @param event 高亮事件（提供玩家与 partialTicks 用于摄像机插值）
-     * @param px    放置目标点 X
-     * @param py    放置目标点 Y
-     * @param pz    放置目标点 Z
-     */
+    /** 在 (px,py,pz) 处绘制节点小核心预览盒：先画半透明填充（不写深度），再画 12 边线框。 */
     private static void drawPreviewBox(DrawBlockHighlightEvent event, int px, int py, int pz) {
         drawBox(event, px, py, pz, false);
     }
@@ -215,38 +206,7 @@ public class QuantumNodeHighlightRenderer {
         GL11.glDepthMask(true);
 
         // === 2. 线框（12 条边：底面 4 + 顶面 4 + 立柱 4，同 WirelessTapHighlightRenderer 画法） ===
-        // 底面 4 条边（LINE_STRIP 连续绘制）
-        tess.startDrawing(GL11.GL_LINE_STRIP);
-        tess.setColorRGBA_F(red, green, blue, LINE_ALPHA);
-        tess.addVertex(box.minX, box.minY, box.minZ);
-        tess.addVertex(box.maxX, box.minY, box.minZ);
-        tess.addVertex(box.maxX, box.minY, box.maxZ);
-        tess.addVertex(box.minX, box.minY, box.maxZ);
-        tess.addVertex(box.minX, box.minY, box.minZ);
-        tess.draw();
-
-        // 顶面 4 条边
-        tess.startDrawing(GL11.GL_LINE_STRIP);
-        tess.setColorRGBA_F(red, green, blue, LINE_ALPHA);
-        tess.addVertex(box.minX, box.maxY, box.minZ);
-        tess.addVertex(box.maxX, box.maxY, box.minZ);
-        tess.addVertex(box.maxX, box.maxY, box.maxZ);
-        tess.addVertex(box.minX, box.maxY, box.maxZ);
-        tess.addVertex(box.minX, box.maxY, box.minZ);
-        tess.draw();
-
-        // 4 条立柱（连接底面与顶面）
-        tess.startDrawing(GL11.GL_LINES);
-        tess.setColorRGBA_F(red, green, blue, LINE_ALPHA);
-        tess.addVertex(box.minX, box.minY, box.minZ);
-        tess.addVertex(box.minX, box.maxY, box.minZ);
-        tess.addVertex(box.maxX, box.minY, box.minZ);
-        tess.addVertex(box.maxX, box.maxY, box.minZ);
-        tess.addVertex(box.maxX, box.minY, box.maxZ);
-        tess.addVertex(box.maxX, box.maxY, box.maxZ);
-        tess.addVertex(box.minX, box.minY, box.maxZ);
-        tess.addVertex(box.minX, box.maxY, box.maxZ);
-        tess.draw();
+        drawWireframeBox(tess, box, (int) (red * 255F), (int) (green * 255F), (int) (blue * 255F), (int) (LINE_ALPHA * 255F));
 
         // === 3. 恢复 OpenGL 状态 ===
         GL20.glUseProgram(program); // 恢复 shader
@@ -254,6 +214,38 @@ public class QuantumNodeHighlightRenderer {
         GL11.glDisable(GL11.GL_BLEND);
         GL11.glPopAttrib();
         GL11.glPopMatrix(); // 恢复模型视图矩阵
+    }
+
+    static void drawWireframeBox(Tessellator tess, AxisAlignedBB box, int red, int green, int blue, int alpha) {
+        tess.startDrawing(GL11.GL_LINE_STRIP);
+        tess.setColorRGBA(red, green, blue, alpha);
+        tess.addVertex(box.minX, box.minY, box.minZ);
+        tess.addVertex(box.maxX, box.minY, box.minZ);
+        tess.addVertex(box.maxX, box.minY, box.maxZ);
+        tess.addVertex(box.minX, box.minY, box.maxZ);
+        tess.addVertex(box.minX, box.minY, box.minZ);
+        tess.draw();
+
+        tess.startDrawing(GL11.GL_LINE_STRIP);
+        tess.setColorRGBA(red, green, blue, alpha);
+        tess.addVertex(box.minX, box.maxY, box.minZ);
+        tess.addVertex(box.maxX, box.maxY, box.minZ);
+        tess.addVertex(box.maxX, box.maxY, box.maxZ);
+        tess.addVertex(box.minX, box.maxY, box.maxZ);
+        tess.addVertex(box.minX, box.maxY, box.minZ);
+        tess.draw();
+
+        tess.startDrawing(GL11.GL_LINES);
+        tess.setColorRGBA(red, green, blue, alpha);
+        tess.addVertex(box.minX, box.minY, box.minZ);
+        tess.addVertex(box.minX, box.maxY, box.minZ);
+        tess.addVertex(box.maxX, box.minY, box.minZ);
+        tess.addVertex(box.maxX, box.maxY, box.minZ);
+        tess.addVertex(box.maxX, box.minY, box.maxZ);
+        tess.addVertex(box.maxX, box.maxY, box.maxZ);
+        tess.addVertex(box.minX, box.minY, box.maxZ);
+        tess.addVertex(box.minX, box.maxY, box.maxZ);
+        tess.draw();
     }
 
     /** 向 Tessellator 追加一个四边形面（4 顶点，调用方需已 startDrawingQuads 并设置颜色） */

@@ -22,18 +22,7 @@ import mcp.mobius.waila.api.IWailaConfigHandler;
 import mcp.mobius.waila.api.IWailaDataAccessor;
 import mcp.mobius.waila.api.IWailaDataProvider;
 
-/**
- * 量子节点 WAILA 数据提供器（v1.6.2）。
- * <p>
- * 显示节点桥接状态：在线（已桥接至锚点网络）/ 离线。v1.6.4 起 WAILA 不显示离线原因，
- * 原因仍由右键聊天提示（chat.quantum.* 键系）提供。
- * 数据流：服务端 {@link #getNBTData} 把 {@code isLinked()}
- * 写入同步 NBT；客户端 {@link #getWailaBody} 读 NBT 渲染文本——避免客户端直接触达
- * 服务端专属的 AE 网格状态。
- * <p>
- * {@link Optional.Interface} 保证无 WAILA 时本类被加载也不实现接口（双保险：
- * 正常路径下本类仅经 WailaIntegration 在 isModLoaded 门控后触达）。
- */
+/** 量子节点 WAILA 数据提供器（v1.6.2）。 */
 @Optional.Interface(iface = "mcp.mobius.waila.api.IWailaDataProvider", modid = "Waila")
 public class QuantumNodeWailaDataProvider implements IWailaDataProvider {
 
@@ -74,8 +63,6 @@ public class QuantumNodeWailaDataProvider implements IWailaDataProvider {
         }
         return tag;
     }
-
-    // ==================== 接口其余方法：默认实现（不改动堆叠/头/尾） ====================
 
     @Override
     public ItemStack getWailaStack(IWailaDataAccessor accessor, IWailaConfigHandler config) {

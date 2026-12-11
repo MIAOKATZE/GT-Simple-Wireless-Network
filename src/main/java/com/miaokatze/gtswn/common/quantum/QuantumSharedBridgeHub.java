@@ -40,7 +40,7 @@ import appeng.api.util.DimensionalCoord;
 import appeng.me.GridNode;
 
 /** A real, off-world AE node with one upstream edge and one edge per admitted native center. */
-public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
+public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
 
     private static final Map<String, QuantumSharedBridgeHub> HUBS = new HashMap<>();
     private static final Map<TileEntity, QuantumSharedBridgeHub> TARGETS = new IdentityHashMap<>();
@@ -763,44 +763,8 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
     }
 
     @Override
-    public double getIdlePowerUsage() {
-        return 0;
-    }
-
-    @Override
-    public EnumSet<GridFlags> getFlags() {
-        return EnumSet.of(GridFlags.DENSE_CAPACITY);
-    }
-
-    @Override
-    public boolean isWorldAccessible() {
-        return false;
-    }
-
-    @Override
     public DimensionalCoord getLocation() {
         return residency.location();
-    }
-
-    @Override
-    public AEColor getGridColor() {
-        return AEColor.Transparent;
-    }
-
-    @Override
-    public void onGridNotification(GridNotification notification) {}
-
-    @Override
-    public void setNetworkStatus(IGrid grid, int channelsInUse) {}
-
-    @Override
-    public EnumSet<ForgeDirection> getConnectableSides() {
-        return EnumSet.noneOf(ForgeDirection.class);
-    }
-
-    @Override
-    public IGridHost getMachine() {
-        return this;
     }
 
     @Override
@@ -817,18 +781,8 @@ public final class QuantumSharedBridgeHub implements IGridBlock, IGridHost {
     }
 
     @Override
-    public ItemStack getMachineRepresentation() {
-        return null;
-    }
-
-    @Override
     public IGridNode getGridNode(ForgeDirection direction) {
         return node;
-    }
-
-    @Override
-    public AECableType getCableConnectionType(ForgeDirection direction) {
-        return AECableType.NONE;
     }
 
     @Override

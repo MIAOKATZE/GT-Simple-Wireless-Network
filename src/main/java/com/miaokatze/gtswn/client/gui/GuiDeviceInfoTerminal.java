@@ -91,8 +91,6 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
     private static final String[] STATE_KEYS = { "gtswn.device.gui.state.idle", "gtswn.device.gui.state.running",
         "gtswn.device.gui.state.stopped", "gtswn.device.gui.state.ignored" };
 
-    // ==================== 状态 ====================
-
     /** 轮询计时器（初值 0 → 打开后首个 updateScreen 立即发首包） */
     private int pollTimer = 0;
 
@@ -165,13 +163,7 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
     private boolean iconMode;
     private boolean tagStripDirty;
 
-    /**
-     * 构造：锚点 UUID + 初始 UI 偏好来源 stack（排序列/方向/计数法，只读）。
-     *
-     * @param terminalId 打开时解析的终端 UUID（可为 null——客户端 NBT 未同步 UUID 时先显示占位，
-     *                   每 tick 重解析在槽位同步后自动锚定）
-     * @param prefStack  偏好来源物品（可为 null，取默认值 AVG/DESC/NORMAL）
-     */
+    /** 构造：锚点 UUID + 初始 UI 偏好来源 stack（排序列/方向/计数法，只读）。 */
     public GuiDeviceInfoTerminal(UUID terminalId, ItemStack prefStack) {
         super(
             new ModularPanel("device_info_terminal").sizeRel(1f)
@@ -789,16 +781,7 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
         super.onFrameUpdate();
     }
 
-    // ==================== 锚点与数据刷新 ====================
-
-    /**
-     * 只读验证指定终端 UUID，移走后清空显示与轮询，不跳到其他终端。
-     * <p>
-     * G5-1 锚点缓存：不再每 tick 解析全部 NBT——槽位指纹（主背包 / 饰品槽物品引用 + 手持槽下标）
-     * 变化才重扫，另每 {@value #ANCHOR_RECHECK_TICKS} tick 强制复核一次兜底（覆盖原地 NBT
-     * 变异等不换对象引用的边角，锚点变化 ≤20t 内跟踪）；GUI 打开时（指纹未建 / 计时器归零）
-     * 自然强制一次全扫。槽位挪动 / 快捷栏切换同 tick 即检出。
-     */
+    /** 只读验证指定终端 UUID，移走后清空显示与轮询，不跳到其他终端。 */
     private void refreshAnchor() {
         this.anchorTimer++;
         EntityPlayer player = this.mc.thePlayer;
@@ -830,12 +813,7 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
         }
     }
 
-    /**
-     * 槽位指纹比对：主背包任一槽物品引用（identity）或手持槽下标变化即视为物品栏变化。
-     * <p>
-     * 客户端槽位同步（S2FPacketSetSlot / 挪动 / 拾取放置）一律整对象替换数组元素，引用
-     * 比对即可覆盖；比每 tick 对全物品栏做 NBT 字符串读 + UUID 解析廉价得多。
-     */
+    /** 槽位指纹比对：主背包任一槽物品引用（identity）或手持槽下标变化即视为物品栏变化。 */
     private boolean inventoryFingerprintChanged(EntityPlayer player) {
         if (this.anchorSlotRefs == null || this.anchorHeldSlot != player.inventory.currentItem) {
             return true;
@@ -999,8 +977,6 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
         }
     }
 
-    // ==================== 顶行按钮 ====================
-
     private void onColumnHeaderClicked(int column) {
         if (column == this.sortColumn) {
             this.sortDesc = !this.sortDesc;
@@ -1019,8 +995,6 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
                 (byte) 0,
                 ""));
     }
-
-    // ==================== 动作发包（列表回调；UI 只发 action） ====================
 
     /** 列表传送按钮回调：发包 10 action 3（服务端 3s 冷却 + 经验复查扣减权威执行）。 */
     void sendTeleport(String key) {
@@ -1050,8 +1024,6 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
         if (anchor == null) return;
         GTSWNPacketHandler.NETWORK.sendToServer(PacketDeviceTerminalAction.cycleRecognition(anchor, key));
     }
-
-    // ==================== 绘制 ====================
 
     private String countText() {
         if (anchor == null) return tr("gtswn.device.gui.v9.unavailable");
@@ -1221,8 +1193,6 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
         GTSWNPacketHandler.NETWORK.sendToServer(DeviceTerminalClientCache.requestMetadata(this.anchor));
     }
 
-    // ==================== 列表注入（数据活取 / 格式化 / 状态文案） ====================
-
     /** @return 排序后条目（列表绘制与命中共用，宿主 refreshEntries 后活读即时可见） */
     List<Entry> sortedEntries() {
         return this.sortedEntries;
@@ -1277,8 +1247,6 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
         EntityPlayer player = this.mc.thePlayer;
         return player == null ? 0 : player.experienceLevel;
     }
-
-    // ==================== 列表与命名子面板的宿主访问器 ====================
 
     /** 字体渲染器访问（列表绘制用） */
     boolean iconMode() {
@@ -1344,13 +1312,6 @@ public class GuiDeviceInfoTerminal extends GtswnMuiScreen {
     void fillRect(int x1, int y1, int x2, int y2, int color) {
         net.minecraft.client.gui.Gui.drawRect(x1, y1, x2, y2, color);
     }
-
-    /** 绘制层级转发（Gui.zLevel 为 protected 跨包不可直引，列表组件贴图绘制用） */
-    float guiZLevel() {
-        return 0;
-    }
-
-    // ==================== 偏好映射工具 ====================
 
     /** 物品 NBT 排序列字符串 → 包 10 列 byte（非法回退 AVG） */
     private static int columnFromString(String column) {

@@ -5,16 +5,11 @@ package com.miaokatze.gtswn.common.block;
 
 import java.util.ArrayList;
 
-import net.minecraft.block.BlockContainer;
-import net.minecraft.block.material.Material;
-import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
-import net.minecraft.util.IIcon;
-import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.FluidContainerRegistry;
 import net.minecraftforge.fluids.FluidStack;
@@ -23,63 +18,20 @@ import com.miaokatze.gtswn.common.panel.NetworkScreen;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.common.tile.screen.ScreenStructureUtil;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
-import com.miaokatze.gtswn.register.CreativeTabManager;
 
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
-
-public class BlockNetworkInfoPanel extends BlockContainer {
-
-    private IIcon screenIcon;
-    private final IIcon[] connectedScreenIcons = new IIcon[16];
-    private IIcon backIcon;
-    private IIcon sideIcon;
+public class BlockNetworkInfoPanel extends AbstractNetworkInfoPanelBlock {
 
     public BlockNetworkInfoPanel() {
-        super(Material.iron);
-        setBlockName("NetworkInfoPanel_GTswn");
-        setBlockTextureName("gtswn:network_info_panel/screen");
-        setHardness(2.0F);
-        setResistance(10.0F);
-        setCreativeTab(CreativeTabManager.CREATIVE_TAB);
+        super(
+            "NetworkInfoPanel_GTswn",
+            "gtswn:network_info_panel/screen",
+            "gtswn:network_info_panel/panelBack",
+            "gtswn:network_info_panel/panelSide");
     }
 
     @Override
     public TileEntity createNewTileEntity(World world, int meta) {
         return new TileEntityNetworkInfoPanel();
-    }
-
-    @Override
-    @SideOnly(Side.CLIENT)
-    public void registerBlockIcons(IIconRegister register) {
-        screenIcon = register.registerIcon("gtswn:network_info_panel/screen");
-        for (int i = 0; i < connectedScreenIcons.length; i++) {
-            connectedScreenIcons[i] = register.registerIcon("gtswn:network_info_panel/screen_connected_" + i);
-        }
-        backIcon = register.registerIcon("gtswn:network_info_panel/panelBack");
-        sideIcon = register.registerIcon("gtswn:network_info_panel/panelSide");
-    }
-
-    @Override
-    public IIcon getIcon(int side, int meta) {
-        // E1（O2-01a）：五工具收敛至 ScreenStructureUtil，本类私有副本已删
-        int facing = ScreenStructureUtil.normalizeFacing(meta);
-        if (side == facing) {
-            return screenIcon;
-        }
-        if (side == ScreenStructureUtil.opposite(facing)) {
-            return backIcon;
-        }
-        return sideIcon;
-    }
-
-    @Override
-    public IIcon getIcon(IBlockAccess world, int x, int y, int z, int side) {
-        int facing = ScreenStructureUtil.normalizeFacing(world.getBlockMetadata(x, y, z));
-        if (side == facing) {
-            return connectedScreenIcons[ScreenStructureUtil.getEdgeMask(world, x, y, z, facing)];
-        }
-        return getIcon(side, facing);
     }
 
     @Override

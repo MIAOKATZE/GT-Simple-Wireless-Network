@@ -25,16 +25,7 @@ import com.miaokatze.gtswn.config.Config;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
-/**
- * 便携式无线网络监测终端 HUD 渲染器
- * <p>
- * 当监测终端在玩家背包内时，在饱食度上方显示无线电网能量值。
- * 使用 Forge 事件系统监听游戏渲染事件，在适当的位置绘制 HUD 文本。
- * <p>
- * O2-B10 / O2-B03-6：渲染方法只留 ⑤ GL 绘制段；原 ①世界切换状态机 / ②背包复合扫描 /
- * ③开关与 gap 检测 / ④数据集更新四段业务与全部可变态迁 {@link HudController}/{@link HudState}
- * （经构造注入共享同一实例，唯一实例持有点 = ClientProxy 注册处）。
- */
+/** 便携式无线网络监测终端 HUD 渲染器 */
 public class WirelessMonitorHUD extends Gui {
 
     private final HudController controller;

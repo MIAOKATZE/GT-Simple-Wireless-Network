@@ -119,28 +119,6 @@ public final class DeviceScanManager {
             .register(new DeviceScanManager());
     }
 
-    // ==================== 扫描开关（物品手势入口） ====================
-
-    /**
-     * 扫描开关：该玩家扫描进行中 → 取消；否则启动 5 秒逐秒倒计时扫描。
-     *
-     * @param player     服务端玩家（仅主线程调用）
-     * @param terminalId 手持终端实例 UUID（绑定数据锚点）
-     */
-    public static void toggleScan(EntityPlayerMP player, UUID terminalId) {
-        UUID playerId = player.getUniqueID();
-        ScanState state = STATES.get(playerId);
-        if (state != null) {
-            // 取消路径：标记作废（后台结果到达时丢弃）+ 移除状态 + 聊天确认
-            state.cancelled = true;
-            STATES.remove(playerId);
-            SCAN_ANCHORS.remove(playerId);
-            sendChat(player, "gtswn.device.chat.scan.cancelled");
-            return;
-        }
-        startScan(player, terminalId);
-    }
-
     /** 幂等启动：重复蓄力不会取消现有任务。 */
     public static void startScan(EntityPlayerMP player, UUID terminalId) {
         if (player == null || !com.miaokatze.gtswn.common.monitoring.MonitoringProfiles.get(player.worldObj)
@@ -163,8 +141,6 @@ public final class DeviceScanManager {
         sendChat(player, force ? "gtswn.device.chat.scan.force" : "gtswn.device.chat.scan.start");
         executeScan(fresh);
     }
-
-    // ==================== tick：倒计时推进 + 结果排水 ====================
 
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
@@ -302,12 +278,7 @@ public final class DeviceScanManager {
         }
     }
 
-    /**
-     * 主线程世界源快照（B 源，玩家当前维度）：遍历 {@code loadedTileEntityList.toArray()}
-     * 快照数组，对每个 GT 基座仅提取<b>不可变描述</b>（key/坐标/ownerUuid、是否 D1 工作机器、
-     * 是否发电）为 Candidate（纯 String/int/UUID/boolean 载荷）。
-     * <b>TE / World / 玩家实体一律不出本方法</b>（后台线程零 World/TE 访问）。
-     */
+    /** 主线程世界源快照（B 源，玩家当前维度）：遍历 {@code loadedTileEntityList.toArray()} */
     private static List<Candidate> snapshotWorldCandidates(MinecraftServer server, int dimension,
         Map<String, MachineAnchor> anchors) {
         List<Candidate> candidates = new ArrayList<>();
@@ -352,14 +323,7 @@ public final class DeviceScanManager {
         return candidates;
     }
 
-    /**
-     * 后台线程过滤合并（纯内存）：A)登记表源（owner∈团队 + 触发维度）∪ B)世界源快照
-     * （按 key 去重，已加载世界描述优先）− D1 不符 − owner∉团队 − 现绑定 → 按键排序 → 截断至上限。
-     * <b>本方法不得访问任何世界 / WorldSavedData / 实体对象</b>（仅集合运算与字符串解析，
-     * 过滤仅用 executeScan 捕获的 dimension，不读取 player；提交时另行复核世界与身份）。
-     *
-     * @param dimension 0 档触发时玩家所在维度（主线程快照值）
-     */
+    /** 后台线程过滤合并（纯内存）：A)登记表源（owner∈团队 + 触发维度）∪ B)世界源快照 */
     private static ScanResult mergeScan(ScanState state, int dimension, Set<UUID> team,
         Map<String, DeviceEntry> registry, Set<String> bound, List<Candidate> worldCandidates, int capacity) {
         return mergeScan(
@@ -448,15 +412,7 @@ public final class DeviceScanManager {
         return new ScanResult(state, team.size(), ownerFiltered, candidates, ignoredFiltered, ignoredInScope.size());
     }
 
-    // ==================== 结果排水（主线程） ====================
-
-    /**
-     * 主线程排空后台合并结果：状态仍有效（未取消/未登出/未被新扫描顶替）才批量应用。
-     * <p>
-     * 世界源（fromWorld）新键：主线程现查 TE 补登记 {@link DeviceRegistryData}
-     * （owner+本地名，名称主线程现查 TE；区块未加载 / TE 已非 D1 机器 → 跳过该键），
-     * 之后 addBinding（powerType 用快照时的发电分类）。
-     */
+    /** 主线程排空后台合并结果：状态仍有效（未取消/未登出/未被新扫描顶替）才批量应用。 */
     private static void drainResults(World overworld) {
         ScanResult result;
         while ((result = RESULTS.poll()) != null) {
@@ -585,8 +541,6 @@ public final class DeviceScanManager {
         }
     }
 
-    // ==================== 工具 ====================
-
     /**
      * The same coordinate is insufficient: replacement, ownership changes and departed teammates expire a candidate.
      */
@@ -646,8 +600,6 @@ public final class DeviceScanManager {
             player.addChatMessage(new ChatComponentText(StatCollector.translateToLocalFormatted(key, args)));
         }
     }
-
-    // ==================== 数据结构 ====================
 
     /** 单玩家扫描状态（仅主线程访问；cancelled 供结果排水作废判定） */
     private static final class ScanState {

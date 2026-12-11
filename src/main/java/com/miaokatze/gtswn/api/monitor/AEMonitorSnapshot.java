@@ -10,12 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 网络信息屏 AE 监视快照（不可变值对象，v1.7.9 引入，v1.7.14 注释口径统一）。
- * <p>
- * 汇总一个信息屏方块（坐标 key）全部已存系列的最新数量与实际采样窗口平均速率，
- * 所有集合在构建时做防御拷贝并以不可变包装暴露，调用方不可修改。
- */
+/** 网络信息屏 AE 监视快照（不可变值对象，v1.7.9 引入，v1.7.14 注释口径统一）。 */
 public final class AEMonitorSnapshot {
 
     /** 信息屏坐标字符串（{@code dimensionId:x:y:z}） */

@@ -53,27 +53,7 @@ import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
-/**
- * 量子化控制器事件处理器（T2 核心，规划 §1 架构 / §2 D1-B / §8 T2）。
- * <p>
- * 职责总览：
- * <ul>
- * <li>{@link #onPlayerInteract}：全量拦截对已量子化控制器的右键交互（D2-A），
- * 手持量子终端时放行（手势由物品 onItemUseFirst 处理）</li>
- * <li>{@link #onBreakSpeed}：量子化控制器与量子节点挖掘减速至等效硬度 1000（黑曜石×20）</li>
- * <li>{@link #onBlockPlace}：方块放置时即时重算邻接已量子化控制器的连接过滤
- * （1.7.10 无 NeighborNotifyEvent，以 PlaceEvent 覆盖主路径）</li>
- * <li>真实控制器移除只更新该成员；其余控制器及设备绑定保留，默认点按组件惰性校准</li>
- * <li>{@link #onServerTick}：每秒（20t）巡检——连接过滤兜底重算、失效坐标出册、
- * D8 新贴上控制器自动合并量子化</li>
- * </ul>
- * <p>
- * 连接过滤原理（规划 §1 已核实）：连接形成的唯一逻辑闸门是
- * {@code AENetworkProxy.getConnectableSides()}（经 GridNode.updateState 压入 validDirections），
- * {@code setValidSides} 为 public API 且变更后 updateState 会销毁不再合法的既有连接。
- * 注册：CommonProxy.init() 中同时注册到 MinecraftForge.EVENT_BUS（前 4 个事件）
- * 与 FMLCommonHandler bus（tick 事件）。
- */
+/** 量子化控制器事件处理器（T2 核心，规划 §1 架构 / §2 D1-B / §8 T2）。 */
 public class QuantumControllerEventHandler {
 
     /** 等效挖掘硬度目标值：黑曜石（50）× 20 = 1000 */
@@ -82,12 +62,7 @@ public class QuantumControllerEventHandler {
     /** 右键拦截聊天提示冷却（tick），防止按住右键/连点刷屏 */
     private static final long BLOCKED_MSG_COOLDOWN_TICKS = 40L;
 
-    /**
-     * 冷却表条目保留窗口（tick）：冷却 40t 的 10 倍 = 400t（20s）。
-     * <p>
-     * SWN-OPT-12：冷却表原本只 put 不 remove，每个右键过量子化控制器的玩家 UUID 常驻
-     * HashMap 缓慢无上界增长；每秒巡检顺带清理超窗条目（移除仅使下次提示重新计数，无功能影响）。
-     */
+    /** 冷却表条目保留窗口（tick）：冷却 40t 的 10 倍 = 400t（20s）。 */
     private static final long BLOCKED_MSG_RETAIN_TICKS = BLOCKED_MSG_COOLDOWN_TICKS * 10L;
 
     /** tick 巡检间隔（tick）：20t = 1 秒 */
@@ -118,8 +93,6 @@ public class QuantumControllerEventHandler {
      */
     private static long lastLoggedNanos = 0L;
 
-    // ==================== 1. 右键交互全量拦截（D2-A） ====================
-
     @SubscribeEvent(priority = EventPriority.HIGH)
     public void onNodeWrenchInteract(PlayerInteractEvent event) {
         // A native AE host selects its hit part itself. Only an unconverted legacy block needs this handler.
@@ -128,12 +101,7 @@ public class QuantumControllerEventHandler {
         if (block instanceof BlockNetworkQuantumNode) ((BlockNetworkQuantumNode) block).handleWrenchInteract(event);
     }
 
-    /**
-     * 拦截对已量子化 ME 控制器的右键交互。
-     * <p>
-     * 仅服务端执行：取消事件阻止方块激活（服务端权威），聊天提示带 2s 冷却防刷屏。
-     * 手持量子终端时不拦截——量子化/绑定/取消手势由 {@link ItemNetworkQuantumTerminal#onItemUseFirst} 处理。
-     */
+    /** 拦截对已量子化 ME 控制器的右键交互。 */
     @SubscribeEvent
     public void onPlayerInteract(PlayerInteractEvent event) {
         if (event.action != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK) {
@@ -185,27 +153,7 @@ public class QuantumControllerEventHandler {
         }
     }
 
-    /**
-     * 判定手持物品是否为「能源相关方块」（v1.6.12 放行放置）。
-     * <p>
-     * 用于 {@link #onPlayerInteract} 放行玩家贴已量子化控制器表面放置能源相关方块的场景。
-     * 与 {@link #applyConnectionFilter} 的连接白名单语义对齐——能放行的方块即是放置后
-     * 控制器会接受连接的方块（能源接收器 / 能源元件 / 创造能源元件），避免玩家贴控制器
-     * 放置非能源方块造成「放得下却连不上」的视觉不一致。
-     * <p>
-     * 覆盖：
-     * <ul>
-     * <li>{@link BlockEnergyAcceptor}（能源接收器）</li>
-     * <li>{@link BlockEnergyCell}（能源元件，含致密 BlockDenseEnergyCell——因其继承 BlockEnergyCell，
-     * instanceof 一并覆盖）</li>
-     * <li>{@link BlockCreativeEnergyCell}（创造能源元件）</li>
-     * </ul>
-     * 不放行 cable bus（ItemMultiPart）——玩家需在控制器旁的非控制器面先放 cable bus，
-     * 再插入石英纤维朝向控制器（此路径不触发 onPlayerInteract，已正常工作）。
-     *
-     * @param stack 玩家手持物品栈（可能为 null）
-     * @return true 表示该物品是能源相关方块，应放行右键放置
-     */
+    /** 判定手持物品是否为「能源相关方块」（v1.6.12 放行放置）。 */
     private static boolean isEnergyRelatedItem(ItemStack stack) {
         if (stack == null || stack.getItem() == null) {
             return false;
@@ -219,16 +167,7 @@ public class QuantumControllerEventHandler {
             || block instanceof BlockCreativeEnergyCell;
     }
 
-    // ==================== 2. 挖掘减速（等效硬度 1000） ====================
-
-    /**
-     * 把已量子化控制器的挖掘速度按「实际硬度 / 1000」缩放，
-     * 使挖掘耗时等效于硬度 1000（黑曜石 50 的 20 倍）。
-     * <p>
-     * 机制：挖掘耗时 ∝ blockHardness / newSpeed，故 newSpeed ×= (hardness/1000) 后等效硬度即 1000。
-     * 量子节点保留普通机器硬度，不由本事件修正。本事件双侧触发，此处只读查询无副作用，
-     * 客户端查不到量子化状态（WorldSavedData 不同步）时不减速——由服务端权威纠正（挖掘回弹），可接受。
-     */
+    /** 把已量子化控制器的挖掘速度按「实际硬度 / 1000」缩放， */
     @SubscribeEvent
     public void onBreakSpeed(PlayerEvent.BreakSpeed event) {
         // 1.7.10 中对空气/无效目标触发时 y = -1，直接跳过
@@ -281,15 +220,7 @@ public class QuantumControllerEventHandler {
         }
     }
 
-    // ==================== 3. 邻接变化即时重算连接过滤（D1-B 主路径） ====================
-
-    /**
-     * 方块放置事件：放置位置自身或其 6 邻接存在已量子化控制器时，对其重算连接过滤。
-     * <p>
-     * 1.7.10 无 1.9+ 的 NeighborNotifyEvent，此处以 PlaceEvent 覆盖「贴控制器放线缆/机器」
-     * 这一主路径（事件在 setBlock 之后触发，TE 已就绪）；破坏侧由 AE2 节点移除自然断连，
-     * 部件级变化（cable bus 内插拔石英纤维等）由每秒巡检兜底重算。
-     */
+    /** 方块放置事件：放置位置自身或其 6 邻接存在已量子化控制器时，对其重算连接过滤。 */
     @SubscribeEvent
     public void onBlockPlace(BlockEvent.PlaceEvent event) {
         if (event.world.isRemote) {
@@ -390,8 +321,6 @@ public class QuantumControllerEventHandler {
         }
     }
 
-    // ==================== 4. 破坏出册清理 ====================
-
     /** Only an explicit terminal gesture pauses the structure; ordinary edits never perform this operation. */
     public static boolean suspendStructure(World world, long position) {
         if (world == null || world.isRemote) return false;
@@ -431,18 +360,7 @@ public class QuantumControllerEventHandler {
         QuantumNetworkData.clearCache();
     }
 
-    // ==================== 5. 每秒巡检（兜底 + D8 自动合并） ====================
-
-    /**
-     * ServerTickEvent（END 相）：
-     * <ol>
-     * <li>每 tick：排空量子终端数据请求队列（v1.6.1 问题 4b，Netty 线程入队 → 主线程装配回包）</li>
-     * <li>每 20t：遍历每个已加载世界的注册表，TE 已不是控制器 → 出册（防 NBT 重载/旁路残留）</li>
-     * <li>每 20t：仍在册的控制器 → 重算连接过滤（兜底，覆盖邻接通知未触达的路径）</li>
-     * <li>每 20t：D8——已量子化控制器 6 邻接出现未入册控制器 → 洪泛其整结构自动入册
-     * （防止借新结构开线缆后门），逐块应用过滤并向附近玩家提示合并事件</li>
-     * </ol>
-     */
+    /** ServerTickEvent（END 相）： */
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
@@ -607,8 +525,6 @@ public class QuantumControllerEventHandler {
         }
     }
 
-    // ==================== 连接过滤核心（静态工具，供物品/事件共用） ====================
-
     /**
      * 对已量子化控制器逐面判定并应用连接白名单（自建允许面集合）。
      * 委托给复用集合的重载，语义一致。
@@ -617,30 +533,7 @@ public class QuantumControllerEventHandler {
         applyConnectionFilter(world, x, y, z, EnumSet.noneOf(ForgeDirection.class));
     }
 
-    /**
-     * 对已量子化控制器逐面判定并应用连接白名单（复用调用方提供的允许面集合）。
-     * <p>
-     * 放行面 = 相邻为以下之一：
-     * <ul>
-     * <li>{@link TileController}：同伴控制器（D10 整结构互联）</li>
-     * <li>{@link TileEnergyAcceptor}：能量接收器（纯能量交互设备）</li>
-     * <li>{@link TileEnergyCell} / {@link TileCreativeEnergyCell}：能源元件（v1.6.1 问题 4a，
-     * 量子化控制器需保持与能源元件连接，否则网络断电停机；致密能源元件
-     * TileDenseEnergyCell 继承 TileEnergyCell，一并覆盖）</li>
-     * <li>{@link TileSecurity}：原生安全终端必须保留同网与频道，否则配对后的安全 latch
-     * 会在量子化或重载过滤时将整个网络锁死</li>
-     * <li>{@link TileCableBus} 且其<b>朝向本控制器那一面</b>的 Part 是 {@link PartQuartzFiber}
-     * （石英纤维通过 outerProxy 按面暴露纯能量节点）</li>
-     * </ul>
-     * 其余面（线缆/机器/存储等）全部拒绝。setValidSides 变更后 GridNode.updateState
-     * 会销毁不再合法的既有连接，且该集合是连接形成的唯一逻辑闸门。
-     * <p>
-     * 注意：控制器 proxy 未 ready 时调用同样安全——AENetworkProxy.getNode() 创建节点后
-     * updateState 会读取最新 validSides。
-     * <p>
-     * v1.6.20：allowed 由调用方（每秒巡检循环外）持有复用，方法开头 clear() 后填充，
-     * 避免每控制器每次调用新建 EnumSet；语义与自建版本逐点等价。
-     */
+    /** 对已量子化控制器逐面判定并应用连接白名单（复用调用方提供的允许面集合）。 */
     public static void applyConnectionFilter(World world, int x, int y, int z, EnumSet<ForgeDirection> allowed) {
         if (!world.blockExists(x, y, z)) return;
         TileEntity te = world.getTileEntity(x, y, z);

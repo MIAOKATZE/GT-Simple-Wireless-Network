@@ -36,13 +36,4 @@ public abstract class GtswnMuiScreen extends ModularScreen {
         useTheme(GtswnV9.THEME_ID);
     }
 
-    protected final int panelLeft() {
-        return getMainPanel().getArea()
-            .x();
-    }
-
-    protected final int panelTop() {
-        return getMainPanel().getArea()
-            .y();
-    }
 }

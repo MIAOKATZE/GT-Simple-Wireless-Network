@@ -195,17 +195,6 @@ public final class EngineeringHud extends Gui {
         }
     }
 
-    /** Default factory overview reads existing data without changing a terminal's visualization setting. */
-    public static void activateOverview() {
-        overview = true;
-        suspended = false;
-        activeSlot = -1;
-        pendingGt = selecting = dragging = grid = gtGrid = false;
-        powerSelection.reset();
-        notice = "";
-        activateOverviewSource();
-    }
-
     private static void activateOverviewSource() {
         Minecraft mc = Minecraft.getMinecraft();
         int preferred = -1;
@@ -285,12 +274,6 @@ public final class EngineeringHud extends Gui {
             return;
         }
         activateData(slot);
-    }
-
-    static void useOverviewSource() {
-        overview = true;
-        suspended = false;
-        activateOverviewSource();
     }
 
     /** Source replacement/removal invalidates the previous subscription before choosing a new overview source. */
@@ -440,12 +423,6 @@ public final class EngineeringHud extends Gui {
     public static void inspect(int slot) {
         if (slot >= 0 && activeSlot != slot) activateData(slot);
         WorkbenchHud.inspect();
-    }
-
-    public static List<String> inspectionLines() {
-        List<String> lines = selectedLines();
-        lines.addAll(detailLines());
-        return lines;
     }
 
     private static List<String> detailLines() {

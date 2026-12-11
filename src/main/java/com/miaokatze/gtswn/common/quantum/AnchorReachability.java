@@ -10,23 +10,7 @@ import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
 import appeng.tile.networking.TileController;
 
-/**
- * 锚点可达性纯判定（O2-B08：自 {@code TileEntityNetworkQuantumNode.tryConnect} 与
- * {@code QuantumNetworkData.assemble} 收敛的同构判定序列，双点共用单源）。
- *
- * <p>
- * 判定顺序（tryConnect 原口径）：量子化（可选）→ 锚点区块已加载 → 锚点是 ME 控制器 →
- * 锚点 proxy 就绪（可选）。注册表查询仅读 WorldSavedData 坐标集合，不触发区块加载，
- * 故可在区块校验前执行；区块校验用 {@code blockExists} 同样不触发加载——
- * 节点 tick 不得把锚点区块常加载造成级联加载。
- * </p>
- *
- * <p>
- * NO_ANCHOR（节点实例状态）与维度解析（tryConnect 用 {@code DimensionManager.getWorld}、
- * assemble 用 {@code worldServerForDimension}，两调用点口径各自保留）不进本类：
- * 本类只做「已取得锚点 world」之后的纯判定。
- * </p>
- */
+/** 锚点可达性纯判定（O2-B08：自 {@code TileEntityNetworkQuantumNode.tryConnect} 与 */
 public final class AnchorReachability {
 
     /** 可达性判定结果（按判定顺序排列；离线原因映射由调用方完成） */
@@ -53,12 +37,7 @@ public final class AnchorReachability {
 
         public final Status status;
 
-        /**
-         * 锚点控制器 TileEntity（仅 OK 时非 null）。
-         * 静态类型保持 TileEntity：调用方经 {@code IGridProxyable} 接口取 proxy，
-         * 直接 cast TileController 会触发 javac 解析 AEPowerTile 上挂的
-         * Mekanism/CoFH/RotaryCraft 可选接口（不在编译 classpath，报「无法访问」）。
-         */
+        /** 锚点控制器 TileEntity（仅 OK 时非 null）。 */
         public final TileEntity anchorTE;
 
         private Result(Status status, TileEntity anchorTE) {
@@ -69,19 +48,7 @@ public final class AnchorReachability {
 
     private AnchorReachability() {}
 
-    /**
-     * 判定锚点控制器可达性（纯函数）。
-     *
-     * @param anchorWorld       锚点所在维度世界（调用方已解析，非 null）
-     * @param x                 锚点 X 坐标
-     * @param y                 锚点 Y 坐标
-     * @param z                 锚点 Z 坐标
-     * @param requireQuantized  true 时先查注册表量子化状态（节点建连路径）；
-     *                          false 跳过（终端装配原实现不查量子化，口径保持）
-     * @param requireProxyReady true 时加查锚点 proxy 非空且就绪（节点建连路径）；
-     *                          false 跳过（终端装配由 getGrid 的 GridAccessException 兜底，口径保持）
-     * @return 判定结果（OK 时携带锚点控制器 TileEntity）
-     */
+    /** 判定锚点控制器可达性（纯函数）。 */
     public static Result resolve(World anchorWorld, int x, int y, int z, boolean requireQuantized,
         boolean requireProxyReady) {
         // 注册表查询仅读 WorldSavedData 坐标集合，不触发区块加载，可在区块校验前执行

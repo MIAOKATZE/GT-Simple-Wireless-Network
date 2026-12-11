@@ -11,14 +11,7 @@ import net.minecraft.util.StatCollector;
 import com.miaokatze.gtswn.common.util.EUDataSet;
 import com.miaokatze.gtswn.config.Config;
 
-/**
- * 便携监测终端 HUD 状态值对象（O2-B10：原 {@code WirelessMonitorHUD} 的 11 个 static 可变态
- * 收编为实例态，由 {@link HudController} 唯一持有，消除跨类 static 写入面）。
- *
- * <p>
- * 显示资格、采样节拍与文本均属于当前客户端会话；历史只允许同连接同拥有者跨维度沿用。
- * </p>
- */
+/** 便携监测终端 HUD 状态值对象（O2-B10：原 {@code WirelessMonitorHUD} 的 11 个 static 可变态 */
 final class HudState {
 
     /** Client ticks, independent of destination-world time and render rate. Pending history is never displayable. */
@@ -44,14 +37,7 @@ final class HudState {
     /** 服务端同步过来的 EU 字符串（BigInteger.toString()），未收到响应前为 null（用于判断首次进入） */
     String syncedEuStr = null;
 
-    /**
-     * EU 测量数据集（替代原 measurementHistory 列表）。
-     * <p>
-     * 容量按 Config.hudUpdateInterval 动态（hudCapacityFor：6000t/间隔+1，默认 50t → 121 点，
-     * 满载窗口恒 300s），FIFO 老化，
-     * 内部使用 BigDecimal 精确计算 EU/t 斜率。原 static 单例 → HudState 实例单例：HUD 全局唯一。
-     * </p>
-     */
+    /** EU 测量数据集（替代原 measurementHistory 列表）。 */
     EUDataSet dataSet = new EUDataSet(EUDataSet.hudCapacityFor(Config.hudUpdateInterval));
     int samplingInterval = Config.hudUpdateInterval;
     String historySourceToken;
@@ -80,12 +66,7 @@ final class HudState {
     String historyOwnerUUID;
     int inventoryRestoreTicks;
 
-    /**
-     * 清空所有缓存数据（用于玩家失去监视器、HUD 关闭等场景）。
-     * <p>
-     * 断开连接、切换账户或失去终端时清空；不修改任何物品 NBT。
-     * </p>
-     */
+    /** 清空所有缓存数据（用于玩家失去监视器、HUD 关闭等场景）。 */
     void clearCache() {
         this.monitorStack = null;
         setCachedOwnerUUID(null);
@@ -171,15 +152,7 @@ final class HudState {
         inventoryRestoreTicks = 0;
     }
 
-    /**
-     * 更新缓存的拥有者 UUID 字符串及其解析结果（O2-27）。
-     * <p>
-     * {@link #cachedOwnerUUID} 的所有赋值点统一走本方法，保证
-     * {@link #parsedOwnerUuid} 同步失效/重建；解析失败时解析结果置 null，
-     * 渲染路径据此跳过（与原先每帧 try-catch UUID.fromString 的语义一致）。
-     *
-     * @param ownerUUID 新的拥有者 UUID 字符串（null/空时一并清空解析结果）
-     */
+    /** 更新缓存的拥有者 UUID 字符串及其解析结果（O2-27）。 */
     void setCachedOwnerUUID(String ownerUUID) {
         this.cachedOwnerUUID = ownerUUID;
         if (ownerUUID == null || ownerUUID.isEmpty()) {

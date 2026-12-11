@@ -23,23 +23,7 @@ import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics.Type;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.common.util.SavedDataUtil;
 
-/**
- * 无线节点注册表（WorldSavedData，每世界一份）。
- * <p>
- * 落地方式仿 {@code common/quantum/QuantumControllerRegistry}（WorldSavedData +
- * {@link SavedDataUtil#loadOrCreate} 挂载 {@code world.perWorldStorage}，每维度独立落盘——
- * 维度隔离由存储侧完成，条目不冗余存 dim）。内部索引为
- * {@code Map<Long, Byte>}（打包坐标 → 节点类型），双数组序列化编解码统一走
- * {@link WirelessNodeIndexCodec}（decode 坏档防御：长度不齐取短、未知 type 丢弃、空输入返回空）。
- * <p>
- * NBT 结构：{@code positions} int[2N] = 打包坐标 {高32位, 低32位} 扁平数组 +
- * {@code types} byte[N]。说明：1.7.10 无 NBTTagLongArray（NBTBase 类型表止于 11=int array，
- * NBTTagCompound 亦无 long 数组 API），故 Codec 层的 {@code long[]} 在落盘层以 int[2N] 承载，
- * 读写时无损还原，Codec 契约不变。
- * <p>
- * markDirty 时机与先例一致：register / unregister / prune 仅在索引确有变更时调用，
- * readFromNBT 不调用（读档不是变更）。
- */
+/** 无线节点注册表（WorldSavedData，每世界一份）。 */
 public class WirelessNodeRegistry extends WorldSavedData {
 
     /** WorldSavedData 注册名（mapName），落盘文件 gtswn_wireless_nodes.dat */
@@ -75,14 +59,7 @@ public class WirelessNodeRegistry extends WorldSavedData {
         return SavedDataUtil.loadOrCreate(world, DATA_NAME, WirelessNodeRegistry.class, WirelessNodeRegistry::new);
     }
 
-    // ==================== 入册 / 出册 / 修剪 / 快照 ====================
-
-    /**
-     * 入册单个节点（幂等：坐标已册且类型相同时无效果）。未知 type 视为非法调用，直接忽略。
-     * 仅在索引确有变更时 {@code markDirty()}。
-     *
-     * @param world 目标世界（维度隔离由 perWorldStorage 承担，此参数保留以对齐 API 形态）
-     */
+    /** 入册单个节点（幂等：坐标已册且类型相同时无效果）。未知 type 视为非法调用，直接忽略。 */
     public void register(World world, int x, int y, int z, byte type) {
         if (!WirelessNodeIndexCodec.isKnownType(type)) {
             return;
@@ -256,8 +233,6 @@ public class WirelessNodeRegistry extends WorldSavedData {
             }
         };
     }
-
-    // ==================== NBT 持久化（int[2N] positions + byte[N] types，经 Codec 编解码） ====================
 
     @Override
     public void readFromNBT(NBTTagCompound tag) {

@@ -5,18 +5,7 @@ package com.miaokatze.gtswn.common.panel;
 
 import net.minecraft.nbt.NBTTagCompound;
 
-/**
- * 面板配置值对象域（O2-02 = E 线 E3，四域拆分第二步）：全部显示/图表配置字段（EU 三组 +
- * AE 走势/实时监控三组）+ 行协议（PacketUpdateNetworkInfoPanelConfig 的 key=value 两套与
- * action 开关族）+ NBT/S35 序列化通道。
- * <p>
- * 方法体自 {@code TileEntityNetworkInfoPanel} 逐字搬迁（E3 表 D 行段整体平移），零行为变更；
- * 本域不持 TE 引用，值变更副作用经构造注入的 {@link DirtyListener} 回调（markDirty +
- * markBlockForUpdate）。序列化只做「段搬运」——键名逐字不动，装配顺序仍由 TE 编排。
- * <p>
- * 编排契约（O2-A06）：{@link #applyConfigAction} 只做值变更并返回是否命中；case 4/7/24 的
- * 跨域后置动作（刷新走势缓存 / 重算状态文本 / AE 立即推送）由 TE 在返回 true 后执行。
- */
+/** 面板配置值对象域（O2-02 = E 线 E3，四域拆分第二步）：全部显示/图表配置字段（EU 三组 + */
 public final class PanelConfigStore {
 
     /** 值变更副作用出口：TE 注入 markDirty + worldObj.markBlockForUpdate */
@@ -78,13 +67,7 @@ public final class PanelConfigStore {
         this.dirty = dirty;
     }
 
-    /**
-     * 解析 EU 图表配置字符串，每行 key=value。
-     * <p>
-     * 支持键：energyMin/energyMax/eutMin/eutMax/border/chartBg/chartStyle/line/smoothing/screenColor。
-     *
-     * @param payload 配置文本
-     */
+    /** 解析 EU 图表配置字符串，每行 key=value。 */
     public void applyChartConfig(String payload) {
         if (payload == null) {
             return;
@@ -123,13 +106,7 @@ public final class PanelConfigStore {
         dirty.markChanged();
     }
 
-    /**
-     * 解析 AE 图表配置字符串，格式与 applyChartConfig 类似，每行 key=value。
-     * <p>
-     * 支持键：aeWindow, aeBorder, aeBg, aeLineW, aeSmoothing, aeMin, aeMax, aeLineColor。
-     *
-     * @param payload 配置文本
-     */
+    /** 解析 AE 图表配置字符串，格式与 applyChartConfig 类似，每行 key=value。 */
     public void applyAEChartConfig(String payload) {
         if (payload == null) {
             return;
@@ -326,8 +303,6 @@ public final class PanelConfigStore {
         return color == null ? fallback : color;
     }
 
-    // ==================== EU 显示配置 Getter / Setter ====================
-
     public boolean isShowBriefEnergy() {
         return showBriefEnergy;
     }
@@ -438,8 +413,6 @@ public final class PanelConfigStore {
         return color == null ? 0xDDE1E4 : color.intValue(); // 防御性兜底：hasScreenBackgroundColor() 为 false 时渲染路径不调用此方法
     }
 
-    // ==================== AE 图表配置 Getter（v1.5.4）====================
-
     public int getAETrackingWindow() {
         return aeTrackingWindow;
     }
@@ -520,8 +493,6 @@ public final class PanelConfigStore {
     public boolean isShowAEChartRate() {
         return showAEChartRate;
     }
-
-    // ==================== 序列化通道（键名逐字不动；装配顺序由 TE 编排）====================
 
     /**
      * 区块 NBT 配置字段段读取（原 TE.readFromNBT 的 EU 显示配置 + 三套 config 读写段）。
@@ -610,8 +581,6 @@ public final class PanelConfigStore {
     public void writePlacement(NBTTagCompound tag) {
         writeChartConfig(tag);
     }
-
-    // ==================== 私有 NBT 段与解析工具（逐字搬迁）====================
 
     private void writeChartConfig(NBTTagCompound tag) {
         writeTrendPalette(tag);

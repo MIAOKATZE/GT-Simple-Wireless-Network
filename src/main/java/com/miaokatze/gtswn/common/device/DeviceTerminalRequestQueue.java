@@ -26,24 +26,7 @@ import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalDelta;
 import com.miaokatze.gtswn.network.telemetry.MonitorCapabilities;
 import com.miaokatze.gtswn.network.telemetry.TelemetryTransport;
 
-/**
- * 设备信息终端数据请求的待处理队列（实施计划 C3 / D1-D5，仿
- * {@code common.quantum.QuantumTerminalRequestQueue}）。
- * <p>
- * 包 8（{@code PacketRequestDeviceTerminalData}）Handler 运行在 Netty 网络线程，
- * 仅入队 (player)；由 {@link DeviceSampleScheduler} 的 ServerTickEvent（END phase）
- * 每_tick 在主线程 drain：
- * <ol>
- * <li>解析发送者物品栏首台设备信息终端（手持优先）→ terminalId；无终端静默丢弃</li>
- * <li><b>版本跳过</b>（防轮询压力，D5）：该玩家该终端当前版本整批已发完则零发包跳过；
- * 包 10 动作排水后调 {@link #invalidate} 失效发送进度，下轮请求立即回发</li>
- * <li><b>增量分页</b>（v1.7.14 G5）：否则按绑定序装配条目（瞬时 = FIFO 最新采样点，
- * 平均 = 60 点均值）每次排水最多 {@value #PAGES_PER_BURST} 页（当前页 + 预取一页），
- * 后续轮询 / 客户端滚轮触发的追加请求自 {@code pagesSent} 接力续页直到整批发完——
- * 满配 1024 条不再「版本一变即 8 页全量连发」，打开 GUI 首轮响应 ≤2 页</li>
- * </ol>
- * 去重骨架（同玩家同时只保留一个待处理请求）由 {@link PlayerRequestQueue} 基类承载。
- */
+/** 设备信息终端数据请求的待处理队列（实施计划 C3 / D1-D5，仿 */
 public final class DeviceTerminalRequestQueue extends PlayerRequestQueue<DeviceTerminalRequestQueue.Request> {
 
     private static final DeviceTerminalRequestQueue INSTANCE = new DeviceTerminalRequestQueue();

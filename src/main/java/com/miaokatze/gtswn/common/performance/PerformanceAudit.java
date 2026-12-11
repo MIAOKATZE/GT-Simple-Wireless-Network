@@ -20,17 +20,7 @@ import cpw.mods.fml.common.ModContainer;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
-/**
- * 性能审计系统（v1.6.20）。
- * <p>
- * 全局开关 {@link #setEnabled(boolean)} 默认关闭；关闭时所有入口零开销且完全静默。
- * 开启后默认每 12000 tick（10 分钟，周期可配置）由 {@link ServerTickListener} 在 ServerTickEvent（END phase）
- * 触发一次 {@link #tickEnd()} 结算，输出 TPS / 本 mod 每 tick 耗时（MSTP）/ 量子节点与终端
- * 交互计数 / C→S 网络包计数 / 延迟分布 / 堆水位 / 线程分配 / 服务器快照 / JVM 堆与 GC 增量报告。
- * <p>
- * 用法：耗时采样 {@code long t0 = PerformanceAudit.start(); ... PerformanceAudit.record(t0);}，
- * 交互计数直接调用各 {@code record*} 方法；所有计数与计时仅在开关开启时生效。
- */
+/** 性能审计系统（v1.6.20）。 */
 public final class PerformanceAudit {
 
     /** 报告周期：默认 12000 tick = 10 分钟（由 {@link #setReportIntervalMinutes} 配置，重启生效） */
@@ -39,24 +29,16 @@ public final class PerformanceAudit {
     /** 全局开关（preInit 配置读取后设置，重启生效） */
     private static volatile boolean enabled = false;
 
-    // ==================== 本 tick 累计 ====================
-
     /** 本 tick 内本 mod 累计耗时（纳秒） */
     private static long perTickNanos = 0L;
-
-    // ==================== 性能窗口统计 ====================
 
     private static long windowSumNanos = 0L;
     private static long windowMaxNanos = 0L;
     private static long windowTicks = 0L;
 
-    // ==================== TPS 统计 ====================
-
     private static long tpsSumNs = 0L;
     private static long tpsMaxNs = 0L;
     private static long tpsCount = 0L;
-
-    // ==================== 量子节点计数器 ====================
 
     private static long quantumMaintenance = 0L;
     private static long quantumTryConnect = 0L;
@@ -66,38 +48,26 @@ public final class PerformanceAudit {
     private static long bridgeDestroyed = 0L;
     private static long connectBudgetDeferred = 0L;
 
-    // ==================== 量子终端计数器 ====================
-
     private static long terminalRequest = 0L;
     private static long terminalAssembled = 0L;
     private static long terminalReply = 0L;
-
-    // ==================== 量子化控制器巡检计数器 ====================
 
     private static long controllerSweep = 0L;
     private static long controllerFilterUpdate = 0L;
     private static long controllerMerge = 0L;
 
-    // ==================== 统计缓存计数器 ====================
-
     private static long statsHit = 0L;
     private static long statsMiss = 0L;
-
-    // ==================== 无线能源覆盖板计数器 ====================
 
     private static long wirelessTick = 0L;
     private static long wirelessDraw = 0L;
     private static long wirelessUpload = 0L;
-
-    // ==================== 网络包计数器（C→S） ====================
 
     private static final java.util.concurrent.atomic.AtomicLong packetTotal = new java.util.concurrent.atomic.AtomicLong();
     private static final java.util.concurrent.atomic.AtomicLong packetTerminalRequest = new java.util.concurrent.atomic.AtomicLong();
     private static final java.util.concurrent.atomic.AtomicLong packetWirelessEU = new java.util.concurrent.atomic.AtomicLong();
     private static final java.util.concurrent.atomic.AtomicLong packetInfoPanelConfig = new java.util.concurrent.atomic.AtomicLong();
     private static final java.util.concurrent.atomic.AtomicLong packetAETab = new java.util.concurrent.atomic.AtomicLong();
-
-    // ==================== 命名切片采样（v1.6.23：按来源/按依赖 mod 记录延迟） ====================
 
     /** 切片名：本 mod 发起的 AE2 建连/拆连/收养直连（AE2 归属） */
     public static final String SLICE_AE2_CONNECT = "ae2.connect";
@@ -123,16 +93,12 @@ public final class PerformanceAudit {
     /** 依赖 mod 版本行（运行时 FML ModList 读取，首次取用后缓存） */
     private static String dependencyLine = null;
 
-    // ==================== JVM GC 基线 ====================
-
     /** 各收集器上次报告的累计 collectionCount/collectionTime（按收集器名区分 young/full） */
     private static final Map<String, long[]> GC_BASELINES = new HashMap<>();
 
     /** 上次报告时所有收集器的聚合基线（collectionCount/collectionTime，报告后更新） */
     private static long lastGcCount = 0L;
     private static long lastGcTime = 0L;
-
-    // ==================== Tick 延迟分布统计 ====================
 
     private static long latencyLe20 = 0L;
     private static long latency20To50 = 0L;
@@ -142,14 +108,10 @@ public final class PerformanceAudit {
     /** 窗口内最卡 tick 序号（1-based；0 = 本窗口尚无采样） */
     private static long worstTickIndex = 0L;
 
-    // ==================== 堆水位统计（窗口内 min/avg/max 占用率） ====================
-
     private static double heapMinPct = 100.0D;
     private static double heapSumPct = 0.0D;
     private static double heapMaxPct = 0.0D;
     private static long heapSampleCount = 0L;
-
-    // ==================== 线程分配统计（ThreadMXBean） ====================
 
     /** com.sun.management 扩展 bean；非 HotSpot 时为 null（指标输出 N/A） */
     private static ThreadMXBean threadMxBean = null;
@@ -192,7 +154,6 @@ public final class PerformanceAudit {
         }
     }
 
-    // ==================== 命名切片采样（v1.6.23） ====================
     // 切片与 start()/record()（MSTP 顶层窗口口径）相互独立：切片嵌套在窗口内，
     // 只作诊断分解，不参与 MSTP 求和，避免双计。开关关闭时 startSlice 返回 0、
     // endSlice/recordAe2Event 直接跳过，零开销。
@@ -228,12 +189,7 @@ public final class PerformanceAudit {
         AE2_EVENTS.merge(type, 1L, Long::sum);
     }
 
-    /**
-     * 每 tick 结算（ServerTickEvent END 调用）。
-     * <p>
-     * 累计本 tick 耗时并采样服务器 TPS（tickTimeArray）与延迟分布、堆水位、线程分配；
-     * 窗口满 REPORT_INTERVAL_TICKS 输出一次报告并归零。
-     */
+    /** 每 tick 结算（ServerTickEvent END 调用）。 */
     public static void tickEnd() {
         if (!enabled) {
             return;
@@ -304,8 +260,6 @@ public final class PerformanceAudit {
         }
     }
 
-    // ==================== 量子节点计数 ====================
-
     /** 量子节点连接维护次数（maintainConnection） */
     public static void recordQuantumMaintenance() {
         if (!enabled) return;
@@ -348,8 +302,6 @@ public final class PerformanceAudit {
         connectBudgetDeferred++;
     }
 
-    // ==================== 量子终端计数 ====================
-
     /** 量子终端数据请求入队次数 */
     public static void recordTerminalRequest() {
         if (!enabled) return;
@@ -367,8 +319,6 @@ public final class PerformanceAudit {
         if (!enabled) return;
         terminalReply++;
     }
-
-    // ==================== 量子化控制器巡检计数 ====================
 
     /** 量子化控制器世界巡检次数（sweepWorld） */
     public static void recordControllerSweep() {
@@ -388,8 +338,6 @@ public final class PerformanceAudit {
         controllerMerge++;
     }
 
-    // ==================== 统计缓存计数 ====================
-
     /** 量子网络统计缓存命中次数 */
     public static void recordStatsHit() {
         if (!enabled) return;
@@ -401,8 +349,6 @@ public final class PerformanceAudit {
         if (!enabled) return;
         statsMiss++;
     }
-
-    // ==================== 无线能源覆盖板计数 ====================
 
     /** 无线能源/动力覆盖板实际 tick 次数（doCoverThings） */
     public static void recordWirelessTick() {
@@ -422,12 +368,7 @@ public final class PerformanceAudit {
         wirelessUpload++;
     }
 
-    /**
-     * 网络包接收计数（仅 C→S 请求包，包含随后校验失败/合并/丢弃的请求，非执行数）。
-     * 原子增量保证Netty多线程不丢更新；各分类报告为独立瞬时读取，不宣称跨分类事务快照。
-     *
-     * @param discriminator 包 discriminator（0=无线EU请求 / 2=信息屏配置 / 3=AE标签状态 / 5=量子终端数据请求）
-     */
+    /** 网络包接收计数（仅 C→S 请求包，包含随后校验失败/合并/丢弃的请求，非执行数）。 */
     public static void recordPacketReceived(int discriminator) {
         if (!enabled) return;
         packetTotal.incrementAndGet();
@@ -448,8 +389,6 @@ public final class PerformanceAudit {
                 break;
         }
     }
-
-    // ==================== 报告结算 ====================
 
     /** 切片报告文本：name=均 x ms/t·峰 x ms·x 次（均按窗口 tick 平均） */
     private static String formatSlices() {
@@ -540,13 +479,7 @@ public final class PerformanceAudit {
         }
     }
 
-    /**
-     * 输出性能窗口报告（默认 10 分钟，周期可配置；单次多行 INFO 日志）并更新 GC 基线。
-     * <p>
-     * TPS 口径：avgMspt = tpsSumNs / tpsCount / 1e6，平均 TPS = min(20, 1000 / avgMspt)，
-     * avgMspt <= 0 时记 20.0；峰值每 tick 延迟 = tpsMaxNs / 1e6 ms。
-     * 本 mod MSTP：窗口平均 = windowSumNanos / windowTicks / 1e6 ms，峰值 = windowMaxNanos / 1e6 ms。
-     */
+    /** 输出性能窗口报告（默认 10 分钟，周期可配置；单次多行 INFO 日志）并更新 GC 基线。 */
     private static void report() {
         double avgMspt = tpsCount > 0L ? (double) tpsSumNs / tpsCount / 1e6 : 0.0D;
         double avgTps = avgMspt <= 0.0D ? 20.0D : Math.min(20.0D, 1000.0D / avgMspt);

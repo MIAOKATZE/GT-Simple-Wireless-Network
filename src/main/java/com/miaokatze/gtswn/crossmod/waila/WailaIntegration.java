@@ -10,13 +10,7 @@ import cpw.mods.fml.common.event.FMLInterModComms;
 import mcp.mobius.waila.api.IWailaDataProvider;
 import mcp.mobius.waila.api.IWailaRegistrar;
 
-/**
- * WAILA 集成入口（v1.6.2，软依赖）。
- * <p>
- * 注册模式仿 GT5U {@code gregtech.crossmod.waila.Waila}：init() 经 FMLInterModComms 向 WAILA
- * 发送 "register" 消息，WAILA 在合适时机回调 {@link #callbackRegister(IWailaRegistrar)}。
- * 本类仅在没有 WAILA 时不被触达——调用方（CommonProxy）已用 Loader.isModLoaded 门控。
- */
+/** WAILA 集成入口（v1.6.2，软依赖）。 */
 public final class WailaIntegration {
 
     private WailaIntegration() {}

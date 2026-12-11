@@ -34,33 +34,7 @@ import appeng.me.cache.GridStorageCache;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
 
-/**
- * 量子终端网络数据装配器 + 数据载体 POJO（T5，规划 plan_20260722152445.md §6）。
- * <p>
- * 职责：在服务端把「锚点控制器所属 ME 网络」的四类运行数据装配为不可变快照，
- * 供 {@code PacketSyncQuantumTerminalData}（disc 6）序列化下发：
- * <ol>
- * <li>总频道数 =（控制器数量 × 6 − 同其他控制器相连的面数）× 32
- * ——公式实现复用 {@link QuantumControllerRegistry#computeTotalChannels(Set)}，
- * 输入集合由 {@code grid.getMachines(TileController.class)} 坐标打包而成（与公式语义一致：
- * 只在网格内控制器集合内计数相邻关系，每对相邻被两侧各计 1 次）</li>
- * <li>已消耗频道 = 网格内全部量子节点各自连接 usedChannels 的 max 之和
- * （节点桥接连接满载 32，普通邻接连接按实际分配）</li>
- * <li>能量四项 = {@link IEnergyGrid} 的 avgPowerUsage / avgPowerInjection / storedPower / maxStoredPower</li>
- * <li>设备列表 = {@code getMachinesClasses()} 逐类聚合 {图标, 数量}，按数量降序，≤ {@link #MAX_ENTRIES} 截断；
- * 图标取该类第一个节点的 {@code getGridBlock().getMachineRepresentation()}（仿 ContainerNetworkStatus）</li>
- * </ol>
- * <p>
- * 离线语义（D6/D7）：维度不存在 / 锚点区块未加载 / 锚点位置已不是控制器 / 网格未就绪
- * 时返回 {@code online=false} 的快照，仅锚点坐标有效，其余字段保持默认 0 / 空列表。
- * <p>
- * 字段为 public 的 POJO 风格（仿 {@code AEMonitorSample} 的 public final 字段先例），
- * 双端共享：服务端装配写入，客户端经包 6 反序列化后只读。
- * <p>
- * SWN-OPT-13（P-4）防御性冻结：完整装配入缓存前 {@link #entries} 已包装为
- * {@link Collections#unmodifiableList}——缓存命中返回的是共享实例，任何持引用的写入
- * 都会污染缓存并使包体漂移；如需修改请自建副本，禁止写缓存返回实例。
- */
+/** 量子终端网络数据装配器 + 数据载体 POJO（T5，规划 plan_20260722152445.md §6）。 */
 public class QuantumNetworkData {
 
     /** 设备列表截断上限（规划 §6：entryCount ≤ 128，防包体积膨胀） */
@@ -75,11 +49,8 @@ public class QuantumNetworkData {
     private static final Map<AnchorKey, FullCacheEntry> FULL_CACHE = new HashMap<>();
     private static long lastFullCachePruneBucket = Long.MIN_VALUE;
 
-    // ==================== NBT 键名（单源于 ItemNetworkQuantumTerminal，规划 §5.1） ====================
     // B2-14：删除原「不改 T1-T4 已完成文件」纪律下的冗余字符串副本，改引物品侧 public 常量；
     // 字面量逐字不变（编译期常量内联），旧存档终端 NBT 字节级零差异
-
-    // ==================== 快照字段（与包 6 字段一一对应，规划 §6） ====================
 
     /** 锚点解析成功且网格可用 */
     public boolean online;
@@ -145,12 +116,7 @@ public class QuantumNetworkData {
     /** 设备总数（全部机器类的节点数之和） */
     public int totalMachines;
 
-    /**
-     * 聚合后的设备条目（按数量降序，≤ {@link #MAX_ENTRIES} 条）。
-     * <p>
-     * 服务端完整装配入缓存前冻结为 unmodifiableList（SWN-OPT-13）；客户端经包 6
-     * 反序列化自建实例，构建期可变（{@code fromBytes} 填充完毕后同样只读消费）。
-     */
+    /** 聚合后的设备条目（按数量降序，≤ {@link #MAX_ENTRIES} 条）。 */
     public List<DeviceEntry> entries = new ArrayList<>();
 
     /**
@@ -170,13 +136,7 @@ public class QuantumNetworkData {
         }
     }
 
-    /**
-     * 从玩家手持的已绑定量子终端装配（包 5 Handler 入口）。
-     *
-     * @param player 请求方玩家（普通数据权限与安全开关管理权限分开校验）
-     * @param held   玩家手持物品
-     * @return 装配完成的快照；手持不是已绑定量子终端时返回 null（调用方静默丢弃请求）
-     */
+    /** 从玩家手持的已绑定量子终端装配（包 5 Handler 入口）。 */
     public static QuantumNetworkData assemble(EntityPlayer player, ItemStack held) {
         boolean canRead = QuantumTerminalAccess.validate(player, held) || QuantumTerminalAccess.canManage(player, held);
         if (!canRead && !QuantumTerminalAccess.canChangeNetworkSafety(player, held)) return null;
@@ -206,15 +166,7 @@ public class QuantumNetworkData {
             tag.getInteger(ItemNetworkQuantumTerminal.NBT_ANCHOR_Z));
     }
 
-    /**
-     * 从手持已绑定终端构造「离线快照」（v1.6.1 问题 4b 兜底）：
-     * 仅填充锚点坐标，{@link #online} 保持 false（离线语义），其余字段保持默认 0 / 空列表，
-     * GUI 据此显示离线面板而非「...」。
-     * 手持不是已绑定量子终端时返回 null。
-     *
-     * @param held 玩家手持物品
-     * @return 离线快照；手持不是已绑定量子终端时返回 null
-     */
+    /** 从手持已绑定终端构造「离线快照」（v1.6.1 问题 4b 兜底）： */
     public static QuantumNetworkData offlineFromStack(ItemStack held) {
         if (held == null || !(held.getItem() instanceof ItemNetworkQuantumTerminal)) {
             return null;
@@ -232,12 +184,7 @@ public class QuantumNetworkData {
         return data;
     }
 
-    /**
-     * 按锚点四维标装配网络快照（仅服务端调用）。
-     * <p>
-     * 离线判定全部走「不触发区块加载」的路径：worldServerForDimension 只取已加载维度，
-     * blockExists 不触发锚点区块加载（与 TileEntityNetworkQuantumNode 重连循环同一手法）。
-     */
+    /** 按锚点四维标装配网络快照（仅服务端调用）。 */
     public static QuantumNetworkData assemble(int anchorDim, int anchorX, int anchorY, int anchorZ) {
         boolean channelsInfinite = QuantumControllerRegistry.isChannelsInfinite();
 

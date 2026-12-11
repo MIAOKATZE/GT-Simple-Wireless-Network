@@ -154,10 +154,6 @@ public final class PortableSuperDashboard extends Gui {
         return java.util.Collections.unmodifiableList(result);
     }
 
-    public static int boundScreens() {
-        return bindings.size();
-    }
-
     /** All terminal mounts, including cards hidden only in the original board's layout. */
     public static List<String> mountedScreenIds() {
         List<String> result = new ArrayList<>();

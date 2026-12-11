@@ -9,37 +9,10 @@ import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
 
-/**
- * gtswn GUI 贴图绘制工具层（MC 1.7.10 直绘，无 GlStateManager，不依赖 Gui 重载/SRG 名）。
- * <p>
- * 全部经 {@link Tessellator} 手动指定 UV 四边形：先绑定贴图并复位顶点色
- * {@code GL11.glColor4f(1,1,1,1)}，UV 以 {@link GtswnGuiTextures} 的真实像素尺寸归一化。
- * <p>
- * blend 语义（契约 §4）：本层不改动混合开关——不透明贴图直绘即可；
- * {@link #drawStretch} 绘制半透明 HUD 底时由调用方负责开/恢复 {@code GL_BLEND}。
- * <p>
- * 契约出处：plan/ui/texture-list.md §4「Java 消费层 API 契约」之 GtswnGuiDrawing。
- */
+/** gtswn GUI 贴图绘制工具层（MC 1.7.10 直绘，无 GlStateManager，不依赖 Gui 重载/SRG 名）。 */
 public final class GtswnGuiDrawing {
 
     private GtswnGuiDrawing() {}
-
-    /** Resize the existing industrial panel; repeat its warning strip at its original pixel pitch. */
-    public static void drawNetworkPanel(int x, int y, int w, int h, float z) {
-        drawNineSlice(GtswnGuiTextures.PANEL_NETWORK_INFO, 8, x, y, w, h, z);
-        int sourceWidth = GtswnGuiTextures.PANEL_NETWORK_INFO_W - 16;
-        for (int offset = 8; offset < w - 8; offset += sourceWidth) {
-            drawRegion(
-                GtswnGuiTextures.PANEL_NETWORK_INFO,
-                x + offset,
-                y + h - 8,
-                8,
-                GtswnGuiTextures.PANEL_NETWORK_INFO_H - 8,
-                Math.min(sourceWidth, w - 8 - offset),
-                8,
-                z);
-        }
-    }
 
     /** 绑定 gtswn GUI 贴图（经 TextureManager，等价原版 GuiButton 的 bindTexture 用法） */
     public static void bind(ResourceLocation rl) {
