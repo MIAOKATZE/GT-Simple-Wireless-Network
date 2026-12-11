@@ -37,6 +37,12 @@ import gregtech.common.misc.WirelessNetworkManager;
 public final class MonitorChargingHandler {
 
     private final Map<EntityPlayer, Boolean> active = new WeakHashMap<>();
+    private final List<ItemStack> scratchTargets = new ArrayList<>();
+    private final List<ItemStack> scratchMonitors = new ArrayList<>();
+    private final List<ChargingTarget> scratchDirect = new ArrayList<>();
+    private final List<ItemStack> scratchToolboxes = new ArrayList<>();
+    private final Map<ItemStack, Boolean> scratchCharging = new IdentityHashMap<>();
+    private final Map<ItemStack, ChargingTarget> scratchSeen = new IdentityHashMap<>();
 
     @SubscribeEvent
     public void onCraft(ItemCraftedEvent event) {
@@ -59,65 +65,88 @@ public final class MonitorChargingHandler {
         EntityPlayer player = event.player;
         if (event.phase != TickEvent.Phase.END || player.worldObj.isRemote) return;
         if (!shouldScan(Boolean.TRUE.equals(active.get(player)), player.ticksExisted)) return;
-        List<ItemStack> targets = new ArrayList<>();
-        List<ItemStack> monitors = new ArrayList<>();
-        collect(player.inventory, targets, monitors, true);
-        if (Loader.isModLoaded("Baubles")) collectBaubles(player, targets, monitors);
-        active.put(
-            player,
-            monitors.stream()
-                .anyMatch(MonitorBattery::hasBattery));
-        if (monitors.isEmpty()) return;
-        if (player.ticksExisted % 20 == 0) remind(player, monitors);
-        if (!Boolean.TRUE.equals(active.get(player))) return;
-        List<ChargingTarget> direct = new ArrayList<>();
-        List<ItemStack> toolboxes = new ArrayList<>();
-        Map<ItemStack, Boolean> charging = new IdentityHashMap<>();
-        Map<ItemStack, ChargingTarget> seen = new IdentityHashMap<>();
-        for (ItemStack target : targets) {
-            if (seen.containsKey(target)) continue;
-            if (target.getItem() instanceof ItemGTToolbox) {
-                if (!ToolboxCharging.canCharge(target, player.isSwingInProgress)) continue;
-                toolboxes.add(target);
+        List<ItemStack> targets = scratchTargets;
+        List<ItemStack> monitors = scratchMonitors;
+        List<ChargingTarget> direct = scratchDirect;
+        List<ItemStack> toolboxes = scratchToolboxes;
+        Map<ItemStack, Boolean> charging = scratchCharging;
+        Map<ItemStack, ChargingTarget> seen = scratchSeen;
+        try {
+            collect(player.inventory, targets, monitors, true);
+            if (Loader.isModLoaded("Baubles")) collectBaubles(player, targets, monitors);
+            boolean hasBattery = false;
+            for (int i = 0, n = monitors.size(); i < n; i++) {
+                if (MonitorBattery.hasBattery(monitors.get(i))) {
+                    hasBattery = true;
+                    break;
+                }
             }
-            ChargingTarget entry = new ChargingTarget(target, 1);
-            seen.put(target, entry);
-            direct.add(entry);
-        }
-        // Rotate priority when several terminals share finite caches.
-        int first = Math.floorMod(player.ticksExisted, monitors.size());
-        for (int i = 0; i < monitors.size(); i++) {
-            ItemStack monitor = monitors.get((first + i) % monitors.size());
-            if (!MonitorBattery.hasBattery(monitor)) continue;
-            NBTTagCompound data = MonitorBattery.data(monitor);
-            if (player.ticksExisted % 200 == 0) refill(monitor, data);
-            charging.put(monitor, chargeTargets(data, direct, player.ticksExisted));
-        }
-        // Read contents after all outer-manager battery writes, avoiding a stale handler overwriting the battery.
-        if (player.ticksExisted % ToolboxCharging.INTERVAL == 0 && !toolboxes.isEmpty()
-            && monitors.stream()
-                .filter(MonitorBattery::hasBattery)
-                .anyMatch(
-                    monitor -> BatteryCharge.get(MonitorBattery.data(monitor))
-                        .signum() > 0)) {
-            int boxStart = ToolboxCharging.firstBox(player.ticksExisted, toolboxes.size());
-            for (int b = 0; b < ToolboxCharging.selectedBoxes(toolboxes.size()); b++) {
-                ToolboxCharging box = new ToolboxCharging(toolboxes.get((boxStart + b) % toolboxes.size()));
-                boolean dirty = false;
-                for (int i = 0; i < monitors.size(); i++) {
-                    ItemStack monitor = monitors.get((first + i) % monitors.size());
-                    if (!MonitorBattery.hasBattery(monitor)) continue;
-                    if (chargeTargets(MonitorBattery.data(monitor), box.targets, player.ticksExisted)) {
-                        charging.put(monitor, true);
-                        dirty = true;
+            active.put(player, hasBattery);
+            if (monitors.isEmpty()) return;
+            if (player.ticksExisted % 20 == 0) remind(player, monitors);
+            if (!hasBattery) return;
+            for (int i = 0, n = targets.size(); i < n; i++) {
+                ItemStack target = targets.get(i);
+                if (seen.containsKey(target)) continue;
+                if (target.getItem() instanceof ItemGTToolbox) {
+                    if (!ToolboxCharging.canCharge(target, player.isSwingInProgress)) continue;
+                    toolboxes.add(target);
+                }
+                ChargingTarget entry = new ChargingTarget(target, 1);
+                seen.put(target, entry);
+                direct.add(entry);
+            }
+            // Rotate priority when several terminals share finite caches.
+            int monitorCount = monitors.size();
+            int first = Math.floorMod(player.ticksExisted, monitorCount);
+            for (int i = 0; i < monitorCount; i++) {
+                ItemStack monitor = monitors.get((first + i) % monitorCount);
+                if (!MonitorBattery.hasBattery(monitor)) continue;
+                NBTTagCompound data = MonitorBattery.data(monitor);
+                if (player.ticksExisted % 200 == 0) refill(monitor, data);
+                charging.put(monitor, chargeTargets(data, direct, player.ticksExisted));
+            }
+            // Read contents after all outer-manager battery writes, avoiding a stale handler overwriting the battery.
+            if (player.ticksExisted % ToolboxCharging.INTERVAL == 0 && !toolboxes.isEmpty()) {
+                boolean hasCharge = false;
+                for (int i = 0; i < monitorCount; i++) {
+                    ItemStack monitor = monitors.get(i);
+                    if (MonitorBattery.hasBattery(monitor)
+                        && BatteryCharge.get(MonitorBattery.data(monitor))
+                            .signum() > 0) {
+                        hasCharge = true;
+                        break;
                     }
                 }
-                if (dirty) box.save();
+                if (hasCharge) {
+                    int boxStart = ToolboxCharging.firstBox(player.ticksExisted, toolboxes.size());
+                    for (int b = 0; b < ToolboxCharging.selectedBoxes(toolboxes.size()); b++) {
+                        ToolboxCharging box = new ToolboxCharging(toolboxes.get((boxStart + b) % toolboxes.size()));
+                        boolean dirty = false;
+                        for (int i = 0; i < monitorCount; i++) {
+                            ItemStack monitor = monitors.get((first + i) % monitorCount);
+                            if (!MonitorBattery.hasBattery(monitor)) continue;
+                            if (chargeTargets(MonitorBattery.data(monitor), box.targets, player.ticksExisted)) {
+                                charging.put(monitor, true);
+                                dirty = true;
+                            }
+                        }
+                        if (dirty) box.save();
+                    }
+                }
             }
-        }
-        for (ItemStack monitor : monitors) {
-            if (MonitorBattery.hasBattery(monitor))
-                updateStatus(MonitorBattery.data(monitor), Boolean.TRUE.equals(charging.get(monitor)));
+            for (int i = 0; i < monitorCount; i++) {
+                ItemStack monitor = monitors.get(i);
+                if (MonitorBattery.hasBattery(monitor))
+                    updateStatus(MonitorBattery.data(monitor), Boolean.TRUE.equals(charging.get(monitor)));
+            }
+        } finally {
+            targets.clear();
+            monitors.clear();
+            direct.clear();
+            toolboxes.clear();
+            charging.clear();
+            seen.clear();
         }
     }
 

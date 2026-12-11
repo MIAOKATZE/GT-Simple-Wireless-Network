@@ -58,9 +58,11 @@ public final class PanelActionQueue {
      * 注册自宿主 tick 监听（CommonProxy.preInit 与 {@code GTSWNPacketHandler.register} 同址调用一次）。
      */
     public static void register() {
+        PanelActionQueue listener = new PanelActionQueue();
         FMLCommonHandler.instance()
             .bus()
-            .register(new PanelActionQueue());
+            .register(listener);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook("PanelActionQueue", PanelActionQueue::drain);
     }
 
     /** Netty 线程入队：包 2 信息屏配置操作（EU/AE 图表配置行协议与 action 按钮） */
@@ -109,8 +111,7 @@ public final class PanelActionQueue {
         }
     }
 
-    /** ServerTickEvent END phase 自宿主排空（所有方块 updateEntity 已完成，主线程语义） */
-    @SubscribeEvent
+    /** ServerTickEvent END phase 主线程排空（由 ServerTickTaskQueue 统一调度） */
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         drain();

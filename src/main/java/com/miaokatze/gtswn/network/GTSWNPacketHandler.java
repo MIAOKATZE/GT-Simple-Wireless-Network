@@ -177,31 +177,48 @@ public class GTSWNPacketHandler {
             Side.CLIENT);
         NETWORK
             .registerMessage(PacketRequestQuantumInfo.Handler.class, PacketRequestQuantumInfo.class, 28, Side.SERVER);
+        PacketRequestQuantumInfo.Drain quantumInfoDrain = new PacketRequestQuantumInfo.Drain();
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "PacketRequestQuantumInfo",
+            () -> quantumInfoDrain.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
+        PacketQuantumMigration.Drain quantumMigrationDrain = new PacketQuantumMigration.Drain();
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
-            .register(new PacketRequestQuantumInfo.Drain());
+            .register(quantumMigrationDrain);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "PacketQuantumMigration",
+            () -> quantumMigrationDrain.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
+        PacketTerminalGesture.Drain terminalGestureDrain = new PacketTerminalGesture.Drain();
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
-            .register(new PacketQuantumMigration.Drain());
-        cpw.mods.fml.common.FMLCommonHandler.instance()
-            .bus()
-            .register(new PacketTerminalGesture.Drain());
+            .register(terminalGestureDrain);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "PacketTerminalGesture",
+            () -> terminalGestureDrain.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
         NETWORK.registerMessage(
             PacketSetQuantumNetworkSafety.Handler.class,
             PacketSetQuantumNetworkSafety.class,
             29,
             Side.SERVER);
+        PacketSetQuantumNetworkSafety.Drain quantumSafetyDrain = new PacketSetQuantumNetworkSafety.Drain();
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
-            .register(new PacketSetQuantumNetworkSafety.Drain());
+            .register(quantumSafetyDrain);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "PacketSetQuantumNetworkSafety",
+            () -> quantumSafetyDrain.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
         NETWORK.registerMessage(
             PacketRenameQuantumTerminal.Handler.class,
             PacketRenameQuantumTerminal.class,
             30,
             Side.SERVER);
+        PacketRenameQuantumTerminal.Drain renameTerminalDrain = new PacketRenameQuantumTerminal.Drain();
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
-            .register(new PacketRenameQuantumTerminal.Drain());
+            .register(renameTerminalDrain);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "PacketRenameQuantumTerminal",
+            () -> renameTerminalDrain.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
         NETWORK.registerMessage(
             PacketTerminalBaubleAction.Handler.class,
             PacketTerminalBaubleAction.class,
@@ -294,42 +311,73 @@ public class GTSWNPacketHandler {
             PacketSyncWirelessStorageSettings.class,
             55,
             Side.CLIENT);
+        PacketDeviceTeleportRequest.Drain deviceTeleportDrain = new PacketDeviceTeleportRequest.Drain();
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
-            .register(new PacketDeviceTeleportRequest.Drain());
+            .register(deviceTeleportDrain);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "PacketDeviceTeleportRequest",
+            () -> deviceTeleportDrain.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
+        C2SPacketMonitorProfileAction.ServerQueue profileActionQueue = new C2SPacketMonitorProfileAction.ServerQueue();
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
-            .register(new C2SPacketMonitorProfileAction.ServerQueue());
+            .register(profileActionQueue);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "C2SPacketMonitorProfileAction",
+            () -> profileActionQueue.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
         com.miaokatze.gtswn.network.telemetry.MonitorCapabilities
             .configureFeatures(com.miaokatze.gtswn.network.telemetry.MonitorCapabilities.ALL);
+        com.miaokatze.gtswn.network.telemetry.MonitorCapabilities monitorCapabilities = new com.miaokatze.gtswn.network.telemetry.MonitorCapabilities();
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
-            .register(new com.miaokatze.gtswn.network.telemetry.MonitorCapabilities());
+            .register(monitorCapabilities);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "MonitorCapabilities",
+            () -> monitorCapabilities.serverTick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
+        com.miaokatze.gtswn.network.telemetry.TelemetryTransport telemetryTransport = new com.miaokatze.gtswn.network.telemetry.TelemetryTransport();
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
-            .register(new com.miaokatze.gtswn.network.telemetry.TelemetryTransport());
+            .register(telemetryTransport);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "TelemetryTransport",
+            () -> telemetryTransport.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
             .register(new com.miaokatze.gtswn.common.monitoring.MonitoringRuntime());
+        NetworkPanelBroadcastPort panelBroadcastPort = new NetworkPanelBroadcastPort();
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
-            .register(new NetworkPanelBroadcastPort());
+            .register(panelBroadcastPort);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "NetworkPanelBroadcastPort",
+            () -> panelBroadcastPort.onServerTick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
         PacketSetQuantumNetworkColor.register();
         com.miaokatze.gtswn.common.quantum.QuantumIncorporationVisualSync visualSync = new com.miaokatze.gtswn.common.quantum.QuantumIncorporationVisualSync();
         MinecraftForge.EVENT_BUS.register(visualSync);
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
             .register(visualSync);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "QuantumIncorporationVisualSync",
+            () -> visualSync.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
+        PacketQuantumIncorporation.Drain quantumIncorporationDrain = new PacketQuantumIncorporation.Drain();
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
-            .register(new PacketQuantumIncorporation.Drain());
+            .register(quantumIncorporationDrain);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "PacketQuantumIncorporation",
+            () -> quantumIncorporationDrain.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
+        PacketRequestQuantumReveal.Drain quantumRevealDrain = new PacketRequestQuantumReveal.Drain();
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()
-            .register(new PacketRequestQuantumReveal.Drain());
+            .register(quantumRevealDrain);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "PacketRequestQuantumReveal",
+            () -> quantumRevealDrain.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
         com.miaokatze.gtswn.common.quantum.QuantumIncorporationEvents incorporationEvents = new com.miaokatze.gtswn.common.quantum.QuantumIncorporationEvents();
-        cpw.mods.fml.common.FMLCommonHandler.instance()
-            .bus()
-            .register(incorporationEvents);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "QuantumIncorporationEvents",
+            () -> incorporationEvents.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
         MinecraftForge.EVENT_BUS.register(incorporationEvents);
     }
 }

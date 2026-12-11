@@ -91,7 +91,6 @@ public class PacketRequestQuantumReveal implements IMessage {
             PENDING.forEach((id, request) -> { if (request.player == event.player) PENDING.remove(id, request); });
         }
 
-        @SubscribeEvent
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
             for (Map.Entry<UUID, Request> entry : PENDING.entrySet()) {

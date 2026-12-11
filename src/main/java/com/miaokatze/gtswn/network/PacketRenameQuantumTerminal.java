@@ -108,7 +108,6 @@ public final class PacketRenameQuantumTerminal implements IMessage {
             if (event.player instanceof EntityPlayerMP) queue.discardPlayer((EntityPlayerMP) event.player);
         }
 
-        @SubscribeEvent
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase == TickEvent.Phase.END) queue.drain();
         }

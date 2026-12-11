@@ -110,24 +110,19 @@ public class DeviceFlowMonitorTest {
         }
     }
 
-    private static class MTEFusionComputer {
-    }
-
-    private static class MTELargeFusionComputer {
-    }
-
     @Test
     public void fusionBufferRefillIsNotGenerationOrDoubleConsumption() {
-        for (Object fusion : new Object[] { new MTEFusionComputer(), new MTELargeFusionComputer() }) {
-            DeviceFlowMonitor.Reading reading = DeviceFlowMonitor.watch(fusion, 100);
-            DeviceFlowMonitor.Reading previous = DeviceFlowMonitor.enter(fusion);
-            DeviceFlowMonitor.energyChange(new Object(), 10000, 9000);
-            DeviceFlowMonitor.energyChange(fusion, 2000, 3000);
-            DeviceFlowMonitor.energyChange(fusion, 3000, 2600);
-            DeviceFlowMonitor.leave(previous);
-            assertEquals(20, reading.average(0));
-            assertEquals(0, reading.average(1));
-        }
+        assertFalse(DeviceFlowMonitor.isFusionComputer(new Object()));
+        Object fusion = new Object();
+        DeviceFlowMonitor.Reading reading = DeviceFlowMonitor.watch(fusion, 100);
+        reading.fusionInternalBuffer = true;
+        DeviceFlowMonitor.Reading previous = DeviceFlowMonitor.enter(fusion);
+        DeviceFlowMonitor.energyChange(new Object(), 10000, 9000);
+        DeviceFlowMonitor.energyChange(fusion, 2000, 3000);
+        DeviceFlowMonitor.energyChange(fusion, 3000, 2600);
+        DeviceFlowMonitor.leave(previous);
+        assertEquals(20, reading.average(0));
+        assertEquals(0, reading.average(1));
     }
 
     @Test

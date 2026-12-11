@@ -61,9 +61,13 @@ public final class PacketSetQuantumNetworkColor implements IMessage {
     }
 
     public static void register() {
+        Drain listener = new Drain();
         FMLCommonHandler.instance()
             .bus()
-            .register(new Drain());
+            .register(listener);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "PacketSetQuantumNetworkColor",
+            () -> listener.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
     }
 
     public static final class Handler implements IMessageHandler<PacketSetQuantumNetworkColor, IMessage> {
@@ -102,9 +106,9 @@ public final class PacketSetQuantumNetworkColor implements IMessage {
             }
         }
 
-        @SubscribeEvent
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
+            if (PENDING.isEmpty()) return;
             ArrayList<Job> jobs = new ArrayList<>(REQUESTS_PER_TICK);
             synchronized (PENDING) {
                 Iterator<Job> iterator = PENDING.values()

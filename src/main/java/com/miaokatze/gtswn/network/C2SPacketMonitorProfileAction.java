@@ -265,12 +265,11 @@ public final class C2SPacketMonitorProfileAction implements IMessage {
                         .snapshot(player, result.requestId, result.page, result.open, result.success, result.message)));
         }
 
-        @SubscribeEvent
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
             synchronized (ServerQueue.class) {
+                if (PLAYERS.isEmpty()) return;
                 List<EntityPlayerMP> players = new ArrayList<>(PLAYERS.keySet());
-                if (players.isEmpty()) return;
                 int count = players.size(), processed = 0;
                 // At most 32 controls per server tick, with rotating fairness between connections.
                 for (int visit = 0; visit < count && processed < 32; visit++) {

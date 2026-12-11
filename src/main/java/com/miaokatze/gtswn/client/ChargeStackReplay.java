@@ -3,22 +3,31 @@
 
 package com.miaokatze.gtswn.client;
 
-import java.lang.reflect.Method;
-
 import net.minecraft.item.ItemStack;
 
 import appeng.api.config.AccessRestriction;
 import appeng.api.implementations.items.IAEItemPowerStorage;
+import cofh.api.energy.IEnergyContainerItem;
+import cpw.mods.fml.common.Loader;
 
 /** Recognize charge updates by reproducing them on a copy, without guessing third-party NBT keys. */
 final class ChargeStackReplay {
 
     private ChargeStackReplay() {}
 
+    private static boolean isRfEnabled() {
+        try {
+            if (Loader.instance() != null) return Loader.isModLoaded("CoFHCore");
+        } catch (RuntimeException | LinkageError ignored) {
+            // Pure-JVM unit tests without Forge Loader initialization fall back to class-isolated direct probe.
+        }
+        return true;
+    }
+
     static boolean matches(ItemStack current, ItemStack incoming) {
         try {
             if (current.getItem() instanceof IAEItemPowerStorage) return matchesAe(current, incoming);
-            return Rf.matches(current, incoming);
+            return isRfEnabled() && Rf.matches(current, incoming);
         } catch (RuntimeException | LinkageError ignored) {
             // An unavailable or failing external API must preserve ordinary authoritative stack replacement.
             return false;
@@ -43,59 +52,49 @@ final class ChargeStackReplay {
         return remainder == 0 && ItemStack.areItemStacksEqual(lower, higher);
     }
 
-    /** CoFH remains optional; public API methods are discovered once and all calls use detached copies. */
+    /** Class-isolated direct CoFH API bridge; all calls operate on detached copies. */
     static final class Rf {
 
         private static final int MAX_CALLS = 20;
-        private static final Class<?> API;
-        private static final Method STORED;
-        private static final Method RECEIVE;
-
-        static {
-            Class<?> api = null;
-            Method stored = null;
-            Method receive = null;
-            try {
-                api = Class.forName("cofh.api.energy.IEnergyContainerItem");
-                stored = api.getMethod("getEnergyStored", ItemStack.class);
-                receive = api.getMethod("receiveEnergy", ItemStack.class, int.class, boolean.class);
-            } catch (ReflectiveOperationException | LinkageError ignored) {
-                api = null;
-            }
-            API = api;
-            STORED = stored;
-            RECEIVE = receive;
-        }
+        private static volatile boolean apiAvailable = true;
 
         private Rf() {}
 
         static boolean matches(ItemStack current, ItemStack incoming) {
-            if (API == null || !API.isInstance(current.getItem())) return false;
+            if (!apiAvailable || current == null || incoming == null) return false;
             try {
-                ItemStack before = current.copy();
-                ItemStack after = incoming.copy();
-                int currentPower = stored(before);
-                int incomingPower = stored(after);
-                if (currentPower < 0 || incomingPower < 0 || currentPower == incomingPower) return false;
-                ItemStack lower = currentPower < incomingPower ? before : after;
-                ItemStack higher = currentPower < incomingPower ? incoming : current;
-                int remaining = Math.abs(incomingPower - currentPower);
-                // Replay a bounded number of normal transfers when a packet combines several ticks.
-                for (int call = 0; call < MAX_CALLS && remaining > 0; call++) {
-                    int previous = stored(lower);
-                    int accepted = (Integer) RECEIVE.invoke(lower.getItem(), lower, remaining, false);
-                    if (accepted <= 0 || accepted > remaining || (long) stored(lower) - previous != accepted)
-                        return false;
-                    remaining -= accepted;
-                }
-                return remaining == 0 && ItemStack.areItemStacksEqual(lower, higher);
-            } catch (ReflectiveOperationException ignored) {
+                return Direct.matches(current, incoming);
+            } catch (LinkageError ignored) {
+                apiAvailable = false;
                 return false;
             }
         }
 
-        private static int stored(ItemStack stack) throws ReflectiveOperationException {
-            return (Integer) STORED.invoke(stack.getItem(), stack);
+        private static final class Direct {
+
+            private Direct() {}
+
+            static boolean matches(ItemStack current, ItemStack incoming) {
+                if (!(current.getItem() instanceof IEnergyContainerItem container)) return false;
+                ItemStack before = current.copy();
+                ItemStack after = incoming.copy();
+                int currentPower = container.getEnergyStored(before);
+                int incomingPower = container.getEnergyStored(after);
+                if (currentPower < 0 || incomingPower < 0 || currentPower == incomingPower) return false;
+                ItemStack lower = currentPower < incomingPower ? before : after;
+                ItemStack higher = currentPower < incomingPower ? incoming : current;
+                IEnergyContainerItem lowerItem = (IEnergyContainerItem) lower.getItem();
+                int remaining = Math.abs(incomingPower - currentPower);
+                // Replay a bounded number of normal transfers when a packet combines several ticks.
+                for (int call = 0; call < MAX_CALLS && remaining > 0; call++) {
+                    int previous = lowerItem.getEnergyStored(lower);
+                    int accepted = lowerItem.receiveEnergy(lower, remaining, false);
+                    if (accepted <= 0 || accepted > remaining
+                        || (long) lowerItem.getEnergyStored(lower) - previous != accepted) return false;
+                    remaining -= accepted;
+                }
+                return remaining == 0 && ItemStack.areItemStacksEqual(lower, higher);
+            }
         }
     }
 }

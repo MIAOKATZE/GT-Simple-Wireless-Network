@@ -530,22 +530,42 @@ public class QuantumControllerEventHandler {
             int y = QuantumControllerRegistry.unpackY(packed);
             int z = QuantumControllerRegistry.unpackZ(packed);
             if (!registry.isQuantized(packed) || !world.blockExists(x, y, z)) continue;
-            // 连接过滤兜底重算
-            applyConnectionFilter(world, x, y, z, allowed);
-            // D8：6 邻接发现未入册控制器 → 整结构自动合并量子化
+            TileEntity te = world.getTileEntity(x, y, z);
+            if (!(te instanceof TileController)) continue;
+            // 单次 6 向邻接扫描同时完成连接过滤白名单重算与 D8 未入册邻接控制器探测
+            allowed.clear();
+            boolean hasMerge = false;
+            int mergeX = 0, mergeY = 0, mergeZ = 0;
             for (ForgeDirection d : ForgeDirection.VALID_DIRECTIONS) {
                 int nx = x + d.offsetX;
                 int ny = y + d.offsetY;
                 int nz = z + d.offsetZ;
-                if (registry.isQuantized(nx, ny, nz)) {
-                    continue;
-                }
-                if (world.blockExists(nx, ny, nz) && world.getTileEntity(nx, ny, nz) instanceof TileController) {
-                    mergeNewStructure(registry, world, nx, ny, nz);
-                    // 一次合并后跳出邻接扫描：同结构其余邻接已在洪泛集合内，
-                    // 若仍存其他未入册邻接结构，下一轮巡检再处理
-                    break;
-                }
+                if (!world.blockExists(nx, ny, nz)) continue;
+                TileEntity neighbor = world.getTileEntity(nx, ny, nz);
+                if (neighbor instanceof TileController) {
+                    long neighborPacked = QuantumControllerRegistry.pack(nx, ny, nz);
+                    if (registry.sameGeneration(packed, neighborPacked)) {
+                        allowed.add(d);
+                    }
+                    if (!hasMerge && !registry.isQuantized(neighborPacked)) {
+                        hasMerge = true;
+                        mergeX = nx;
+                        mergeY = ny;
+                        mergeZ = nz;
+                    }
+                } else if (neighbor instanceof TileEnergyAcceptor
+                    || neighbor instanceof TileEnergyCell
+                    || neighbor instanceof TileCreativeEnergyCell
+                    || neighbor instanceof TileSecurity) {
+                        allowed.add(d);
+                    } else if (neighbor instanceof TileCableBus
+                        && ((TileCableBus) neighbor).getPart(d.getOpposite()) instanceof PartQuartzFiber) {
+                            allowed.add(d);
+                        }
+            }
+            setValidSidesIfChanged(te, allowed);
+            if (hasMerge) {
+                mergeNewStructure(registry, world, mergeX, mergeY, mergeZ);
             }
         }
     }

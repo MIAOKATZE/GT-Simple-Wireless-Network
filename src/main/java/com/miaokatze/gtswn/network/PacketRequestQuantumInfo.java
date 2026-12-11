@@ -90,7 +90,6 @@ public final class PacketRequestQuantumInfo implements IMessage {
 
     public static final class Drain {
 
-        @SubscribeEvent
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
             for (Map.Entry<UUID, Job> pending : PENDING.entrySet()) {

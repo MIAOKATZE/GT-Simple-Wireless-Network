@@ -44,6 +44,7 @@
     "gregtech.DeviceControllerTickMixin",
     "gregtech.DeviceEnergyMutationMixin",
     "gregtech.DeviceWirelessTransactionMixin",
+    "gregtech.LargeNaquadahReactorAccessor",
     "gregtech.WirelessDynamoBaseMixin",
     "gregtech.WirelessDynamoControllerMixin",
     "gregtech.WirelessDynamoPowerPassMixin",

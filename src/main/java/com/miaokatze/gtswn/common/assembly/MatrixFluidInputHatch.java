@@ -506,9 +506,14 @@ public final class MatrixFluidInputHatch extends MTEHatchInput implements Matrix
         return false;
     }
 
+    private static final class SupportedStackTypes {
+
+        static final IAEStackType<?>[] ALL = new IAEStackType<?>[] { ITEM_STACK_TYPE, FLUID_STACK_TYPE };
+    }
+
     @Override
     public IAEStackType<?>[] getSupportedStackTypes() {
-        return new IAEStackType<?>[] { ITEM_STACK_TYPE, FLUID_STACK_TYPE };
+        return SupportedStackTypes.ALL;
     }
 
     @Override

@@ -92,7 +92,6 @@ public final class PacketDeviceTeleportRequest implements IMessage {
 
     public static final class Drain {
 
-        @SubscribeEvent
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase == TickEvent.Phase.END) queue.drain();
         }

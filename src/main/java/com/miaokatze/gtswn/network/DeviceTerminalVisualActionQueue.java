@@ -106,6 +106,8 @@ public final class DeviceTerminalVisualActionQueue {
         FMLCommonHandler.instance()
             .bus()
             .register(new DeviceTerminalVisualActionQueue());
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue
+            .registerEndHook("DeviceTerminalVisualActionQueue", DeviceTerminalVisualActionQueue::drain);
     }
 
     public static void enqueue(EntityPlayerMP player, PacketDeviceTerminalVisualAction message) {
@@ -133,7 +135,6 @@ public final class DeviceTerminalVisualActionQueue {
         }
     }
 
-    @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         drain();

@@ -20,12 +20,11 @@ public class QuantumIncorporationEvents {
 
     private long lastErrorTick = Long.MIN_VALUE;
 
-    @SubscribeEvent
     public void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         for (WorldServer world : DimensionManager.getWorlds()) {
             try {
-                QuantumIncorporationRegistry.get(world)
+                QuantumIncorporationRegistry.getRaw(world)
                     .tick(world);
             } catch (RuntimeException failure) {
                 long now = world.getTotalWorldTime();
@@ -41,7 +40,7 @@ public class QuantumIncorporationEvents {
     public void unload(WorldEvent.Unload event) {
         if (!event.world.isRemote) {
             QuantumTileLifecycle.worldUnloading(event.world);
-            QuantumIncorporationRegistry.get(event.world)
+            QuantumIncorporationRegistry.getRaw(event.world)
                 .unload();
         }
     }
@@ -50,6 +49,7 @@ public class QuantumIncorporationEvents {
     public void releaseInventoryAdaptors(WorldEvent.Unload event) {
         // AE expires its one-tick cache on the next lookup, which may never occur on an idle server.
         if (!event.world.isRemote) InventoryAdaptor.clearCache();
+        com.miaokatze.gtswn.common.util.SavedDataUtil.evict(event.world);
     }
 
     @SubscribeEvent

@@ -39,7 +39,7 @@ public final class DeviceFlowMonitor {
         private long readOnlyExpires = Long.MIN_VALUE;
         private final double[] totals = new double[2];
         private Object owner;
-        private boolean fusionInternalBuffer;
+        boolean fusionInternalBuffer;
         private double selfIn, selfOut, externalIn, externalOut;
         private long observedAt;
         /** Independent of consumeInterval: read-only dashboard consumers never reset another sampler's clock. */
@@ -166,17 +166,18 @@ public final class DeviceFlowMonitor {
             if (reading == null && TRACKED.size() >= MAX_TRACKED) return null;
             reading = new Reading(now + ttlTicks);
             reading.owner = controller;
-            for (Class<?> type = controller.getClass(); type != null; type = type.getSuperclass()) {
-                String name = type.getSimpleName();
-                if (name.equals("MTEFusionComputer") || name.equals("MTELargeFusionComputer")) {
-                    reading.fusionInternalBuffer = true;
-                    break;
-                }
+            if (isFusionComputer(controller)) {
+                reading.fusionInternalBuffer = true;
             }
             TRACKED.put(controller, reading);
             hasTracked = true;
         } else reading.expires = Math.max(reading.expires, now + ttlTicks);
         return reading;
+    }
+
+    static boolean isFusionComputer(Object controller) {
+        return controller instanceof gregtech.common.tileentities.machines.multi.MTEFusionComputer
+            || controller instanceof goodgenerator.blocks.tileEntity.base.MTELargeFusionComputer;
     }
 
     public static boolean hasTracked() {

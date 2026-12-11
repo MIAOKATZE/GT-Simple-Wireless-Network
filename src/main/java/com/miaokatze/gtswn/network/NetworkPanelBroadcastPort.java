@@ -43,7 +43,6 @@ public final class NetworkPanelBroadcastPort implements PanelBroadcastPort {
         sequence = 0;
     }
 
-    @cpw.mods.fml.common.eventhandler.SubscribeEvent
     public void onServerTick(cpw.mods.fml.common.gameevent.TickEvent.ServerTickEvent event) {
         if (event.phase == cpw.mods.fml.common.gameevent.TickEvent.Phase.END) drainAcks();
     }

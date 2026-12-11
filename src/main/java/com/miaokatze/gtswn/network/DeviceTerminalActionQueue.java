@@ -44,9 +44,8 @@ public final class DeviceTerminalActionQueue {
      * 注册自宿主 tick 监听（CommonProxy.preInit 与 {@code PanelActionQueue.register()} 同址调用一次）。
      */
     public static void register() {
-        FMLCommonHandler.instance()
-            .bus()
-            .register(new DeviceTerminalActionQueue());
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue
+            .registerEndHook("DeviceTerminalActionQueue", DeviceTerminalActionQueue::drain);
     }
 
     /** Netty 线程入队：包 10 动作载荷（fromBytes 后线程封闭，可直接引用传递） */
@@ -85,8 +84,7 @@ public final class DeviceTerminalActionQueue {
         }
     }
 
-    /** ServerTickEvent END phase 自宿主排空（主线程语义） */
-    @SubscribeEvent
+    /** ServerTickEvent END phase 主线程排空（由 ServerTickTaskQueue 统一调度） */
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         drain();

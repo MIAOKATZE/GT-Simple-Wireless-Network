@@ -112,7 +112,6 @@ public final class PacketQuantumMigration implements IMessage {
 
     public static class Drain {
 
-        @SubscribeEvent
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
             serverTick++;

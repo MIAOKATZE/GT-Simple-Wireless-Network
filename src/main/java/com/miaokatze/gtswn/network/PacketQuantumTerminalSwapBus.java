@@ -132,9 +132,13 @@ public class PacketQuantumTerminalSwapBus implements IMessage {
 
     /** 包 13 注册时同步挂载本排水器（双端安全：客户端队列恒空） */
     public static void register() {
+        DrainListener listener = new DrainListener();
         FMLCommonHandler.instance()
             .bus()
-            .register(new DrainListener());
+            .register(listener);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "PacketQuantumTerminalSwapBus",
+            () -> listener.onServerTick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
     }
 
     /** ServerTickEvent(END) 主线程排水器（包 8/10/11 同款线程切换模式） */
@@ -145,7 +149,6 @@ public class PacketQuantumTerminalSwapBus implements IMessage {
             QUEUE.removeIf(job -> job.player == event.player);
         }
 
-        @SubscribeEvent
         public void onServerTick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) {
                 return;

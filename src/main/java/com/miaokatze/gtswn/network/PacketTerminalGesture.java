@@ -97,7 +97,6 @@ public final class PacketTerminalGesture implements IMessage {
                 .removeIf(charge -> charge.player == event.player);
         }
 
-        @SubscribeEvent
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
             Iterator<Charge> iterator = CHARGES.values()

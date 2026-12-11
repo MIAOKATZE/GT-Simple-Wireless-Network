@@ -164,6 +164,9 @@ public final class PortableMonitorRequestQueue {
         FMLCommonHandler.instance()
             .bus()
             .register(INSTANCE);
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
+            "PortableMonitorRequestQueue",
+            () -> INSTANCE.onServerTick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
     }
 
     public static void enqueue(EntityPlayerMP player, PacketRequestPortableMonitor message) {
@@ -174,7 +177,6 @@ public final class PortableMonitorRequestQueue {
         }
     }
 
-    @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         serverTick++;

@@ -155,6 +155,8 @@ public class CommonProxy {
         GregTechAPI.sAfterGTPreload.add(registerRunnable);
         GTSimpleWirelessNetwork.LOG.info("[1/3] 已将机器注册任务加入 GregTech sAfterGTPreload 队列。");
 
+        // 注册单一共享主线程 ServerTickEvent 调度器（替代 18+ 独立包排空监听）
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.register();
         // 注册网络包通道（便携监测终端 EU 同步：修复客户端恒显示 0EU 的 Bug）
         GTSWNPacketHandler.register();
         com.miaokatze.gtswn.common.baubles.TerminalBaubles.init();

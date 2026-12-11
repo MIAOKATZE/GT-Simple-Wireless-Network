@@ -60,6 +60,8 @@ public final class LinkNodeDismantleMarkerQueue {
         FMLCommonHandler.instance()
             .bus()
             .register(new LinkNodeDismantleMarkerQueue());
+        com.miaokatze.gtswn.common.util.ServerTickTaskQueue
+            .registerEndHook("LinkNodeDismantleMarkerQueue", LinkNodeDismantleMarkerQueue::drain);
     }
 
     /** Netty 线程入队：包 14 Alt 拆机标记（只带玩家引用，Map 写入留给主线程） */
@@ -86,8 +88,7 @@ public final class LinkNodeDismantleMarkerQueue {
         return true;
     }
 
-    /** ServerTickEvent END phase 自宿主排空（主线程语义）：先剪过期，再写新标记 */
-    @SubscribeEvent
+    /** ServerTickEvent END phase 主线程排空（由 ServerTickTaskQueue 统一调度）：先剪过期，再写新标记 */
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         drain();

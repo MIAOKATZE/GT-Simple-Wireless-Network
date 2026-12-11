@@ -169,12 +169,18 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
             long worldTick = aBaseMetaTileEntity.getWorld()
                 .getTotalWorldTime();
             observeNativeClock(worldTick);
-            // Only read when an existing 2t control or 100t UI path is due; no new per-tick balance poll.
+            // Only read when an existing 2t control or 100t UI path is due; reuse one snapshot & bind per cycle.
+            boolean uiDue = dataSet.isEmpty() || worldTick < lastCheckTick || worldTick - lastCheckTick >= 100L;
+            boolean redstoneDue = redstoneReloadDelay <= 0
+                && (dataSet.isEmpty() || worldTick - lastRedstoneCheckTick >= REDSTONE_CHECK_INTERVAL);
+            NativeWirelessEUSnapshot tickSnapshot = null;
             boolean sourceReady = true;
-            if (dataSet.isEmpty() || worldTick < lastCheckTick
-                || worldTick - lastCheckTick >= 100L
-                || redstoneReloadDelay <= 0 && worldTick - lastRedstoneCheckTick >= REDSTONE_CHECK_INTERVAL)
-                sourceReady = bindNativeHistory(nativeSnapshot());
+            if (uiDue || redstoneDue) {
+                tickSnapshot = redstoneDue && anchorMode == 0
+                    ? NativeWirelessEUSnapshot.readForControl(aBaseMetaTileEntity.getWorld(), ownerUUID)
+                    : nativeSnapshot();
+                sourceReady = bindNativeHistory(tickSnapshot, false);
+            }
 
             // v1.2.4：gap 检测前置（必须在 dataSet.isEmpty() 短路之前执行）
             // 检测长时卸载重载：lastCheckTick > 0 排除首次放置，gap > 200L = 10秒
@@ -197,7 +203,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
             if (redstoneReloadDelay > 0) {
                 redstoneReloadDelay--;
             } else if (dataSet.isEmpty() || worldTick - lastRedstoneCheckTick >= REDSTONE_CHECK_INTERVAL) {
-                updateRedstoneOutput();
+                updateRedstoneOutput(tickSnapshot, sourceReady);
                 lastRedstoneCheckTick = worldTick;
             }
             // UI 更新 + EU/t 计算：每 100 ticks（5秒）
@@ -209,7 +215,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
                 // 客户端不执行：避免覆盖 StringSyncValue 同步过来的服务端真实值
                 // （客户端的 getWirelessEU() 返回 ZERO，会导致状态恒为"无变化"）
                 // calculateSmartEUT 返回电网状态文本（formatEUTStatus 内部已格式化，含 size<2/eut==0 分支）
-                String calculatedStatus = calculateSmartEUT(worldTick);
+                String calculatedStatus = calculateSmartEUT(worldTick, tickSnapshot, sourceReady);
 
                 // 显示优先级：重载延迟 > 正常计算
                 // 重载期间红石逻辑维持不变（避免误切换），UI 显示"重载计算中"提示用户
@@ -224,7 +230,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
 
                 // 更新缓存文本（仅服务端），由 StringSyncValue 自动 S2C 同步给客户端
                 cachedModeText = getModeTextForDisplayMode(displayMode);
-                cachedEUText = getWirelessEUText();
+                cachedEUText = getWirelessEUText(tickSnapshot);
                 cachedRedstoneModeText = getRedstoneModeText();
                 cachedRedstoneOutputText = redstoneOutput ? translate("gtswn.ui.redstone.output.on")
                     : translate("gtswn.ui.redstone.output.off");
@@ -300,10 +306,10 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
         return shouldOutput ? (byte) 15 : (byte) 0;
     }
 
-    // 更新红石输出状态
-    private void updateRedstoneOutput() {
+    // 更新红石输出状态（复用本 tick 已绑定的快照，避免重复查账与 bindNativeHistory）
+    private void updateRedstoneOutput(NativeWirelessEUSnapshot tickSnapshot, boolean bound) {
         // 锚定值：anchorMode=0 时为电网电量，anchorMode=1 时为 EU/t（long 截断）
-        BigInteger currentEU = getAnchorValue();
+        BigInteger currentEU = resolveAnchorValue(tickSnapshot, bound);
         if (currentEU == null) return; // Unavailable data must not invent a threshold crossing.
         boolean newOutput = computeRedstoneOutput(redstoneMode, currentEU, param1Value, param2Value, redstoneOutput);
 
@@ -332,16 +338,15 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
         }
     }
 
-    // 智能 EU/t 计算（与 HUD 逻辑一致）
+    // 智能 EU/t 计算（与 HUD 逻辑一致，复用本 tick 已绑定的快照）
     // 返回值：电网状态显示文本（由 formatEUTStatus 格式化，含 size<2/eut==0/|eut|<1 分支）
     // 副作用：更新 euPerTick（用于红石）、dataSet、lastCheckTick
-    private String calculateSmartEUT(long currentTick) {
-        NativeWirelessEUSnapshot observation = nativeSnapshot();
+    private String calculateSmartEUT(long currentTick, NativeWirelessEUSnapshot observation, boolean bound) {
         if (observation == null) {
             nativeHistoryAvailable = false;
             return "...";
         }
-        if (!bindNativeHistory(observation)) return "History archive limit";
+        if (!bound) return "History archive limit";
         BigInteger currentEU = observation.amount;
 
         // 记录到数据集（替代 FormatUtil.recordMeasurement，EUDataSet 内部自动 FIFO 老化）
@@ -478,14 +483,20 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
     }
 
     private boolean bindNativeHistory(NativeWirelessEUSnapshot observation) {
+        return bindNativeHistory(observation, true);
+    }
+
+    private boolean bindNativeHistory(NativeWirelessEUSnapshot observation, boolean checkClock) {
         nativeHistoryAvailable = false;
         if (observation == null) return false;
         String before = nativeHistory.source();
         IGregTechTileEntity base = getBaseMetaTileEntity();
         if (base == null || base.getWorld() == null || base.getWorld().isRemote) return false;
-        observeNativeClock(
-            base.getWorld()
-                .getTotalWorldTime());
+        if (checkClock) {
+            observeNativeClock(
+                base.getWorld()
+                    .getTotalWorldTime());
+        }
         UUID realm = com.miaokatze.gtswn.common.monitoring.MonitoringProfiles.get(base.getWorld())
             .epoch();
         if (!nativeHistory.bindDurable(realm, observation.account, dataSet)) return false;
@@ -519,7 +530,11 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
             ? base == null ? null : NativeWirelessEUSnapshot.readForControl(base.getWorld(), ownerUUID)
             : nativeSnapshot();
         if (observation == null) return null;
-        boolean bound = bindNativeHistory(observation);
+        return resolveAnchorValue(observation, bindNativeHistory(observation));
+    }
+
+    private BigInteger resolveAnchorValue(NativeWirelessEUSnapshot observation, boolean bound) {
+        if (observation == null) return null;
         if (anchorMode != 0 && (!bound || dataSet.size() < 2)) return null;
         if (anchorMode == 1) {
             // v1.2.1 修复：使用 Math.round 替代 (long) 强转，避免小数截断丢失
@@ -533,7 +548,11 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
 
     // 格式化能量文本
     private String getWirelessEUText() {
-        BigInteger eu = getWirelessEU();
+        return getWirelessEUText(nativeSnapshot());
+    }
+
+    private String getWirelessEUText(NativeWirelessEUSnapshot observation) {
+        BigInteger eu = observation == null ? null : observation.amount;
         if (eu == null) return "...";
         switch (displayMode) {
             case 1:

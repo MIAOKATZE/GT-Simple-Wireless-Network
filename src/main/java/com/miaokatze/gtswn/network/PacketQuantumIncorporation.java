@@ -98,7 +98,6 @@ public class PacketQuantumIncorporation implements IMessage {
             PENDING.forEach((id, job) -> { if (job.player == event.player) PENDING.remove(id, job); });
         }
 
-        @SubscribeEvent
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
             for (Map.Entry<UUID, Job> pending : PENDING.entrySet()) {

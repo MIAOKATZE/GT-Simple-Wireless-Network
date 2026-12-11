@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtswn.common.util;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.function.Function;
 
 import net.minecraft.world.World;
@@ -10,19 +13,31 @@ import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.storage.MapStorage;
 
 /**
- * WorldSavedData 加载/挂载模板（O2-15，原 SWN-OPT-09 方案 Q2-1）。
+ * WorldSavedData 加载/挂载模板（O2-15，原 SWN-OPT-09 方案 Q2-1），含按 World 弱引用缓存。
  * <p>
- * {@code QuantumControllerRegistry} / {@code NetworkInfoDataStore} / {@code AEMonitorDataStore}
- * 三份 {@code get(World)} 此前为逐字符相同的模板（仅类型与 DATA_NAME 不同，Registry 另有
- * dimensionId 赋值一行）——收敛为本工具单点。挂载目标均为 {@code world.perWorldStorage}
- * （每维度独立落盘），行为与原模板一致：不存在则构造实例并 setData 挂载。
+ * 挂载目标均为 {@code world.perWorldStorage}（每维度独立落盘），行为与原模板一致：
+ * 不存在则构造实例并 setData 挂载。缓存按 World 实例与 {@code perWorldStorage} 身份绑定，
+ * 在 {@code WorldEvent.Unload} 与服务器停止阶段主动失效，同时以 {@link WeakHashMap} 防止
+ * 合成测试世界泄漏。
  */
 public final class SavedDataUtil {
+
+    private static final class CachedWorld {
+
+        final MapStorage storage;
+        final Map<String, WorldSavedData> entries = new HashMap<>();
+
+        CachedWorld(MapStorage storage) {
+            this.storage = storage;
+        }
+    }
+
+    private static final Map<World, CachedWorld> CACHE = new WeakHashMap<>();
 
     private SavedDataUtil() {}
 
     /**
-     * 从世界的 perWorldStorage 取或创建 WorldSavedData。
+     * 从世界的 perWorldStorage 取或创建 WorldSavedData（带 per-World 身份缓存）。
      *
      * @param world   目标世界
      * @param name    WorldSavedData 注册名（mapName / 落盘文件名）
@@ -33,11 +48,54 @@ public final class SavedDataUtil {
     public static <T extends WorldSavedData> T loadOrCreate(World world, String name, Class<T> type,
         Function<String, T> factory) {
         MapStorage storage = world.perWorldStorage;
+        if (storage == null) {
+            throw new NullPointerException("world.perWorldStorage is null");
+        }
+        synchronized (CACHE) {
+            CachedWorld cached = CACHE.get(world);
+            if (cached != null && cached.storage == storage) {
+                WorldSavedData hit = cached.entries.get(name);
+                if (hit != null && type.isInstance(hit)) {
+                    return type.cast(hit);
+                }
+            }
+        }
         T data = type.cast(storage.loadData(type, name));
         if (data == null) {
             data = factory.apply(name);
             storage.setData(name, data);
         }
+        synchronized (CACHE) {
+            if (world.perWorldStorage == storage) {
+                CachedWorld cached = CACHE.get(world);
+                if (cached == null || cached.storage != storage) {
+                    cached = new CachedWorld(storage);
+                    CACHE.put(world, cached);
+                }
+                cached.entries.put(name, data);
+            }
+        }
         return data;
+    }
+
+    /** Evict cached WorldSavedData entries for an unloading world. */
+    public static void evict(World world) {
+        if (world == null) return;
+        synchronized (CACHE) {
+            CACHE.remove(world);
+        }
+    }
+
+    /** Clear all cached WorldSavedData entries (server stop / test reset). */
+    public static void clearAll() {
+        synchronized (CACHE) {
+            CACHE.clear();
+        }
+    }
+
+    static int cachedWorldCount() {
+        synchronized (CACHE) {
+            return CACHE.size();
+        }
     }
 }

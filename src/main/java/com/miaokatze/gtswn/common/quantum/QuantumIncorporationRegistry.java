@@ -128,10 +128,15 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
         super(name);
     }
 
-    public static QuantumIncorporationRegistry get(World world) {
-        QuantumIncorporationRegistry data = SavedDataUtil
+    static QuantumIncorporationRegistry getRaw(World world) {
+        return SavedDataUtil
             .loadOrCreate(world, DATA_NAME, QuantumIncorporationRegistry.class, QuantumIncorporationRegistry::new);
-        if (!world.isRemote) data.applyPendingMigrations(world, QuantumMigrationJournal.get(world));
+    }
+
+    public static QuantumIncorporationRegistry get(World world) {
+        QuantumIncorporationRegistry data = getRaw(world);
+        if (!world.isRemote && !data.entries.isEmpty())
+            data.applyPendingMigrations(world, QuantumMigrationJournal.get(world));
         return data;
     }
 

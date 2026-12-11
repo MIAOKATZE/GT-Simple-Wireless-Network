@@ -32,6 +32,8 @@ public final class QuantumIncorporationVisualSync {
 
     private static final Map<World, Map<Long, Watchers>> WORLDS = new IdentityHashMap<>();
     private static final Map<EntityPlayerMP, Set<Watchers>> PLAYERS = new IdentityHashMap<>();
+    private static final Set<Watchers> ACTIVE_WATCHERS = java.util.Collections
+        .newSetFromMap(new IdentityHashMap<>());
 
     private static final Map<EntityPlayerMP, Map<String, Ack>> ACKS = new ConcurrentHashMap<>();
     private static long tick;
@@ -47,48 +49,62 @@ public final class QuantumIncorporationVisualSync {
         return "quantum:" + watchers.world.provider.dimensionId + ":" + watchers.x + ":" + watchers.z;
     }
 
-    @SubscribeEvent
     public void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         tick++;
-        for (Map.Entry<EntityPlayerMP, Map<String, Ack>> entry : ACKS.entrySet()) {
-            EntityPlayerMP player = entry.getKey();
-            Map<String, Ack> acks = entry.getValue();
-            if (!MonitorCapabilities.connected(player)) {
-                ACKS.remove(player, acks);
-                continue;
-            }
-            if (!MonitorCapabilities.serverSupports(player, MonitorCapabilities.QUANTUM)) continue;
-            Map<Long, Watchers> chunks = WORLDS.get(player.worldObj);
-            if (chunks == null) continue;
-            for (Map.Entry<String, Ack> pending : acks.entrySet()) {
-                Ack ack = pending.getValue();
-                if (!acks.remove(pending.getKey(), ack)) continue;
-                if (ack.dimension != player.dimension) continue;
-                Watchers watchers = chunks.get(chunkKey(ack.x, ack.z));
-                Delivery delivery = watchers == null ? null : watchers.deliveries.get(player);
-                if (delivery == null) continue;
-                if (ack.revision == delivery.sentRevision && delivery.sent != null) {
-                    if (ack.revision != delivery.acknowledged && TelemetryTransport.cancel(player, stream(watchers)))
+        if (!ACKS.isEmpty()) {
+            for (Map.Entry<EntityPlayerMP, Map<String, Ack>> entry : ACKS.entrySet()) {
+                EntityPlayerMP player = entry.getKey();
+                Map<String, Ack> acks = entry.getValue();
+                if (!MonitorCapabilities.connected(player)) {
+                    ACKS.remove(player, acks);
+                    continue;
+                }
+                if (!MonitorCapabilities.serverSupports(player, MonitorCapabilities.QUANTUM)) continue;
+                Map<Long, Watchers> chunks = WORLDS.get(player.worldObj);
+                if (chunks == null) continue;
+                for (Map.Entry<String, Ack> pending : acks.entrySet()) {
+                    Ack ack = pending.getValue();
+                    if (!acks.remove(pending.getKey(), ack)) continue;
+                    if (ack.dimension != player.dimension) continue;
+                    Watchers watchers = chunks.get(chunkKey(ack.x, ack.z));
+                    Delivery delivery = watchers == null ? null : watchers.deliveries.get(player);
+                    if (delivery == null) continue;
+                    if (ack.revision == delivery.sentRevision && delivery.sent != null) {
+                        if (ack.revision != delivery.acknowledged
+                            && TelemetryTransport.cancel(player, stream(watchers))) {
+                            watchers.dirty = true;
+                            ACTIVE_WATCHERS.add(watchers);
+                        }
+                        delivery.baseline = delivery.sent;
+                        delivery.acknowledged = ack.revision;
+                    } else if (ack.revision == 0 && tick - delivery.lastReset >= 20) {
+                        delivery.baseline = null;
+                        delivery.acknowledged = 0;
+                        delivery.lastReset = tick;
                         watchers.dirty = true;
-                    delivery.baseline = delivery.sent;
-                    delivery.acknowledged = ack.revision;
-                } else if (ack.revision == 0 && tick - delivery.lastReset >= 20) {
-                    delivery.baseline = null;
-                    delivery.acknowledged = 0;
-                    delivery.lastReset = tick;
-                    watchers.dirty = true;
+                        ACTIVE_WATCHERS.add(watchers);
+                    }
                 }
             }
         }
-        for (Map<Long, Watchers> chunks : WORLDS.values()) for (Watchers watchers : chunks.values()) {
+        if (ACTIVE_WATCHERS.isEmpty()) return;
+        Watchers[] pending = ACTIVE_WATCHERS.toArray(new Watchers[0]);
+        ACTIVE_WATCHERS.clear();
+        for (Watchers watchers : pending) {
             if (!watchers.dirty && watchers.retry.isEmpty()) continue;
             boolean changed = watchers.dirty;
             watchers.dirty = false;
+            Set<EntityPlayerMP> recipients = changed ? watchers.players : watchers.retry;
+            if (recipients.isEmpty()) continue;
             PacketSyncQuantumIncorporationState current = snapshot(watchers);
             // Retained central-queue entries need no polling. Only rejected recipients retry the current snapshot.
-            for (EntityPlayerMP player : new ArrayList<>(changed ? watchers.players : watchers.retry))
-                transmit(watchers, player, current);
+            if (recipients.size() == 1) {
+                transmit(watchers, recipients.iterator().next(), current);
+            } else {
+                for (EntityPlayerMP player : new ArrayList<>(recipients)) transmit(watchers, player, current);
+            }
+            if (watchers.dirty || !watchers.retry.isEmpty()) ACTIVE_WATCHERS.add(watchers);
         }
     }
 
@@ -114,6 +130,7 @@ public final class QuantumIncorporationVisualSync {
             });
         }
         retainRejected(watchers.retry, player, admission);
+        if (!watchers.retry.isEmpty()) ACTIVE_WATCHERS.add(watchers);
     }
 
     static void retainRejected(Set<EntityPlayerMP> retry, EntityPlayerMP player,
@@ -125,6 +142,7 @@ public final class QuantumIncorporationVisualSync {
     public static void clear() {
         WORLDS.clear();
         PLAYERS.clear();
+        ACTIVE_WATCHERS.clear();
         ACKS.clear();
         tick = 0;
     }
@@ -193,6 +211,7 @@ public final class QuantumIncorporationVisualSync {
         Map<Long, Watchers> chunks = WORLDS.remove(event.world);
         if (chunks == null) return;
         for (Watchers watchers : chunks.values()) {
+            ACTIVE_WATCHERS.remove(watchers);
             for (EntityPlayerMP player : watchers.players) {
                 TelemetryTransport.cancel(player, stream(watchers));
                 Set<Watchers> watched = PLAYERS.get(player);
@@ -212,6 +231,7 @@ public final class QuantumIncorporationVisualSync {
         Watchers watchers = chunks.get(chunkKey(x >> 4, z >> 4));
         if (watchers == null || watchers.players.isEmpty()) return;
         watchers.dirty = true; // Multiple registry changes in one tick share one immutable chunk snapshot.
+        ACTIVE_WATCHERS.add(watchers);
     }
 
     private static PacketSyncQuantumIncorporationState snapshot(Watchers watchers) {
@@ -251,6 +271,7 @@ public final class QuantumIncorporationVisualSync {
 
     private static void prune(Watchers watchers) {
         if (!watchers.players.isEmpty()) return;
+        ACTIVE_WATCHERS.remove(watchers);
         Map<Long, Watchers> chunks = WORLDS.get(watchers.world);
         if (chunks == null) return;
         chunks.remove(chunkKey(watchers.x, watchers.z));

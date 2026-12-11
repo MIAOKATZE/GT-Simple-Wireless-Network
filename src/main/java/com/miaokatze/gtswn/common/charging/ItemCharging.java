@@ -3,13 +3,12 @@
 
 package com.miaokatze.gtswn.common.charging;
 
-import java.lang.reflect.Method;
-
 import net.minecraft.item.ItemStack;
 
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.PowerUnits;
 import appeng.api.implementations.items.IAEItemPowerStorage;
+import cofh.api.energy.IEnergyContainerItem;
 import cpw.mods.fml.common.Loader;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.GTValues;
@@ -27,16 +26,24 @@ final class ItemCharging {
 
     private ItemCharging() {}
 
+    private static boolean isCoFHLoaded() {
+        try {
+            return Loader.instance() != null && Loader.isModLoaded("CoFHCore");
+        } catch (RuntimeException | LinkageError ignored) {
+            return false;
+        }
+    }
+
     static boolean supports(ItemStack stack) {
         return stack != null
             && (stack.getItem() instanceof IAEItemPowerStorage || stack.getItem() instanceof IElectricItem
                 || stack.getItem() instanceof ISpecialElectricItem
-                || Rf.supports(stack) && Loader.isModLoaded("CoFHCore"));
+                || (isCoFHLoaded() && Rf.supports(stack)));
     }
 
     static Adapter adapter(ItemStack stack) {
         if (stack != null && stack.getItem() instanceof IAEItemPowerStorage) return ItemCharging::chargeAe;
-        return adapter(stack, stack != null && Rf.supports(stack) && Loader.isModLoaded("CoFHCore"));
+        return adapter(stack, stack != null && isCoFHLoaded() && Rf.supports(stack));
     }
 
     static Adapter adapter(ItemStack stack, boolean rfLoaded) {
@@ -64,52 +71,62 @@ final class ItemCharging {
         return Double.isFinite(remainder) ? Math.max(0, offered - Math.max(0, remainder)) / ratio : 0;
     }
 
-    /** Cached reflective API detection: no mandatory runtime linkage to CoFH. */
+    /** Class-isolated direct CoFH API bridge: no mandatory runtime linkage when CoFH is absent. */
     static final class Rf {
 
-        private static final Class<?> API;
-        private static final Method RECEIVE;
-
-        static {
-            Class<?> api = null;
-            Method receive = null;
-            try {
-                // The optional CoFH API is not on this project's compile classpath. Cache its public API once.
-                api = Class.forName("cofh.api.energy.IEnergyContainerItem");
-                receive = api.getMethod("receiveEnergy", ItemStack.class, int.class, boolean.class);
-            } catch (ReflectiveOperationException | LinkageError ignored) {
-                api = null;
-            }
-            API = api;
-            RECEIVE = receive;
-        }
+        private static volatile boolean apiAvailable = true;
 
         private Rf() {}
 
         static boolean supports(ItemStack stack) {
-            return API != null && API.isInstance(stack.getItem());
+            if (!apiAvailable || stack == null) return false;
+            try {
+                return Direct.supports(stack);
+            } catch (LinkageError ignored) {
+                apiAvailable = false;
+                return false;
+            }
         }
 
         static double charge(ItemStack stack, double amount, int tier, int ticks, boolean simulate) {
-            if (!supports(stack) || GregTechAPI.mEUtoRF <= 0) return 0;
-            double ratio = GregTechAPI.mEUtoRF / 100.0;
-            int offered = (int) Math.min(Integer.MAX_VALUE, Math.floor(amount * ratio));
-            if (offered <= 0) return 0;
-            int accepted = 0;
+            if (!apiAvailable || stack == null || GregTechAPI.mEUtoRF <= 0) return 0;
             try {
-                int perTick = (int) Math.min(Integer.MAX_VALUE, Math.floor(GTValues.V[tier] * ratio));
-                // RF has no ignore-transfer-limit flag. Replay at most one call per batched toolbox tick.
-                for (int tick = 0; tick < Math.min(ticks, ToolboxCharging.INTERVAL) && accepted < offered; tick++) {
-                    int request = Math.min(offered - accepted, perTick);
-                    int received = (Integer) RECEIVE.invoke(stack.getItem(), stack, request, simulate);
-                    if (received <= 0) break;
-                    accepted += Math.min(request, received);
-                    if (simulate) break;
-                }
-            } catch (ReflectiveOperationException ignored) {
-                // Earlier successful batched calls still consume the monitor's cache.
+                return Direct.charge(stack, amount, tier, ticks, simulate);
+            } catch (LinkageError ignored) {
+                apiAvailable = false;
+                return 0;
             }
-            return accepted / ratio;
+        }
+
+        private static final class Direct {
+
+            private Direct() {}
+
+            static boolean supports(ItemStack stack) {
+                return stack.getItem() instanceof IEnergyContainerItem;
+            }
+
+            static double charge(ItemStack stack, double amount, int tier, int ticks, boolean simulate) {
+                if (!(stack.getItem() instanceof IEnergyContainerItem container)) return 0;
+                double ratio = GregTechAPI.mEUtoRF / 100.0;
+                int offered = (int) Math.min(Integer.MAX_VALUE, Math.floor(amount * ratio));
+                if (offered <= 0) return 0;
+                int accepted = 0;
+                try {
+                    int perTick = (int) Math.min(Integer.MAX_VALUE, Math.floor(GTValues.V[tier] * ratio));
+                    // RF has no ignore-transfer-limit flag. Replay at most one call per batched toolbox tick.
+                    for (int tick = 0; tick < Math.min(ticks, ToolboxCharging.INTERVAL) && accepted < offered; tick++) {
+                        int request = Math.min(offered - accepted, perTick);
+                        int received = container.receiveEnergy(stack, request, simulate);
+                        if (received <= 0) break;
+                        accepted += Math.min(request, received);
+                        if (simulate) break;
+                    }
+                } catch (RuntimeException | LinkageError ignored) {
+                    // Earlier successful batched calls still consume the monitor's cache.
+                }
+                return accepted / ratio;
+            }
         }
     }
 }

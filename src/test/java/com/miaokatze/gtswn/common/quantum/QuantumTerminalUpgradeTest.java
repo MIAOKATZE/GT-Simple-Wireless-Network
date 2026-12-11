@@ -202,6 +202,7 @@ public class QuantumTerminalUpgradeTest {
                 CountingRegistry replacement = new CountingRegistry();
                 replacement.quantize(0, 64, 0);
                 fixture.world.perWorldStorage.setData(QuantumControllerRegistry.DATA_NAME, replacement);
+                com.miaokatze.gtswn.common.util.SavedDataUtil.evict(fixture.world);
                 assertEquals(true, normalize.invoke(node));
                 assertEquals(true, incNormalize.invoke(incorporation, entry, fixture.world));
                 assertEquals(2, replacement.resolutions);

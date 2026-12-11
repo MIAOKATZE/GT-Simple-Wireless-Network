@@ -411,7 +411,6 @@ public final class TelemetryTransport {
         if (accepted != null) accepted.run();
     }
 
-    @SubscribeEvent
     public void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         tick++;

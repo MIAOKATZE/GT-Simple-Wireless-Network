@@ -96,7 +96,6 @@ public final class MonitorCapabilities {
         return Client.owns(owner);
     }
 
-    @SubscribeEvent
     public void serverTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         for (Map.Entry<EntityPlayerMP, PacketMonitorCapabilities> entry : PENDING.entrySet()) {

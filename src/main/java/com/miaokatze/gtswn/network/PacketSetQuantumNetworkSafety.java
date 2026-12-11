@@ -120,7 +120,6 @@ public final class PacketSetQuantumNetworkSafety implements IMessage {
             if (event.player instanceof EntityPlayerMP) QUEUE.discardPlayer((EntityPlayerMP) event.player);
         }
 
-        @SubscribeEvent
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase == TickEvent.Phase.END) QUEUE.drain();
         }
