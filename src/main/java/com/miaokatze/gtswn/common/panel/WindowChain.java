@@ -179,11 +179,38 @@ public abstract class WindowChain<S> {
         if (samples == null || samples.isEmpty()) {
             return 0.0D;
         }
-        double sum = 0.0D;
+        int n = samples.size();
+        double min = Double.POSITIVE_INFINITY;
+        double max = Double.NEGATIVE_INFINITY;
+        double maxAbs = 0.0D;
         for (S s : samples) {
-            sum += aggregateOf(s);
+            double v = aggregateOf(s);
+            if (!Double.isFinite(v)) {
+                return 0.0D;
+            }
+            if (v < min) min = v;
+            if (v > max) max = v;
+            double abs = Math.abs(v);
+            if (abs > maxAbs) maxAbs = abs;
         }
-        return sum / samples.size();
+        if (maxAbs == 0.0D) {
+            return 0.0D;
+        }
+        double avg;
+        if (maxAbs <= Double.MAX_VALUE / n) {
+            double sum = 0.0D;
+            for (S s : samples) {
+                sum += aggregateOf(s);
+            }
+            avg = sum / n;
+        } else {
+            double scaledSum = 0.0D;
+            for (S s : samples) {
+                scaledSum += aggregateOf(s) / maxAbs;
+            }
+            avg = (scaledSum / n) * maxAbs;
+        }
+        return Math.max(min, Math.min(max, avg));
     }
 
     /** 指定窗口是否已实例化（懒创建模式下=曾被写入/读取过；eager 模式恒 true） */
@@ -273,7 +300,8 @@ public abstract class WindowChain<S> {
             }
         }
         for (int w = 0; w < counters.length; w++) {
-            counters[w] = tag.getInteger(COUNTER_NBT_KEYS[w]);
+            int raw = tag.getInteger(COUNTER_NBT_KEYS[w]);
+            counters[w] = Math.max(0, Math.min(INFLOW_THRESHOLDS[w] - 1, raw));
         }
     }
 }

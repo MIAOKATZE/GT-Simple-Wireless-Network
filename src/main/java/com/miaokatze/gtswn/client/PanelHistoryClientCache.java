@@ -89,6 +89,9 @@ public final class PanelHistoryClientCache {
             }
             eu.setTag("samples", samples);
         }
+        if (!sameStream) {
+            panel.resetEuSyncSequence();
+        }
         panel.receiveCompactMonitorData(
             eu,
             historyApplied ? next.render.config : null,

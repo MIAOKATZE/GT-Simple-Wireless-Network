@@ -65,6 +65,10 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         else if (worldObj != null) worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
     }
 
+    public void resetEuSyncSequence() {
+        bridge.resetSyncSequence();
+    }
+
     public void receiveCompactMonitorData(NBTTagCompound eu, NBTTagCompound config, boolean aePresent,
         List<AEMonitorSample> samples, Map<String, AEMonitorSample> latest, Map<String, Double> averages) {
         bridge.readSync(eu);

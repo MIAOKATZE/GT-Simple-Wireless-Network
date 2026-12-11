@@ -10,24 +10,39 @@ public final class NetworkChartMath {
 
     /** Bars always start at actual zero, including when an axis limit was configured. */
     public static double[] includeZero(double[] range) {
-        return range == null ? null : new double[] { Math.min(0, range[0]), Math.max(0, range[1]) };
+        return range == null || range.length < 2 ? null : new double[] { Math.min(0, range[0]), Math.max(0, range[1]) };
     }
 
     public static double normalize(double value, double[] range) {
-        if (!Double.isFinite(value) || range == null) return Double.NaN;
-        double span = range[1] - range[0];
-        double numerator = value - range[0];
-        if (Double.isFinite(span) && Double.isFinite(numerator)) return numerator / span;
-        double scale = Math.max(Math.abs(range[0]), Math.abs(range[1]));
-        return (value / scale - range[0] / scale) / (range[1] / scale - range[0] / scale);
+        if (!Double.isFinite(value) || range == null || range.length < 2) return Double.NaN;
+        double low = range[0], high = range[1];
+        if (!Double.isFinite(low) || !Double.isFinite(high)) return Double.NaN;
+        if (low == high) return 0.5;
+        double span = high - low;
+        double numerator = value - low;
+        if (Double.isFinite(span) && Double.isFinite(numerator)) {
+            double result = numerator / span;
+            if (Double.isFinite(result)) return result;
+            return Math.copySign(Double.MAX_VALUE, result);
+        }
+        double scale = Math.max(Math.abs(low), Math.abs(high));
+        if (scale == 0.0 || !Double.isFinite(scale)) return 0.5;
+        double scaledSpan = high / scale - low / scale;
+        if (scaledSpan == 0.0 || !Double.isFinite(scaledSpan)) return 0.5;
+        double scaled = (value / scale - low / scale) / scaledSpan;
+        return Double.isFinite(scaled) ? scaled : Math.copySign(Double.MAX_VALUE, scaled);
     }
 
     /** Keep both series visible at the first/last sample, aligned with the line's sample X. */
     public static double[] barBounds(int index, int count, int group, int groups) {
-        double center = count == 1 ? .5 : index / (double) (count - 1);
-        double halfWidth = count == 1 ? .4 : .4 / (count - 1);
+        int safeCount = Math.max(1, count);
+        int safeGroups = Math.max(1, groups);
+        int safeIndex = Math.max(0, Math.min(safeCount - 1, index));
+        int safeGroup = Math.max(0, Math.min(safeGroups - 1, group));
+        double center = safeCount == 1 ? .5 : safeIndex / (double) (safeCount - 1);
+        double halfWidth = safeCount == 1 ? .4 : .4 / (safeCount - 1);
         double left = Math.max(0, center - halfWidth), right = Math.min(1, center + halfWidth);
-        double slot = (right - left) / groups;
-        return new double[] { left + slot * (group + .08), left + slot * (group + .92) };
+        double slot = (right - left) / safeGroups;
+        return new double[] { left + slot * (safeGroup + .08), left + slot * (safeGroup + .92) };
     }
 }

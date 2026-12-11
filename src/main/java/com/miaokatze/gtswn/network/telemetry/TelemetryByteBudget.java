@@ -20,11 +20,32 @@ public final class TelemetryByteBudget {
         if (tick < lastTick) {
             tokens = capacity;
             remainder = 0;
+            lastTick = tick;
+            return bytes >= 0 && bytes <= tokens;
         }
-        long elapsed = Math.max(0, tick - lastTick);
-        long units = Math.min(elapsed, 1200L) * rate + remainder;
-        tokens = Math.min(capacity, tokens + units / 20);
-        remainder = units % 20;
+        long clampedElapsed;
+        if (lastTick <= Long.MAX_VALUE - 1200L && tick >= lastTick + 1200L) {
+            clampedElapsed = 1200L;
+        } else {
+            clampedElapsed = tick - lastTick;
+        }
+        // Decompose rate = 20 * q + r so clampedElapsed * r + remainder <= 1200 * 19 + 19 = 22819 (overflow-free).
+        long q = rate / 20L;
+        long r = rate % 20L;
+        long sub = clampedElapsed * r + remainder;
+        long wholeFromSub = sub / 20L;
+        long deficit = capacity - tokens;
+        if (clampedElapsed > 0L && deficit > 0L) {
+            long maxQ = deficit / clampedElapsed;
+            if (q > maxQ) {
+                tokens = capacity;
+            } else {
+                long added = clampedElapsed * q;
+                long room = deficit - added;
+                tokens += added + Math.min(room, wholeFromSub);
+            }
+        }
+        remainder = sub % 20L;
         lastTick = tick;
         return bytes >= 0 && bytes <= tokens;
     }

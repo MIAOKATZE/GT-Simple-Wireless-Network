@@ -130,11 +130,27 @@ final class PortableMonitorHistory {
         double padding = Math.max(.01, max * .1 - min * .1);
         double bottom = lower == null ? Math.max(-Double.MAX_VALUE, min - padding) : lower;
         double top = upper == null ? Math.min(Double.MAX_VALUE, max + padding) : upper;
+        if (!Double.isFinite(bottom) || !Double.isFinite(top)) return null;
         if (bottom >= top) {
-            if (lower == null) bottom = Math.nextDown(top);
-            else if (upper == null) top = Math.nextUp(bottom);
+            if (lower == null) {
+                bottom = Math.nextDown(top);
+            } else if (upper == null) {
+                top = Math.nextUp(bottom);
+            } else if (bottom > top) {
+                double swap = bottom;
+                bottom = top;
+                top = swap;
+            } else {
+                top = Math.nextUp(bottom);
+                if (!Double.isFinite(top)) {
+                    top = bottom;
+                    bottom = Math.nextDown(bottom);
+                }
+            }
         }
-        return Double.isFinite(top - bottom) ? new AxisSpec(label, unit, bottom, top, values) : null;
+        return Double.isFinite(bottom) && Double.isFinite(top) && bottom < top && Double.isFinite(top - bottom)
+            ? new AxisSpec(label, unit, bottom, top, values)
+            : null;
     }
 
     static String unavailable(Panel source, boolean stale) {

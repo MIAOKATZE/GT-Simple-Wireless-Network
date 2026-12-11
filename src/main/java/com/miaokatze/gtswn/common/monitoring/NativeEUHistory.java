@@ -39,13 +39,13 @@ public final class NativeEUHistory {
         return realm != null && account != null && bind("account:" + realm + ":" + account, active);
     }
 
-    /** A genuine clock rollback preserves the old window but cannot derive a rate across timelines. */
+    /** A genuine clock rollback preserves the old window in a bounded FIFO ring without bricking continuity. */
     public boolean breakClockContinuity(EUDataSet active) {
-        if (continuityPaused) return false;
+        continuityPaused = false;
+        if (active == null) return false;
         if (!active.isEmpty()) {
-            if (archives.tagCount() >= MAX_ARCHIVES) {
-                continuityPaused = true;
-                return false;
+            while (archives.tagCount() >= MAX_ARCHIVES) {
+                archives.removeTag(0);
             }
             NBTTagCompound archive = new NBTTagCompound();
             archive.setString("source", source.isEmpty() ? "legacy-unverified" : source);
@@ -65,9 +65,13 @@ public final class NativeEUHistory {
 
     public void read(NBTTagCompound tag) {
         source = tag.getString("nativeEUSource");
-        continuityPaused = tag.getBoolean("nativeEUContinuityPaused");
+        // Legacy saves that hit the old archive cap may have persisted nativeEUContinuityPaused=true; self-heal.
+        continuityPaused = false;
         archives = (NBTTagList) tag.getTagList("nativeEUHistoryArchives", 10)
             .copy();
+        while (archives.tagCount() > MAX_ARCHIVES) {
+            archives.removeTag(0);
+        }
     }
 
     public String source() {

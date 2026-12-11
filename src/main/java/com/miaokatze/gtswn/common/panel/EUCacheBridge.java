@@ -125,6 +125,12 @@ public final class EUCacheBridge {
         syncDesynced = false;
     }
 
+    /** Resets client-side sync sequence tracking when switching to a new session/world/screen stream. */
+    public void resetSyncSequence() {
+        lastSyncSeq = -1L;
+        syncDesynced = false;
+    }
+
     /** 请求一次冷启动刷新（重载/放置/绑定后由 TE 编排调用；原 needsDataRefresh = true 平移） */
     public void markDataRefreshNeeded() {
         needsDataRefresh = true;
@@ -438,12 +444,13 @@ public final class EUCacheBridge {
      * 新连接推送）整体替换自愈。
      */
     public void readSync(NBTTagCompound tag) {
-        // S35 may describe the same version more than once. A repeated delta is a complete no-op,
-        // including while waiting for a full snapshot after a genuine gap.
-        if (tag.hasKey("euSyncKind") && tag.hasKey("euSyncSeq")
-            && tag.getInteger("euSyncKind") == 1
-            && lastSyncSeq >= 0L
-            && tag.getLong("euSyncSeq") == lastSyncSeq) return;
+        // S35 may describe the same version more than once or deliver a stale reordered full snapshot.
+        if (tag.hasKey("euSyncKind") && tag.hasKey("euSyncSeq") && lastSyncSeq >= 0L) {
+            int kind = tag.getInteger("euSyncKind");
+            long seq = tag.getLong("euSyncSeq");
+            if (kind == 1 && seq == lastSyncSeq) return;
+            if (kind == 0 && seq < lastSyncSeq) return;
+        }
         if (tag.hasKey("cachedEu")) {
             try {
                 cachedEu = new BigInteger(tag.getString("cachedEu"));
@@ -477,7 +484,8 @@ public final class EUCacheBridge {
                 lastSyncSeq = seq;
             } else {
                 cachedSamples.clear();
-                for (int i = 0; i < list.tagCount(); i++) {
+                int start = Math.max(0, list.tagCount() - WindowChain.CAPACITY);
+                for (int i = start; i < list.tagCount(); i++) {
                     cachedSamples.add(NetworkInfoSample.fromNBT(list.getCompoundTagAt(i)));
                 }
                 lastSyncSeq = seq;
@@ -488,7 +496,8 @@ public final class EUCacheBridge {
             // （同版本双端不出现该形态，B2-09 后区块 NBT 亦无四键，纯防御读取）
             cachedSamples.clear();
             NBTTagList list = tag.getTagList("samples", Constants.NBT.TAG_COMPOUND);
-            for (int i = 0; i < list.tagCount(); i++) {
+            int start = Math.max(0, list.tagCount() - WindowChain.CAPACITY);
+            for (int i = start; i < list.tagCount(); i++) {
                 cachedSamples.add(NetworkInfoSample.fromNBT(list.getCompoundTagAt(i)));
             }
             lastSyncSeq = -1L;

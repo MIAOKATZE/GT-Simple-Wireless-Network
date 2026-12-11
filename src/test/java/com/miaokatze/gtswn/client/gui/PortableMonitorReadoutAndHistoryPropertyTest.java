@@ -181,6 +181,51 @@ public class PortableMonitorReadoutAndHistoryPropertyTest {
     }
 
     @Property(tries = 200)
+    void portableMonitorHistoryBothBoundedOverridesNeverInvertOrCollapse(
+        @ForAll("doubleSeries") double[] values, @ForAll("finiteBounds") double lower,
+        @ForAll("finiteBounds") double upper) throws Exception {
+        AxisSpec spec = invokeAxis(values, lower, upper);
+        boolean hasFinite = false;
+        for (double v : values) {
+            if (Double.isFinite(v)) {
+                hasFinite = true;
+                break;
+            }
+        }
+        if (!hasFinite) {
+            assertNull(spec, "empty or non-finite series must return null AxisSpec");
+            return;
+        }
+        if (spec != null) {
+            assertTrue(Double.isFinite(spec.min) && Double.isFinite(spec.max), "bounds must be finite");
+            assertTrue(spec.min < spec.max, "both-bounded override must strictly satisfy min < max");
+            double span = spec.max - spec.min;
+            assertTrue(Double.isFinite(span) && span > 0.0, "span must be strictly positive and finite");
+        }
+    }
+
+    @Property(tries = 200)
+    void portableMonitorHistoryInvertedOrEqualFiniteBoundsNormalizeSafely(
+        @ForAll("finiteBounds") double boundA, @ForAll("finiteBounds") double boundB) throws Exception {
+        double high = Math.max(boundA, boundB);
+        double low = Math.min(boundA, boundB);
+        double[] series = new double[] { 0.0, 10.0 };
+
+        AxisSpec inverted = invokeAxis(series, high, low);
+        if (Double.isFinite(high - low)) {
+            assertNotNull(inverted, "finite inverted/equal bounds must normalize to a valid AxisSpec");
+            assertTrue(Double.isFinite(inverted.min) && Double.isFinite(inverted.max));
+            assertTrue(inverted.min < inverted.max, "normalized bounds must satisfy min < max");
+            assertTrue(Double.isFinite(inverted.max - inverted.min) && inverted.max - inverted.min > 0.0);
+        }
+
+        AxisSpec equal = invokeAxis(series, boundA, boundA);
+        assertNotNull(equal, "equal finite bounds must expand to a valid AxisSpec");
+        assertTrue(equal.min < equal.max, "equal finite bounds must expand so min < max");
+        assertTrue(Double.isFinite(equal.max - equal.min) && equal.max - equal.min > 0.0);
+    }
+
+    @Property(tries = 200)
     void energyReadoutFormatNumericIsDeterministicAndPreservesSignAndFallback(
         @ForAll("extremeLongs") long value, @ForAll boolean plusPrefix, @ForAll boolean withCommas,
         @ForAll("metricSuffixes") String suffix, @ForAll @IntRange(min = 1, max = 300) int width,

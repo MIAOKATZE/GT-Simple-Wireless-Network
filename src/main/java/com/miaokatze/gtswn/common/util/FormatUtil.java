@@ -102,15 +102,17 @@ public class FormatUtil {
         if (decimals < 0) {
             throw new IllegalArgumentException("decimals must be non-negative");
         }
+        double safeValue = (Double.isNaN(value) || Double.isInfinite(value)) ? 0.0D : value;
 
         // 取绝对值计算，负号最后补（与旧实现一致）
-        double absValue = Math.abs(value);
+        double absValue = Math.abs(safeValue);
         // decimals 已在方法入口校验非负，拼接为 Java 标准格式串（如 "%.2f"），Java 不支持 C 风格 %.*f
         String formatted = String.format(Locale.ROOT, "%." + decimals + "f", absValue);
+        boolean negative = safeValue < 0.0D && !isRoundedZero(formatted);
 
         if (decimals == 0) {
             // 无小数点，仅需千位分隔
-            return (value < 0 ? "-" : "") + insertThousandSeparators(formatted);
+            return (negative ? "-" : "") + insertThousandSeparators(formatted);
         }
 
         // 分离整数部分和小数部分
@@ -121,12 +123,22 @@ public class FormatUtil {
 
         String finalResult = insertThousandSeparators(integerPart) + "." + decimalPart;
 
-        // 如果是负数，添加负号
-        if (value < 0) {
+        // 如果是负数且四舍五入后非零，添加负号
+        if (negative) {
             finalResult = "-" + finalResult;
         }
 
         return finalResult;
+    }
+
+    private static boolean isRoundedZero(String formatted) {
+        for (int i = 0; i < formatted.length(); i++) {
+            char c = formatted.charAt(i);
+            if (c >= '1' && c <= '9') {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
