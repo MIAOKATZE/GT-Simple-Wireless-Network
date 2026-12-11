@@ -606,6 +606,11 @@ final class FactoryDesktop {
         FactoryChrome.blur();
     }
 
+    static void clearSession() {
+        suspend();
+        tooltips.clear();
+    }
+
     static boolean typing() {
         return scene != null && scene.focused() != null && scene.focused().kind == UiNode.Kind.TEXT_INPUT;
     }

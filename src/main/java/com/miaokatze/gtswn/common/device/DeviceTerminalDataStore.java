@@ -114,11 +114,15 @@ public class DeviceTerminalDataStore extends WorldSavedData {
         return result;
     }
 
+    private static void incrementVersion(TerminalData data) {
+        if (data.version < Long.MAX_VALUE) data.version = data.version + 1L;
+    }
+
     /** Monotonic empty/reset delivery revision; never uses a poison MAX_VALUE sentinel. */
     public long bumpVersion(UUID terminalId) {
         TerminalData data = terminals.get(terminalId);
         if (data == null) return -1;
-        if (data.version < Long.MAX_VALUE) data.version++;
+        incrementVersion(data);
         markDirty();
         return data.version;
     }
@@ -189,7 +193,7 @@ public class DeviceTerminalDataStore extends WorldSavedData {
         record.z = z;
         record.resetRecognition(recognitionMode(terminalId, key, metaTileId), capabilityMask);
         data.records.put(key, record);
-        data.version++;
+        incrementVersion(data);
         markDirty();
         return AddResult.SUCCESS;
     }
@@ -240,10 +244,10 @@ public class DeviceTerminalDataStore extends WorldSavedData {
                 record.powerType = DeviceMachineTypes.isGeneratorMachine(machine) ? POWER_TYPE_GENERATE
                     : POWER_TYPE_CONSUME;
             }
-            data.version++;
+            incrementVersion(data);
             markDirty();
         } else if (changedIdentity) {
-            data.version++;
+            incrementVersion(data);
             markDirty();
         }
         return mode;
@@ -252,12 +256,17 @@ public class DeviceTerminalDataStore extends WorldSavedData {
     /** Used before snapshots and after NBT loading; prototypes not yet registered are deferred. */
     public void refreshRecognitionDefaults(UUID terminalId) {
         TerminalData data = getTerminal(terminalId);
-        if (data == null) return;
+        if (data == null || data.defaultsRefreshed) return;
+        boolean allResolved = true;
         for (Map.Entry<String, MachineRecord> entry : data.records.entrySet()) {
+            int metaId = entry.getValue().metaTileId;
+            if (metaId < 0) continue;
             gregtech.api.interfaces.metatileentity.IMetaTileEntity machine = DeviceDefaultRecognitionPolicy
-                .prototype(entry.getValue().metaTileId);
-            if (machine != null) recognitionMode(terminalId, entry.getKey(), entry.getValue().metaTileId, machine);
+                .prototype(metaId);
+            if (machine != null) recognitionMode(terminalId, entry.getKey(), metaId, machine);
+            else allResolved = false;
         }
+        if (allResolved) data.defaultsRefreshed = true;
     }
 
     public byte cycleRecognition(UUID terminalId, String key, int metaTileId, byte originalCapabilities) {
@@ -281,7 +290,7 @@ public class DeviceTerminalDataStore extends WorldSavedData {
         else data.recognitionOverrides.put(key, new RecognitionOverride(metaTileId, mode));
         MachineRecord record = data.records.get(key);
         if (record != null) record.resetRecognition(mode, originalCapabilities);
-        data.version++;
+        incrementVersion(data);
         markDirty();
         return mode;
     }
@@ -305,7 +314,7 @@ public class DeviceTerminalDataStore extends WorldSavedData {
         boolean removed = data.boundKeys.remove(key);
         removed |= data.records.remove(key) != null;
         if (removed) {
-            data.version++;
+            incrementVersion(data);
             markDirty();
         }
         return removed;
@@ -335,7 +344,7 @@ public class DeviceTerminalDataStore extends WorldSavedData {
         record.nameColor = chosenColor;
         record.nameBold = chosenBold;
         record.tags = normalizedTags;
-        data.version++;
+        incrementVersion(data);
         markDirty();
         return true;
     }
@@ -349,9 +358,19 @@ public class DeviceTerminalDataStore extends WorldSavedData {
         if (favorite) {
             long latest = 0;
             for (MachineRecord bound : data.records.values()) latest = Math.max(latest, bound.favoriteOrder);
-            record.favoriteOrder = Math.incrementExact(latest);
+            if (latest == Long.MAX_VALUE) {
+                List<MachineRecord> favorited = new ArrayList<>();
+                for (MachineRecord bound : data.records.values()) {
+                    if (bound.favoriteOrder > 0) favorited.add(bound);
+                }
+                favorited.sort(java.util.Comparator.comparingLong(r -> r.favoriteOrder));
+                long compacted = 0;
+                for (MachineRecord bound : favorited) bound.favoriteOrder = ++compacted;
+                latest = compacted;
+            }
+            record.favoriteOrder = latest + 1;
         } else record.favoriteOrder = 0;
-        data.version++;
+        incrementVersion(data);
         markDirty();
         return true;
     }
@@ -364,7 +383,7 @@ public class DeviceTerminalDataStore extends WorldSavedData {
             boolean removed = data.boundKeys.remove(key);
             removed |= data.records.remove(key) != null;
             if (removed) {
-                data.version++;
+                incrementVersion(data);
                 affected++;
             }
         }
@@ -448,6 +467,9 @@ public class DeviceTerminalDataStore extends WorldSavedData {
 
         public boolean profileManaged;
 
+        /** Post-load recognition defaults resolved flag; avoids re-scanning records on every 5t request poll. */
+        public transient boolean defaultsRefreshed;
+
         /** 绑定机器键（dim:x:y:z，插入序） */
         public final LinkedHashSet<String> boundKeys = new LinkedHashSet<>();
 
@@ -459,6 +481,7 @@ public class DeviceTerminalDataStore extends WorldSavedData {
         public long version;
 
         void readFromNBT(NBTTagCompound tag) {
+            defaultsRefreshed = false;
             profileManaged = tag.getBoolean("monitorProfile");
             boundKeys.clear();
             NBTTagList bound = tag.getTagList("bound", Constants.NBT.TAG_COMPOUND);
@@ -481,6 +504,10 @@ public class DeviceTerminalDataStore extends WorldSavedData {
                 record.readFromNBT(entry.getCompoundTag("data"));
                 records.put(key, record);
             }
+            // Reconcile boundKeys and records so corrupted saves never leave dangling keys or orphan records.
+            records.keySet()
+                .retainAll(boundKeys);
+            boundKeys.retainAll(records.keySet());
             recognitionOverrides.clear();
             NBTTagList overrides = tag.getTagList("recognitionOverrides", Constants.NBT.TAG_COMPOUND);
             for (int i = 0; i < Math.min(overrides.tagCount(), DeviceTerminalRecognitionMode.MAX_OVERRIDES); i++) {
@@ -627,8 +654,8 @@ public class DeviceTerminalDataStore extends WorldSavedData {
                 || count != 0
                 || instIn != 0
                 || instOut != 0
-                || inAvg != 0
-                || outAvg != 0
+                || Double.doubleToRawLongBits(inAvg) != 0L
+                || Double.doubleToRawLongBits(outAvg) != 0L
                 || !recipeIn.isEmpty()
                 || !recipeOut.isEmpty();
         }
@@ -722,12 +749,17 @@ public class DeviceTerminalDataStore extends WorldSavedData {
             linkNodeType = tag.getByte("linkNodeType");
             instIn = tag.getLong("instIn");
             instOut = tag.getLong("instOut");
-            // 坏存档防御：idx 落到 [0, FIFO_SIZE)，count 落到 [0, FIFO_SIZE]，防采样越界 / 均值分母异常
+            // 坏存档防御：idx 落到 [0, FIFO_SIZE)，count 落到 [0, FIFO_SIZE]，且未满窗时 idx <= count
             idx = ((tag.getInteger("idx") % FIFO_SIZE) + FIFO_SIZE) % FIFO_SIZE;
             count = Math.min(Math.max(tag.getInteger("count"), 0), FIFO_SIZE);
-            // 旧 avg 净值键故意不读取；新均值键缺失时 getDouble 返回 0.0
-            inAvg = tag.getDouble("inAvg");
-            outAvg = tag.getDouble("outAvg");
+            if (count < FIFO_SIZE && idx > count) {
+                idx = count;
+            }
+            // 旧 avg 净值键故意不读取；新均值键缺失时 getDouble 返回 0.0；归一化 -0.0 为 +0.0
+            double loadedInAvg = tag.getDouble("inAvg");
+            inAvg = !Double.isFinite(loadedInAvg) || loadedInAvg == 0.0D ? 0.0D : loadedInAvg;
+            double loadedOutAvg = tag.getDouble("outAvg");
+            outAvg = !Double.isFinite(loadedOutAvg) || loadedOutAvg == 0.0D ? 0.0D : loadedOutAvg;
             state = tag.getInteger("state");
             // v1.8.0 旧档兼容：缺 powerType 键时 getByte 返回 0（=耗电），非 1 值一律钳回耗电
             powerType = tag.getByte("powerType") == POWER_TYPE_GENERATE ? POWER_TYPE_GENERATE : POWER_TYPE_CONSUME;

@@ -39,6 +39,7 @@ public class EUDataSet {
      */
     public EUDataSet(int capacity) {
         this.capacity = Math.max(2, capacity);
+        this.ring = new Measurement[this.capacity];
     }
 
     /**
@@ -53,12 +54,36 @@ public class EUDataSet {
         return (int) (LONG_SILENT_THRESHOLD_TICKS / intervalTicks) + 1;
     }
 
-    /** 内部存储：index 0 = 最旧，index size-1 = 最新（初始容量仅为性能提示，实际容量由 capacity 决定） */
-    private final List<Measurement> data = new ArrayList<>();
+    /** 环形缓冲：逻辑 index 0 = 最旧，index count-1 = 最新 */
+    private final Measurement[] ring;
+    private int head = 0;
+    private int count = 0;
     private List<NetworkInfoSample> snapshot;
 
     /** 长期静默状态标志。 */
     private boolean longTermSilent = false;
+
+    private Measurement at(int index) {
+        return ring[(head + index) % capacity];
+    }
+
+    private void pushRing(Measurement m) {
+        if (count < capacity) {
+            ring[(head + count) % capacity] = m;
+            count++;
+        } else {
+            ring[head] = m;
+            head = (head + 1) % capacity;
+        }
+    }
+
+    private void resetToTwo(Measurement first, Measurement second) {
+        java.util.Arrays.fill(ring, null);
+        head = 0;
+        ring[0] = first;
+        ring[1] = second;
+        count = 2;
+    }
 
     /** 添加新测量值（最新）。 */
     public void add(BigInteger value, long tick) {
@@ -70,34 +95,25 @@ public class EUDataSet {
 
         // === 长期静默模式：数据集只有 2 个数据点 ===
         if (longTermSilent) {
-            Measurement last = data.get(data.size() - 1);
+            Measurement last = at(count - 1);
             if (value.equals(last.value)) {
                 // 新值相同：更新末位 tick，保持 2 个数据点
-                data.set(1, new Measurement(tick, value));
+                ring[(head + 1) % capacity] = new Measurement(tick, value);
             } else {
                 // 新值不同：退出长期静默
-                // v1.3.2 修正：保留 last 点作为新数据集起点，避免 size 回到 1 触发冷启动
-                // 旧逻辑 clear()+add(newPoint) 导致 size=1，MTE 显示"暂无变化/计算中"，
-                // 且若后续值短暂稳定会陷入"静默↔暂无变化"循环，无法积累正确 eut
-                // 新逻辑：data = [last, newPoint]，size=2，立即可计算 eut = (newValue-lastValue)/(newTick-lastTick)
-                Measurement prev = last; // last 已在第 77 行获取，clear 前持有引用
-                data.clear();
                 longTermSilent = false;
-                data.add(prev);
-                data.add(new Measurement(tick, value));
+                resetToTwo(last, new Measurement(tick, value));
             }
             return;
         }
 
         // === 静默模式检测（所有 value 相同且 size >= 2） ===
-        if (data.size() >= 2 && isAllSameValue()) {
-            Measurement last = data.get(data.size() - 1);
+        if (count >= 2 && isAllSameValue()) {
+            Measurement last = at(count - 1);
             if (value.equals(last.value)) {
                 // 新值相同：压缩为 2 个数据点（首位保留最早的，末位更新为当前）
-                Measurement oldest = data.get(0);
-                data.clear();
-                data.add(oldest);
-                data.add(new Measurement(tick, value));
+                Measurement oldest = at(0);
+                resetToTwo(oldest, new Measurement(tick, value));
 
                 // 检查是否达到长期静默阈值（300s = 6000 ticks）
                 if (tick - oldest.tick >= LONG_SILENT_THRESHOLD_TICKS) {
@@ -105,31 +121,23 @@ public class EUDataSet {
                 }
             } else {
                 // 新值不同：脱离静默
-                // v1.3.2 修正：保留 last 点作为新数据集起点，避免 size=1 冷启动（同修改点 A）
-                // data = [last, newPoint]，size=2，立即可计算 eut
-                Measurement prev = last; // last 已在第 92 行获取，clear 前持有引用
-                data.clear();
-                data.add(prev);
-                data.add(new Measurement(tick, value));
+                resetToTwo(last, new Measurement(tick, value));
             }
             return;
         }
 
-        // === 正常模式：满载时淘汰最旧数据（FIFO 老化） ===
-        if (data.size() >= capacity) {
-            data.remove(0);
-        }
-        data.add(new Measurement(tick, value));
+        // === 正常模式：满载时 O(1) 淘汰最旧数据（FIFO 老化） ===
+        pushRing(new Measurement(tick, value));
     }
 
     /** 检测数据集所有 value 是否完全一致。 */
     public boolean isAllSameValue() {
-        if (data.size() < 2) {
+        if (count < 2) {
             return false;
         }
-        BigInteger first = data.get(0).value;
-        for (int i = 1; i < data.size(); i++) {
-            if (!data.get(i).value.equals(first)) {
+        BigInteger first = at(0).value;
+        for (int i = 1; i < count; i++) {
+            if (!at(i).value.equals(first)) {
                 return false;
             }
         }
@@ -147,7 +155,7 @@ public class EUDataSet {
      * @return 数据点数量（0 ~ capacity）
      */
     public int size() {
-        return data.size();
+        return count;
     }
 
     /**
@@ -156,7 +164,7 @@ public class EUDataSet {
      * @return 空集返回 true
      */
     public boolean isEmpty() {
-        return data.isEmpty();
+        return count == 0;
     }
 
     /**
@@ -166,35 +174,37 @@ public class EUDataSet {
      */
     public void clear() {
         snapshot = null;
-        data.clear();
+        java.util.Arrays.fill(ring, null);
+        head = 0;
+        count = 0;
         longTermSilent = false;
     }
 
     /** 计算 EU/t 变化率（斜率法）。 */
     public double calculateEUT() {
         // 数据点不足，无法计算斜率
-        if (data.size() < 2) {
+        if (count < 2) {
             return 0.0;
         }
 
-        return calculateSlope(data.get(0), data.get(data.size() - 1));
+        return calculateSlope(at(0), at(count - 1));
     }
 
     public double calculateRecentEUT() {
-        if (data.size() < 2) {
+        if (count < 2) {
             return 0.0;
         }
-        return calculateSlope(data.get(data.size() - 2), data.get(data.size() - 1));
+        return calculateSlope(at(count - 2), at(count - 1));
     }
 
     /** Bounded immutable view of this sampler; the first rate has no preceding observation. */
     public List<NetworkInfoSample> snapshot() {
         if (snapshot != null) return snapshot;
-        List<NetworkInfoSample> result = new ArrayList<>(data.size());
-        for (int i = 0; i < data.size(); i++) {
-            Measurement current = data.get(i);
-            double rate = i == 0 || current.tick <= data.get(i - 1).tick ? Double.NaN
-                : calculateSlope(data.get(i - 1), current);
+        List<NetworkInfoSample> result = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            Measurement current = at(i);
+            double rate = i == 0 || current.tick <= at(i - 1).tick ? Double.NaN
+                : calculateSlope(at(i - 1), current);
             result.add(new NetworkInfoSample(0, current.tick, current.value, rate));
         }
         snapshot = Collections.unmodifiableList(result);
@@ -221,14 +231,13 @@ public class EUDataSet {
     /** 序列化到 NBT（兼容旧 measurementHistory 格式）。 */
     public void saveToNBT(NBTTagCompound parent, String key) {
         NBTTagCompound historyTag = new NBTTagCompound();
-        int count = data.size();
 
         // 写入数据点数量
         historyTag.setInteger("count", count);
 
         // 按顺序写入每个测量点：m0=最旧, m{count-1}=最新
         for (int i = 0; i < count; i++) {
-            Measurement m = data.get(i);
+            Measurement m = at(i);
             NBTTagCompound mTag = new NBTTagCompound();
             mTag.setLong("tick", m.tick);
             mTag.setString("value", m.value.toString());
@@ -245,10 +254,7 @@ public class EUDataSet {
 
     /** 从 NBT 反序列化。 */
     public void loadFromNBT(NBTTagCompound parent, String key) {
-        snapshot = null;
-        // 先清空现有数据（含 longTermSilent 标志）
-        data.clear();
-        longTermSilent = false;
+        clear();
 
         // 检查键是否存在
         if (!parent.hasKey(key)) {
@@ -256,21 +262,21 @@ public class EUDataSet {
         }
 
         NBTTagCompound historyTag = parent.getCompoundTag(key);
-        int count = historyTag.getInteger("count");
+        int savedCount = historyTag.getInteger("count");
 
         // 防御性处理：count 异常时直接返回
-        if (count <= 0) {
+        if (savedCount <= 0) {
             return;
         }
 
-        // 计算实际加载起点：若 count > capacity，跳过前面溢出部分，只加载最后 capacity 个
+        // 计算实际加载起点：若 savedCount > capacity，跳过前面溢出部分，只加载最后 capacity 个
         int startIndex = 0;
-        if (count > capacity) {
-            startIndex = count - capacity;
+        if (savedCount > capacity) {
+            startIndex = savedCount - capacity;
         }
 
-        // 按 0..count-1 顺序 add，保持最旧在前、最新在后
-        for (int i = startIndex; i < count; i++) {
+        // 按 0..savedCount-1 顺序写入，保持最旧在前、最新在后
+        for (int i = startIndex; i < savedCount; i++) {
             String mKey = "m" + i;
             if (!historyTag.hasKey(mKey)) {
                 // 数据不完整，跳过此条
@@ -290,12 +296,11 @@ public class EUDataSet {
                 continue;
             }
 
-            // 直接 add，无需触发 FIFO 老化逻辑（加载时已限制 count <= CAPACITY）
-            data.add(new Measurement(tick, value));
+            pushRing(new Measurement(tick, value));
         }
 
         // Skipped malformed/missing rows can invalidate the two-point compression invariant.
         // Never enter the fast path unless both equal endpoints actually survived deserialization.
-        longTermSilent = historyTag.getBoolean("longTermSilent") && data.size() == 2 && isAllSameValue();
+        longTermSilent = historyTag.getBoolean("longTermSilent") && count == 2 && isAllSameValue();
     }
 }

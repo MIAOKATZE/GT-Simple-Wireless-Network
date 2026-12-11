@@ -60,6 +60,7 @@ public final class MonitoringRuntime {
         com.miaokatze.gtswn.common.quantum.QuantumIncorporationVisualSync.clear();
         com.miaokatze.gtswn.network.NetworkPanelBroadcastPort.clear();
         com.miaokatze.gtswn.network.PortableMonitorRequestQueue.clear();
+        WirelessAccountVersions.clear();
         ticks = 0;
         lastValidatedWorld = null;
         lastProfilesRevision = Long.MIN_VALUE;

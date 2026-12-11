@@ -543,23 +543,8 @@ public final class DeviceTerminalRequestQueue extends PlayerRequestQueue<DeviceT
         return batch;
     }
 
-    /** 物品栏首台设备信息终端（手持优先，其次主背包扫描） */
+    /** 物品栏首台设备信息终端（手持优先，其次主背包与饰品栏扫描） */
     private static ItemStack findTerminalStack(EntityPlayerMP player, UUID requested) {
-        ItemStack held = player.getHeldItem();
-        if (held != null && held.getItem() instanceof ItemDeviceInfoTerminal
-            && (requested == null || requested.equals(ItemDeviceInfoTerminal.readTerminalId(held)))) {
-            return held;
-        }
-        for (ItemStack stack : player.inventory.mainInventory) {
-            if (stack != null && stack.getItem() instanceof ItemDeviceInfoTerminal
-                && (requested == null || requested.equals(ItemDeviceInfoTerminal.readTerminalId(stack)))) {
-                return stack;
-            }
-        }
-        for (ItemStack stack : com.miaokatze.gtswn.common.baubles.TerminalBaubles.terminals(player)) {
-            if (stack != null && stack.getItem() instanceof ItemDeviceInfoTerminal
-                && (requested == null || requested.equals(ItemDeviceInfoTerminal.readTerminalId(stack)))) return stack;
-        }
-        return null;
+        return DeviceTerminalSource.findStack(player, requested, true);
     }
 }

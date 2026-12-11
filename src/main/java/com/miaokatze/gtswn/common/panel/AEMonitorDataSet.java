@@ -73,8 +73,9 @@ public class AEMonitorDataSet {
     private void unindex(String key, Chain chain) {
         AEMonitorSample sample = chain == null ? null : chain.newest();
         if (sample == null || !sampledKeys.remove(key)) return;
-        int count = sampleTicks.get(sample.tick);
-        if (count == 1) sampleTicks.remove(sample.tick);
+        Integer count = sampleTicks.get(sample.tick);
+        if (count == null) return;
+        if (count <= 1) sampleTicks.remove(sample.tick);
         else sampleTicks.put(sample.tick, count - 1);
     }
 
@@ -137,11 +138,10 @@ public class AEMonitorDataSet {
 
     /** Preserve the old timeline explicitly; current windows and rollups never span a clock rollback. */
     boolean resetSampleClock(long tick) {
-        if (clockContinuityPaused) return false;
+        clockContinuityPaused = false;
         if (!chains.isEmpty()) {
-            if (clockArchives.tagCount() >= MAX_CLOCK_ARCHIVES) {
-                clockContinuityPaused = true;
-                return false;
+            while (clockArchives.tagCount() >= MAX_CLOCK_ARCHIVES) {
+                clockArchives.removeTag(0);
             }
             NBTTagCompound archive = activeNBT();
             archive.setString("boundary", "clock-rollback");
@@ -328,9 +328,16 @@ public class AEMonitorDataSet {
         if (tag == null) {
             return;
         }
-        clockArchives = (NBTTagList) tag.getTagList("clockArchives", Constants.NBT.TAG_COMPOUND)
-            .copy();
-        clockContinuityPaused = tag.getBoolean("clockContinuityPaused");
+        NBTTagList rawArchives = tag.getTagList("clockArchives", Constants.NBT.TAG_COMPOUND);
+        clockArchives = new NBTTagList();
+        int startIdx = Math.max(0, rawArchives.tagCount() - MAX_CLOCK_ARCHIVES);
+        for (int i = startIdx; i < rawArchives.tagCount(); i++) {
+            clockArchives.appendTag(
+                rawArchives.getCompoundTagAt(i)
+                    .copy());
+        }
+        // Self-heal legacy paused saves: bounded FIFO archive eviction never permanently bricks sampling.
+        clockContinuityPaused = false;
         observedTick = tag.hasKey("observedTick") ? tag.getLong("observedTick") : Long.MIN_VALUE;
         NBTTagList list = tag.getTagList("keys", Constants.NBT.TAG_COMPOUND);
         for (int i = 0; i < list.tagCount(); i++) {

@@ -4,7 +4,7 @@
 package com.miaokatze.gtswn.common.util;
 
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
@@ -12,15 +12,13 @@ import java.util.function.Consumer;
  * Lock-free self-arming main-thread queue backed by {@link ServerTickTaskQueue#enqueueEnd(Runnable)}.
  *
  * <p>On idle ticks, nothing is registered in {@code ServerTickTaskQueue}'s hook array so idle cost is O(1).
- * When an item is enqueued from any thread (e.g., Netty IO), {@code armed.compareAndSet(false, true)}
- * schedules a one-shot END-phase drain. After draining and disarming ({@code armed.set(false)}), a
- * post-disarm re-check ({@code if (!queue.isEmpty() && armed.compareAndSet(false, true))}) closes the
- * race window against concurrent producers and automatically continues bounded drains on the next tick.
+ * Arming tracks {@link ServerTickTaskQueue#currentGeneration()} so a server-stop {@code clearTasks()} that
+ * discards a pending drain runnable can never leave the queue permanently wedged across save switches.
  */
 public final class SelfArmingMainThreadQueue<T> {
 
     private final ConcurrentLinkedQueue<T> queue = new ConcurrentLinkedQueue<>();
-    private final AtomicBoolean armed = new AtomicBoolean(false);
+    private final AtomicLong armedGeneration = new AtomicLong(0L);
     private final Consumer<T> consumer;
     private final int maxPerTick;
     private final Consumer<Runnable> scheduler;
@@ -42,11 +40,21 @@ public final class SelfArmingMainThreadQueue<T> {
         this.scheduler = scheduler;
     }
 
+    private long tryArm() {
+        long gen = ServerTickTaskQueue.currentGeneration();
+        while (true) {
+            long cur = armedGeneration.get();
+            if (cur == gen) return 0L;
+            if (armedGeneration.compareAndSet(cur, gen)) return gen;
+        }
+    }
+
     public boolean enqueue(T item) {
         if (item == null) return false;
         queue.offer(item);
-        if (armed.compareAndSet(false, true)) {
-            scheduler.accept(this::drainAndDisarm);
+        long gen = tryArm();
+        if (gen != 0L) {
+            scheduler.accept(() -> drainAndDisarm(gen));
         }
         return true;
     }
@@ -56,14 +64,15 @@ public final class SelfArmingMainThreadQueue<T> {
     }
 
     public boolean isArmed() {
-        return armed.get();
+        return armedGeneration.get() == ServerTickTaskQueue.currentGeneration();
     }
 
     public void clear() {
         queue.clear();
+        armedGeneration.set(0L);
     }
 
-    private void drainAndDisarm() {
+    private void drainAndDisarm(long gen) {
         int processed = 0;
         T item;
         try {
@@ -72,9 +81,12 @@ public final class SelfArmingMainThreadQueue<T> {
                 consumer.accept(item);
             }
         } finally {
-            armed.set(false);
-            if (!queue.isEmpty() && armed.compareAndSet(false, true)) {
-                scheduler.accept(this::drainAndDisarm);
+            armedGeneration.compareAndSet(gen, 0L);
+            if (!queue.isEmpty()) {
+                long nextGen = tryArm();
+                if (nextGen != 0L) {
+                    scheduler.accept(() -> drainAndDisarm(nextGen));
+                }
             }
         }
     }
@@ -84,7 +96,7 @@ public final class SelfArmingMainThreadQueue<T> {
      */
     public static final class Trigger {
 
-        private final AtomicBoolean armed = new AtomicBoolean(false);
+        private final AtomicLong armedGeneration = new AtomicLong(0L);
         private final Runnable drainStep;
         private final BooleanSupplier hasMore;
         private final Consumer<Runnable> scheduler;
@@ -99,23 +111,40 @@ public final class SelfArmingMainThreadQueue<T> {
             this.scheduler = scheduler;
         }
 
+        private long tryArm() {
+            long gen = ServerTickTaskQueue.currentGeneration();
+            while (true) {
+                long cur = armedGeneration.get();
+                if (cur == gen) return 0L;
+                if (armedGeneration.compareAndSet(cur, gen)) return gen;
+            }
+        }
+
         public void arm() {
-            if (armed.compareAndSet(false, true)) {
-                scheduler.accept(this::drainAndDisarm);
+            long gen = tryArm();
+            if (gen != 0L) {
+                scheduler.accept(() -> drainAndDisarm(gen));
             }
         }
 
         public boolean isArmed() {
-            return armed.get();
+            return armedGeneration.get() == ServerTickTaskQueue.currentGeneration();
         }
 
-        private void drainAndDisarm() {
+        public void clear() {
+            armedGeneration.set(0L);
+        }
+
+        private void drainAndDisarm(long gen) {
             try {
                 drainStep.run();
             } finally {
-                armed.set(false);
-                if (hasMore.getAsBoolean() && armed.compareAndSet(false, true)) {
-                    scheduler.accept(this::drainAndDisarm);
+                armedGeneration.compareAndSet(gen, 0L);
+                if (hasMore.getAsBoolean()) {
+                    long nextGen = tryArm();
+                    if (nextGen != 0L) {
+                        scheduler.accept(() -> drainAndDisarm(nextGen));
+                    }
                 }
             }
         }

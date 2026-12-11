@@ -561,9 +561,9 @@ public final class MonitoringProfiles extends WorldSavedData {
     public void tickNonDeviceJobs(long now) {
         if (profiles.isEmpty() || now % 20 != 0) return;
         for (MonitorProfile profile : profiles.values()) {
-            if (!profile.offline || !(isPortable(profile) || isQuantum(profile)) || !authorizedSources(profile, true))
+            if (!profile.offline || !(isPortable(profile) || isQuantum(profile)) || !jobDue(profile, now))
                 continue;
-            if (!jobDue(profile, now)) continue;
+            if (!authorizedSources(profile, true)) continue;
             for (Map.Entry<String, SourceKey> source : profile.sources()
                 .entrySet()) {
                 long sampled;

@@ -639,6 +639,8 @@ public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
             }
             if (!HUBS.isEmpty() || !TARGETS.isEmpty())
                 throw new IllegalStateException("Shared AE edges survived server retirement");
+            COLD.clear();
+            COLD_REVIEW.clear();
         } finally {
             clearingRuntime = false;
         }

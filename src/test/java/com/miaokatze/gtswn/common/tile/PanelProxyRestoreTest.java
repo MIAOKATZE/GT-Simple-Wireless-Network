@@ -129,7 +129,7 @@ public class PanelProxyRestoreTest {
 
     private static void flush(Panel panel) {
         try {
-            panel.updateEntity();
+            panel.tickScheduled(0L, 0L);
             fail("Fixture must stop after restoring the proxy and before native onReady");
         } catch (TickBoundary expected) { /* Avoid unrelated world, sampling and grid initialization. */ }
     }

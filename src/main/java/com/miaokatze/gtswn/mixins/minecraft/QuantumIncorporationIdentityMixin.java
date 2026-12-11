@@ -71,7 +71,8 @@ public abstract class QuantumIncorporationIdentityMixin
         else tag.removeTag("GTSWN_IncorporationIdentity");
         if (!gtswn$controllerIdentity.isEmpty()) tag.setString("GTSWN_ControllerIdentity", gtswn$controllerIdentity);
         else tag.removeTag("GTSWN_ControllerIdentity");
-        tag.setBoolean("GTSWN_NetworkSafetyEnabled", gtswn$networkSafetyEnabled);
+        if (gtswn$networkSafetyEnabled) tag.setBoolean("GTSWN_NetworkSafetyEnabled", true);
+        else tag.removeTag("GTSWN_NetworkSafetyEnabled");
     }
 
     @Inject(method = "readFromNBT", at = @At("RETURN"))

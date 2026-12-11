@@ -40,47 +40,63 @@ public abstract class WindowChain<S> {
     private static final String[] COUNTER_NBT_KEYS = { "counter5m", "counter1h", "counter8h", "counter24h", "counter7d",
         "counter1M", "counter3M" };
 
-    /** 单窗口 61 点 FIFO（内部容器，取代原 NetworkInfoWindowSeries / AEMonitorWindowSeries 两份拷贝） */
+    /** 单窗口 61 点 FIFO（环形数组，O(1) 淘汰，取代原 ArrayList.remove(0)） */
     private static final class Window<S> {
 
-        // 内部存储：index 0 为最旧，size-1 为最新
-        private final List<S> data = new ArrayList<>(CAPACITY);
+        // 环形缓冲：逻辑 index 0 = ring[head]，逻辑 index i = ring[(head + i) % CAPACITY]
+        private final Object[] ring = new Object[CAPACITY];
+        private int head = 0;
+        private int count = 0;
 
         void add(S sample) {
             if (sample == null) {
                 return;
             }
-            if (data.size() >= CAPACITY) {
-                data.remove(0);
+            if (count < CAPACITY) {
+                ring[(head + count) % CAPACITY] = sample;
+                count++;
+            } else {
+                ring[head] = sample;
+                head = (head + 1) % CAPACITY;
             }
-            data.add(sample);
         }
 
+        @SuppressWarnings("unchecked")
         List<S> copy() {
-            return new ArrayList<>(data);
+            List<S> result = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                result.add((S) ring[(head + i) % CAPACITY]);
+            }
+            return result;
         }
 
+        @SuppressWarnings("unchecked")
         List<S> getLastN(int n) {
-            int size = data.size();
-            if (n <= 0) {
+            if (n <= 0 || count == 0) {
                 return new ArrayList<>();
             }
-            if (n >= size) {
-                return new ArrayList<>(data);
+            int take = Math.min(n, count);
+            int start = count - take;
+            List<S> result = new ArrayList<>(take);
+            for (int i = start; i < count; i++) {
+                result.add((S) ring[(head + i) % CAPACITY]);
             }
-            return new ArrayList<>(data.subList(size - n, size));
+            return result;
         }
 
+        @SuppressWarnings("unchecked")
         S newest() {
-            return data.isEmpty() ? null : data.get(data.size() - 1);
+            return count == 0 ? null : (S) ring[(head + count - 1) % CAPACITY];
         }
 
         int size() {
-            return data.size();
+            return count;
         }
 
         void clear() {
-            data.clear();
+            java.util.Arrays.fill(ring, null);
+            head = 0;
+            count = 0;
         }
     }
 

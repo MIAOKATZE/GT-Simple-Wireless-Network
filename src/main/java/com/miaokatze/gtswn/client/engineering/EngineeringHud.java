@@ -81,6 +81,13 @@ public final class EngineeringHud extends Gui {
         EngineeringDashboardCache.close();
     }
 
+    public static void resetSession() {
+        reset();
+        FactoryDesktop.clearSession();
+        FactoryDashboardHint.resetSession();
+        FactoryEntryHint.resetSession();
+    }
+
     static void rememberPreferences() {
         FactoryDisplayPreferences.put(FactoryDisplayPreferences.Key.OVERVIEW, overview);
         FactoryDisplayPreferences.put(FactoryDisplayPreferences.Key.SUSPENDED, suspended);

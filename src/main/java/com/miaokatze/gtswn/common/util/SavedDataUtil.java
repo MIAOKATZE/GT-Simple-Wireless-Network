@@ -3,10 +3,10 @@
 
 package com.miaokatze.gtswn.common.util;
 
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 import net.minecraft.world.World;
@@ -19,10 +19,15 @@ public final class SavedDataUtil {
     private static final class CachedWorld {
 
         final MapStorage storage;
-        final Map<String, WorldSavedData> entries = new HashMap<>();
+        final ConcurrentHashMap<String, WorldSavedData> entries = new ConcurrentHashMap<>();
+        final ConcurrentHashMap<String, Object> keyLocks = new ConcurrentHashMap<>();
 
         CachedWorld(MapStorage storage) {
             this.storage = storage;
+        }
+
+        Object lockFor(String name) {
+            return keyLocks.computeIfAbsent(name, k -> new Object());
         }
     }
 
@@ -67,35 +72,41 @@ public final class SavedDataUtil {
                 }
             }
         }
+        CachedWorld cached;
         synchronized (CACHE) {
-            CachedWorld cached = CACHE.get(world);
-            if (cached != null && cached.storage == storage) {
-                WorldSavedData hit = cached.entries.get(name);
-                if (hit != null && type.isInstance(hit)) {
-                    if (onServerThread) {
-                        MAIN_THREAD_CACHE.put(world, cached);
-                    }
-                    return type.cast(hit);
-                }
+            cached = CACHE.get(world);
+            if (cached == null || cached.storage != storage) {
+                cached = new CachedWorld(storage);
+                CACHE.put(world, cached);
             }
-        }
-        T data = type.cast(storage.loadData(type, name));
-        if (data == null) {
-            data = factory.apply(name);
-            storage.setData(name, data);
-        }
-        synchronized (CACHE) {
-            if (world.perWorldStorage == storage) {
-                CachedWorld cached = CACHE.get(world);
-                if (cached == null || cached.storage != storage) {
-                    cached = new CachedWorld(storage);
-                    CACHE.put(world, cached);
-                }
-                cached.entries.put(name, data);
+            WorldSavedData hit = cached.entries.get(name);
+            if (hit != null && type.isInstance(hit)) {
                 if (onServerThread) {
                     MAIN_THREAD_CACHE.put(world, cached);
                 }
+                return type.cast(hit);
             }
+        }
+        T data;
+        synchronized (cached.lockFor(name)) {
+            WorldSavedData hit = cached.entries.get(name);
+            if (hit != null && type.isInstance(hit)) {
+                if (onServerThread) {
+                    MAIN_THREAD_CACHE.put(world, cached);
+                }
+                return type.cast(hit);
+            }
+            data = type.cast(storage.loadData(type, name));
+            if (data == null) {
+                data = factory.apply(name);
+                storage.setData(name, data);
+            }
+            if (world.perWorldStorage == storage) {
+                cached.entries.put(name, data);
+            }
+        }
+        if (onServerThread && world.perWorldStorage == storage) {
+            MAIN_THREAD_CACHE.put(world, cached);
         }
         return data;
     }

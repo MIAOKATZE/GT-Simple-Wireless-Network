@@ -44,6 +44,9 @@ public class QuantumIncorporationEvents {
             QuantumIncorporationRegistry.onWorldUnloaded(event.world);
             QuantumIncorporationRegistry.getRaw(event.world)
                 .unload();
+            int dim = event.world.provider.dimensionId;
+            QuantumNetworkStatsCache.onWorldUnload(dim);
+            QuantumNetworkData.onWorldUnload(dim);
         }
     }
 
@@ -65,10 +68,10 @@ public class QuantumIncorporationEvents {
     @SubscribeEvent
     public void chunkLoad(ChunkEvent.Load event) {
         if (event.world == null || event.world.isRemote || !QuantumIncorporationRegistry.hasActiveWorlds()) return;
-        QuantumIncorporationRegistry.onAnchorChunkLoaded(
-            event.world.provider.dimensionId,
-            event.getChunk().xPosition,
-            event.getChunk().zPosition);
+        int cx = event.getChunk().xPosition;
+        int cz = event.getChunk().zPosition;
+        QuantumIncorporationRegistry.onAnchorChunkLoaded(event.world.provider.dimensionId, cx, cz);
+        QuantumIncorporationRegistry.onLocalChunkLoaded(event.world, cx, cz);
     }
 
     @SubscribeEvent

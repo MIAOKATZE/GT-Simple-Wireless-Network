@@ -3,11 +3,16 @@
 
 package com.miaokatze.gtswn.common.assembly;
 
+import java.util.Arrays;
+
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.world.World;
 
 import com.cleanroommc.modularui.utils.item.ItemStackHandler;
+import com.miaokatze.gtswn.common.assembly.pattern.OrderedPatternLayout;
+import com.miaokatze.gtswn.common.assembly.pattern.PatternValidationException;
 
 import appeng.api.implementations.ICraftingPatternItem;
 
@@ -18,6 +23,8 @@ public final class MatrixPatternInventory extends ItemStackHandler {
     public static final int ROWS = 40;
     public static final int SIZE = COLUMNS * ROWS;
     private final MatrixAssemblyPort port;
+    private final OrderedPatternLayout[] cachedLayouts = new OrderedPatternLayout[SIZE];
+    private final boolean[] layoutResolved = new boolean[SIZE];
     private boolean loading;
 
     MatrixPatternInventory(MatrixAssemblyPort port) {
@@ -64,12 +71,40 @@ public final class MatrixPatternInventory extends ItemStackHandler {
         return 1;
     }
 
+    OrderedPatternLayout cachedLayout(int slot, World world) {
+        if (slot < 0 || slot >= SIZE) return null;
+        if (layoutResolved[slot]) return cachedLayouts[slot];
+        ItemStack stack = getStackInSlot(slot);
+        if (stack == null) {
+            cachedLayouts[slot] = null;
+            layoutResolved[slot] = true;
+            return null;
+        }
+        if (world == null) return null;
+        try {
+            cachedLayouts[slot] = OrderedPatternLayout.decode(stack, world);
+        } catch (PatternValidationException ignored) {
+            cachedLayouts[slot] = null;
+        }
+        layoutResolved[slot] = true;
+        return cachedLayouts[slot];
+    }
+
+    private void invalidateSlot(int slot) {
+        if (slot >= 0 && slot < SIZE) {
+            cachedLayouts[slot] = null;
+            layoutResolved[slot] = false;
+        }
+    }
+
     @Override
     protected void onContentsChanged(int slot) {
+        invalidateSlot(slot);
         if (!loading) port.changed();
     }
 
     void clearForDestruction(int slot) {
+        invalidateSlot(slot);
         super.setStackInSlot(slot, null);
     }
 
@@ -89,6 +124,8 @@ public final class MatrixPatternInventory extends ItemStackHandler {
         if (data.tagCount() > SIZE) throw new IllegalArgumentException("pattern_count");
         loading = true;
         try {
+            Arrays.fill(cachedLayouts, null);
+            Arrays.fill(layoutResolved, false);
             for (int i = 0; i < SIZE; i++) super.setStackInSlot(i, null);
             for (int i = 0; i < data.tagCount(); i++) {
                 NBTTagCompound tag = data.getCompoundTagAt(i);

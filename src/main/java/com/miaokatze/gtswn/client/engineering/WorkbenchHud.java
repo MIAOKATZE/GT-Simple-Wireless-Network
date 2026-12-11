@@ -104,6 +104,11 @@ final class WorkbenchHud extends Gui {
         search.value = "";
         detailRect = null;
         rowsRevision = Long.MIN_VALUE;
+        rowsSource = null;
+        rowsSnapshot = null;
+        countsRevision = Long.MIN_VALUE;
+        countsSource = null;
+        countedNodes = null;
         FactoryDashboard.clear();
         FactoryChrome.clear();
         settingsOpen = false;

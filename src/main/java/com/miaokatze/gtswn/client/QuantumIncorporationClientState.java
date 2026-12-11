@@ -39,6 +39,13 @@ public final class QuantumIncorporationClientState {
         }
     }
 
+    public static void clear() {
+        CHUNKS.clear();
+        BASELINES.clear();
+        REVISIONS.clear();
+        currentWorld = null;
+    }
+
     public static void accept(World world, PacketSyncQuantumIncorporationState packet) {
         if (world == null || !world.isRemote
             || !packet.isValid()

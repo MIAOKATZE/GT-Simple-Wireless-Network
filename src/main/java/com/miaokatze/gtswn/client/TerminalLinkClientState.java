@@ -26,6 +26,15 @@ public final class TerminalLinkClientState {
 
     private TerminalLinkClientState() {}
 
+    public static void clear() {
+        RESULTS.clear();
+        auto = false;
+        pending = false;
+        world = null;
+        player = null;
+        connection = null;
+    }
+
     private static void session() {
         Minecraft mc = Minecraft.getMinecraft();
         if (world != mc.theWorld || player != mc.thePlayer || connection != mc.getNetHandler()) {

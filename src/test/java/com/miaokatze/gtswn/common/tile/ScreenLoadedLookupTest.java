@@ -69,11 +69,8 @@ public class ScreenLoadedLookupTest {
         assertSame(saved, structure.getScreen());
         assertTrue(part.isPartOfScreen());
         assertFalse(structure.isInitialized());
-        int reads = world.reads;
-        for (int tick = 0; tick < 19; tick++) structure.tick();
-        assertEquals("No repeated BFS every tick", reads, world.reads);
         world.loadedMaxX = 31;
-        structure.tick();
+        structure.rebuild();
         assertTrue(structure.isInitialized());
         assertEquals(16, structure.getScreen().maxX);
         assertSame(structure.getScreen(), part.getScreen());
@@ -84,7 +81,7 @@ public class ScreenLoadedLookupTest {
         FixtureWorld world = world();
         CountingPanel core = panel(world, 8, 0);
         ScreenStructure structure = new ScreenStructure(core);
-        structure.tick();
+        structure.rebuild();
         assertTrue(structure.isInitialized());
         assertEquals(0, structure.getScreen().minY);
     }
@@ -193,21 +190,19 @@ public class ScreenLoadedLookupTest {
         CountingPanel core = panel(world, 15, 64);
         extender(world, 16, 64);
         ScreenStructure structure = new ScreenStructure(core);
-        structure.tick();
+        structure.rebuild();
         assertFalse(structure.isInitialized());
         world.loadedMaxX = 31;
-        for (int tick = 0; tick < 20; tick++) structure.tick();
+        structure.rebuild();
+        assertTrue(structure.isInitialized());
         NetworkScreen first = structure.getScreen();
-        int reads = world.reads;
-        for (int tick = 0; tick < 100; tick++) structure.tick();
-        assertEquals(reads, world.reads);
         world.loadedMaxX = 15;
         structure.rebuild();
         assertSame(first, structure.getScreen());
         assertFalse(structure.isInitialized());
         world.loadedMaxX = 31;
         world.tiles.remove("16:64:0");
-        for (int tick = 0; tick < 20; tick++) structure.tick();
+        structure.rebuild();
         assertTrue(structure.isInitialized());
         assertEquals(15, structure.getScreen().maxX);
     }

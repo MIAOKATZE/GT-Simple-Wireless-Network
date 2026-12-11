@@ -29,6 +29,13 @@ public final class WirelessStoragePlacement {
         return new WirelessStoragePlacement(world);
     }
 
+    /** Merges two member deadlines without overwriting a valid deadline with an uninitialized (-1) sentinel. */
+    public static long mergeNextRefill(long joining, long representative) {
+        if (joining < 0L) return representative;
+        if (representative < 0L) return joining;
+        return Math.min(joining, representative);
+    }
+
     public static void afterNativePlacement(TileEntity tile, Runnable commit) {
         World world = tile.getWorldObj();
         if (world == null || world.isRemote || world.restoringBlockSnapshots) return;

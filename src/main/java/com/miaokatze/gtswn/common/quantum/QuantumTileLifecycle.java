@@ -108,6 +108,12 @@ public final class QuantumTileLifecycle {
             .nativeHostLoaded();
         World world = tile.getWorldObj();
         if (world != null && !world.isRemote) {
+            if (tile instanceof QuantumIncorporationIdentity
+                && !((QuantumIncorporationIdentity) tile).gtswn$getIncorporationIdentity()
+                    .isEmpty()) {
+                QuantumIncorporationRegistry.get(world)
+                    .wakeTile(tile);
+            }
             QuantumControllerEventHandler.markDirtyWithNeighbors(world, tile.xCoord, tile.yCoord, tile.zCoord);
         }
     }

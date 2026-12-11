@@ -18,6 +18,7 @@ import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
 import com.miaokatze.gtswn.common.machine.WirelessDynamoControllerAccess;
 import com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch;
+import com.miaokatze.gtswn.common.util.CoverMaths;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchDynamo;
@@ -49,7 +50,8 @@ public abstract class WirelessDynamoPowerPassMixin implements WirelessDynamoCont
         hasWireless.set(true);
         link.observeController((TTMultiblockBase) (Object) this);
         // TT counts one amp in the ordinary list. Use the same voltage ratio as the native multi-amp list.
-        return (voltage / maxEUoutputMin) * maxEUoutputMin * link.getWorkingAmperage();
+        long baseVoltage = maxEUoutputMin > 0 ? (voltage / maxEUoutputMin) * maxEUoutputMin : voltage;
+        return CoverMaths.multiplySaturated(baseVoltage, link.getWorkingAmperage());
     }
 
     @WrapOperation(
@@ -126,7 +128,7 @@ public abstract class WirelessDynamoPowerPassMixin implements WirelessDynamoCont
         long stored = link.getBaseMetaTileEntity()
             .getStoredEU();
         if (packetVoltage < 0 || packetVoltage > link.maxEUOutput()) return stored;
-        long allowed = packetVoltage * link.getWorkingAmperage();
+        long allowed = CoverMaths.multiplySaturated(packetVoltage, link.getWorkingAmperage());
         return stored + Math.min(allowed, capacity - stored);
     }
 

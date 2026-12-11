@@ -33,23 +33,56 @@ import gregtech.api.util.shutdown.ShutDownReason;
 public abstract class OrderedAssemblyLifecycleMixin {
 
     @Unique
-    private final List<MatrixAssemblyMember> gtswn$previousMatrixInputs = new ArrayList<>();
+    private List<MatrixAssemblyMember> gtswn$previousMatrixInputs;
+
+    @Unique
+    private boolean gtswn$hasMatrixInputs;
 
     @Unique
     private void gtswn$observeMatrixInputs(boolean attached) {
         MTEMultiBlockBase controller = (MTEMultiBlockBase) (Object) this;
-        List<MatrixAssemblyMember> current = new ArrayList<>();
+        List<MatrixAssemblyMember> current = null;
         if (attached) {
-            for (Object input : controller.mInputBusses)
-                if (input instanceof MatrixAssemblyMember member) current.add(member);
-            for (Object input : controller.mInputHatches)
-                if (input instanceof MatrixAssemblyMember member) current.add(member);
+            for (Object input : controller.mInputBusses) {
+                if (input instanceof MatrixAssemblyMember member) {
+                    if (current == null) current = new ArrayList<>(4);
+                    current.add(member);
+                }
+            }
+            for (Object input : controller.mInputHatches) {
+                if (input instanceof MatrixAssemblyMember member) {
+                    if (current == null) current = new ArrayList<>(4);
+                    current.add(member);
+                }
+            }
         }
-        for (MatrixAssemblyMember member : gtswn$previousMatrixInputs)
-            if (!current.contains(member)) OrderedAssemblyGroup.controllerChecked(member, controller, false);
-        for (MatrixAssemblyMember member : current) OrderedAssemblyGroup.controllerChecked(member, controller, true);
-        gtswn$previousMatrixInputs.clear();
-        gtswn$previousMatrixInputs.addAll(current);
+        if (current == null && gtswn$previousMatrixInputs == null) {
+            gtswn$hasMatrixInputs = false;
+            return;
+        }
+        if (gtswn$previousMatrixInputs != null) {
+            for (MatrixAssemblyMember member : gtswn$previousMatrixInputs) {
+                if (current == null || !current.contains(member)) {
+                    OrderedAssemblyGroup.controllerChecked(member, controller, false);
+                }
+            }
+        }
+        if (current != null) {
+            for (MatrixAssemblyMember member : current) {
+                OrderedAssemblyGroup.controllerChecked(member, controller, true);
+            }
+            if (gtswn$previousMatrixInputs == null) {
+                gtswn$previousMatrixInputs = current;
+            } else {
+                gtswn$previousMatrixInputs.clear();
+                gtswn$previousMatrixInputs.addAll(current);
+            }
+            gtswn$hasMatrixInputs = true;
+        } else {
+            gtswn$previousMatrixInputs.clear();
+            gtswn$previousMatrixInputs = null;
+            gtswn$hasMatrixInputs = false;
+        }
     }
 
     @Unique
@@ -61,6 +94,7 @@ public abstract class OrderedAssemblyLifecycleMixin {
 
     @Unique
     private boolean gtswn$matrixInputsReady() {
+        if (!gtswn$hasMatrixInputs) return true;
         MTEMultiBlockBase controller = (MTEMultiBlockBase) (Object) this;
         OrderedAssemblyGroup checked = null;
         for (Object input : controller.mInputBusses) {

@@ -405,11 +405,20 @@ public final class NativeAssemblySession {
             if (hatch instanceof OrderedAssemblyMember) members.add((OrderedAssemblyMember) hatch);
         }
         Set<OrderedAssemblyMember> notified = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<NativeAssemblyBinding> notifiedBindings = Collections.newSetFromMap(new IdentityHashMap<>());
         for (OrderedAssemblyMember member : previousMembers) {
-            if (notified.add(member)) member.orderedAssemblyStructureChecked(this, formed);
+            if (!notified.add(member)) continue;
+            NativeAssemblyBinding binding = member.orderedAssemblyBinding();
+            if (binding == null || notifiedBindings.add(binding)) {
+                member.orderedAssemblyStructureChecked(this, formed);
+            }
         }
         for (OrderedAssemblyMember member : members) {
-            if (notified.add(member)) member.orderedAssemblyStructureChecked(this, formed);
+            if (!notified.add(member)) continue;
+            NativeAssemblyBinding binding = member.orderedAssemblyBinding();
+            if (binding == null || notifiedBindings.add(binding)) {
+                member.orderedAssemblyStructureChecked(this, formed);
+            }
         }
         previousMembers = members;
         if (recordedRunning && runningBinding == null && !members.isEmpty()) {

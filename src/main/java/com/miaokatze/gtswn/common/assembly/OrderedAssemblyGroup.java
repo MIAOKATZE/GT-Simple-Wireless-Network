@@ -425,7 +425,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
     boolean canMemberSleep(MatrixAssemblyMember member) {
         if (!verified || topologyDirty || networkDirty) return false;
         if (member != master) return true;
-        return stage == Stage.IDLE && !refunding;
+        return (stage == Stage.IDLE || stage == Stage.STAGED) && !refunding;
     }
 
     void wakeMaster() {
@@ -895,9 +895,11 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
 
     private boolean allEmpty() {
         for (MatrixAssemblyMember member : members) {
-            ItemStack item = member.matrixItem();
-            FluidStack fluid = member.matrixFluidStack();
-            if (item != null && item.stackSize > 0 || fluid != null && fluid.amount > 0) return false;
+            ItemStack[] nativeItems = member.matrixNativeItems();
+            if (nativeItems != null && nativeItems.length > 0 && nativeItems[0] != null && nativeItems[0].stackSize > 0)
+                return false;
+            FluidStack fluid = member.matrixNativeFluid();
+            if (fluid != null && fluid.amount > 0) return false;
         }
         return true;
     }
@@ -986,11 +988,6 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
             }
         }
         return true;
-    }
-
-    /** Native order/facing constrain only this consumer, never the independent storage provider. */
-    private boolean checkNativeBinding() {
-        return session != null && nativeLayoutMatches(session);
     }
 
     private boolean checkNativeLayout(com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing facing) {
@@ -1117,21 +1114,14 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
     /** Independent storage advertises valid installed layouts, including while the current pattern is busy. */
     public void provideCrafting(ICraftingProviderHelper helper) {
         if (isMirror() || !supplyReady()) return;
+        MatrixPatternInventory bank = master().matrixPort()
+            .patterns();
+        net.minecraft.world.World world = master().getBaseMetaTileEntity()
+            .getWorld();
         for (int i = 0; i < MatrixPatternInventory.SIZE; i++) {
-            ItemStack pattern = master().matrixPort()
-                .patterns()
-                .getStackInSlot(i);
-            if (pattern == null) continue;
-            try {
-                OrderedPatternLayout layout = OrderedPatternLayout.decode(
-                    pattern,
-                    master().getBaseMetaTileEntity()
-                        .getWorld());
-                if (capacityReason(layout).isEmpty())
-                    helper.addCraftingOption((ICraftingProvider) master(), layout.details());
-            } catch (PatternValidationException ignored) {
-                // Invalid/unauthorized patterns remain visible in their physical management slots.
-            }
+            OrderedPatternLayout layout = bank.cachedLayout(i, world);
+            if (layout != null && capacityReason(layout).isEmpty())
+                helper.addCraftingOption((ICraftingProvider) master(), layout.details());
         }
     }
 
@@ -1153,33 +1143,31 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
     public boolean accept(ICraftingPatternDetails details, InventoryCrafting table) {
         if (!accepting()) return false;
         try {
-            OrderedPatternLayout.decode(details);
-            ItemStack requested = details.getPattern();
+            ItemStack requested = details == null ? null : details.getPattern();
+            if (requested == null) {
+                OrderedPatternLayout.decode(details);
+                return reject("pattern_not_installed");
+            }
             MatrixPatternInventory bank = master().matrixPort()
                 .patterns();
+            net.minecraft.world.World world = master().getBaseMetaTileEntity()
+                .getWorld();
             if (stage != Stage.IDLE && patternSlot >= 0 && patternSlot < MatrixPatternInventory.SIZE) {
                 ItemStack activePattern = bank.getStackInSlot(patternSlot);
                 if (activePattern != null && ItemStack.areItemStacksEqual(activePattern, requested)) {
                     OrderedPatternLayout layout = acceptedLayout != null
                         && java.util.Objects.equals(batch, acceptedLayoutBatch)
-                        && ItemStack.areItemStacksEqual(acceptedPattern, activePattern)
-                            ? acceptedLayout
-                            : OrderedPatternLayout.decode(
-                                activePattern,
-                                master().getBaseMetaTileEntity()
-                                    .getWorld());
-                    return acceptInstalledVerified(layout, table, patternSlot, false);
+                        && ItemStack.areItemStacksEqual(acceptedPattern, activePattern) ? acceptedLayout
+                            : decodeSlotLayout(bank, patternSlot, activePattern, world);
+                    return acceptInstalledVerified(layout, table, patternSlot);
                 }
                 return reject("different_pattern");
             }
             for (int i = 0; i < MatrixPatternInventory.SIZE; i++) {
                 ItemStack pattern = bank.getStackInSlot(i);
                 if (pattern != null && ItemStack.areItemStacksEqual(pattern, requested)) {
-                    OrderedPatternLayout layout = OrderedPatternLayout.decode(
-                        pattern,
-                        master().getBaseMetaTileEntity()
-                            .getWorld());
-                    return acceptInstalledVerified(layout, table, i, false);
+                    OrderedPatternLayout layout = decodeSlotLayout(bank, i, pattern, world);
+                    return acceptInstalledVerified(layout, table, i);
                 }
             }
             return reject("pattern_not_installed");
@@ -1191,21 +1179,16 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         }
     }
 
-    private boolean acceptInstalled(OrderedPatternLayout layout, InventoryCrafting table, int slot) {
-        return accepting() && acceptInstalledVerified(layout, table, slot, true);
+    private static OrderedPatternLayout decodeSlotLayout(MatrixPatternInventory bank, int slot, ItemStack pattern,
+        net.minecraft.world.World world) {
+        OrderedPatternLayout cached = bank.cachedLayout(slot, world);
+        return cached != null ? cached : OrderedPatternLayout.decode(pattern, world);
     }
 
-    private boolean acceptInstalledVerified(OrderedPatternLayout layout, InventoryCrafting table, int slot,
-        boolean verifyPattern) {
+    private boolean acceptInstalledVerified(OrderedPatternLayout layout, InventoryCrafting table, int slot) {
         long intakeEpoch = epoch;
         OrderedPatternLayout.Payload payload;
         try {
-            if (verifyPattern && stage != Stage.IDLE
-                && (patternSlot < 0 || !ItemStack.areItemStacksEqual(
-                    master.matrixPort()
-                        .patterns()
-                        .getStackInSlot(patternSlot),
-                    layout.pattern()))) return reject("different_pattern");
             payload = layout.validateTable(table);
             String capacityReason = capacityReason(layout);
             if (!capacityReason.isEmpty()) return reject(capacityReason);
@@ -1363,6 +1346,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
             owner.reason = "partial_consumption";
         }
         // Do not settle here: GT may still inspect real inputs before its synchronous consume sequence returns.
+        owner.wakeMaster();
         owner.dirty();
     }
 
@@ -1375,10 +1359,6 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
     public void onNativeStopped(NativeAssemblySession nativeSession, String message) {
         // A downstream stop cannot change the identity or ownership of stock still in storage.
     }
-
-    public void ordinaryStarted(MTEMultiBlockBase controller) {}
-
-    public void ordinaryFinished(MTEMultiBlockBase controller, String failure) {}
 
     /** Refresh before intake/edit as native consumers may decrement real objects without a setter callback. */
     private void refreshBatch() {
@@ -1432,6 +1412,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         if (externalConnections != 1 || !master.matrixPort()
             .getProxy()
             .isActive()) return;
+        Stage previousStage = stage;
         stage = Stage.REFUNDING;
         refunding = true;
         wakeMaster();
@@ -1461,19 +1442,28 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
                         .changed();
                 }
             }
-            reason = allEmpty() ? "refund_cpu_still_waiting" : "refund_network_full";
-            if (allEmpty()) {
+            boolean empty = allEmpty();
+            reason = empty ? "refund_cpu_still_waiting" : "refund_network_full";
+            if (empty) {
                 quarantinedLedger = null;
                 recoverableLedger = false;
                 stage = Stage.IDLE;
                 batch = null;
+                acceptedLayout = null;
+                acceptedLayoutBatch = null;
+                acceptedPattern = null;
                 recipeKey = "";
                 patternSlot = -1;
                 genericInput = false;
                 sharedFailure = "";
+            } else {
+                stage = quarantinedLedger != null ? Stage.QUARANTINED
+                    : previousStage == Stage.REFUNDING ? Stage.STAGED : previousStage;
             }
         } catch (GridAccessException ex) {
             reason = "refund_network_offline";
+            stage = quarantinedLedger != null ? Stage.QUARANTINED
+                : previousStage == Stage.REFUNDING ? Stage.STAGED : previousStage;
         } finally {
             refunding = false;
             dirty();

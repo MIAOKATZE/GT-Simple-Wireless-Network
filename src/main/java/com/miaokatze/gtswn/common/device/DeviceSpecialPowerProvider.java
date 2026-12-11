@@ -97,17 +97,6 @@ public final class DeviceSpecialPowerProvider {
         return count == handles.length ? handles : Arrays.copyOf(handles, count);
     }
 
-    /** 数值链遍历：按序反射读字段，读到非零即停；字段异常/为 0 视为词条缺失继续下一候选，全链零归 0 */
-    static long readChain(Field[] chain, Object instance) {
-        for (Field field : chain) {
-            long value = readLong(field, instance);
-            if (value != 0L) {
-                return value;
-            }
-        }
-        return 0L;
-    }
-
     /** 一次性巡检：按候选名序解析存在字段（setAccessible），缺失/改名/访问被拒的候选静默跳过不进链 */
     static Field[] resolveChain(Class<?> type, String... candidateNames) {
         Field[] resolved = new Field[candidateNames.length];
@@ -145,15 +134,6 @@ public final class DeviceSpecialPowerProvider {
             return Class.forName(name, false, DeviceSpecialPowerProvider.class.getClassLoader());
         } catch (ClassNotFoundException | RuntimeException | LinkageError ignored) {
             return null;
-        }
-    }
-
-    /** 缓存字段反射读值；读取抛错（改名/访问被拒/实例不匹配）静默归 0（调用方按词条缺失继续走链） */
-    private static long readLong(Field field, Object instance) {
-        try {
-            return field.getLong(instance);
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
-            return 0L;
         }
     }
 }

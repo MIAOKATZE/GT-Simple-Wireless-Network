@@ -142,7 +142,7 @@ public final class MatrixItemInputBus extends MTEHatchInputBus implements Matrix
             && stored.isItemEqual(stack)
             && ItemStack.areItemStackTagsEqual(stored, stack))) {
             matrix.inputMember()
-                .matrixSetItem(stack);
+                .matrixSetItem(stack != null && stack.stackSize <= 0 ? null : stack);
             matrix.inputMember()
                 .matrixPort()
                 .changed();

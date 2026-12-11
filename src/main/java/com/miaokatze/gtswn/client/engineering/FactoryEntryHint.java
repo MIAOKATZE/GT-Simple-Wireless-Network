@@ -39,6 +39,13 @@ public final class FactoryEntryHint {
 
     private FactoryEntryHint() {}
 
+    static void resetSession() {
+        player = null;
+        world = null;
+        state = null;
+        poll = 0;
+    }
+
     public static void tick(Minecraft mc) {
         if (player != mc.thePlayer || world != mc.theWorld) {
             player = mc.thePlayer;

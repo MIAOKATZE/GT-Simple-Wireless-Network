@@ -26,12 +26,11 @@ public abstract class DeviceWirelessTransactionMixin {
     @Inject(method = "addEUToGlobalEnergyMap(Ljava/util/UUID;Ljava/math/BigInteger;)Z", at = @At("RETURN"), require = 1)
     private static void gtswn$committedControllerTransaction(UUID owner, BigInteger amount,
         CallbackInfoReturnable<Boolean> cir) {
-        if (Boolean.TRUE.equals(cir.getReturnValue())) {
-            DeviceFlowMonitor.wirelessTransaction(amount, true);
-            WirelessAccountVersions.bump(owner);
-        }
-        if (DebugTestGate.probesActive())
-            BusinessDiagnostics.eu(owner, amount, Boolean.TRUE.equals(cir.getReturnValue()));
+        boolean committed = cir.getReturnValueZ();
+        if (DebugTestGate.probesActive()) BusinessDiagnostics.eu(owner, amount, committed);
+        if (!committed) return;
+        DeviceFlowMonitor.wirelessTransaction(amount, true);
+        WirelessAccountVersions.bump(owner);
     }
 
     @Inject(method = "setUserEU(Ljava/util/UUID;Ljava/math/BigInteger;)V", at = @At("RETURN"), require = 1)

@@ -57,9 +57,9 @@ public class MatrixSleepWakeLivenessPropertyTest {
             group.wakeMaster();
             assertFalse(group.canMemberSleep(master), "Refunding master must not stay eligible to sleep");
         } else {
-            field(OrderedAssemblyGroup.class, "stage").set(group, OrderedAssemblyGroup.Stage.STAGED);
+            field(OrderedAssemblyGroup.class, "stage").set(group, OrderedAssemblyGroup.Stage.REFUNDING);
             group.wakeMaster();
-            assertFalse(group.canMemberSleep(master), "Staged/accepted master must not stay eligible to sleep");
+            assertFalse(group.canMemberSleep(master), "Active refunding stage must not stay eligible to sleep");
         }
     }
 

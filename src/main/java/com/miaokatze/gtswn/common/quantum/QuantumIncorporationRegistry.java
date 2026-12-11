@@ -128,6 +128,11 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
         }
     }
 
+    static void onLocalChunkLoaded(World world, int chunkX, int chunkZ) {
+        if (world == null || world.isRemote || !ACTIVE_WORLDS.contains(world)) return;
+        getRaw(world).wakeLocalChunk(chunkX, chunkZ);
+    }
+
     /** Immediately wake disconnected entries whose anchor chunk just loaded, resetting backoff and heap deadline. */
     int wakeAnchorChunk(int dim, int chunkX, int chunkZ) {
         Map<Long, Entry> anchored = anchorChunks.get(new AnchorChunkKey(dim, chunkX, chunkZ));
@@ -143,6 +148,36 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
             }
         }
         return woken;
+    }
+
+    /** Immediately wake disconnected entries whose local chunk just loaded, resetting backoff and heap deadline. */
+    int wakeLocalChunk(int chunkX, int chunkZ) {
+        Map<Long, Entry> local = chunks.get(chunkKey(chunkX, chunkZ));
+        if (local == null || local.isEmpty()) return 0;
+        int woken = 0;
+        for (Entry entry : local.values()) {
+            if (!entry.hasLiveConnections()) {
+                entry.nextAttempt = 0L;
+                entry.backoff = 20;
+                dormantConnected.remove(entry);
+                scheduleHeap.schedule(entry, 0L);
+                woken++;
+            }
+        }
+        return woken;
+    }
+
+    /** Immediately wake a disconnected entry when its tile is validated (chunk load or in-place NBT reload). */
+    public void wakeTile(TileEntity tile) {
+        if (tile == null) return;
+        Entry entry = entries.get(QuantumControllerRegistry.pack(tile.xCoord, tile.yCoord, tile.zCoord));
+        if (entry == null || !entry.owns(tile)) return;
+        if (!entry.hasLiveConnections()) {
+            entry.nextAttempt = 0L;
+            entry.backoff = 20;
+            dormantConnected.remove(entry);
+            scheduleHeap.schedule(entry, 0L);
+        }
     }
 
     long peekScheduledTick() {
@@ -408,6 +443,8 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
         if (entry == null || !entry.owns(tile)) return;
         entry.disconnect();
         entry.loadedTile = null;
+        dormantConnected.remove(entry);
+        scheduleHeap.remove(entry);
     }
 
     /** Controller loss disconnects devices; their own identity/owner/binding survives for coordinate recovery. */
@@ -552,9 +589,7 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
     private void rescheduleAfterInspect(Entry entry, long now) {
         if (entry.hasLiveConnections()) {
             dormantConnected.add(entry);
-            long nextIsolation = entry.lastIsolation == Long.MIN_VALUE ? now + 20L
-                : Math.max(now + 1L, entry.lastIsolation + 20L);
-            scheduleHeap.schedule(entry, nextIsolation);
+            scheduleHeap.remove(entry);
         } else {
             dormantConnected.remove(entry);
             long nextTry = entry.nextAttempt > now ? entry.nextAttempt : now + 20L;
@@ -888,6 +923,8 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
                 entry.nextAttempt = 0L;
                 entry.backoff = 20;
                 entry.color = entry.getColorIndex();
+                dormantConnected.remove(entry);
+                scheduleHeap.schedule(entry, 0L);
             }
             WorldServer anchor = DimensionManager.getWorld(entry.dim);
             if (anchor != null) normalizeAnchor(entry, anchor);
@@ -1199,7 +1236,17 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
         @Override
         public void securityBreak() {
             // No physical block exists; tear down both edges through the single lifecycle owner.
-            if (entry.billingNode == node) entry.disconnect();
+            if (entry.billingNode == node) {
+                TileEntity tile = entry.loadedTile;
+                entry.disconnect();
+                if (tile != null && tile.getWorldObj() != null && !tile.getWorldObj().isRemote) {
+                    QuantumIncorporationRegistry reg = getRaw(tile.getWorldObj());
+                    if (reg.entries.get(entry.position) == entry) {
+                        reg.dormantConnected.remove(entry);
+                        reg.scheduleHeap.schedule(entry, 0L);
+                    }
+                }
+            }
             node = null;
         }
     }

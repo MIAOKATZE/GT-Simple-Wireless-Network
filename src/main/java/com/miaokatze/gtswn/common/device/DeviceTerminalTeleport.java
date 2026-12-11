@@ -8,7 +8,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -28,9 +27,6 @@ import com.miaokatze.gtswn.common.gui.TerminalSupplyStore;
 import com.miaokatze.gtswn.common.items.ItemDeviceInfoTerminal;
 import com.miaokatze.gtswn.common.util.PlayerRequestQueue;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
-import com.miaokatze.gtswn.network.GTSWNPacketHandler;
-import com.miaokatze.gtswn.network.PacketSyncDeviceTeleportQuote;
-import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalVisualState;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEBasicMachine;
@@ -40,9 +36,6 @@ import gregtech.api.util.GTUtility;
 public final class DeviceTerminalTeleport {
 
     private static final Map<UUID, Long> LAST = new HashMap<>();
-    private static final Map<UUID, Quote> QUOTES = new HashMap<>();
-    private static final AtomicLong NEXT_QUOTE = new AtomicLong(System.nanoTime());
-    private static final int QUOTE_TTL_TICKS = 1200;
     public static final int COOLDOWN_TICKS = 10;
     private static final int MAX_LANDING_BODY_BLOCKS = 256;
 
@@ -128,74 +121,8 @@ public final class DeviceTerminalTeleport {
                 .teleportCost());
     }
 
-    private static final class Quote {
-
-        final EntityPlayerMP player;
-        final World world;
-        final int dimension, slot;
-        final ItemStack terminal;
-        final UUID terminalId;
-        final String key;
-        final boolean visual;
-        final TileEntity target;
-        final Object machine;
-        final long token, tick;
-        final Payment payment;
-
-        Quote(EntityPlayerMP player, UUID terminalId, String key, boolean visual, int slot, TileEntity target,
-            long tick, Payment payment) {
-            this.player = player;
-            world = player.worldObj;
-            dimension = player.dimension;
-            this.slot = slot;
-            terminal = DeviceTerminalSource.stack(player, slot);
-            this.terminalId = terminalId;
-            this.key = key;
-            this.visual = visual;
-            this.target = target;
-            machine = ((IGregTechTileEntity) target).getMetaTileEntity();
-            long next = NEXT_QUOTE.incrementAndGet();
-            token = next == 0 ? NEXT_QUOTE.incrementAndGet() : next;
-            this.tick = tick;
-            this.payment = payment;
-        }
-
-        boolean matches(EntityPlayerMP current, long now) {
-            return current == player && current.worldObj == world
-                && current.dimension == dimension
-                && now >= tick
-                && now - tick <= QUOTE_TTL_TICKS
-                && DeviceTerminalSource.stack(current, slot) == terminal
-                && DeviceTerminalSource.matches(terminal, terminalId)
-                && (!visual || current.inventory.currentItem == slot);
-        }
-    }
-
-    // Reserved confirmation ABI/discriminators remain readable. The active travel path settles directly;
-    // there is deliberately no production quote issuer until a confirmation product flow is introduced.
-    /** The token is consumed before revalidation, so replayed confirmations can never settle twice. */
-    public static void confirm(EntityPlayerMP player, long token, boolean accepted) {
-        Quote quote = QUOTES.get(player.getUniqueID());
-        if (quote == null || quote.player != player || quote.token != token) return;
-        QUOTES.remove(player.getUniqueID());
-        if (!accepted) return;
-        Outcome result = attemptDetailed(player, quote.terminalId, quote.key, quote.visual, quote);
-        feedback(player, result);
-        if (result.status != Status.CONFIRMATION_REQUIRED) GTSWNPacketHandler.NETWORK.sendTo(
-            PacketSyncDeviceTeleportQuote
-                .finished(quote.token, quote.terminalId, quote.key, quote.payment.source, quote.payment.amount),
-            player);
-        if (quote.visual && result.status != Status.CONFIRMATION_REQUIRED) GTSWNPacketHandler.NETWORK.sendTo(
-            new PacketSyncDeviceTerminalVisualState(
-                quote.terminalId,
-                result.status.code,
-                quote.key,
-                result.cooldownTicks,
-                result.succeeded() ? player.posX : 0,
-                result.succeeded() ? player.posY : 0,
-                result.succeeded() ? player.posZ : 0),
-            player);
-    }
+    // Reserved confirmation ABI hook; active travel settles directly without issuing quotes.
+    public static void confirm(EntityPlayerMP player, long token, boolean accepted) {}
 
     public static boolean attempt(EntityPlayerMP player, UUID terminalId, String key, boolean visual) {
         Outcome result = attemptDetailed(player, terminalId, key, visual);
@@ -204,11 +131,6 @@ public final class DeviceTerminalTeleport {
     }
 
     public static Outcome attemptDetailed(EntityPlayerMP player, UUID terminalId, String key, boolean visual) {
-        return attemptDetailed(player, terminalId, key, visual, null);
-    }
-
-    private static Outcome attemptDetailed(EntityPlayerMP player, UUID terminalId, String key, boolean visual,
-        Quote confirmed) {
         MinecraftServer server = MinecraftServer.getServer();
         if (server == null || player == null
             || player.isDead
@@ -223,7 +145,7 @@ public final class DeviceTerminalTeleport {
             .get(player.worldObj);
         if (!profiles.canRead(player.getUniqueID(), terminalId)
             || !profiles.canModify(player.getUniqueID(), terminalId)) return outcome(Status.INVALID_TARGET);
-        int sourceSlot = confirmed == null ? DeviceTerminalSource.find(player, terminalId, visual) : confirmed.slot;
+        int sourceSlot = DeviceTerminalSource.find(player, terminalId, visual);
         ItemStack source = DeviceTerminalSource.stack(player, sourceSlot);
         if (!DeviceTerminalSource.matches(source, terminalId)
             || visual && (player.getHeldItem() != source || !ItemDeviceInfoTerminal.isVisualizationEnabled(source)))
@@ -252,9 +174,6 @@ public final class DeviceTerminalTeleport {
             || !DeviceMachineTypes.isWorkingMachine(((IGregTechTileEntity) tile).getMetaTileEntity())
             || (record.metaTileId >= 0 && record.metaTileId != ((IGregTechTileEntity) tile).getMetaTileID()))
             return outcome(Status.STALE_TARGET);
-        if (confirmed != null
-            && (tile != confirmed.target || ((IGregTechTileEntity) tile).getMetaTileEntity() != confirmed.machine))
-            return outcome(Status.STALE_TARGET);
         if (visual) {
             Vec3 look = player.getLookVec();
             double eyeY = DeviceTerminalVisualRules
@@ -278,7 +197,6 @@ public final class DeviceTerminalTeleport {
         }
         long now = server.worldServerForDimension(0)
             .getTotalWorldTime();
-        if (confirmed != null && !confirmed.matches(player, now)) return outcome(Status.INVALID_TARGET);
         Long last = LAST.get(player.getUniqueID());
         if (last != null && now >= last && now - last < COOLDOWN_TICKS)
             return new Outcome(Status.COOLDOWN, (int) (COOLDOWN_TICKS - (now - last)));
@@ -529,11 +447,9 @@ public final class DeviceTerminalTeleport {
 
     public static void onLogout(UUID player) {
         LAST.remove(player);
-        QUOTES.remove(player);
     }
 
     public static void clear() {
         LAST.clear();
-        QUOTES.clear();
     }
 }

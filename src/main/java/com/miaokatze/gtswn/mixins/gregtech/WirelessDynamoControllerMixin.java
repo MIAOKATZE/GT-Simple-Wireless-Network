@@ -105,7 +105,8 @@ public abstract class WirelessDynamoControllerMixin {
         long booked = distributed.get();
         long remaining = offered > booked ? offered - booked : 0L;
         if (dynamo instanceof WirelessLinkDynamoHatch hatch) {
-            long accepted = hatch.acceptGeneratedEU(Math.min(remaining, voltage * hatch.getWorkingAmperage()));
+            long accepted = hatch
+                .acceptGeneratedEU(Math.min(remaining, CoverMaths.multiplySaturated(voltage, hatch.getWorkingAmperage())));
             if (accepted > 0) {
                 distributed.set(booked + accepted);
                 wirelessAccepted.set(true);

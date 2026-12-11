@@ -70,16 +70,63 @@ public final class DeviceTerminalDeltaCodec {
         }
     }
 
+    /** Pre-index a complete base snapshot once so paged delta encodes reuse the same key->index lookup. */
+    public static Map<String, Integer> indexBase(List<Entry> base) {
+        if (base == null || base.isEmpty()) return Collections.emptyMap();
+        Map<String, Integer> indices = new HashMap<>(base.size() * 2);
+        for (int i = 0; i < base.size(); i++) indices.put(base.get(i).key, i);
+        return indices;
+    }
+
     /** Null base requests a full reset. Equal-size encodings prefer full, avoiding an unnecessary dependency. */
     public static Encoded encode(List<Entry> base, List<Entry> target) {
+        return encode(base, null, target);
+    }
+
+    public static Encoded encode(List<Entry> base, Map<String, Integer> baseIndices, List<Entry> target) {
         validateRows(target);
-        if (base != null) validateRows(base);
-        byte[] full = write(null, target);
         if (base != null) {
-            byte[] delta = write(base, target);
-            if (delta.length < full.length) return new Encoded(true, delta);
+            if (baseIndices == null) validateRows(base);
+            Map<String, Integer> indices = baseIndices != null ? baseIndices : indexBase(base);
+            int[] refs = new int[target.size()];
+            int[] masks = new int[target.size()];
+            int reusedRows = 0;
+            int fullRows = 0;
+            for (int i = 0; i < target.size(); i++) {
+                Entry next = target.get(i);
+                Integer index = indices.get(next.key);
+                if (index == null) {
+                    refs[i] = -1;
+                    masks[i] = ALL;
+                    fullRows++;
+                } else {
+                    refs[i] = index;
+                    masks[i] = changed(base.get(index), next);
+                    if (masks[i] == ALL) fullRows++;
+                    else reusedRows++;
+                }
+            }
+            if (reusedRows > 0) {
+                byte[] delta = writePrepared(base, target, refs, masks);
+                // If every row reused at least some fields (especially unchanged rows), delta is strictly smaller
+                // than full whenever reusedRows * 24 > target.size() * 6 (each full row is >= 50 bytes, while
+                // delta header overhead is at most 6 bytes/row). Only compute full in borderline cases.
+                if (fullRows == 0 && target.size() > 0) {
+                    boolean allUnchanged = true;
+                    for (int m : masks) {
+                        if (m != 0) {
+                            allUnchanged = false;
+                            break;
+                        }
+                    }
+                    if (allUnchanged) return new Encoded(true, delta);
+                }
+                byte[] full = write(null, target);
+                if (delta.length < full.length) return new Encoded(true, delta);
+                return new Encoded(false, full);
+            }
         }
-        return new Encoded(false, full);
+        return new Encoded(false, write(null, target));
     }
 
     /** Rejects the whole delivery on malformed input; no prefix can accidentally become a baseline. */
@@ -143,19 +190,22 @@ public final class DeviceTerminalDeltaCodec {
     }
 
     private static byte[] write(List<Entry> base, List<Entry> target) {
-        Map<String, Integer> indices = new HashMap<>();
-        if (base != null) {
-            for (int i = 0; i < base.size(); i++) indices.put(base.get(i).key, i);
-        }
+        Map<String, Integer> indices = base != null ? indexBase(base) : Collections.emptyMap();
         int[] refs = new int[target.size()];
         int[] masks = new int[target.size()];
-        Map<String, Integer> dictionary = new LinkedHashMap<>();
         for (int i = 0; i < target.size(); i++) {
             Entry next = target.get(i);
-            Integer index = indices.get(next.key);
+            Integer index = base != null ? indices.get(next.key) : null;
             refs[i] = index == null ? -1 : index;
             masks[i] = index == null ? ALL : changed(base.get(index), next);
-            addStrings(dictionary, next, masks[i]);
+        }
+        return writePrepared(base, target, refs, masks);
+    }
+
+    private static byte[] writePrepared(List<Entry> base, List<Entry> target, int[] refs, int[] masks) {
+        Map<String, Integer> dictionary = new LinkedHashMap<>();
+        for (int i = 0; i < target.size(); i++) {
+            addStrings(dictionary, target.get(i), masks[i]);
         }
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -203,8 +253,8 @@ public final class DeviceTerminalDeltaCodec {
         if ((mask & POWER) != 0) out.writeByte(e.powerType);
         if ((mask & INPUT) != 0) out.writeLong(e.instIn);
         if ((mask & OUTPUT) != 0) out.writeLong(e.instOut);
-        if ((mask & AVG_INPUT) != 0) out.writeLong(Double.doubleToRawLongBits(e.avgIn));
-        if ((mask & AVG_OUTPUT) != 0) out.writeLong(Double.doubleToRawLongBits(e.avgOut));
+        if ((mask & AVG_INPUT) != 0) out.writeLong(Double.doubleToRawLongBits(e.avgIn == 0.0D ? 0.0D : e.avgIn));
+        if ((mask & AVG_OUTPUT) != 0) out.writeLong(Double.doubleToRawLongBits(e.avgOut == 0.0D ? 0.0D : e.avgOut));
         if ((mask & RECIPE_INPUT) != 0) out.writeShort(dictionary.get(e.recipeIn));
         if ((mask & RECIPE_OUTPUT) != 0) out.writeShort(dictionary.get(e.recipeOut));
         if ((mask & META) != 0) out.writeInt(e.metaTileId);

@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtswn.common.quantum;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -47,7 +48,7 @@ public class QuantumNetworkData {
     private static final long FULL_CACHE_RETAIN_BUCKETS = 4L;
 
     private static final Map<AnchorKey, FullCacheEntry> FULL_CACHE = new HashMap<>();
-    private static long lastFullCachePruneBucket = Long.MIN_VALUE;
+    private static final Map<Integer, Long> LAST_PRUNE_BUCKET_BY_DIM = new HashMap<>();
 
     // B2-14：删除原「不改 T1-T4 已完成文件」纪律下的冗余字符串副本，改引物品侧 public 常量；
     // 字面量逐字不变（编译期常量内联），旧存档终端 NBT 字节级零差异
@@ -221,12 +222,14 @@ public class QuantumNetworkData {
         }
 
         long bucket = world.getTotalWorldTime() / FULL_CACHE_INTERVAL_TICKS;
-        pruneFullCache(bucket);
+        long policyEpoch = QuantumPolicyEpoch.current();
+        pruneFullCache(anchorDim, bucket);
         AnchorKey cacheKey = canonical;
         FullCacheEntry cached = FULL_CACHE.get(cacheKey);
         if (cached != null && cached.bucket == bucket
             && cached.revision == registry.getRevision()
-            && cached.grid == grid) {
+            && cached.policyEpoch == policyEpoch
+            && cached.get() == grid) {
             cached.lastAccessBucket = bucket;
             // v1.6.20：缓存与命中返回共享同一对象（装配完成后无服务端修改点，客户端反序列化自建副本）
             // SWN-OPT-13：entries 已在入缓存前冻结为 unmodifiableList，命中返回的即冻结实例
@@ -254,7 +257,7 @@ public class QuantumNetworkData {
         // （quantumTerminalAssembleFullData=true）保留诊断价值，未来 GUI 回扩时要用
         if (!Config.quantumTerminalAssembleFullData) {
             data.entries = Collections.unmodifiableList(data.entries);
-            FULL_CACHE.put(cacheKey, new FullCacheEntry(grid, bucket, registry.getRevision(), data));
+            FULL_CACHE.put(cacheKey, new FullCacheEntry(grid, bucket, registry.getRevision(), policyEpoch, data));
             return data;
         }
         long qT0 = PerformanceAudit.startSlice();
@@ -328,7 +331,7 @@ public class QuantumNetworkData {
         // 装配完成后服务端无修改点（PacketSyncQuantumTerminalData.toBytes 只读）
         // SWN-OPT-13：入缓存前冻结 entries，把「无修改点」约定升级为运行期强制
         data.entries = Collections.unmodifiableList(data.entries);
-        FULL_CACHE.put(cacheKey, new FullCacheEntry(grid, bucket, registry.getRevision(), data));
+        FULL_CACHE.put(cacheKey, new FullCacheEntry(grid, bucket, registry.getRevision(), policyEpoch, data));
         return data;
     }
 
@@ -345,37 +348,47 @@ public class QuantumNetworkData {
     /** 清理服务器切换或测试之间的完整快照缓存。 */
     public static void clearCache() {
         FULL_CACHE.clear();
-        lastFullCachePruneBucket = Long.MIN_VALUE;
+        LAST_PRUNE_BUCKET_BY_DIM.clear();
     }
 
-    private static void pruneFullCache(long currentBucket) {
-        if (lastFullCachePruneBucket == currentBucket) {
+    /** Evict entries belonging to an unloaded dimension so old grids are never retained. */
+    public static void onWorldUnload(int dimension) {
+        LAST_PRUNE_BUCKET_BY_DIM.remove(dimension);
+        FULL_CACHE.entrySet()
+            .removeIf(e -> e.getKey().getDimension() == dimension || e.getValue().get() == null);
+    }
+
+    private static void pruneFullCache(int dimension, long currentBucket) {
+        Long last = LAST_PRUNE_BUCKET_BY_DIM.get(dimension);
+        if (last != null && last == currentBucket) {
             return;
         }
-        lastFullCachePruneBucket = currentBucket;
+        LAST_PRUNE_BUCKET_BY_DIM.put(dimension, currentBucket);
         Iterator<Map.Entry<AnchorKey, FullCacheEntry>> iterator = FULL_CACHE.entrySet()
             .iterator();
         while (iterator.hasNext()) {
-            FullCacheEntry entry = iterator.next()
-                .getValue();
-            if (entry.lastAccessBucket < currentBucket - FULL_CACHE_RETAIN_BUCKETS) {
+            Map.Entry<AnchorKey, FullCacheEntry> pair = iterator.next();
+            FullCacheEntry entry = pair.getValue();
+            if (entry.get() == null || (pair.getKey().getDimension() == dimension
+                && entry.lastAccessBucket < currentBucket - FULL_CACHE_RETAIN_BUCKETS)) {
                 iterator.remove();
             }
         }
     }
 
-    private static final class FullCacheEntry {
+    private static final class FullCacheEntry extends WeakReference<IGrid> {
 
-        private final IGrid grid;
         private final long bucket;
         private final long revision;
+        private final long policyEpoch;
         private final QuantumNetworkData data;
         private long lastAccessBucket;
 
-        private FullCacheEntry(IGrid grid, long bucket, long revision, QuantumNetworkData data) {
-            this.grid = grid;
+        private FullCacheEntry(IGrid grid, long bucket, long revision, long policyEpoch, QuantumNetworkData data) {
+            super(grid);
             this.bucket = bucket;
             this.revision = revision;
+            this.policyEpoch = policyEpoch;
             this.data = data;
             this.lastAccessBucket = bucket;
         }

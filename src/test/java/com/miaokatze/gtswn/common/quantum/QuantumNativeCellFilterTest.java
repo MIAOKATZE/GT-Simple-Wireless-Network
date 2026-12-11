@@ -25,9 +25,9 @@ public class QuantumNativeCellFilterTest {
     @Test
     public void emptyAndMeaningfulSingletonNeedNoNativeSnapshot() {
         ObjectOpenHashSet<IAEItemStack> records = new ObjectOpenHashSet<>();
-        assertSame(Boolean.TRUE, QuantumNativeCellFilter.emptyIfKnown(records));
+        assertEquals(QuantumNativeCellFilter.EMPTY_TRUE, QuantumNativeCellFilter.emptyIfKnown(records));
         records.add(sample(true));
-        assertSame(Boolean.FALSE, QuantumNativeCellFilter.emptyIfKnown(records));
+        assertEquals(QuantumNativeCellFilter.EMPTY_FALSE, QuantumNativeCellFilter.emptyIfKnown(records));
         assertEquals(1, records.size());
     }
 
@@ -37,13 +37,13 @@ public class QuantumNativeCellFilterTest {
         ObjectOpenHashSet<IAEItemStack> records = nativeRecords(list);
         PrecisePriorityList<IAEItemStack> partition = new PrecisePriorityList<>(list);
         records.add(sample(false));
-        assertNull(QuantumNativeCellFilter.emptyIfKnown(records));
+        assertEquals(QuantumNativeCellFilter.EMPTY_UNKNOWN, QuantumNativeCellFilter.emptyIfKnown(records));
         assertEquals("The decision leaves the stale singleton for AE", 1, records.size());
         assertTrue(partition.isEmpty());
         assertTrue("Native hasNext removes the stale singleton", records.isEmpty());
         records.add(sample(false));
         records.add(sample(false));
-        assertNull(QuantumNativeCellFilter.emptyIfKnown(records));
+        assertEquals(QuantumNativeCellFilter.EMPTY_UNKNOWN, QuantumNativeCellFilter.emptyIfKnown(records));
         assertEquals("The decision leaves multiple rows for AE", 2, records.size());
         assertTrue(partition.isEmpty());
         assertTrue("Native hasNext is still responsible for larger partitions", records.isEmpty());

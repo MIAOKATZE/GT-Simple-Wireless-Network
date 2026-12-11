@@ -256,9 +256,9 @@ public class QuantumControllerRegistry extends WorldSavedData {
                     if (previous.equals(legacyAnchorAliases.get(member))) legacyAnchorAliases.put(member, generation);
                     moved++;
                 }
-                generationCounts.put(previous, generationCounts.get(previous) - moved);
-                generationCounts.put(generation, moved);
                 CanonicalAnchor previousAnchor = canonicalAnchors.get(previous);
+                decrementGenerationCount(previous, moved);
+                generationCounts.put(generation, moved);
                 canonicalAnchors.put(
                     generation,
                     new CanonicalAnchor(
@@ -453,7 +453,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
                 if (previous.equals(legacyAnchorAliases.get(position))) legacyAnchorAliases.put(position, generation);
                 moved++;
             }
-            generationCounts.put(previous, generationCounts.getOrDefault(previous, moved) - moved);
+            decrementGenerationCount(previous, moved);
             generationCounts.put(generation, moved);
             recoveryDirtyGenerations.add(generation);
             anchor = null;
@@ -468,6 +468,20 @@ public class QuantumControllerRegistry extends WorldSavedData {
             anchorChanged();
         }
         return anchor;
+    }
+
+    private void decrementGenerationCount(String generation, int delta) {
+        if (generation == null || delta <= 0) return;
+        Integer current = generationCounts.get(generation);
+        if (current == null) return;
+        int remaining = current - delta;
+        if (remaining <= 0) {
+            generationCounts.remove(generation);
+            canonicalAnchors.remove(generation);
+            suspendedGenerations.remove(generation);
+        } else {
+            generationCounts.put(generation, remaining);
+        }
     }
 
     public boolean sameGeneration(long first, long second) {

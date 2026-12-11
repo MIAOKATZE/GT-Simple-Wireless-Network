@@ -50,8 +50,10 @@ public abstract class QuantumConnectionSecurityMixin implements QuantumConnectio
 
     @Override
     public void gtswn$detached(IGridNode node) {
-        if (gtswn$attachedFirst == node && --gtswn$firstReferences == 0) gtswn$attachedFirst = null;
-        else if (gtswn$attachedSecond == node && --gtswn$secondReferences == 0) gtswn$attachedSecond = null;
+        if (gtswn$attachedFirst == node && gtswn$firstReferences > 0 && --gtswn$firstReferences == 0)
+            gtswn$attachedFirst = null;
+        else if (gtswn$attachedSecond == node && gtswn$secondReferences > 0 && --gtswn$secondReferences == 0)
+            gtswn$attachedSecond = null;
     }
 
     @Override

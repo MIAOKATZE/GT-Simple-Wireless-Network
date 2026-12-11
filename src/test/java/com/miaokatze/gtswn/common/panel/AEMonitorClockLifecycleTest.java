@@ -87,27 +87,30 @@ public class AEMonitorClockLifecycleTest {
     }
 
     @Test
-    public void archiveQuotaPausesWithoutDroppingAnyPriorWindow() {
+    public void archiveQuotaEvictsOldestWithoutBrickingSampling() {
         AEMonitorDataSet data = new AEMonitorDataSet();
         for (int i = 0; i < AEMonitorDataSet.MAX_CLOCK_ARCHIVES; i++) {
             data.addSample("item", i, 10000, i);
             assertTrue(data.resetSampleClock(100));
         }
         data.addSample("item", 999, 10000, 1000);
-        assertFalse(data.resetSampleClock(100));
-        assertFalse(data.tryAcquireSampleLock("item", 100, 100));
-        data.addSample("item", 0, 100, 1001);
-        assertEquals(999, data.newest("item").amount);
+        assertTrue(data.resetSampleClock(100));
+        assertTrue(data.tryAcquireSampleLock("item", 100, 100));
+        data.addSample("item", 42, 100, 1001);
+        assertEquals(42, data.newest("item").amount);
         NBTTagCompound saved = data.toNBT();
         assertEquals(
             AEMonitorDataSet.MAX_CLOCK_ARCHIVES,
             saved.getTagList("clockArchives", 10)
                 .tagCount());
-        assertTrue(saved.getBoolean("clockContinuityPaused"));
+        assertFalse(saved.getBoolean("clockContinuityPaused"));
+        // Even if a legacy save had clockContinuityPaused=true, loading self-heals it.
+        saved.setBoolean("clockContinuityPaused", true);
         AEMonitorDataSet loaded = new AEMonitorDataSet();
         loaded.readFromNBT(saved);
-        assertFalse(loaded.tryAcquireSampleLock("item", 20000, 100));
-        assertEquals(999, loaded.newest("item").amount);
+        assertTrue(loaded.tryAcquireSampleLock("item", 200, 100));
+        loaded.addSample("item", 77, 200, 1100);
+        assertEquals(77, loaded.newest("item").amount);
     }
 
     @Test

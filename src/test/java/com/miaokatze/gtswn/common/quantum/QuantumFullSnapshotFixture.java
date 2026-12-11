@@ -57,7 +57,7 @@ final class QuantumFullSnapshotFixture implements AutoCloseable {
             .canonicalKey(new AnchorKey(37175, 0, 64, 0));
         Class<?> entry = Class.forName("com.miaokatze.gtswn.common.quantum.QuantumNetworkData$FullCacheEntry");
         Constructor<?> cache = entry
-            .getDeclaredConstructor(IGrid.class, long.class, long.class, QuantumNetworkData.class);
+            .getDeclaredConstructor(IGrid.class, long.class, long.class, long.class, QuantumNetworkData.class);
         cache.setAccessible(true);
         expected.online = true;
         expected.anchorDim = 37175;
@@ -70,6 +70,7 @@ final class QuantumFullSnapshotFixture implements AutoCloseable {
                 0L,
                 QuantumControllerRegistry.get(fixture.world)
                     .getRevision(),
+                QuantumPolicyEpoch.current(),
                 expected));
     }
 

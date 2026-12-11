@@ -31,8 +31,11 @@ public abstract class DeviceEnergyMutationMixin {
         if (DeviceFlowMonitor.active()) DeviceFlowMonitor.energyChange(this, prev, energy);
         if (prev != energy) {
             IGregTechTileEntity base = getBaseMetaTileEntity();
-            if (base instanceof BaseMetaTileEntity bmte && bmte.isServerSide()) {
-                GTswnCoverWirelessBase.wakeCoversOnHost(bmte);
+            if (base instanceof GTswnCoverWirelessBase.CoverMaskHost host) {
+                byte mask = host.gtswn$wirelessCoverMask();
+                if (mask != 0 && base instanceof BaseMetaTileEntity bmte && bmte.isServerSide()) {
+                    GTswnCoverWirelessBase.wakeCoversOnHost(bmte, mask);
+                }
             }
         }
     }

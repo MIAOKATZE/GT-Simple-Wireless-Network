@@ -71,6 +71,7 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
     private boolean inWorld;
     private boolean gridActivated;
     private boolean removingFromWorld;
+    private int lastUsedChannels = -1;
 
     public QuantumNodePart(ItemBlockNetworkQuantumNode item) {
         // PartCable's constructor requires an AE ItemMultiPart. Replace its item and proxy representation immediately.
@@ -262,11 +263,25 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
         return this.quantumNode.maintainNativePart();
     }
 
+    private int currentMaxUsedChannels() {
+        IGridNode node = getGridNode();
+        if (node == null) return -1;
+        int max = 0;
+        for (appeng.api.networking.IGridConnection connection : node.getConnections()) {
+            max = Math.max(max, connection.getUsedChannels());
+        }
+        return max;
+    }
+
     // AE registers listeners on its actual grid machine, which is this part.
     @MENetworkEventSubscribe
     public void onAe2ChannelsChanged(MENetworkChannelsChanged event) {
         this.quantumNode.onAe2ChannelsChanged(event);
-        wakeNativePart();
+        int used = currentMaxUsedChannels();
+        if (used != this.lastUsedChannels || !this.quantumNode.isLinked()) {
+            this.lastUsedChannels = used;
+            wakeNativePart();
+        }
     }
 
     @MENetworkEventSubscribe
@@ -279,25 +294,21 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
     @MENetworkEventSubscribe
     public void onAe2PowerStatusChange(MENetworkPowerStatusChange event) {
         this.quantumNode.onAe2PowerStatusChange(event);
-        wakeNativePart();
     }
 
     @MENetworkEventSubscribe
     public void onAe2PowerIdleChange(MENetworkPowerIdleChange event) {
         this.quantumNode.onAe2PowerIdleChange(event);
-        wakeNativePart();
     }
 
     @MENetworkEventSubscribe
     public void onAe2PowerStorage(MENetworkPowerStorage event) {
         this.quantumNode.onAe2PowerStorage(event);
-        wakeNativePart();
     }
 
     @MENetworkEventSubscribe
     public void onAe2StorageEvent(MENetworkStorageEvent event) {
         this.quantumNode.onAe2StorageEvent(event);
-        wakeNativePart();
     }
 
     @MENetworkEventSubscribe
@@ -309,13 +320,11 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
     @MENetworkEventSubscribe
     public void onAe2CraftingCpuChange(MENetworkCraftingCpuChange event) {
         this.quantumNode.onAe2CraftingCpuChange(event);
-        wakeNativePart();
     }
 
     @MENetworkEventSubscribe
     public void onAe2CellArrayUpdate(MENetworkCellArrayUpdate event) {
         this.quantumNode.onAe2CellArrayUpdate(event);
-        wakeNativePart();
     }
 
     @MENetworkEventSubscribe

@@ -23,6 +23,7 @@ public final class DeviceTerminalDeltaDelivery {
     private String source;
     private long epoch, baseVersion = -1, version = -1;
     private List<Entry> base, target;
+    private java.util.Map<String, Integer> baseIndices;
     private int nextPage, wireVersion = 1;
     private PacketSyncDeviceTerminalDelta pendingPacket;
     private long lastSent = Long.MIN_VALUE;
@@ -43,6 +44,7 @@ public final class DeviceTerminalDeltaDelivery {
             // A claimed ACK cannot establish a baseline that this session did not completely send.
             if (target != null && nextPage == pageTotal() && request.getKnownVersion() == version) {
                 base = target;
+                baseIndices = base.size() <= 1024 ? DeviceTerminalDeltaCodec.indexBase(base) : null;
                 baseVersion = version;
                 target = null;
             } else reset = true;
@@ -53,6 +55,7 @@ public final class DeviceTerminalDeltaDelivery {
             source = sourceRevision;
             epoch = EPOCHS.incrementAndGet();
             base = null;
+            baseIndices = null;
             baseVersion = -1;
             target = null;
             version = -1;
@@ -89,8 +92,9 @@ public final class DeviceTerminalDeltaDelivery {
         if (pendingPacket != null) return pendingPacket;
         int from = nextPage * 128;
         int to = Math.min(target.size(), from + 128);
+        boolean useDeltaBase = base != null && base.size() <= 1024;
         DeviceTerminalDeltaCodec.Encoded encoded = DeviceTerminalDeltaCodec
-            .encode(base != null && base.size() <= 1024 ? base : null, target.subList(from, to));
+            .encode(useDeltaBase ? base : null, useDeltaBase ? baseIndices : null, target.subList(from, to));
         pendingPacket = new PacketSyncDeviceTerminalDelta(
             terminal,
             session,

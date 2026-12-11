@@ -101,7 +101,6 @@ public class AEMonitorSamplingCostTest {
         fixture.query.connected = true;
         ItemStack target = stack("a");
         field(AEMonitorController.class, "chartItem").set(fixture.controller, target);
-        field(AEMonitorController.class, "mismatchCount").setInt(fixture.controller, 1);
         FixturePanel second = new FixturePanel();
         second.dataKey = "ae-cost-second-screen";
         second.setWorldObj(fixture.world);
@@ -111,7 +110,6 @@ public class AEMonitorSamplingCostTest {
             new PanelConfigStore(() -> {}),
             () -> {});
         field(AEMonitorController.class, "chartItem").set(other, target.copy());
-        field(AEMonitorController.class, "mismatchCount").setInt(other, 1);
         withSamplingEnabled(() -> {
             for (int tick = 100; tick <= 300; tick++) {
                 fixture.tick(tick);
@@ -141,27 +139,13 @@ public class AEMonitorSamplingCostTest {
     }
 
     @Test
-    public void portableAndJobCompatibilityHooksDoNotGateOrExtendScreenSampling() throws Exception {
+    public void loadedScreenSamplingEligibilityDependsOnlyOnServerWorldAndValidity() throws Exception {
         Fixture fixture = new Fixture(false);
         fixture.world.tick = 100;
-        fixture.controller.renewPortableInterest();
-        fixture.controller.renewMonitoringJobInterest(400);
-        fixture.world.tick = 150;
-        fixture.controller.renewPortableInterest();
-        fixture.world.tick = 250;
-        assertTrue(fixture.controller.hasSamplingInterest());
-        fixture.world.tick = 251;
         assertTrue(fixture.controller.hasSamplingInterest());
         fixture.world.tick = 500;
         assertTrue(fixture.controller.hasSamplingInterest());
-        fixture.world.tick = 501;
-        assertTrue(fixture.controller.hasSamplingInterest());
-        fixture.controller.renewPortableInterest();
-        assertTrue(fixture.controller.hasSamplingInterest());
         fixture.core.invalidate();
-        assertFalse(fixture.controller.hasSamplingInterest());
-        fixture.controller.renewPortableInterest();
-        fixture.controller.renewMonitoringJobInterest(400);
         assertFalse(fixture.controller.hasSamplingInterest());
     }
 
@@ -170,7 +154,6 @@ public class AEMonitorSamplingCostTest {
         throws Exception {
         Fixture fixture = new Fixture(true);
         fixture.world.tick = 100;
-        fixture.controller.renewMonitoringJobInterest(500);
         assertTrue(fixture.controller.hasSamplingInterest());
         fixture.world.tick = 110;
         assertTrue(fixture.controller.hasSamplingInterest());
@@ -201,8 +184,6 @@ public class AEMonitorSamplingCostTest {
         field(AEMonitorController.class, "chartItem").set(fixture.controller, chart);
         monitoredItems(fixture.controller).add(duplicate);
         monitoredItems(fixture.controller).add(other);
-        // Exercise the live per-key path without also running its existing reconciliation oracle.
-        field(AEMonitorController.class, "mismatchCount").setInt(fixture.controller, 1);
         Method sample = AEMonitorController.class.getDeclaredMethod("sampleAENetwork", long.class);
         sample.setAccessible(true);
         sample.invoke(fixture.controller, 100L);
@@ -237,7 +218,6 @@ public class AEMonitorSamplingCostTest {
         fluids.add(first);
         fluids.add(duplicate);
         fluids.add(other);
-        field(AEMonitorController.class, "mismatchCount").setInt(fixture.controller, 1);
         Method sample = AEMonitorController.class.getDeclaredMethod("sampleAENetwork", long.class);
         sample.setAccessible(true);
         sample.invoke(fixture.controller, 100L);
@@ -266,7 +246,6 @@ public class AEMonitorSamplingCostTest {
                 Fixture fixture = new Fixture(true);
                 fixture.query.connected = true;
                 field(AEMonitorController.class, "chartItem").set(fixture.controller, stack("a"));
-                field(AEMonitorController.class, "mismatchCount").setInt(fixture.controller, 1);
                 PerformanceAudit.setEnabled(true);
                 fixture.tick(100);
                 assertFalse(slices.containsKey("gtswn.monitor.aeInterest"));
@@ -352,7 +331,16 @@ public class AEMonitorSamplingCostTest {
         }
 
         public Map<String, Long> bulkAmounts(List<ItemStack> items, List<FluidStack> fluids) {
-            throw new AssertionError("This fixture exercises the production per-key path");
+            Map<String, Long> result = new LinkedHashMap<>();
+            for (ItemStack stack : items) {
+                String key = AEMonitorController.aeKey(stack);
+                if (key != null && !result.containsKey(key)) result.put(key, itemAmount(stack));
+            }
+            for (FluidStack fluid : fluids) {
+                String key = AEMonitorController.aeKey(fluid);
+                if (key != null && !result.containsKey(key)) result.put(key, fluidAmount(fluid));
+            }
+            return result;
         }
     }
 

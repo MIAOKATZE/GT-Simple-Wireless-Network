@@ -67,8 +67,14 @@ public final class MonitorIdentityGridCache implements IMonitorIdentityCache {
     @Override
     public void onUpdateTick() {
         if (!server) return;
-        // Native transfers are synchronous, so no unmatched removal can cross an update tick.
-        REMOVALS.clear();
+        // Native transfers are synchronous, so no unmatched removal from this grid can cross its update tick.
+        // Only evict entries belonging to this grid (or GC'd grids) to avoid clobbering other grids' transfers.
+        REMOVALS.entrySet()
+            .removeIf(entry -> {
+                WeakReference<MonitorIdentityGridCache> ref = entry.getValue();
+                MonitorIdentityGridCache owner = ref == null ? null : ref.get();
+                return owner == null || owner == this;
+            });
         observeGeneration();
         restorePending();
         if (server && (persistence == null || persistence.isAvailable())) {
@@ -139,7 +145,7 @@ public final class MonitorIdentityGridCache implements IMonitorIdentityCache {
         GridIdentityState.Origin origin = TRANSFERS.get(storage);
         if (origin == null) {
             origin = read(storage.dataObject());
-            TRANSFERS.put(storage, origin);
+            putTransfer(storage, origin);
         }
         state.join(origin);
     }
@@ -163,7 +169,7 @@ public final class MonitorIdentityGridCache implements IMonitorIdentityCache {
         pendingStorage = null;
         GridIdentityState.Origin origin = persistence
             .restore(storage.getID(), storage.dataObject(), TRANSFERS.get(storage));
-        TRANSFERS.put(storage, origin);
+        putTransfer(storage, origin);
         state.join(origin);
     }
 
@@ -199,9 +205,17 @@ public final class MonitorIdentityGridCache implements IMonitorIdentityCache {
         write(storage, state.transfer());
     }
 
+    private static void putTransfer(IGridStorage storage, GridIdentityState.Origin origin) {
+        if (TRANSFERS.size() >= TRANSFER_LIMIT && !TRANSFERS.containsKey(storage)) {
+            TRANSFERS.clear();
+            safetyGeneration++;
+        }
+        TRANSFERS.put(storage, origin);
+    }
+
     private void write(IGridStorage storage, GridIdentityState.Origin origin) {
         UUID saved = state.saved();
-        TRANSFERS.put(storage, origin);
+        putTransfer(storage, origin);
         NBTTagCompound tag = new NBTTagCompound();
         tag.setInteger("version", 1);
         if (saved != null) tag.setString("id", saved.toString());

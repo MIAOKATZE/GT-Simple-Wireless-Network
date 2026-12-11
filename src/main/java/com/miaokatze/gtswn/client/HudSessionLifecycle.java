@@ -68,7 +68,12 @@ public final class HudSessionLifecycle {
         com.miaokatze.gtswn.client.engineering.terminal.EngineeringTerminalHudSnapshot.resetSession();
         com.miaokatze.gtswn.client.engineering.EngineeringDashboardCache.resetSession();
         com.miaokatze.gtswn.client.engineering.desktop.DesktopDeviceSources.resetSession();
+        com.miaokatze.gtswn.client.engineering.EngineeringHud.resetSession();
         PortableMonitorClientCache.resetForHudSession();
         DeviceTerminalClientCache.clear();
+        PanelHistoryClientCache.clear();
+        TerminalLinkClientState.clear();
+        QuantumIncorporationClientState.clear();
+        WirelessNodeRevealRenderer.clear();
     }
 }

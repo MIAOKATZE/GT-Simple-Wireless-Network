@@ -37,6 +37,12 @@ public final class FactoryDashboardHint {
 
     private FactoryDashboardHint() {}
 
+    static void resetSession() {
+        playerId = null;
+        connection = null;
+        state = null;
+    }
+
     public static void tick(Minecraft mc) {
         if (ensure(mc)) state.observeFactory(EngineeringModeController.isActive(), now());
     }

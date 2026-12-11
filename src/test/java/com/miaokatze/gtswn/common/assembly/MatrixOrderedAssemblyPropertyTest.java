@@ -96,7 +96,8 @@ public class MatrixOrderedAssemblyPropertyTest {
             } else if (member != group.master()) {
                 expectedSleep = true;
             } else {
-                expectedSleep = stage == OrderedAssemblyGroup.Stage.IDLE && !refunding;
+                expectedSleep = (stage == OrderedAssemblyGroup.Stage.IDLE
+                    || stage == OrderedAssemblyGroup.Stage.STAGED) && !refunding;
             }
             assertEquals(expectedSleep, group.canMemberSleep(member), "sleep gate mismatch for member");
         }

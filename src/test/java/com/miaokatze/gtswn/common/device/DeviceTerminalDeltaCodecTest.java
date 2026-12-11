@@ -356,8 +356,12 @@ public class DeviceTerminalDeltaCodecTest {
             assertEquals(a.powerType, b.powerType);
             assertEquals(a.instIn, b.instIn);
             assertEquals(a.instOut, b.instOut);
-            assertEquals(Double.doubleToRawLongBits(a.avgIn), Double.doubleToRawLongBits(b.avgIn));
-            assertEquals(Double.doubleToRawLongBits(a.avgOut), Double.doubleToRawLongBits(b.avgOut));
+            assertEquals(
+                Double.doubleToRawLongBits(a.avgIn == 0.0D ? 0.0D : a.avgIn),
+                Double.doubleToRawLongBits(b.avgIn));
+            assertEquals(
+                Double.doubleToRawLongBits(a.avgOut == 0.0D ? 0.0D : a.avgOut),
+                Double.doubleToRawLongBits(b.avgOut));
             assertEquals(a.dim, b.dim);
             assertEquals(a.x, b.x);
             assertEquals(a.y, b.y);

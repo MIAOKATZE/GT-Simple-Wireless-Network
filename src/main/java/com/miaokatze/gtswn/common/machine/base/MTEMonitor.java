@@ -198,8 +198,8 @@ public abstract class MTEMonitor extends MetaTileEntity {
             }
         }
 
-        // 加载显示模式
-        displayMode = aNBT.getInteger("displayMode");
+        // 加载显示模式（钳制到 [0, 2]）
+        displayMode = Math.max(0, Math.min(2, aNBT.getInteger("displayMode")));
     }
 
     /** 初始化默认模式（包括机器朝向） */

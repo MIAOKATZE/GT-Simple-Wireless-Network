@@ -176,8 +176,12 @@ final class MatrixTopologyFixtures {
             "table",
             new Class<?>[] { IAEStack[].class },
             (Object) inputs);
+        if (!group.accepting()) return false;
+        if (field(OrderedAssemblyGroup.class, "stage").get(group) != OrderedAssemblyGroup.Stage.IDLE) {
+            return group.accept(layout.details(), table);
+        }
         Method accept = OrderedAssemblyGroup.class.getDeclaredMethod(
-            "acceptInstalled",
+            "acceptInstalledVerified",
             OrderedPatternLayout.class,
             net.minecraft.inventory.InventoryCrafting.class,
             int.class);

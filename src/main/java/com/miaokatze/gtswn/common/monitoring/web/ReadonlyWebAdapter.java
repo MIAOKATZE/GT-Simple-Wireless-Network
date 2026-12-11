@@ -17,11 +17,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
+import java.util.regex.Pattern;
 import java.util.zip.GZIPOutputStream;
 
 import com.sun.net.httpserver.Headers;
@@ -33,10 +36,12 @@ public final class ReadonlyWebAdapter implements HttpHandler {
 
     static final int MAX_RESPONSE = 262144;
     static final long PUBLICATION_LEASE_NANOS = TimeUnit.SECONDS.toNanos(10);
+    private static final Pattern TOKEN_PATTERN = Pattern.compile("[A-Za-z0-9_~.+/=-]+");
     private final byte[] tokenHash;
     private final int maxDashboards;
     private final String allowedProxy;
     private final ScheduledExecutorService deadlines;
+    private final ExecutorService encoder;
     private final LongSupplier clock;
     private volatile long lastPublicationNanos;
     private final Semaphore concurrent = new Semaphore(8);
@@ -47,6 +52,8 @@ public final class ReadonlyWebAdapter implements HttpHandler {
     private final Map<String, Encoded> assets = new LinkedHashMap<>();
     private volatile Published published = new Published(Collections.<WebDashboardSnapshot>emptyList());
     private volatile boolean enabled = true;
+    private long dataVersion;
+    private List<WebDashboardSnapshot> lastSubmitted = Collections.emptyList();
 
     ReadonlyWebAdapter(byte[] tokenHash, int maxDashboards, int bytesPerSecond, String allowedProxy,
         ScheduledExecutorService deadlines) throws IOException {
@@ -60,6 +67,11 @@ public final class ReadonlyWebAdapter implements HttpHandler {
         this.maxDashboards = Math.max(1, Math.min(16, maxDashboards));
         this.allowedProxy = allowedProxy;
         this.deadlines = deadlines;
+        this.encoder = deadlines == null ? null : Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "GTSWN-readonly-web-encode");
+            thread.setDaemon(true);
+            return thread;
+        });
         this.clock = java.util.Objects.requireNonNull(clock);
         this.lastPublicationNanos = clock.getAsLong() - PUBLICATION_LEASE_NANOS;
         this.egress = new Budget(bytesPerSecond, Math.max(MAX_RESPONSE + 1024, bytesPerSecond));
@@ -76,19 +88,64 @@ public final class ReadonlyWebAdapter implements HttpHandler {
             if (bounded.size() >= maxDashboards) break;
             if (snapshot != null) bounded.add(snapshot);
         }
-        Published candidate = new Published(bounded, published.encoded);
+        // A successful main-thread publication renews liveness even when the encoded content is unchanged.
+        lastPublicationNanos = clock.getAsLong();
+        if (sameSnapshotMetadata(lastSubmitted, bounded)) return;
+        lastSubmitted = bounded;
+        final long version = ++dataVersion;
+        if (encoder == null) {
+            applyEncoded(version, new Published(bounded, published.encoded));
+            return;
+        }
+        final Encoded previousEncoded = published.encoded;
+        if (hasRemovedDashboard(published.snapshots, bounded)) {
+            for (HttpExchange exchange : active) exchange.close();
+        }
+        encoder.submit(() -> applyEncoded(version, new Published(bounded, previousEncoded)));
+    }
+
+    private synchronized void applyEncoded(long version, Published candidate) {
+        if (!enabled || version != dataVersion) return;
         if (!candidate.encoded.etag.equals(published.encoded.etag)) {
-            boolean removed = false;
-            for (WebDashboardSnapshot old : published.snapshots) {
-                boolean retained = false;
-                for (WebDashboardSnapshot next : candidate.snapshots) if (old.id.equals(next.id)) retained = true;
-                if (!retained) removed = true;
-            }
+            boolean removed = hasRemovedDashboard(published.snapshots, candidate.snapshots);
             published = candidate;
             if (removed) for (HttpExchange exchange : active) exchange.close();
         }
-        // A successful main-thread publication renews liveness even when the encoded content is unchanged.
-        lastPublicationNanos = clock.getAsLong();
+    }
+
+    private static boolean hasRemovedDashboard(List<WebDashboardSnapshot> previous, List<WebDashboardSnapshot> next) {
+        for (WebDashboardSnapshot old : previous) {
+            boolean retained = false;
+            for (WebDashboardSnapshot current : next) if (old.id.equals(current.id)) {
+                retained = true;
+                break;
+            }
+            if (!retained) return true;
+        }
+        return false;
+    }
+
+    private static boolean sameSnapshotMetadata(List<WebDashboardSnapshot> a, List<WebDashboardSnapshot> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) {
+            WebDashboardSnapshot x = a.get(i), y = b.get(i);
+            if (!x.id.equals(y.id) || x.revision != y.revision
+                || x.sampleTick != y.sampleTick
+                || x.omittedCards != y.omittedCards
+                || !x.status.equals(y.status)
+                || !x.title.equals(y.title)
+                || x.cards.size() != y.cards.size()) return false;
+            for (int c = 0; c < x.cards.size(); c++) {
+                WebDashboardSnapshot.Card xc = x.cards.get(c), yc = y.cards.get(c);
+                if (xc == yc) continue;
+                if (xc == null || yc == null
+                    || !xc.label.equals(yc.label)
+                    || !xc.value.equals(yc.value)
+                    || !xc.unit.equals(yc.unit)
+                    || !java.util.Arrays.equals(xc.history(), yc.history())) return false;
+            }
+        }
+        return true;
     }
 
     private boolean currentPublication(Published current) {
@@ -106,17 +163,24 @@ public final class ReadonlyWebAdapter implements HttpHandler {
         for (WebDashboardSnapshot snapshot : published.snapshots)
             if (!ids.contains(snapshot.id)) remaining.add(snapshot);
         if (remaining.size() == published.snapshots.size()) return;
+        dataVersion++;
+        lastSubmitted = remaining;
         published = new Published(remaining);
         for (HttpExchange exchange : active) exchange.close();
     }
 
     public synchronized void clearPublished() {
+        dataVersion++;
+        lastSubmitted = Collections.emptyList();
         published = new Published(Collections.<WebDashboardSnapshot>emptyList());
         for (HttpExchange exchange : active) exchange.close();
     }
 
     public synchronized void close() {
         enabled = false;
+        dataVersion++;
+        lastSubmitted = Collections.emptyList();
+        if (encoder != null) encoder.shutdownNow();
         published = new Published(Collections.<WebDashboardSnapshot>emptyList());
         for (HttpExchange exchange : active) exchange.close();
     }
@@ -243,7 +307,8 @@ public final class ReadonlyWebAdapter implements HttpHandler {
         String value = values.get(0);
         if (!value.startsWith("Bearer ")) return false;
         String token = value.substring(7);
-        if (token.length() < 32 || token.length() > 256 || !token.matches("[A-Za-z0-9_~.+/=-]+")) return false;
+        if (token.length() < 32 || token.length() > 256 || !TOKEN_PATTERN.matcher(token)
+            .matches()) return false;
         return MessageDigest.isEqual(tokenHash, digest(token.getBytes(StandardCharsets.UTF_8)));
     }
 

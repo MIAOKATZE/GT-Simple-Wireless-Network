@@ -3,10 +3,7 @@
 
 package com.miaokatze.gtswn.common.tile.screen;
 
-import java.util.ArrayDeque;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
-import java.util.Queue;
 import java.util.Set;
 
 import net.minecraft.tileentity.TileEntity;
@@ -20,6 +17,10 @@ import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanelExtender;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 
+import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
+import it.unimi.dsi.fastutil.longs.LongIterator;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+
 /** 信息屏多方块结构域（O2-01b = E 线 E2，四域拆分第一步）：BFS 连通重建 + 最大填满子矩形 */
 public final class ScreenStructure {
 
@@ -29,7 +30,6 @@ public final class ScreenStructure {
     private NetworkScreen screen;
 
     private boolean screenInitialized = false;
-    private int retryTicks;
 
     public ScreenStructure(TileEntityNetworkInfoPanel core) {
         this.core = core;
@@ -53,12 +53,6 @@ public final class ScreenStructure {
     /** A dormant chunk may reuse this tile after neighbors changed; keep bounds until rediscovery completes. */
     public void invalidate() {
         screenInitialized = false;
-        retryTicks = 0;
-    }
-
-    /** Retry an incomplete discovery at most once per second, including after adjacent chunks return. */
-    public void tick() {
-        if (!screenInitialized && --retryTicks <= 0) rebuild();
     }
 
     public void rebuild() {
@@ -66,55 +60,37 @@ public final class ScreenStructure {
         // Placement callbacks also run on the client: its authoritative bounds arrive via S35.
         if (world == null || world.isRemote) return;
         screenInitialized = false;
-        retryTicks = 20;
         int facing = core.getBlockMetadata();
         if (facing < 2 || facing > 5) {
             facing = 3;
         }
 
-        Set<String> visited = new HashSet<>();
+        LongOpenHashSet visited = new LongOpenHashSet();
         // v1.4.6：新增 screenParts 只记录兼容的屏幕方块（主屏+Extender），用于后续矩形识别与 Extender 遍历
-        // 修复 bug：原 BFS 把空气方块也加入 visited，污染 findLargestFilledRect 的 occupied 集合，
-        // 导致算法返回包含空气行的更大矩形（如 3x3 错误扩展为 5x3）
-        Set<String> screenParts = new HashSet<>();
-        Queue<int[]> queue = new ArrayDeque<>();
-        queue.add(new int[] { core.xCoord, core.yCoord, core.zCoord });
-        int minX = core.xCoord;
-        int maxX = core.xCoord;
-        int minY = core.yCoord;
-        int maxY = core.yCoord;
-        int minZ = core.zCoord;
-        int maxZ = core.zCoord;
+        LongOpenHashSet screenParts = new LongOpenHashSet();
+        LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
+        queue.enqueue(pack(core.xCoord, core.yCoord, core.zCoord));
 
         while (!queue.isEmpty()) {
-            int[] pos = queue.remove();
-            String key = key(pos[0], pos[1], pos[2]);
-            if (!visited.add(key)) {
+            long packed = queue.dequeueLong();
+            if (!visited.add(packed)) {
                 continue;
             }
+            int px = unpackX(packed), py = unpackY(packed), pz = unpackZ(packed);
             // Outside build height is known air; an unloaded chunk is unknown, not a missing member.
-            if (pos[1] < 0 || pos[1] >= world.getHeight()) continue;
-            if (!world.blockExists(pos[0], pos[1], pos[2])) return;
-            TileEntity tile = world.getTileEntity(pos[0], pos[1], pos[2]);
+            if (py < 0 || py >= world.getHeight()) continue;
+            if (!world.blockExists(px, py, pz)) return;
+            TileEntity tile = world.getTileEntity(px, py, pz);
             if (!isCompatibleScreenPart(tile, facing)) {
                 continue;
             }
-            screenParts.add(key); // v1.4.6：仅兼容方块才记录到 screenParts，避免空气方块污染矩形识别
-            minX = Math.min(minX, pos[0]);
-            maxX = Math.max(maxX, pos[0]);
-            minY = Math.min(minY, pos[1]);
-            maxY = Math.max(maxY, pos[1]);
-            minZ = Math.min(minZ, pos[2]);
-            maxZ = Math.max(maxZ, pos[2]);
-            addPlaneNeighbors(queue, pos[0], pos[1], pos[2], facing);
+            screenParts.add(packed);
+            addPlaneNeighbors(queue, px, py, pz, facing);
         }
 
         // v1.4.5：改为识别"完全填满的子矩形"，而非整个包围盒
         // v1.4.6：在 screenParts（仅兼容方块）中找出包含 core 位置的最大填满子矩形
-        int[] rect = findLargestFilledRect(screenParts, facing, core.xCoord, core.yCoord, core.zCoord); // v1.4.6：传
-                                                                                                        // screenParts
-                                                                                                        // 而非
-                                                                                                        // visited，确保只识别真实屏幕方块
+        int[] rect = findLargestFilledRect(screenParts, facing, core.xCoord, core.yCoord, core.zCoord);
         NetworkScreen next = new NetworkScreen();
         next.minX = rect[0];
         next.minY = rect[1];
@@ -130,19 +106,20 @@ public final class ScreenStructure {
         screenInitialized = true;
 
         // 遍历所有兼容的屏幕方块：子矩形内的 Extender 附着到 core，子矩形外的 Extender 解除附着
-        // v1.4.6：用 screenParts 替代 visited，避免遍历到空气等不兼容方块
-        for (String key : screenParts) {
-            int[] pos = parseKey(key);
+        LongIterator partIter = screenParts.iterator();
+        while (partIter.hasNext()) {
+            long packed = partIter.nextLong();
+            int px = unpackX(packed), py = unpackY(packed), pz = unpackZ(packed);
             TileEntity tile = core.getWorldObj()
-                .getTileEntity(pos[0], pos[1], pos[2]);
+                .getTileEntity(px, py, pz);
             if (tile instanceof TileEntityNetworkInfoPanelExtender) {
                 TileEntityNetworkInfoPanelExtender extender = (TileEntityNetworkInfoPanelExtender) tile;
                 // 判断该 Extender 是否落在最终子矩形内
-                boolean inRect = pos[0] >= next.minX && pos[0] <= next.maxX
-                    && pos[1] >= next.minY
-                    && pos[1] <= next.maxY
-                    && pos[2] >= next.minZ
-                    && pos[2] <= next.maxZ;
+                boolean inRect = px >= next.minX && px <= next.maxX
+                    && py >= next.minY
+                    && py <= next.maxY
+                    && pz >= next.minZ
+                    && pz <= next.maxZ;
                 if (inRect) {
                     extender.attachToCore(core, next);
                 } else if (extender.isAttachedTo(core)) {
@@ -151,7 +128,7 @@ public final class ScreenStructure {
                 }
             }
             core.getWorldObj()
-                .markBlockForUpdate(pos[0], pos[1], pos[2]);
+                .markBlockForUpdate(px, py, pz);
         }
         core.markDirty();
         core.getWorldObj()
@@ -173,19 +150,21 @@ public final class ScreenStructure {
     }
 
     /** 在已连通的屏幕方块集合中，找出包含 core 位置的、完全被填满的最大子矩形。 */
-    private static int[] findLargestFilledRect(Set<String> screenParts, int facing, int coreX, int coreY, int coreZ) {
+    private static int[] findLargestFilledRect(LongOpenHashSet screenParts, int facing, int coreX, int coreY,
+        int coreZ) {
         // 确定投影轴：facing 2/3 时水平轴=X，facing 4/5 时水平轴=Z；垂直轴始终=Y
         boolean xAxis = (facing == 2 || facing == 3);
         int coreH = xAxis ? coreX : coreZ;
         int coreV = coreY;
 
         // 收集所有已占用方块的 2D 坐标，并求包围范围
-        java.util.Set<Long> occupied = new java.util.HashSet<>();
+        LongOpenHashSet occupied = new LongOpenHashSet(screenParts.size());
         int hMin = coreH, hMax = coreH, vMin = coreV, vMax = coreV;
-        for (String key : screenParts) {
-            int[] pos = parseKey(key);
-            int h = xAxis ? pos[0] : pos[2];
-            int v = pos[1];
+        LongIterator iter = screenParts.iterator();
+        while (iter.hasNext()) {
+            long packed = iter.nextLong();
+            int h = xAxis ? unpackX(packed) : unpackZ(packed);
+            int v = unpackY(packed);
             // 用 (long)h << 32 | (v & 0xFFFFFFFFL) 编码 2D 坐标，避免 Long.signum 问题
             occupied.add(((long) h << 32) | (v & 0xFFFFFFFFL));
             hMin = Math.min(hMin, h);
@@ -305,15 +284,15 @@ public final class ScreenStructure {
         return tile instanceof TileEntityNetworkInfoPanelExtender && tile.getBlockMetadata() == facing;
     }
 
-    private static void addPlaneNeighbors(Queue<int[]> queue, int x, int y, int z, int facing) {
-        queue.add(new int[] { x, y + 1, z });
-        queue.add(new int[] { x, y - 1, z });
+    private static void addPlaneNeighbors(LongArrayFIFOQueue queue, int x, int y, int z, int facing) {
+        queue.enqueue(pack(x, y + 1, z));
+        queue.enqueue(pack(x, y - 1, z));
         if (facing == 2 || facing == 3) {
-            queue.add(new int[] { x + 1, y, z });
-            queue.add(new int[] { x - 1, y, z });
+            queue.enqueue(pack(x + 1, y, z));
+            queue.enqueue(pack(x - 1, y, z));
         } else {
-            queue.add(new int[] { x, y, z + 1 });
-            queue.add(new int[] { x, y, z - 1 });
+            queue.enqueue(pack(x, y, z + 1));
+            queue.enqueue(pack(x, y, z - 1));
         }
     }
 
@@ -348,15 +327,16 @@ public final class ScreenStructure {
     public static void rebuildConnected(World world, int x, int y, int z, int facing) {
         if (world == null || world.isRemote) return;
         facing = ScreenStructureUtil.normalizeFacing(facing);
-        Set<String> visited = new HashSet<>();
+        LongOpenHashSet visited = new LongOpenHashSet();
         Set<TileEntityNetworkInfoPanel> cores = new LinkedHashSet<>();
-        Queue<int[]> queue = new ArrayDeque<>();
-        queue.add(new int[] { x, y, z });
+        LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
+        queue.enqueue(pack(x, y, z));
         addPlaneNeighbors(queue, x, y, z, facing);
         while (!queue.isEmpty()) {
-            int[] pos = queue.remove();
-            if (!visited.add(key(pos[0], pos[1], pos[2])) || !world.blockExists(pos[0], pos[1], pos[2])) continue;
-            TileEntity tile = world.getTileEntity(pos[0], pos[1], pos[2]);
+            long packed = queue.dequeueLong();
+            int px = unpackX(packed), py = unpackY(packed), pz = unpackZ(packed);
+            if (!visited.add(packed) || !world.blockExists(px, py, pz)) continue;
+            TileEntity tile = world.getTileEntity(px, py, pz);
             if (!(tile instanceof TileEntityNetworkInfoPanel || tile instanceof TileEntityNetworkInfoPanelExtender)
                 || ScreenStructureUtil.normalizeFacing(tile.getBlockMetadata()) != facing) continue;
             if (tile instanceof TileEntityNetworkInfoPanel) {
@@ -367,17 +347,24 @@ public final class ScreenStructure {
                 TileEntityNetworkInfoPanel owner = ((TileEntityNetworkInfoPanelExtender) tile).getCore();
                 if (owner != null) cores.add(owner);
             }
-            addPlaneNeighbors(queue, pos[0], pos[1], pos[2], facing);
+            addPlaneNeighbors(queue, px, py, pz, facing);
         }
         for (TileEntityNetworkInfoPanel panel : cores) panel.rebuildScreen();
     }
 
-    private static String key(int x, int y, int z) {
-        return x + "," + y + "," + z;
+    private static long pack(int x, int y, int z) {
+        return (((long) x & 0x3FFFFFFL) << 38) | (((long) y & 0xFFFL) << 26) | ((long) z & 0x3FFFFFFL);
     }
 
-    private static int[] parseKey(String key) {
-        String[] parts = key.split(",");
-        return new int[] { Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]) };
+    private static int unpackX(long packed) {
+        return (int) (packed >> 38);
+    }
+
+    private static int unpackY(long packed) {
+        return (int) ((packed << 26) >> 52);
+    }
+
+    private static int unpackZ(long packed) {
+        return (int) ((packed << 38) >> 38);
     }
 }

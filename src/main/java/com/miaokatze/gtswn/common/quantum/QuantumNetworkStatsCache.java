@@ -20,6 +20,7 @@ import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.IMachineSet;
+import appeng.tile.networking.TileController;
 
 /** 主线程量子网络频道统计缓存。 */
 public final class QuantumNetworkStatsCache {
@@ -32,7 +33,7 @@ public final class QuantumNetworkStatsCache {
     private static final long RETAIN_BUCKETS = 4L;
 
     private static final Map<AnchorKey, CacheEntry> CACHE = new HashMap<>();
-    private static long lastPruneBucket = Long.MIN_VALUE;
+    private static final Map<Integer, Long> LAST_PRUNE_BUCKET_BY_DIM = new HashMap<>();
 
     private QuantumNetworkStatsCache() {}
 
@@ -42,8 +43,9 @@ public final class QuantumNetworkStatsCache {
             return null;
         }
 
+        int dimension = anchorWorld.provider.dimensionId;
         long bucket = anchorWorld.getTotalWorldTime() / CACHE_INTERVAL_TICKS;
-        prune(bucket);
+        prune(dimension, bucket);
         QuantumControllerRegistry registry = QuantumControllerRegistry.get(anchorWorld);
         key = registry.canonicalKey(key);
         long revision = registry.getRevision();
@@ -60,8 +62,15 @@ public final class QuantumNetworkStatsCache {
         // v1.6.23：性能审计——统计原始计算切片（gtswn.statsRaw：洪泛+频道公式+网格遍历总时长）
         long sliceT0 = PerformanceAudit.startSlice();
         try {
-            Set<Long> structure = QuantumControllerRegistry
-                .floodControllers(anchorWorld, key.getX(), key.getY(), key.getZ());
+            if (!(anchorWorld.getTileEntity(key.getX(), key.getY(), key.getZ()) instanceof TileController)) {
+                return null;
+            }
+            Set<Long> structure = registry
+                .registeredStructure(QuantumControllerRegistry.pack(key.getX(), key.getY(), key.getZ()));
+            if (structure.isEmpty()) {
+                structure = QuantumControllerRegistry
+                    .floodControllers(anchorWorld, key.getX(), key.getY(), key.getZ());
+            }
             if (structure.isEmpty()) {
                 return null;
             }
@@ -124,20 +133,29 @@ public final class QuantumNetworkStatsCache {
     /** 清理服务器切换或测试之间的运行时缓存。 */
     public static void clear() {
         CACHE.clear();
-        lastPruneBucket = Long.MIN_VALUE;
+        LAST_PRUNE_BUCKET_BY_DIM.clear();
     }
 
-    private static void prune(long currentBucket) {
-        if (lastPruneBucket == currentBucket) {
+    /** Evict entries belonging to an unloaded dimension so old grids are never retained. */
+    public static void onWorldUnload(int dimension) {
+        LAST_PRUNE_BUCKET_BY_DIM.remove(dimension);
+        CACHE.entrySet()
+            .removeIf(e -> e.getKey().getDimension() == dimension || e.getValue().get() == null);
+    }
+
+    private static void prune(int dimension, long currentBucket) {
+        Long last = LAST_PRUNE_BUCKET_BY_DIM.get(dimension);
+        if (last != null && last == currentBucket) {
             return;
         }
-        lastPruneBucket = currentBucket;
+        LAST_PRUNE_BUCKET_BY_DIM.put(dimension, currentBucket);
         Iterator<Map.Entry<AnchorKey, CacheEntry>> iterator = CACHE.entrySet()
             .iterator();
         while (iterator.hasNext()) {
-            CacheEntry entry = iterator.next()
-                .getValue();
-            if (entry.lastAccessBucket < currentBucket - RETAIN_BUCKETS || entry.get() == null) {
+            Map.Entry<AnchorKey, CacheEntry> pair = iterator.next();
+            CacheEntry entry = pair.getValue();
+            if (entry.get() == null
+                || (pair.getKey().getDimension() == dimension && entry.lastAccessBucket < currentBucket - RETAIN_BUCKETS)) {
                 iterator.remove();
             }
         }

@@ -89,6 +89,11 @@ public final class WirelessCapBankTile extends TileCapBank implements WirelessSt
         return owner.equals(other.owner) && getType() == other.getType();
     }
 
+    /** Merges two member deadlines without overwriting a valid deadline with an uninitialized (-1) sentinel. */
+    static long mergeNextRefill(long joining, long representative) {
+        return WirelessStoragePlacement.mergeNextRefill(joining, representative);
+    }
+
     @Override
     public boolean setNetwork(ICapBankNetwork network) {
         // The client receives an already-authoritative network ID, often before member NBT arrives.
@@ -102,12 +107,15 @@ public final class WirelessCapBankTile extends TileCapBank implements WirelessSt
                     .next();
                 if (!canConnectTo(first)) return false;
                 WirelessCapBankTile representative = (WirelessCapBankTile) first;
-                if (nextRefill >= 0 && nextRefill < representative.nextRefill) {
-                    for (TileCapBank member : network.getMembers()) {
-                        ((WirelessCapBankTile) member).schedule(nextRefill);
+                long merged = mergeNextRefill(nextRefill, representative.nextRefill);
+                if (merged >= 0L) {
+                    if (merged != representative.nextRefill) {
+                        for (TileCapBank member : network.getMembers()) {
+                            ((WirelessCapBankTile) member).schedule(merged);
+                        }
                     }
+                    schedule(merged);
                 }
-                schedule(representative.nextRefill);
             }
         }
         return super.setNetwork(network);
@@ -239,7 +247,7 @@ public final class WirelessCapBankTile extends TileCapBank implements WirelessSt
                 .equals(tag.getString("type")) ? WirelessCapBankType.VIBRANT : WirelessCapBankType.STANDARD;
         }
         super.readCommonNBT(tag);
-        if (tag.hasKey(NEXT_REFILL)) nextRefill = tag.getLong(NEXT_REFILL);
+        if (tag.hasKey(NEXT_REFILL)) nextRefill = Math.max(-1L, tag.getLong(NEXT_REFILL));
     }
 
     @Override

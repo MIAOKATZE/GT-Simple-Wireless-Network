@@ -668,13 +668,14 @@ public class MatrixTopologyTest {
         field(gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase.class, "mExtendedFacing")
             .set(controller, alignment);
         for (MatrixAssemblyMember member : fixture.members) controller.mInputBusses.add((MTEHatchInputBus) member);
-        field(OrderedAssemblyGroup.class, "session").set(group, new NativeAssemblySession(controller));
+        NativeAssemblySession session = new NativeAssemblySession(controller);
+        field(OrderedAssemblyGroup.class, "session").set(group, session);
         field(OrderedAssemblyGroup.class, "alignment").set(group, alignment);
-        Method check = OrderedAssemblyGroup.class.getDeclaredMethod("checkNativeBinding");
+        Method check = OrderedAssemblyGroup.class.getDeclaredMethod("nativeLayoutMatches", NativeAssemblySession.class);
         check.setAccessible(true);
-        assertTrue((Boolean) check.invoke(group));
+        assertTrue((Boolean) check.invoke(group, session));
         setFacing(fixture.members.get(2), ForgeDirection.NORTH);
-        assertFalse((Boolean) check.invoke(group));
+        assertFalse((Boolean) check.invoke(group, session));
         assertEquals("member_facing", field(OrderedAssemblyGroup.class, "reason").get(group));
     }
 
@@ -1252,8 +1253,6 @@ public class MatrixTopologyTest {
         assertTrue(deliver(group, b, 1));
         UUID batch = (UUID) field(OrderedAssemblyGroup.class, "batch").get(group);
         NativeAssemblySession old = new NativeAssemblySession(null);
-        group.ordinaryStarted(first);
-        group.ordinaryFinished(first, "old_failure");
         group.onNativeFinished(old);
         group.onNativeStopped(old, "old_failure");
         assertEquals(batch, field(OrderedAssemblyGroup.class, "batch").get(group));

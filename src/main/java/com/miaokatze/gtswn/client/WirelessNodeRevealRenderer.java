@@ -201,7 +201,11 @@ public final class WirelessNodeRevealRenderer {
         return true;
     }
 
-    /** 清空显形缓存（过期 / 世界卸载共用） */
+    /** 清空显形缓存（过期 / 世界卸载 / 会话切换共用） */
+    public static void clear() {
+        clearCache();
+    }
+
     private static void clearCache() {
         NODES.clear();
         dimension = 0;

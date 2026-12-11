@@ -40,6 +40,7 @@ public final class WirelessEnergyCellState {
     private int gridDelay;
     private boolean placed;
     private boolean placing;
+    private boolean sleeping;
     private double permittedDeposit;
 
     WirelessEnergyCellState(TileEnergyCell tile, WirelessStorageKind kind) {
@@ -120,24 +121,33 @@ public final class WirelessEnergyCellState {
 
     TickingRequest requestTicks() {
         gridDelay = delayUntilRefill();
+        sleeping = false;
         return new TickingRequest(gridDelay, gridDelay, false, false);
     }
 
     TickRateModulation tick(IGridNode node) {
+        sleeping = false;
         World world = tile.getWorldObj();
-        if (world == null || world.isRemote || tile.isInvalid()) return TickRateModulation.SLEEP;
+        if (world == null || world.isRemote || tile.isInvalid()) {
+            sleeping = true;
+            return TickRateModulation.SLEEP;
+        }
         double before = tile.getAECurrentPower();
         double capacity = tile.getAEMaxPower();
         if (owner == null || !(before < capacity) || !Double.isFinite(capacity)) {
+            sleeping = true;
             return TickRateModulation.SLEEP;
         }
         long now = world.getTotalWorldTime();
         if (nextRefill < 0) ensureDeadline();
         if (now >= nextRefill) {
             nextRefill = now + kind.intervalTicks();
-            tile.markDirty();
+            double powerBeforeRefill = tile.getAECurrentPower();
             refill();
+            // Coalesce markDirty: deposit() already calls markDirty() when power changed.
+            if (tile.getAECurrentPower() == powerBeforeRefill) tile.markDirty();
             if (!(tile.getAECurrentPower() < capacity)) {
+                sleeping = true;
                 return TickRateModulation.SLEEP;
             }
         }
@@ -157,6 +167,7 @@ public final class WirelessEnergyCellState {
     }
 
     public void wake() {
+        if (!sleeping) return;
         World world = tile.getWorldObj();
         if (world == null || world.isRemote || tile.isInvalid() || owner == null) return;
         IGridNode node = tile.getProxy()
@@ -164,7 +175,10 @@ public final class WirelessEnergyCellState {
         if (node != null && node.getGrid() != null) {
             ITickManager manager = node.getGrid()
                 .getCache(ITickManager.class);
-            if (manager != null) manager.wakeDevice(node);
+            if (manager != null) {
+                sleeping = false;
+                manager.wakeDevice(node);
+            }
         }
     }
 

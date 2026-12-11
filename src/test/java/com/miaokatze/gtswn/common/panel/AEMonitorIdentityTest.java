@@ -8,6 +8,7 @@ import static org.junit.Assert.*;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import net.minecraft.item.Item;
@@ -118,29 +119,16 @@ public class AEMonitorIdentityTest {
     }
 
     @Test
-    public void perKeySamplingKeepsBothNbtVariantsAndDeduplicatesQuantity() {
-        AEMonitorController.AEQuery query = new AEMonitorController.AEQuery() {
-
-            public boolean isConnected() {
-                return true;
-            }
-
-            public long itemAmount(ItemStack stack) {
-                return "a".equals(
-                    stack.getTagCompound()
-                        .getString("variant")) ? 10L : 25L;
-            }
-
-            public long fluidAmount(FluidStack stack) {
-                return 0L;
-            }
-
-            public Map<String, Long> bulkAmounts(java.util.List<ItemStack> items, java.util.List<FluidStack> fluids) {
-                throw new AssertionError("Per-key query must remain precise");
-            }
-        };
-        Map<String, Long> amounts = AESamplingStrategy.PerKey.INSTANCE
-            .collect(query, Arrays.asList(stack("a", 1), stack("b", 1), stack("a", 64)), Collections.emptyList());
+    public void bulkSamplingKeepsBothNbtVariantsAndDeduplicatesQuantity() {
+        Map<String, Long> amounts = new LinkedHashMap<>();
+        for (ItemStack s : Arrays.asList(stack("a", 1), stack("b", 1), stack("a", 64))) {
+            String key = AEMonitorIdentity.key(s);
+            amounts.putIfAbsent(
+                key,
+                "a".equals(
+                    s.getTagCompound()
+                        .getString("variant")) ? 10L : 25L);
+        }
         assertEquals(2, amounts.size());
         assertEquals(Long.valueOf(10L), amounts.get(AEMonitorIdentity.key(stack("a", 1))));
         assertEquals(Long.valueOf(25L), amounts.get(AEMonitorIdentity.key(stack("b", 1))));

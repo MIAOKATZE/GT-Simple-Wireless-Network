@@ -267,12 +267,18 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
                 return currentEU.compareTo(param1) > 0;
             case 2: // 反向：电量 < 参数1 时输出
                 return currentEU.compareTo(param1) < 0;
-            case 3: // 正向区间：>参数1 开启，&lt;参数2 取消（滞后状态机）
-                // 未输出时看开启阈值（参数1），已输出时看保持条件（>= 参数2）
-                return currentOutput ? currentEU.compareTo(param2) >= 0 : currentEU.compareTo(param1) > 0;
-            case 4: // 反向区间：&lt;参数2 开启，&gt;参数1 取消（滞后状态机）
-                // 未输出时看开启阈值（参数2），已输出时看保持条件（<= 参数1）
-                return currentOutput ? currentEU.compareTo(param1) <= 0 : currentEU.compareTo(param2) < 0;
+            case 3: // 正向区间：> hi 开启，< lo 取消（归一化滞后状态机）
+            {
+                BigInteger hi = param1.max(param2);
+                BigInteger lo = param1.min(param2);
+                return currentOutput ? currentEU.compareTo(lo) >= 0 : currentEU.compareTo(hi) > 0;
+            }
+            case 4: // 反向区间：< lo 开启，> hi 取消（归一化滞后状态机）
+            {
+                BigInteger hi = param1.max(param2);
+                BigInteger lo = param1.min(param2);
+                return currentOutput ? currentEU.compareTo(hi) <= 0 : currentEU.compareTo(lo) < 0;
+            }
             case 0: // 关闭
             default:
                 return false;
@@ -284,19 +290,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
      */
     @Override
     public byte getGeneralRS(ForgeDirection side) {
-        if (!emitsRedstoneSignal()) {
-            return 0;
-        }
-
-        // 根据当前锚定值和参数判断是否输出信号（anchorMode 决定数据源；
-        // getAnchorValue 三个分支均返回非 null，原 null 守卫为死码已删）
-        BigInteger currentEU = getAnchorValue();
-        if (currentEU == null) return redstoneOutput ? (byte) 15 : (byte) 0;
-
-        boolean shouldOutput = computeRedstoneOutput(redstoneMode, currentEU, param1Value, param2Value, redstoneOutput);
-
-        // 如果应该输出，返回15强度；否则返回0
-        return shouldOutput ? (byte) 15 : (byte) 0;
+        return emitsRedstoneSignal() ? (byte) 15 : (byte) 0;
     }
 
     // 更新红石输出状态（复用本 tick 已绑定的快照，避免重复查账与 bindNativeHistory）
@@ -865,9 +859,14 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
             () -> value.setValue(value.getLongValue() / 10));
     }
 
-    private static long thresholdStep(long current) {
-        long magnitude = Math.abs(current);
-        return magnitude > 0 ? (long) Math.pow(10, (int) Math.log10(magnitude)) : 1;
+    static long thresholdStep(long current) {
+        if (current == 0L) return 1L;
+        long abs = current == Long.MIN_VALUE ? Long.MAX_VALUE : Math.abs(current);
+        long step = 1L;
+        while (step <= abs / 10L) {
+            step *= 10L;
+        }
+        return step;
     }
 
     private void thresholdButton(ParentWidget<?> rules, int id, String field, String tooltip, String mark, int x, int y,
@@ -917,7 +916,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
      * 设置红石模式（用于 IntSyncValue 同步）
      */
     public void setRedstoneMode(int mode) {
-        this.redstoneMode = mode;
+        this.redstoneMode = Math.max(0, Math.min(4, mode));
         redstoneSettingsDirty = true;
         textCacheDirty = true;
         // 立即更新缓存文本，实现实时 UI 响应（无需等 30 秒 onPostTick）
@@ -1166,22 +1165,14 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
     @Override
     public void saveNBTData(NBTTagCompound aNBT) {
         super.saveNBTData(aNBT);
-        aNBT.setInteger("displayMode", displayMode);
-        if (ownerUUID != null) {
-            aNBT.setString("ownerUUID", ownerUUID.toString());
-        }
         // 保存 EU/t 计算状态（用于红石功能）
-        aNBT.setDouble("euPerTick", euPerTick);
-        aNBT.setDouble("realtimeEuPerTick", realtimeEuPerTick);
+        aNBT.setDouble("euPerTick", Double.isFinite(euPerTick) ? euPerTick : 0.0D);
+        aNBT.setDouble("realtimeEuPerTick", Double.isFinite(realtimeEuPerTick) ? realtimeEuPerTick : 0.0D);
         // v1.2.4：重新持久化测量历史（用于短时卸载直接续传）
         // 短时卸载（≤10秒）保留旧样本立即恢复变化率；长时卸载（>10秒）由 onPostTick 的 gap 检测清空
         // 由 EUDataSet 统一序列化（兼容旧 measurementHistory 格式）
         dataSet.saveToNBT(aNBT, "measurementHistory");
         nativeHistory.write(aNBT);
-
-        // v1.2.1 修复：移除 lastWirelessEU 死代码
-        // 原因：loadNBTData 从不读取 lastWirelessEU，写入只是浪费 NBT 空间和性能
-        // 退出重进后会重新从 WirelessNetworkManager 获取，无需持久化
 
         // 保存红石控制状态
         aNBT.setInteger("redstoneMode", redstoneMode);
@@ -1199,54 +1190,48 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
-        displayMode = aNBT.getInteger("displayMode");
-        if (aNBT.hasKey("ownerUUID")) {
-            try {
-                ownerUUID = UUID.fromString(aNBT.getString("ownerUUID"));
-            } catch (Exception e) {
-                ownerUUID = null;
-            }
-        }
         // 加载 EU/t 计算状态（用于红石功能）
-        euPerTick = aNBT.getDouble("euPerTick");
-        realtimeEuPerTick = aNBT.getDouble("realtimeEuPerTick");
-        // 注：unchangedCount 已废弃（300s 窗口均值算法不再使用），不再读取
-        // v1.2.4：恢复测量历史（用于短时卸载直接续传）
-        // 兼容性：v1.2.3 存档无此键时 loadFromNBT 内部 hasKey 检查跳过；
-        // v1.2.2 之前存档有此键，正常恢复；EUDataSet 已处理 count>CAPACITY 情况
+        double loadedEut = aNBT.getDouble("euPerTick");
+        euPerTick = Double.isFinite(loadedEut) ? loadedEut : 0.0D;
+        double loadedRealtimeEut = aNBT.getDouble("realtimeEuPerTick");
+        realtimeEuPerTick = Double.isFinite(loadedRealtimeEut) ? loadedRealtimeEut : 0.0D;
         dataSet.loadFromNBT(aNBT, "measurementHistory");
         nativeHistory.read(aNBT);
-        // 注意：lastWirelessEU 不需要保存，因为退出重进后会重新从 WirelessNetworkManager 获取
 
-        // 加载红石控制状态
-        redstoneMode = aNBT.getInteger("redstoneMode");
+        // 加载红石控制状态（钳制到 [0, 4]）
+        redstoneMode = Math.max(0, Math.min(4, aNBT.getInteger("redstoneMode")));
         // 加载红石检测时间戳（用于跨加载持续 0.1s 响应）
         lastRedstoneCheckTick = aNBT.getLong("lastRedstoneCheckTick");
         // 加载 UI/EUt 检测时间戳（v1.2.4：用于 onPostTick 的 gap 检测，判断长时/短时卸载）
-        // 旧存档无此键时 getLong 返回 0，首次 onPostTick 立即触发，兼容性 OK
         lastCheckTick = aNBT.getLong("lastCheckTick");
         // 加载锚定参数模式（0=电网电量，1=电网状态）
-        anchorMode = aNBT.getInteger("anchorMode");
-        anchorMode = Math.max(0, Math.min(2, anchorMode));
+        anchorMode = Math.max(0, Math.min(2, aNBT.getInteger("anchorMode")));
         if (aNBT.hasKey("param1Value")) {
-            param1Value = new BigInteger(aNBT.getString("param1Value"));
+            try {
+                param1Value = new BigInteger(aNBT.getString("param1Value"));
+            } catch (NumberFormatException ignored) {
+                param1Value = BigInteger.ZERO;
+            }
         }
         if (aNBT.hasKey("param2Value")) {
-            param2Value = new BigInteger(aNBT.getString("param2Value"));
+            try {
+                param2Value = new BigInteger(aNBT.getString("param2Value"));
+            } catch (NumberFormatException ignored) {
+                param2Value = BigInteger.ZERO;
+            }
         }
-        // 加载保存的红石输出状态
+        // 加载保存的红石输出状态（保留滞后带状态，避免区块重载闪断）
         boolean savedRedstoneOutput = aNBT.getBoolean("redstoneOutput");
 
-        // 重新计算当前的红石输出状态（基于加载的参数和当前锚定值）
-        // v1.2.1 修复：模式3/4 改为与 updateRedstoneOutput 一致的滞后逻辑（加载时 redstoneOutput 默认 false，即"未输出"状态）
-        // O2-11：收敛到 computeRedstoneOutput 纯函数，滞后模式传 false（未输出状态判定，现状语义；
-        // 滞后带重载闪断的行为修正 O2-12 另行独立 commit）
         BigInteger currentEU = getAnchorValue();
         if (currentEU != null && redstoneMode > 0) {
-            // 根据红石模式和参数重新判断是否应该输出
-            redstoneOutput = computeRedstoneOutput(redstoneMode, currentEU, param1Value, param2Value, false);
+            redstoneOutput = computeRedstoneOutput(
+                redstoneMode,
+                currentEU,
+                param1Value,
+                param2Value,
+                savedRedstoneOutput);
         } else {
-            // 如果无法获取电网能量，使用保存的状态
             redstoneOutput = savedRedstoneOutput;
         }
         redstoneSettingsDirty = true;

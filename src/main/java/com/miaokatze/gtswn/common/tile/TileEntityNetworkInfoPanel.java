@@ -265,15 +265,6 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
     }
 
     @Override
-    public void updateEntity() {
-        super.updateEntity();
-        if (worldObj == null || worldObj.isRemote) {
-            return;
-        }
-        initProxyIfNeeded();
-    }
-
-    @Override
     public void validate() {
         super.validate();
         if (gridProxy != null) {
@@ -384,18 +375,6 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         return controller.hasSamplingInterest();
     }
 
-    /** Compatibility hook; portable viewing no longer controls loaded-screen sampling. */
-    @Deprecated
-    public void renewPortableInterest() {
-        controller.renewPortableInterest();
-    }
-
-    /** Compatibility hook; jobs no longer control loaded-screen sampling. */
-    @Deprecated
-    public void renewMonitoringJobInterest(long ticks) {
-        controller.renewMonitoringJobInterest(ticks);
-    }
-
     /** 查询 AE2 网络中指定物品的存储数量。 */
     public long getAEItemAmount(net.minecraft.item.ItemStack itemStack) {
         try {
@@ -442,28 +421,78 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         }
     }
 
-    /** 批量收集：每通道只获取一次 storage list，再对绑定使用 AE 原生 findPrecise， */
+    private final Map<ItemStack, CachedItemLookup> itemLookupCache = new java.util.IdentityHashMap<>();
+    private final Map<FluidStack, CachedFluidLookup> fluidLookupCache = new java.util.IdentityHashMap<>();
+
+    private static final class CachedItemLookup {
+
+        final String key;
+        final IAEItemStack template;
+
+        CachedItemLookup(String key, IAEItemStack template) {
+            this.key = key;
+            this.template = template;
+        }
+    }
+
+    private static final class CachedFluidLookup {
+
+        final String key;
+        final IAEFluidStack template;
+
+        CachedFluidLookup(String key, IAEFluidStack template) {
+            this.key = key;
+            this.template = template;
+        }
+    }
+
+    private void clearAeLookupCaches() {
+        itemLookupCache.clear();
+        fluidLookupCache.clear();
+    }
+
+    /** 批量收集：每通道只获取一次 storage list，再对绑定使用 AE 原生 findPrecise，并缓存规范 key 与 AE 模板栈 */
     private Map<String, Long> singleIterationAmounts(List<ItemStack> items, List<FluidStack> fluids) {
         Map<String, Long> result = new HashMap<>();
         if (!isAEConnected()) throw new IllegalStateException("AE source unavailable");
         try {
-            IItemList<IAEItemStack> itemList = gridProxy.getStorage()
-                .getItemInventory()
-                .getStorageList();
-            for (ItemStack item : items) {
-                String key = AEMonitorController.aeKey(item);
-                if (key == null) continue;
-                IAEItemStack stored = itemList.findPrecise(AEItemStack.create(item));
-                result.put(key, stored == null ? 0L : stored.getStackSize());
+            if (!items.isEmpty()) {
+                IItemList<IAEItemStack> itemList = gridProxy.getStorage()
+                    .getItemInventory()
+                    .getStorageList();
+                for (ItemStack item : items) {
+                    if (item == null) continue;
+                    CachedItemLookup cached = itemLookupCache.get(item);
+                    if (cached == null) {
+                        String key = AEMonitorController.aeKey(item);
+                        if (key == null) continue;
+                        IAEItemStack template = AEItemStack.create(item);
+                        if (template == null) continue;
+                        cached = new CachedItemLookup(key, template);
+                        itemLookupCache.put(item, cached);
+                    }
+                    IAEItemStack stored = itemList.findPrecise(cached.template);
+                    result.put(cached.key, stored == null ? 0L : stored.getStackSize());
+                }
             }
-            IItemList<IAEFluidStack> fluidList = gridProxy.getStorage()
-                .getFluidInventory()
-                .getStorageList();
-            for (FluidStack fluid : fluids) {
-                String key = AEMonitorController.aeKey(fluid);
-                if (key == null) continue;
-                IAEFluidStack stored = fluidList.findPrecise(AEFluidStack.create(fluid));
-                result.put(key, stored == null ? 0L : stored.getStackSize());
+            if (!fluids.isEmpty()) {
+                IItemList<IAEFluidStack> fluidList = gridProxy.getStorage()
+                    .getFluidInventory()
+                    .getStorageList();
+                for (FluidStack fluid : fluids) {
+                    if (fluid == null) continue;
+                    CachedFluidLookup cached = fluidLookupCache.get(fluid);
+                    if (cached == null) {
+                        String key = AEMonitorController.aeKey(fluid);
+                        if (key == null) continue;
+                        IAEFluidStack template = AEFluidStack.create(fluid);
+                        if (template == null) continue;
+                        cached = new CachedFluidLookup(key, template);
+                        fluidLookupCache.put(fluid, cached);
+                    }
+                    IAEFluidStack stored = fluidList.findPrecise(cached.template);
+                    result.put(cached.key, stored == null ? 0L : stored.getStackSize());
+                }
             }
         } catch (GridAccessException e) {
             throw new IllegalStateException("AE source unavailable", e);
@@ -513,6 +542,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
      */
     public boolean setChartItem(ItemStack stack) {
         boolean result = controller.setChartItem(stack);
+        clearAeLookupCaches();
         wakeScheduled();
         return result;
     }
@@ -520,6 +550,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
     /** 绑定走势图流体 */
     public boolean setChartFluid(FluidStack fluid) {
         boolean result = controller.setChartFluid(fluid);
+        clearAeLookupCaches();
         wakeScheduled();
         return result;
     }
@@ -535,12 +566,14 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
     /** 清除走势图所有绑定 */
     public void clearAEBinding() {
         controller.clearAEBinding();
+        clearAeLookupCaches();
         wakeScheduled();
     }
 
     /** 一键清除 AE 实时监控列表中的所有物品与流体监控 */
     public void clearAllAEMonitors() {
         controller.clearAllAEMonitors();
+        clearAeLookupCaches();
         wakeScheduled();
     }
 
@@ -551,6 +584,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
      */
     public boolean toggleItemMonitor(ItemStack stack) {
         boolean result = controller.toggleItemMonitor(stack);
+        clearAeLookupCaches();
         wakeScheduled();
         return result;
     }
@@ -558,6 +592,7 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
     /** 切换流体监视（添加/移除） */
     public boolean toggleFluidMonitor(FluidStack fluid) {
         boolean result = controller.toggleFluidMonitor(fluid);
+        clearAeLookupCaches();
         wakeScheduled();
         return result;
     }
@@ -969,9 +1004,11 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         if (tag.hasKey("screen")) {
             structure.setScreen(NetworkScreen.fromNBT(tag.getCompoundTag("screen")));
         }
-        readSyncData(tag);
+        // Only read legacy EU cached sync fields if present in older chunk NBT; skip redundant store/screen/controller reads.
+        bridge.readSync(tag);
         // === AE 标签页字段读取（E5 迁入 AEMonitorController.readTabState）===
         controller.readTabState(tag);
+        clearAeLookupCaches();
         pendingProxyNBT = null;
         if (tag.hasKey("proxy", 10) && tag.getCompoundTag("proxy")
             .hasKey("g", 4)

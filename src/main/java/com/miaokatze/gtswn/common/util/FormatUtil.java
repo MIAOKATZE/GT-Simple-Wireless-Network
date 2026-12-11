@@ -5,10 +5,13 @@ package com.miaokatze.gtswn.common.util;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.util.Locale;
 
 /** 公共格式化工具类 */
 public class FormatUtil {
+
+    private static final BigDecimal METRIC_P_DIVISOR = BigDecimal.valueOf(1_000_000_000_000_000L);
 
     /** Editable scientific text must retain every digit: losing focus parses it back into the control value. */
     public static String formatEditableScientific(long value) {
@@ -112,8 +115,21 @@ public class FormatUtil {
             throw new IllegalArgumentException("decimals must be non-negative");
         }
 
-        // 转换为 double 进行科学计数法格式化
+        // 转换为 double 进行科学计数法格式化；超过 Double.MAX_VALUE 时回退 BigDecimal 避免 Infinity/NaN
         double doubleValue = value.doubleValue();
+        if (!Double.isFinite(doubleValue)) {
+            BigDecimal abs = new BigDecimal(value.abs());
+            int exponent = abs.precision() - 1;
+            BigDecimal coefficient = abs.movePointLeft(exponent)
+                .setScale(decimals, RoundingMode.HALF_UP);
+            if (coefficient.compareTo(BigDecimal.TEN) >= 0) {
+                coefficient = coefficient.movePointLeft(1)
+                    .setScale(decimals, RoundingMode.HALF_UP);
+                exponent++;
+            }
+            String formatted = coefficient.toPlainString() + "E" + exponent;
+            return value.signum() < 0 ? "-" + formatted : formatted;
+        }
 
         // 获取指数部分
         int exponent = (int) Math.floor(Math.log10(Math.abs(doubleValue)));
@@ -207,7 +223,10 @@ public class FormatUtil {
         double d = absValue.doubleValue();
 
         String result;
-        if (absValue.compareTo(BigInteger.valueOf(1_000_000_000_000_000L)) >= 0) {
+        if (!Double.isFinite(d)) {
+            result = new BigDecimal(absValue).divide(METRIC_P_DIVISOR, dec, RoundingMode.HALF_UP)
+                .toPlainString() + "P";
+        } else if (absValue.compareTo(BigInteger.valueOf(1_000_000_000_000_000L)) >= 0) {
             result = String.format(Locale.ROOT, fmt, d / 1_000_000_000_000_000.0, "P");
         } else if (absValue.compareTo(BigInteger.valueOf(1_000_000_000_000L)) >= 0) {
             result = String.format(Locale.ROOT, fmt, d / 1_000_000_000_000.0, "T");

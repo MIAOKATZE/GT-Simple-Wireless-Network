@@ -72,4 +72,63 @@ public class ServerTickTaskQueuePropertyTest {
             ServerTickTaskQueue.resetForTest();
         }
     }
+
+    @Property(tries = 200)
+    void reentrantDrainQueueDoesNotCorruptScratchOrDropTasks(
+        @ForAll @IntRange(min = 1, max = 12) int initialCount,
+        @ForAll @IntRange(min = 1, max = 6) int nestedCount) {
+        ServerTickTaskQueue.resetForTest();
+        try {
+            List<String> executed = new ArrayList<>();
+            for (int i = 0; i < initialCount; i++) {
+                final int idx = i;
+                ServerTickTaskQueue.enqueueEnd(() -> {
+                    executed.add("outer-" + idx);
+                    if (idx == 0) {
+                        for (int j = 0; j < nestedCount; j++) {
+                            final int nIdx = j;
+                            ServerTickTaskQueue.enqueueEnd(() -> executed.add("inner-" + nIdx));
+                        }
+                        ServerTickTaskQueue.drainEnd();
+                    }
+                });
+            }
+            ServerTickTaskQueue.drainEnd();
+            assertEquals(initialCount + nestedCount, executed.size());
+            for (int i = 0; i < initialCount; i++) {
+                assertTrue(executed.contains("outer-" + i));
+            }
+            for (int j = 0; j < nestedCount; j++) {
+                assertTrue(executed.contains("inner-" + j));
+            }
+        } finally {
+            ServerTickTaskQueue.resetForTest();
+        }
+    }
+
+    @Property(tries = 200)
+    void clearTasksAdvancesGenerationAndDiscardsPendingOneShotTasks(
+        @ForAll @Size(min = 1, max = 10) List<@IntRange(min = 0, max = 999) Integer> staleIds,
+        @ForAll @Size(min = 1, max = 10) List<@IntRange(min = 0, max = 999) Integer> freshIds) {
+        ServerTickTaskQueue.resetForTest();
+        try {
+            long genBefore = ServerTickTaskQueue.currentGeneration();
+            List<Integer> observed = new ArrayList<>();
+            for (Integer id : staleIds) {
+                ServerTickTaskQueue.enqueueStart(() -> observed.add(-1));
+                ServerTickTaskQueue.enqueueEnd(() -> observed.add(-1));
+            }
+            ServerTickTaskQueue.clearTasks();
+            assertTrue(ServerTickTaskQueue.currentGeneration() > genBefore);
+
+            for (Integer id : freshIds) {
+                ServerTickTaskQueue.enqueueEnd(() -> observed.add(id));
+            }
+            ServerTickTaskQueue.drainStart();
+            ServerTickTaskQueue.drainEnd();
+            assertEquals(freshIds, observed);
+        } finally {
+            ServerTickTaskQueue.resetForTest();
+        }
+    }
 }

@@ -147,7 +147,7 @@ public final class MatrixFluidInputHatch extends MTEHatchInput implements Matrix
         if (stored != null
             && (fluid == null || fluid.amount >= 0 && fluid.amount <= stored.amount && stored.isFluidEqual(fluid))) {
             matrix.inputMember()
-                .matrixSetFluid(fluid);
+                .matrixSetFluid(fluid != null && fluid.amount <= 0 ? null : fluid);
             matrix.inputMember()
                 .matrixPort()
                 .changed();

@@ -75,7 +75,7 @@ public class ScreenBlockLifecycleTest {
         assertEquals(14, core.getScreen().maxX);
         assertFalse(core.structure.isInitialized());
         world.loadedMaxX = 31;
-        for (int tick = 0; tick < 20; tick++) core.structure.tick();
+        core.structure.rebuild();
         assertTrue(core.structure.isInitialized());
         assertEquals(15, core.getScreen().maxX);
     }
@@ -95,11 +95,11 @@ public class ScreenBlockLifecycleTest {
         block.onBlockPlacedBy(world, 35, 64, 0, allocate(EntityPig.class), null);
         assertFalse(core.structure.isInitialized());
         assertEquals(34, core.getScreen().maxX);
-        for (int tick = 0; tick < 40; tick++) core.structure.tick();
+        core.structure.rebuild();
         assertFalse(core.structure.isInitialized());
         assertEquals(34, core.getScreen().maxX);
         world.unloadedX.clear();
-        for (int tick = 0; tick < 20; tick++) core.structure.tick();
+        core.structure.rebuild();
         assertTrue(core.structure.isInitialized());
         assertEquals(35, core.getScreen().maxX);
     }
@@ -135,7 +135,7 @@ public class ScreenBlockLifecycleTest {
             1,
             core.getScreen()
                 .getHeight());
-        for (int tick = 0; tick < 40; tick++) core.structure.tick();
+        assertTrue(core.structure.isInitialized());
         assertEquals(
             "Waiting cannot repair a completed intermediate rebuild",
             1,

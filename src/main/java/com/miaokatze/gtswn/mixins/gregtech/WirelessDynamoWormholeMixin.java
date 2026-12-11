@@ -23,7 +23,8 @@ public abstract class WirelessDynamoWormholeMixin {
     private long gtswn$wirelessReceiveWindow(long nativeLimit,
         @Local(name = "outputHatch") MTEHatchDynamoMulti output) {
         if (!(output instanceof WirelessLinkDynamoHatch link)) return nativeLimit;
-        return CoverMaths.multiplySaturated(link.maxEUOutput() * link.getWorkingAmperage(), 20L);
+        return CoverMaths
+            .multiplySaturated(CoverMaths.multiplySaturated(link.maxEUOutput(), link.getWorkingAmperage()), 20L);
     }
 
     @WrapOperation(

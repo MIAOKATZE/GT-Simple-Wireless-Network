@@ -102,8 +102,6 @@ final class PanelAeSamplingScenario implements TestScenario {
 
     @Override
     public void tick(TestContext ctx) {
-        // This owner-authorized test is an explicit sampling job, not an online player observer.
-        panel.renewMonitoringJobInterest(2);
         AENetworkProxy proxy = ((IGridProxyable) controller).getProxy();
         try {
             if (proxy.isReady()) proxy.getEnergy()

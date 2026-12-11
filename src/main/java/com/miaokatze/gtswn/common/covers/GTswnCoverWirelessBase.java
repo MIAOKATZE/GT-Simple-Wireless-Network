@@ -73,11 +73,22 @@ public abstract class GTswnCoverWirelessBase extends Cover {
     /** Installation events are transient and are never restored from NBT. */
     private transient boolean installationBroadcast;
 
-    /** Fast latch so hosts with no backed-off wireless cover pay zero scan overhead on EU mutations. */
-    private static volatile boolean anyCoverBackedOff = false;
+    /** Mixin bridge on {@link BaseMetaTileEntity} storing a 6-bit mask of sides carrying wireless covers. */
+    public interface CoverMaskHost {
+
+        byte gtswn$wirelessCoverMask();
+
+        void gtswn$setWirelessCoverBit(int sideOrdinal, boolean present);
+    }
 
     /** Current adaptive tick step (1 -> 2 -> 4 -> 10 -> 20). */
     protected transient int adaptiveTickRate = WirelessCoverBackoff.STEP_1;
+
+    /** Cached effective tick rate returned by {@link #getMinimumTickRate()} without world-time lookups every tick. */
+    private transient int cachedTickRate = WirelessCoverBackoff.STEP_1;
+
+    /** Persisted elapsed ticks since the last wireless network sync. */
+    protected long ticksSinceLastSync = 0L;
 
     /** World-clock deadline ({@code world.getTotalWorldTime()}) for the next network refill/upload sync. */
     protected transient long nextSyncWorldTick = Long.MIN_VALUE;
@@ -139,36 +150,82 @@ public abstract class GTswnCoverWirelessBase extends Cover {
         return world != null && world.getWorldInfo() != null ? world.getTotalWorldTime() : Long.MIN_VALUE;
     }
 
+    protected final void markHostCoverBit(boolean present) {
+        ICoverable tileEntity = coveredTile.get();
+        if (tileEntity instanceof CoverMaskHost host) {
+            ForgeDirection side = getSide();
+            if (side != null) {
+                host.gtswn$setWirelessCoverBit(side.ordinal(), present);
+            }
+        }
+    }
+
+    protected final void refreshCachedTickRate(long now) {
+        this.cachedTickRate = WirelessCoverBackoff
+            .effectiveTickRate(isActiveForTicking(), adaptiveTickRate, now, nextSyncWorldTick);
+    }
+
+    protected final boolean pollSyncDue(long now, boolean force) {
+        int interval = Math.max(1, Config.interactionRateTicks);
+        if (nextSyncWorldTick == Long.MIN_VALUE && now != Long.MIN_VALUE) {
+            nextSyncWorldTick = WirelessCoverBackoff.initialSyncDeadline(now, ticksSinceLastSync, interval);
+        }
+        boolean due = force || (now != Long.MIN_VALUE && nextSyncWorldTick != Long.MIN_VALUE && now >= nextSyncWorldTick);
+        if (!due && now == Long.MIN_VALUE) {
+            ticksSinceLastSync++;
+            due = ticksSinceLastSync >= interval;
+        }
+        if (due) {
+            ticksSinceLastSync = 0L;
+            nextSyncWorldTick = now != Long.MIN_VALUE ? now + interval : Long.MIN_VALUE;
+        } else if (now != Long.MIN_VALUE && nextSyncWorldTick != Long.MIN_VALUE) {
+            ticksSinceLastSync = WirelessCoverBackoff.elapsedTicks(now, nextSyncWorldTick, ticksSinceLastSync, interval);
+        }
+        return due;
+    }
+
     protected final void resetBackoff() {
+        resetBackoff(currentWorldTick());
+    }
+
+    protected final void resetBackoff(long now) {
         this.adaptiveTickRate = WirelessCoverBackoff.STEP_1;
+        refreshCachedTickRate(now);
     }
 
     protected final void advanceBackoff() {
-        int next = WirelessCoverBackoff.nextStep(this.adaptiveTickRate);
-        this.adaptiveTickRate = next;
-        if (next > WirelessCoverBackoff.STEP_1) {
-            anyCoverBackedOff = true;
-        }
+        advanceBackoff(currentWorldTick());
+    }
+
+    protected final void advanceBackoff(long now) {
+        this.adaptiveTickRate = WirelessCoverBackoff.nextStep(this.adaptiveTickRate);
+        refreshCachedTickRate(now);
     }
 
     public final void wakeFromHostMutation() {
         this.adaptiveTickRate = WirelessCoverBackoff.STEP_1;
+        this.cachedTickRate = isActiveForTicking() ? WirelessCoverBackoff.STEP_1 : 0;
     }
 
-    public static void wakeCoversOnHost(BaseMetaTileEntity bmte) {
-        if (!anyCoverBackedOff || bmte == null) return;
-        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+    public static void wakeCoversOnHost(BaseMetaTileEntity bmte, byte mask) {
+        if (bmte == null || mask == 0) return;
+        int bits = mask & 0x3F;
+        while (bits != 0) {
+            int sideOrdinal = Integer.numberOfTrailingZeros(bits);
+            bits &= bits - 1;
+            ForgeDirection side = ForgeDirection.VALID_DIRECTIONS[sideOrdinal];
             Cover cover = bmte.getCoverAtSide(side);
             if (cover instanceof GTswnCoverWirelessBase wireless) {
                 wireless.wakeFromHostMutation();
+            } else if (bmte instanceof CoverMaskHost host) {
+                host.gtswn$setWirelessCoverBit(sideOrdinal, false);
             }
         }
     }
 
     @Override
     public int getMinimumTickRate() {
-        return WirelessCoverBackoff
-            .effectiveTickRate(isActiveForTicking(), adaptiveTickRate, currentWorldTick(), nextSyncWorldTick);
+        return isActiveForTicking() ? cachedTickRate : 0;
     }
 
     @Override
@@ -197,6 +254,8 @@ public abstract class GTswnCoverWirelessBase extends Cover {
             if (tag.hasKey("storedEU")) this.storedEU = tag.getLong("storedEU");
             if (tag.hasKey("configured")) this.configured = tag.getBoolean("configured");
         }
+        markHostCoverBit(true);
+        refreshCachedTickRate(Long.MIN_VALUE);
     }
 
     @Override
@@ -305,7 +364,10 @@ public abstract class GTswnCoverWirelessBase extends Cover {
         return configured;
     }
 
-    public abstract long getRemainingTicks();
+    public long getRemainingTicks() {
+        return WirelessCoverBackoff
+            .remainingTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastSync, Config.interactionRateTicks);
+    }
 
     /**
      * GT .265/.275/.277 still call this MUI1 entry from cover tabs. Its non-null placeholder completes
@@ -461,6 +523,7 @@ public abstract class GTswnCoverWirelessBase extends Cover {
     /** 卸载时：将缓冲池剩余 EU 发回无线电网（计算上行损耗） */
     @Override
     public void onCoverRemoval() {
+        markHostCoverBit(false);
         ICoverable host = coveredTile.get();
         // GT also calls this hook when applying a removal packet on the client. WAILA can have
         // synchronized a funded buffer there; the integrated server shares GT's static energy map.
@@ -518,6 +581,7 @@ public abstract class GTswnCoverWirelessBase extends Cover {
     /** 附着时（GT5U {@code CoverPlacer.placeCover} 在 attachCover 之后回调）： */
     @Override
     public void onPlayerAttach(EntityPlayer player, ItemStack coverItem) {
+        markHostCoverBit(true);
         resetBackoff();
         registerIntoNodeIndex();
         ICoverable host = coveredTile.get();
@@ -533,6 +597,7 @@ public abstract class GTswnCoverWirelessBase extends Cover {
     /** 基础 TE 被破坏时（GT5U 仅服务端生存破坏路径回调）：出册节点索引。 */
     @Override
     public void onBaseTEDestroyed() {
+        markHostCoverBit(false);
         unregisterFromNodeRegistry();
     }
 

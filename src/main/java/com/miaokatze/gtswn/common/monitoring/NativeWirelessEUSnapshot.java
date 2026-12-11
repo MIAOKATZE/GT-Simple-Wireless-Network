@@ -24,6 +24,9 @@ public final class NativeWirelessEUSnapshot {
     public final long tick;
     public final BigInteger amount;
     private static final Cache CACHE = new Cache();
+    private static WeakReference<Object> accountWorld = new WeakReference<>(null);
+    private static long accountTick = Long.MIN_VALUE;
+    private static final Map<UUID, UUID> TICK_ACCOUNTS = new HashMap<>();
 
     private NativeWirelessEUSnapshot(UUID epoch, UUID account, long tick, BigInteger amount) {
         this.epoch = epoch;
@@ -45,18 +48,41 @@ public final class NativeWirelessEUSnapshot {
         return read(requestedWorld, owner, false);
     }
 
+    private static UUID resolveAccountCached(World root, long tick, UUID owner) {
+        if (accountWorld.get() != root || accountTick != tick) {
+            accountWorld = new WeakReference<>(root);
+            accountTick = tick;
+            TICK_ACCOUNTS.clear();
+        }
+        if (TICK_ACCOUNTS.containsKey(owner)) return TICK_ACCOUNTS.get(owner);
+        if (TICK_ACCOUNTS.size() >= Cache.MAX_ACCOUNTS) return null;
+        UUID resolved = NetworkInfoDataStore.resolveAccount(owner);
+        if (resolved == null || (!resolved.equals(owner) && !resolved.equals(NetworkInfoDataStore.resolveAccount(resolved)))) {
+            TICK_ACCOUNTS.put(owner, null);
+            return null;
+        }
+        TICK_ACCOUNTS.put(owner, resolved);
+        return resolved;
+    }
+
     private static NativeWirelessEUSnapshot read(World requestedWorld, UUID owner, boolean memoized) {
         if (requestedWorld == null || requestedWorld.isRemote || owner == null) return null;
         MinecraftServer server = MinecraftServer.getServer();
         World root = server == null ? requestedWorld : server.worldServerForDimension(0);
         if (root == null) return null;
+        long now = root.getTotalWorldTime();
+        if (memoized) {
+            UUID resolved = resolveAccountCached(root, now, owner);
+            if (resolved == null) return null;
+            return CACHE.read(root, now, owner, id -> resolved, WirelessNetworkManager::getUserEU, true);
+        }
         return CACHE.read(
             root,
-            root.getTotalWorldTime(),
+            now,
             owner,
             NetworkInfoDataStore::resolveAccount,
             WirelessNetworkManager::getUserEU,
-            memoized);
+            false);
     }
 
     public static BigInteger balance(World world, UUID owner) {

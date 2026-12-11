@@ -36,18 +36,22 @@ public final class QuantumNativeCellFilter {
         IGridNode gtswn$existingCellHostNode();
     }
 
+    public static final int EMPTY_UNKNOWN = -1;
+    public static final int EMPTY_FALSE = 0;
+    public static final int EMPTY_TRUE = 1;
+
     private QuantumNativeCellFilter() {}
 
-    /** Returns a proven answer, or null to continue AE's wrapped operation. */
-    public static Boolean emptyIfKnown(MEInventoryHandler<?> handler, IPartitionList<?> partition) {
+    /** Returns {@code 1} (empty), {@code 0} (non-empty), or {@code -1} to continue AE's wrapped operation. */
+    public static int emptyIfKnown(MEInventoryHandler<?> handler, IPartitionList<?> partition) {
         if (handler.getClass() != ItemCellInventoryHandler.class || partition.getClass() != PrecisePriorityList.class)
-            return null;
+            return EMPTY_UNKNOWN;
         Object inventory = ((ItemCellInventoryHandler) handler).getCellInv();
-        if (inventory == null || inventory.getClass() != ItemCellInventory.class) return null;
+        if (inventory == null || inventory.getClass() != ItemCellInventory.class) return EMPTY_UNKNOWN;
         ISaveProvider owner = ((NativeCellInventoryAccessor) inventory).gtswn$cellSaveProvider();
-        if (!isLiveBoundQuantumCellHost(owner)) return null;
+        if (!isLiveBoundQuantumCellHost(owner)) return EMPTY_UNKNOWN;
         IItemList<?> config = ((NativePrecisePartitionAccessor) partition).gtswn$partitionItems();
-        if (!(config instanceof ItemList)) return null;
+        if (!(config instanceof ItemList)) return EMPTY_UNKNOWN;
         ObjectOpenHashSet<IAEItemStack> rows = ((NativeItemListAccessor) (Object) config).gtswn$rawRecords();
         return emptyIfKnown(rows);
     }
@@ -71,15 +75,15 @@ public final class QuantumNativeCellFilter {
         return index != null && index.hasBoundQuantumMembers();
     }
 
-    static Boolean emptyIfKnown(ObjectOpenHashSet<IAEItemStack> rows) {
+    static int emptyIfKnown(ObjectOpenHashSet<IAEItemStack> rows) {
         int size = rows.size();
-        if (size == 0) return Boolean.TRUE;
+        if (size == 0) return EMPTY_TRUE;
         if (size == 1) {
             // No nested traversal and no iterator removal. A stale row still takes AE's self-cleaning path.
             ObjectIterator<IAEItemStack> iterator = rows.iterator();
             if (iterator.hasNext() && iterator.next()
-                .isMeaningful()) return Boolean.FALSE;
+                .isMeaningful()) return EMPTY_FALSE;
         }
-        return null;
+        return EMPTY_UNKNOWN;
     }
 }

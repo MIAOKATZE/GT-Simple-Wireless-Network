@@ -251,23 +251,7 @@ public final class DeviceTerminalActionQueue {
 
     /** Resolve only the opened UUID across held, inventory and accessory locations; never choose a substitute. */
     public static ItemStack findTerminalStack(EntityPlayerMP player, UUID requested) {
-        if (requested == null) return null;
-        ItemStack held = player.getHeldItem();
-        if (held != null && held.getItem() instanceof ItemDeviceInfoTerminal
-            && requested.equals(ItemDeviceInfoTerminal.readTerminalId(held))) {
-            return held;
-        }
-        for (ItemStack stack : player.inventory.mainInventory) {
-            if (stack != null && stack.getItem() instanceof ItemDeviceInfoTerminal
-                && requested.equals(ItemDeviceInfoTerminal.readTerminalId(stack))) {
-                return stack;
-            }
-        }
-        for (ItemStack stack : com.miaokatze.gtswn.common.baubles.TerminalBaubles.terminals(player)) {
-            if (stack != null && stack.getItem() instanceof ItemDeviceInfoTerminal
-                && requested.equals(ItemDeviceInfoTerminal.readTerminalId(stack))) return stack;
-        }
-        return null;
+        return com.miaokatze.gtswn.common.device.DeviceTerminalSource.findStack(player, requested, false);
     }
 
     /** 包 10 载荷（Netty 线程捕获，主线程 drain 复验后应用） */

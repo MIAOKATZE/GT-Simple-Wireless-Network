@@ -185,4 +185,73 @@ class SelfArmingMainThreadQueuePropertyTest {
         int expectedTicks = initialWork == 0 ? 0 : (initialWork + perTickWork - 1) / perTickWork;
         assertEquals(expectedTicks, ticksRun.get());
     }
+
+    @Property(tries = 200)
+    void crossSaveGenerationChangeClearsStaleArmAndPreservesLiveness(
+        @ForAll @IntRange(min = 1, max = 5) int saveSwitches,
+        @ForAll @IntRange(min = 1, max = 12) int itemsPerSave) {
+        ServerTickTaskQueue.resetForTest();
+        try {
+            List<Integer> observed = new ArrayList<>();
+            SelfArmingMainThreadQueue<Integer> queue = new SelfArmingMainThreadQueue<>(observed::add, 4);
+            int seq = 0;
+            for (int s = 0; s < saveSwitches; s++) {
+                // Arm in previous save generation, then simulate server-stop clearTasks() dropping pending runnables.
+                queue.enqueue(seq++);
+                assertTrue(queue.isArmed());
+                ServerTickTaskQueue.clearTasks();
+                assertFalse(queue.isArmed(), "clearTasks() must invalidate previous-generation arming");
+
+                List<Integer> expectedThisSave = new ArrayList<>();
+                // Note: item from prior save remains in ConcurrentLinkedQueue unless explicitly cleared,
+                // so drain all remaining items in FIFO order after re-arming in the new generation.
+                expectedThisSave.add(seq - 1);
+                for (int i = 0; i < itemsPerSave; i++) {
+                    expectedThisSave.add(seq);
+                    assertTrue(queue.enqueue(seq++));
+                }
+                assertTrue(queue.isArmed());
+                int guard = 0;
+                while (!queue.isEmpty() && guard++ < 100) {
+                    ServerTickTaskQueue.drainEnd();
+                }
+                assertTrue(queue.isEmpty(), "New generation must drain without wedging");
+                assertFalse(queue.isArmed());
+                assertEquals(expectedThisSave, observed.subList(observed.size() - expectedThisSave.size(), observed.size()));
+            }
+        } finally {
+            ServerTickTaskQueue.resetForTest();
+        }
+    }
+
+    @Property(tries = 200)
+    void triggerCrossSaveGenerationChangeReArmsAfterClearTasks(
+        @ForAll @IntRange(min = 1, max = 5) int saveSwitches,
+        @ForAll @IntRange(min = 1, max = 10) int workUnits) {
+        ServerTickTaskQueue.resetForTest();
+        try {
+            AtomicInteger remaining = new AtomicInteger(0);
+            SelfArmingMainThreadQueue.Trigger trigger = new SelfArmingMainThreadQueue.Trigger(
+                () -> remaining.updateAndGet(v -> Math.max(0, v - 2)),
+                () -> remaining.get() > 0);
+            for (int s = 0; s < saveSwitches; s++) {
+                remaining.set(workUnits);
+                trigger.arm();
+                assertTrue(trigger.isArmed());
+                ServerTickTaskQueue.clearTasks();
+                assertFalse(trigger.isArmed());
+
+                trigger.arm();
+                assertTrue(trigger.isArmed());
+                int guard = 0;
+                while (remaining.get() > 0 && guard++ < 100) {
+                    ServerTickTaskQueue.drainEnd();
+                }
+                assertEquals(0, remaining.get(), "Trigger must re-arm and drain after clearTasks()");
+                assertFalse(trigger.isArmed());
+            }
+        } finally {
+            ServerTickTaskQueue.resetForTest();
+        }
+    }
 }

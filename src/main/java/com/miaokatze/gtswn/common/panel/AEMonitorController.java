@@ -30,7 +30,6 @@ import com.miaokatze.gtswn.common.performance.PerformanceAudit;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.config.Config;
-import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
 import appeng.api.networking.IGrid;
 
@@ -94,33 +93,6 @@ public final class AEMonitorController {
     /** 客户端 AE 实时监控 300s 平均变化率缓存（key → 每分钟数量变化） */
     private final Map<String, Double> aeMonitorAvg300s = new HashMap<>();
 
-    /** G4：对账观察期（tick）——期内每采样轮 PerKey/SingleIteration 同 tick 双跑对账 */
-    private static final long RECONCILE_WINDOW_TICKS = 600L;
-
-    /** G4：常态期抽查间隔（tick）——切 SingleIteration 后每 6000t 低频双跑一次 */
-    private static final long RECONCILE_SPOT_INTERVAL_TICKS = 6000L;
-
-    /** G4：切换前要求的最少非空对账次数（空绑定双跑无证明力，观察期顺延至攒够） */
-    private static final int MIN_RECONCILE_RUNS = 2;
-
-    /** G4：现行采样策略（初始 PerKey=现状路径；观察期零失配切 SingleIteration，失配永久降级） */
-    private AESamplingStrategy samplingStrategy = AESamplingStrategy.PerKey.INSTANCE;
-
-    /** G4：对账观察期起点（首次采样记录；<0 未初始化） */
-    private long reconcileStartTick = -1L;
-
-    /** G4：上次对账/抽查 tick（<0 未初始化） */
-    private long lastReconcileTick = -1L;
-
-    /** G4：非空双跑累计次数（切换门槛证据） */
-    private int reconcileRuns = 0;
-
-    /** G4：累计失配数（>0 即已降级，此后不再对账——事件驱动不刷屏） */
-    private int mismatchCount = 0;
-
-    /** G4：降级 warning 一次性标志 */
-    private boolean downgradeLogged = false;
-
     /**
      * G4：绑定集版本——chartItem/chartFluid/监控列表任何增删改与 NBT 重载时 +1
      * （装配缓存键的失效维度之一）。
@@ -157,7 +129,6 @@ public final class AEMonitorController {
         if (samplingWorld != core.getWorldObj() || worldTick < lastObservedTick) {
             samplingWorld = core.getWorldObj();
             lastAESampleTick = -1L;
-            reconcileStartTick = lastReconcileTick = -1L;
         }
         lastObservedTick = worldTick;
         if (Config.aeChartEnabled && hasSamplingInterest()
@@ -186,14 +157,6 @@ public final class AEMonitorController {
         long period = Math.max(1, interval);
         return previous < 0 || tick < previous || tick / period > previous / period;
     }
-
-    /** Compatibility hook: loaded screens now sample independently of portable observations. */
-    @Deprecated
-    public void renewPortableInterest() {}
-
-    /** Compatibility hook: an explicit job cannot extend sampling after the screen stops ticking. */
-    @Deprecated
-    public void renewMonitoringJobInterest(long ticks) {}
 
     /** 服务端将当前 AE 走势图样本与实时监控最新值推送给周围客户端（原 sendAEMonitorDataToClients）。 */
     public void pushNow() {
@@ -390,7 +353,7 @@ public final class AEMonitorController {
             for (Map.Entry<String, FluidStack> fluid : fluids.entrySet()) {
                 if (missing.contains(fluid.getKey())) missingFluids.add(fluid.getValue());
             }
-            Map<String, Long> collected = collectWithReconciliation(tick, missingItems, missingFluids);
+            Map<String, Long> collected = collectBulk(missingItems, missingFluids);
             return query.isConnected() && grid == query.gridIdentity() ? collected : Collections.emptyMap();
         });
         // Reorganization or loss of power while reading is a gap, never a new zero inventory sample.
@@ -457,123 +420,17 @@ public final class AEMonitorController {
         return fluids;
     }
 
-    /** G4：按现行策略收集存量，双实现对账（观察期每采样轮、常态期低频抽查、失配后不再对账）。 */
-    private Map<String, Long> collectWithReconciliation(long tick, List<ItemStack> items, List<FluidStack> fluids) {
-        AESamplingStrategy current = samplingStrategy;
-        Map<String, Long> result = safeCollect(current, items, fluids);
-        if (result == null && current == AESamplingStrategy.SingleIteration.INSTANCE) {
-            // G4 保守回退：常态期 SingleIteration 收集异常——立即降级 + 本轮回退 PerKey 收集，
-            // 不让异常静默吞掉整轮采样
-            Map<String, Long> fallback = safeCollect(AESamplingStrategy.PerKey.INSTANCE, items, fluids);
-            mismatchCount++;
-            samplingStrategy = AESamplingStrategy.PerKey.INSTANCE;
-            logDowngradeOnce(result, fallback);
-            result = fallback;
+    /** 单遍批量收集存量（失败时安全返回空 Map，由上层按断网/缺口语义处理）。 */
+    private Map<String, Long> collectBulk(List<ItemStack> items, List<FluidStack> fluids) {
+        if ((items == null || items.isEmpty()) && (fluids == null || fluids.isEmpty())) {
+            return Collections.emptyMap();
         }
-        if (!shouldReconcile(tick)) {
-            return result != null ? result : new HashMap<String, Long>();
-        }
-
-        // 对账轮：另一实现同 tick 双跑比较
-        AESamplingStrategy other = current == AESamplingStrategy.SingleIteration.INSTANCE
-            ? AESamplingStrategy.PerKey.INSTANCE
-            : AESamplingStrategy.SingleIteration.INSTANCE;
-        Map<String, Long> otherResult = safeCollect(other, items, fluids);
-        lastReconcileTick = tick;
-        if (!items.isEmpty() || !fluids.isEmpty()) {
-            reconcileRuns++;
-        }
-
-        if (result == null || otherResult == null || !result.equals(otherResult)) {
-            // 失配（含策略异常）：立即降级 + 一次性 warning，此后不再对账
-            mismatchCount++;
-            samplingStrategy = AESamplingStrategy.PerKey.INSTANCE;
-            logDowngradeOnce(result, otherResult);
-        } else if (current == AESamplingStrategy.PerKey.INSTANCE && reconcileRuns >= MIN_RECONCILE_RUNS
-            && tick - reconcileStartTick >= RECONCILE_WINDOW_TICKS) {
-                // 观察期满且证据足够：切换 SingleIteration 常态（一次性 info 说明，此后低频抽查）
-                samplingStrategy = AESamplingStrategy.SingleIteration.INSTANCE;
-                logStrategySwitch();
-            }
-
-        if (samplingStrategy == AESamplingStrategy.PerKey.INSTANCE) {
-            // 降级/对账期以 PerKey 结果为写入基准
-            Map<String, Long> perKey = current == AESamplingStrategy.PerKey.INSTANCE ? result : otherResult;
-            return perKey != null ? perKey : new HashMap<String, Long>();
-        }
-        return result != null ? result : new HashMap<String, Long>();
-    }
-
-    /**
-     * G4：本轮是否对账。已降级不再对账；观察期内每采样轮对账；观察期已过但非空证据不足
-     * （空绑定期）顺延；常态期每 {@link #RECONCILE_SPOT_INTERVAL_TICKS} tick 抽查一次。
-     */
-    private boolean shouldReconcile(long tick) {
-        if (reconcileStartTick < 0L) {
-            reconcileStartTick = tick;
-        }
-        if (mismatchCount > 0) {
-            return false;
-        }
-        if (tick - reconcileStartTick < RECONCILE_WINDOW_TICKS) {
-            return true;
-        }
-        if (samplingStrategy == AESamplingStrategy.PerKey.INSTANCE && reconcileRuns < MIN_RECONCILE_RUNS) {
-            return true;
-        }
-        return lastReconcileTick < 0L || tick - lastReconcileTick >= RECONCILE_SPOT_INTERVAL_TICKS;
-    }
-
-    /** G4：策略收集的保守包装——任何异常返回 null（视为该轮失配，交由降级处理） */
-    private Map<String, Long> safeCollect(AESamplingStrategy strategy, List<ItemStack> items, List<FluidStack> fluids) {
         try {
-            return strategy.collect(query, items, fluids);
+            Map<String, Long> result = query.bulkAmounts(items, fluids);
+            return result != null ? result : Collections.emptyMap();
         } catch (Exception e) {
-            return null;
+            return Collections.emptyMap();
         }
-    }
-
-    /** G4：一次性降级 warning（含失配 key 样例，事件驱动不刷屏） */
-    private void logDowngradeOnce(Map<String, Long> current, Map<String, Long> other) {
-        if (downgradeLogged) {
-            return;
-        }
-        downgradeLogged = true;
-        GTSimpleWirelessNetwork.LOG.warn(
-            "[AE监控] SingleIteration 批量采样对账失配，已永久降级 PerKey（{}：失配 key 样例 {}）",
-            dataKey(core),
-            mismatchKeys(current, other));
-    }
-
-    /** G4：一次性切换说明（info，每控制器至多一次——降级后不再回升） */
-    private void logStrategySwitch() {
-        GTSimpleWirelessNetwork.LOG.info(
-            "[AE监控] SingleIteration 批量采样启用（{}：观察期 {} 轮对账零失配，此后每 {}t 抽查一次）",
-            dataKey(core),
-            Integer.valueOf(reconcileRuns),
-            Long.valueOf(RECONCILE_SPOT_INTERVAL_TICKS));
-    }
-
-    /** G4：对账失配 key 样例（至多 3 个；null map 记为策略异常标记） */
-    private List<String> mismatchKeys(Map<String, Long> a, Map<String, Long> b) {
-        List<String> keys = new ArrayList<>(3);
-        if (a == null || b == null) {
-            keys.add(a == b ? "<双策略收集异常>" : (a == null ? "<现行策略收集异常>" : "<对侧策略收集异常>"));
-            return keys;
-        }
-        Set<String> union = new HashSet<>(a.keySet());
-        union.addAll(b.keySet());
-        for (String key : union) {
-            Long va = a.get(key);
-            Long vb = b.get(key);
-            if (va == null ? vb != null : !va.equals(vb)) {
-                keys.add(key + "(" + va + " != " + vb + ")");
-                if (keys.size() >= 3) {
-                    break;
-                }
-            }
-        }
-        return keys;
     }
 
     /**

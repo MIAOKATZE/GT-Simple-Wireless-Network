@@ -36,8 +36,6 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
     private boolean amperageConfigured;
     private final CoverMaths.TickBudget tickBudget = new CoverMaths.TickBudget();
 
-    private long ticksSinceLastUpload = 0L; // 距上次上传网络的tick计数 / Ticks since last network upload
-
     public GTswn_Cover_DynamoWireless(CoverContext context) {
         super(context);
     }
@@ -55,8 +53,9 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
             amperageConfigured = tag.hasKey("amperageDecimal");
             amperage = CoverMaths.restoredAmperage(tag.getDouble("amperageDecimal"));
             tickBudget.restore(tag.getDouble("fractionalEU"));
-            if (tag.hasKey("ticksSinceLastUpload")) this.ticksSinceLastUpload = tag.getLong("ticksSinceLastUpload");
+            if (tag.hasKey("ticksSinceLastUpload")) this.ticksSinceLastSync = tag.getLong("ticksSinceLastUpload");
         }
+        refreshCachedTickRate(Long.MIN_VALUE);
     }
 
     @Override
@@ -64,7 +63,7 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
         // 顺序必须与 writeDataToByteBuf 一致：storedEU, configured, ticksSinceLastUpload
         storedEU = byteData.readLong();
         configured = byteData.readBoolean();
-        ticksSinceLastUpload = byteData.readLong();
+        ticksSinceLastSync = byteData.readLong();
         amperageConfigured = byteData.readBoolean();
         amperage = CoverMaths.restoredAmperage(byteData.readDouble());
         tickBudget.restore(byteData.readDouble());
@@ -79,7 +78,7 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
         if (amperageConfigured) tag.setDouble("amperageDecimal", amperage);
         tag.setDouble("fractionalEU", tickBudget.remainder());
         long persistedElapsed = WirelessCoverBackoff
-            .elapsedTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastUpload, Config.interactionRateTicks);
+            .elapsedTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastSync, Config.interactionRateTicks);
         tag.setLong("ticksSinceLastUpload", persistedElapsed);
         return tag;
     }
@@ -90,7 +89,7 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
         byteBuf.writeLong(storedEU);
         byteBuf.writeBoolean(configured);
         long syncedElapsed = WirelessCoverBackoff
-            .elapsedTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastUpload, Config.interactionRateTicks);
+            .elapsedTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastSync, Config.interactionRateTicks);
         byteBuf.writeLong(syncedElapsed);
         byteBuf.writeBoolean(amperageConfigured);
         byteBuf.writeDouble(amperage);
@@ -149,25 +148,7 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
         // 每基础值 tick(默认 600):把缓冲池累积的 EU 送到电网(计算上行损耗，基于世界时钟截止时间)
         // Every base-value ticks (default 600): upload buffer to network (with uplink loss, world-clock deadline)
         long now = currentWorldTick();
-        boolean syncDue;
-        if (now != Long.MIN_VALUE) {
-            if (nextSyncWorldTick == Long.MIN_VALUE) {
-                nextSyncWorldTick = WirelessCoverBackoff
-                    .initialSyncDeadline(now, ticksSinceLastUpload, Config.interactionRateTicks);
-            }
-            syncDue = filledThisTick || now >= nextSyncWorldTick;
-            if (syncDue) {
-                ticksSinceLastUpload = 0L;
-                nextSyncWorldTick = now + Math.max(1, Config.interactionRateTicks);
-            }
-        } else {
-            ticksSinceLastUpload++;
-            syncDue = filledThisTick || ticksSinceLastUpload >= Config.interactionRateTicks;
-            if (syncDue) {
-                ticksSinceLastUpload = 0L;
-            }
-        }
-        if (syncDue) {
+        if (pollSyncDue(now, filledThisTick)) {
             if (this.storedEU > 0) {
                 UUID owner = getOwner(bmte);
                 if (owner != null) {
@@ -194,9 +175,9 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
         }
 
         if (drainedOrCommitted) {
-            resetBackoff();
+            resetBackoff(now);
         } else {
-            advanceBackoff();
+            advanceBackoff(now);
         }
 
         if (audit) {
@@ -256,12 +237,6 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
     @Override
     protected long getDisplayCapacity() {
         return CAPACITY;
-    }
-
-    @Override
-    public long getRemainingTicks() {
-        return WirelessCoverBackoff
-            .remainingTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastUpload, Config.interactionRateTicks);
     }
 
 }

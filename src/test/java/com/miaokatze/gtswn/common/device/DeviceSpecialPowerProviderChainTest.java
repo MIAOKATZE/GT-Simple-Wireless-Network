@@ -6,14 +6,15 @@ package com.miaokatze.gtswn.common.device;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 
+import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Field;
 
 import org.junit.Test;
 
 /**
  * 特殊机器权威 provider 预选词条/数值链纯 Java 单测（v1.8.3）：用测试桩类验证
- * {@link DeviceSpecialPowerProvider#resolveChain}（一次性巡检：缺失候选跳过、原序保留）与
- * {@link DeviceSpecialPowerProvider#readChain}（读到非零即停；字段异常/为 0 视为词条缺失
+ * {@link DeviceSpecialPowerProvider#resolveGetters}（一次性巡检：缺失候选跳过、原序保留）与
+ * {@link DeviceSpecialPowerProvider#readGetters}（读到非零即停；字段异常/为 0 视为词条缺失
  * 继续下一候选；全链零归 0）。不依赖 Minecraft/GT5U 类。
  */
 public class DeviceSpecialPowerProviderChainTest {
@@ -26,16 +27,10 @@ public class DeviceSpecialPowerProviderChainTest {
         long secondary = 0L;
     }
 
-    /** 异常注入桩：链上混入异类字段，反射读值抛 IllegalArgumentException → 该词条缺失跳过 */
+    /** 异常注入桩：链上混入异类字段，反射读值抛 ClassCastException → 该词条缺失跳过 */
     private static class OtherStub {
 
         long noise = 0L;
-    }
-
-    private static long get(ChainStub stub, String name) throws Exception {
-        Field field = ChainStub.class.getDeclaredField(name);
-        field.setAccessible(true);
-        return field.getLong(stub);
     }
 
     /** 一次性巡检：缺失候选静默跳过、存在候选按原序进链 */
@@ -52,32 +47,32 @@ public class DeviceSpecialPowerProviderChainTest {
 
     /** 数值链读取：读到非零即停；全链零归 0（不编造数值） */
     @Test
-    public void readChainStopsAtFirstNonZero() throws Exception {
+    public void readGettersStopsAtFirstNonZero() throws Exception {
         ChainStub stub = new ChainStub();
-        Field[] chain = DeviceSpecialPowerProvider.resolveChain(ChainStub.class, "primary", "secondary");
+        MethodHandle[] getters = DeviceSpecialPowerProvider.resolveGetters(ChainStub.class, "primary", "secondary");
         // 全零 → 0
-        assertEquals(0L, DeviceSpecialPowerProvider.readChain(chain, stub));
+        assertEquals(0L, DeviceSpecialPowerProvider.readGetters(getters, stub));
         // 首词条非零 → 即停取首词条
         stub.primary = 600L;
         stub.secondary = 800L;
-        assertEquals(600L, DeviceSpecialPowerProvider.readChain(chain, stub));
+        assertEquals(600L, DeviceSpecialPowerProvider.readGetters(getters, stub));
         // 首词条为 0（词条缺失）→ 下一候选接管
         stub.primary = 0L;
-        assertEquals(800L, DeviceSpecialPowerProvider.readChain(chain, stub));
+        assertEquals(800L, DeviceSpecialPowerProvider.readGetters(getters, stub));
         // 负值同样非零即停（方向语义由调用方按符号解释）
         stub.primary = 0L;
         stub.secondary = -800L;
-        assertEquals(-800L, DeviceSpecialPowerProvider.readChain(chain, stub));
+        assertEquals(-800L, DeviceSpecialPowerProvider.readGetters(getters, stub));
     }
 
-    /** 链上混入异常词条（异类字段反射抛错）→ 视为缺失跳过，后续候选照常接管 */
+    /** 链上混入异常词条（异类字段调用抛错）→ 视为缺失跳过，后续候选照常接管 */
     @Test
-    public void readChainSkipsBrokenEntries() throws Exception {
+    public void readGettersSkipsBrokenEntries() throws Exception {
         ChainStub stub = new ChainStub();
         stub.secondary = 42L;
-        Field broken = OtherStub.class.getDeclaredField("noise");
-        broken.setAccessible(true);
-        Field[] chain = { broken, ChainStub.class.getDeclaredField("secondary") };
-        assertEquals(42L, DeviceSpecialPowerProvider.readChain(chain, stub));
+        MethodHandle[] broken = DeviceSpecialPowerProvider.resolveGetters(OtherStub.class, "noise");
+        MethodHandle[] valid = DeviceSpecialPowerProvider.resolveGetters(ChainStub.class, "secondary");
+        MethodHandle[] getters = { broken[0], valid[0] };
+        assertEquals(42L, DeviceSpecialPowerProvider.readGetters(getters, stub));
     }
 }

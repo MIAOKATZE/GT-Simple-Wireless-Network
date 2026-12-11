@@ -21,7 +21,7 @@ public abstract class QuantumItemCellPartitionMixin {
         at = @At(value = "INVOKE", target = "Lappeng/util/prioitylist/IPartitionList;isEmpty()Z"),
         require = 1)
     private boolean gtswn$nativeItemCellPartitionEmpty(IPartitionList<?> partition, Operation<Boolean> original) {
-        Boolean knownEmpty = QuantumNativeCellFilter.emptyIfKnown((MEInventoryHandler<?>) (Object) this, partition);
-        return knownEmpty == null ? original.call(partition) : knownEmpty;
+        int knownEmpty = QuantumNativeCellFilter.emptyIfKnown((MEInventoryHandler<?>) (Object) this, partition);
+        return knownEmpty < 0 ? original.call(partition) : knownEmpty == 1;
     }
 }

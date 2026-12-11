@@ -5,6 +5,7 @@ package com.miaokatze.gtswn.common.machine;
 
 import static com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil.formatNumber;
 
+import java.math.BigInteger;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -204,13 +205,15 @@ public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
 
     private static String[] workingInformation(int tier, long amperage) {
         long voltage = GTValues.V[tier];
+        BigInteger throughput = BigInteger.valueOf(voltage)
+            .multiply(BigInteger.valueOf(amperage));
         return new String[] {
             IGregTechDeviceInformation.encode(
                 "gtswn.link_dynamo.working_rating",
                 GTValues.VN[tier],
                 formatNumber(voltage),
                 formatNumber(amperage)),
-            IGregTechDeviceInformation.encode("gt.tileentity.throughput", formatNumber(voltage * amperage)) };
+            IGregTechDeviceInformation.encode("gt.tileentity.throughput", formatNumber(throughput)) };
     }
 
     @Override
@@ -243,8 +246,21 @@ public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
             .getTotalWorldTime();
     }
 
+    private boolean hasValidOwner() {
+        IGregTechTileEntity tile = getBaseMetaTileEntity();
+        if (tile == null) return false;
+        UUID owner = tile.getOwnerUuid();
+        return owner != null && (owner.getMostSignificantBits() != 0L || owner.getLeastSignificantBits() != 0L);
+    }
+
+    private boolean canUploadStored() {
+        long stored = buffer.stored();
+        return stored > 0L && hasValidOwner()
+            && CoverMaths.afterUplinkLoss(stored, Config.secondaryUplinkLossEU) > 0L;
+    }
+
     private void wakeIfStored() {
-        if (buffer.stored() > 0
+        if (canUploadStored()
             && getBaseMetaTileEntity() instanceof gregtech.api.metatileentity.BaseMetaTileEntity bmte
             && bmte.getWorld() != null
             && bmte.getWorld().loadedTileEntityList != null) {
@@ -291,7 +307,7 @@ public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
             if (tick > 0 && tick % Config.wirelessLinkDynamoSyncIntervalTicks == 0) {
                 buffer.periodic(worldTick());
             }
-            if (tick >= 20 && buffer.stored() == 0
+            if (tick >= 20 && !canUploadStored()
                 && tile instanceof gregtech.api.metatileentity.BaseMetaTileEntity bmte
                 && bmte.getWorld() != null
                 && bmte.getWorld().loadedTileEntityList != null) {

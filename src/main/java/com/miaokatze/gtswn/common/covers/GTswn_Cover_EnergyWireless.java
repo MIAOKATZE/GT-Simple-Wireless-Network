@@ -32,7 +32,6 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
     private final CoverMaths.TickBudget tickBudget = new CoverMaths.TickBudget();
     private long capacity = 0L; // 电容量上限 = V × A ×（基础值+冗余值,默认 800）/ Capacity = V × A × (base + redundancy ticks, default
                                 // 800)
-    private long ticksSinceLastRefill = 0L; // 距上次网络补满的tick计数 / Ticks since last network refill
 
     public GTswn_Cover_EnergyWireless(CoverContext context) {
         super(context);
@@ -70,8 +69,9 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
                 tag.hasKey("amperageDecimal") ? tag.getDouble("amperageDecimal") : tag.getInteger("amperage"));
             tickBudget.restore(tag.getDouble("fractionalEU"));
             this.capacity = CoverMaths.bufferCapacity(voltage, amperage);
-            if (tag.hasKey("ticksSinceLastRefill")) this.ticksSinceLastRefill = tag.getLong("ticksSinceLastRefill");
+            if (tag.hasKey("ticksSinceLastRefill")) this.ticksSinceLastSync = tag.getLong("ticksSinceLastRefill");
         }
+        refreshCachedTickRate(Long.MIN_VALUE);
     }
 
     @Override
@@ -82,7 +82,7 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
         capacity = byteData.readLong();
         storedEU = byteData.readLong();
         configured = byteData.readBoolean();
-        ticksSinceLastRefill = byteData.readLong();
+        ticksSinceLastSync = byteData.readLong();
         tickBudget.restore(byteData.readDouble());
         this.nextSyncWorldTick = Long.MIN_VALUE;
         resetBackoff();
@@ -97,7 +97,7 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
         tag.setDouble("fractionalEU", tickBudget.remainder());
         tag.setLong("capacity", capacity);
         long persistedElapsed = WirelessCoverBackoff
-            .elapsedTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastRefill, Config.interactionRateTicks);
+            .elapsedTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastSync, Config.interactionRateTicks);
         tag.setLong("ticksSinceLastRefill", persistedElapsed);
         return tag;
     }
@@ -111,7 +111,7 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
         byteBuf.writeLong(storedEU);
         byteBuf.writeBoolean(configured);
         long syncedElapsed = WirelessCoverBackoff
-            .elapsedTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastRefill, Config.interactionRateTicks);
+            .elapsedTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastSync, Config.interactionRateTicks);
         byteBuf.writeLong(syncedElapsed);
         byteBuf.writeDouble(tickBudget.remainder());
         super.writeDataToByteBuf(byteBuf);
@@ -160,34 +160,16 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
         // 每基础值 tick(默认 600):从电网补满到电容量上限（基于世界时钟截止时间，自适应退避期间不漂移）
         // Every base-value ticks (default 600): refill buffer to capacity from network (world-clock deadline)
         long now = currentWorldTick();
-        boolean syncDue;
-        if (now != Long.MIN_VALUE) {
-            if (nextSyncWorldTick == Long.MIN_VALUE) {
-                nextSyncWorldTick = WirelessCoverBackoff
-                    .initialSyncDeadline(now, ticksSinceLastRefill, Config.interactionRateTicks);
-            }
-            syncDue = now >= nextSyncWorldTick;
-            if (syncDue) {
-                ticksSinceLastRefill = 0L;
-                nextSyncWorldTick = now + Math.max(1, Config.interactionRateTicks);
-            }
-        } else {
-            ticksSinceLastRefill++;
-            syncDue = ticksSinceLastRefill >= Config.interactionRateTicks;
-            if (syncDue) {
-                ticksSinceLastRefill = 0L;
-            }
-        }
-        if (syncDue) {
+        if (pollSyncDue(now, false)) {
             if (refillFromNetwork(bmte)) {
                 transferredOrCommitted = true;
             }
         }
 
         if (transferredOrCommitted) {
-            resetBackoff();
+            resetBackoff(now);
         } else {
-            advanceBackoff();
+            advanceBackoff(now);
         }
 
         if (audit) {
@@ -269,12 +251,6 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
     @Override
     protected long getDisplayCapacity() {
         return capacity;
-    }
-
-    @Override
-    public long getRemainingTicks() {
-        return WirelessCoverBackoff
-            .remainingTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastRefill, Config.interactionRateTicks);
     }
 
 }

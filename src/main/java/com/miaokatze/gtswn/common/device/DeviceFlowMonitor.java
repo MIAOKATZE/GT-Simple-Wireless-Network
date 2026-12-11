@@ -131,7 +131,7 @@ public final class DeviceFlowMonitor {
                 }
             }
             if (oversizedAverage > 0) {
-                double average = finiteAdd(oversizedAverage, quotient + remainder / WINDOW);
+                double average = finiteAdd(oversizedAverage, quotient + (double) remainder / WINDOW);
                 return average >= Long.MAX_VALUE ? Long.MAX_VALUE : (long) average;
             }
             return quotient + remainder / WINDOW;
@@ -236,7 +236,7 @@ public final class DeviceFlowMonitor {
     }
 
     public static Reading enter(Object controller) {
-        if (Thread.currentThread() != serverThread) return null;
+        if (!hasTracked || Thread.currentThread() != serverThread) return null;
         Reading previous = current;
         Reading next = TRACKED.get(controller);
         current = next != null && next.expires >= now ? next : null;
@@ -244,6 +244,7 @@ public final class DeviceFlowMonitor {
     }
 
     public static void leave(Reading previous) {
+        if (!hasTracked && current == null && previous == null) return;
         if (Thread.currentThread() != serverThread) return;
         if (current != null && current != previous) {
             // GT205 fusion families explicitly refill their own buffer from input hatches, then consume it.
@@ -260,11 +261,11 @@ public final class DeviceFlowMonitor {
     }
 
     public static boolean active() {
-        return Thread.currentThread() == serverThread && current != null;
+        return hasTracked && current != null && Thread.currentThread() == serverThread;
     }
 
     public static boolean isWatched(Object owner) {
-        if (Thread.currentThread() != serverThread) return false;
+        if (!hasTracked || Thread.currentThread() != serverThread) return false;
         Reading reading = TRACKED.get(owner);
         return reading != null && reading.expires >= now;
     }

@@ -52,6 +52,30 @@ public final class DeviceTerminalSource {
         return -1;
     }
 
+    public static ItemStack findStack(EntityPlayer player, UUID requested, boolean allowAnyWhenNull) {
+        if (player == null) return null;
+        if (requested == null && !allowAnyWhenNull) return null;
+        ItemStack held = player.getHeldItem();
+        if (matchesOrAny(held, requested, allowAnyWhenNull)) return held;
+        for (int slot = 0; slot < Math.min(36, player.inventory.mainInventory.length); slot++) {
+            ItemStack stack = player.inventory.mainInventory[slot];
+            if (matchesOrAny(stack, requested, allowAnyWhenNull)) return stack;
+        }
+        IInventory accessories = TerminalBaubles.inventory(player);
+        if (accessories != null) {
+            for (int slot = 0; slot < accessories.getSizeInventory(); slot++) {
+                ItemStack stack = accessories.getStackInSlot(slot);
+                if (matchesOrAny(stack, requested, allowAnyWhenNull)) return stack;
+            }
+        }
+        return null;
+    }
+
+    private static boolean matchesOrAny(ItemStack stack, UUID requested, boolean allowAnyWhenNull) {
+        if (stack == null || stack.stackSize <= 0 || !(stack.getItem() instanceof ItemDeviceInfoTerminal)) return false;
+        return requested == null ? allowAnyWhenNull : requested.equals(ItemDeviceInfoTerminal.readTerminalId(stack));
+    }
+
     public static boolean matches(ItemStack stack, UUID terminal) {
         return stack != null && stack.stackSize > 0
             && stack.getItem() instanceof ItemDeviceInfoTerminal
