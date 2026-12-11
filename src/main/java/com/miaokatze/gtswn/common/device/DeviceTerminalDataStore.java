@@ -437,6 +437,10 @@ public class DeviceTerminalDataStore extends WorldSavedData {
         return ACTIVE_TERMINALS.contains(terminalId);
     }
 
+    public static boolean hasActiveTerminals() {
+        return !ACTIVE_TERMINALS.isEmpty();
+    }
+
     /**
      * 单台终端数据：绑定键序（LinkedHashSet 保插入序，GUI 稳定展示）+ 机器记录 + 版本号。
      */

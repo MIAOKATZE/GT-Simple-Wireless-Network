@@ -24,6 +24,7 @@ public final class DeviceFlowMonitor {
     private static final BigInteger NEGATIVE_LONG_MAX = LONG_MAX.negate();
     private static final Map<Object, Reading> TRACKED = new IdentityHashMap<>();
     private static volatile boolean hasTracked;
+    private static long minExpiryTick = Long.MAX_VALUE;
     private static long now;
     private static Object serverIdentity;
     private static Thread serverThread;
@@ -144,16 +145,26 @@ public final class DeviceFlowMonitor {
         if (serverIdentity != server || tick < now) {
             TRACKED.clear();
             hasTracked = false;
+            minExpiryTick = Long.MAX_VALUE;
             DeviceScanManager.clear();
             current = null;
             serverIdentity = server;
             serverThread = Thread.currentThread();
         }
         now = tick;
-        if (tick % 20 == 0 && !TRACKED.isEmpty()) {
+        if (tick % 20 == 0 && !TRACKED.isEmpty() && tick > minExpiryTick) {
+            long nextMin = Long.MAX_VALUE;
             Iterator<Reading> iterator = TRACKED.values()
                 .iterator();
-            while (iterator.hasNext()) if (iterator.next().expires < tick) iterator.remove();
+            while (iterator.hasNext()) {
+                Reading reading = iterator.next();
+                if (reading.expires < tick) {
+                    iterator.remove();
+                } else if (reading.expires < nextMin) {
+                    nextMin = reading.expires;
+                }
+            }
+            minExpiryTick = nextMin;
             hasTracked = !TRACKED.isEmpty();
         }
     }
@@ -161,18 +172,31 @@ public final class DeviceFlowMonitor {
     /** Only the sampler enrolls machines; interactions never create entries. */
     public static Reading watch(Object controller, long ttlTicks) {
         if (Thread.currentThread() != serverThread) return null;
+        long exp = now + ttlTicks;
         Reading reading = TRACKED.get(controller);
         if (reading == null || reading.expires < now) {
             if (reading == null && TRACKED.size() >= MAX_TRACKED) return null;
-            reading = new Reading(now + ttlTicks);
+            reading = new Reading(exp);
             reading.owner = controller;
             if (isFusionComputer(controller)) {
                 reading.fusionInternalBuffer = true;
             }
             TRACKED.put(controller, reading);
             hasTracked = true;
-        } else reading.expires = Math.max(reading.expires, now + ttlTicks);
+            if (exp < minExpiryTick) minExpiryTick = exp;
+        } else {
+            reading.expires = Math.max(reading.expires, exp);
+            if (reading.expires < minExpiryTick) minExpiryTick = reading.expires;
+        }
         return reading;
+    }
+
+    static long minExpiryTickForTest() {
+        return minExpiryTick;
+    }
+
+    static int trackedCountForTest() {
+        return TRACKED.size();
     }
 
     static boolean isFusionComputer(Object controller) {
@@ -194,6 +218,7 @@ public final class DeviceFlowMonitor {
     public static void clear() {
         TRACKED.clear();
         hasTracked = false;
+        minExpiryTick = Long.MAX_VALUE;
         current = null;
         serverIdentity = null;
         serverThread = null;

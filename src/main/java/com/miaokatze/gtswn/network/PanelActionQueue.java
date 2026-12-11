@@ -29,25 +29,30 @@ public final class PanelActionQueue {
     /** 待处理操作队列（仅缓存载荷，主线程 drain 时再复验在线/距离/TE 类型） */
     private static final int MAX_PENDING = 1024, TICK_BUDGET = 64;
     private static final ArrayBlockingQueue<PanelAction> PENDING = new ArrayBlockingQueue<>(MAX_PENDING);
+    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+        PanelActionQueue::drain,
+        () -> !PENDING.isEmpty());
 
     private PanelActionQueue() {}
 
     /**
-     * 注册自宿主 tick 监听（CommonProxy.preInit 与 {@code GTSWNPacketHandler.register} 同址调用一次）。
+     * 注册自宿主登出监听（排空由 {@link #DRAIN_TRIGGER} 自武装驱动，空闲 tick 零轮询）。
      */
     public static void register() {
         PanelActionQueue listener = new PanelActionQueue();
         FMLCommonHandler.instance()
             .bus()
             .register(listener);
-        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook("PanelActionQueue", PanelActionQueue::drain);
     }
 
     /** Netty 线程入队：包 2 信息屏配置操作（EU/AE 图表配置行协议与 action 按钮） */
     public static void enqueueConfig(EntityPlayerMP player, int x, int y, int z, int action, String chartConfig) {
         if (player == null) return;
         ConfigAction pending = new ConfigAction(player, x, y, z, action, chartConfig);
-        if (PENDING.offer(pending)) pending.trace(false);
+        if (PENDING.offer(pending)) {
+            pending.trace(false);
+            DRAIN_TRIGGER.arm();
+        }
     }
 
     /** Netty 线程入队：包 3 AE 标签页切换与监视列表操作 */
@@ -55,7 +60,10 @@ public final class PanelActionQueue {
         NBTTagCompound stackData) {
         if (player == null) return;
         AETabAction pending = new AETabAction(player, x, y, z, actionType, tabIndex, stackData);
-        if (PENDING.offer(pending)) pending.trace(false);
+        if (PENDING.offer(pending)) {
+            pending.trace(false);
+            DRAIN_TRIGGER.arm();
+        }
     }
 
     /**

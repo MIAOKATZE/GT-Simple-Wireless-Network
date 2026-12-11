@@ -38,6 +38,11 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
         super(context);
     }
 
+    @Override
+    protected boolean isActiveForTicking() {
+        return this.configured && this.voltage > 0 && this.amperage > 0 && this.capacity > 0;
+    }
+
     /** Funding is optional: a declined debit keeps the installed configuration and its existing buffer. */
     public boolean tryFundCopiedBuffer(EntityPlayer placer) {
         if (!configured || placer == null) return false;
@@ -46,6 +51,7 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
             capacity,
             Config.downlinkLossEU,
             amount -> addEUToGlobalEnergyMap(placer.getUniqueID(), amount.negate()));
+        resetBackoff();
         return storedEU >= capacity;
     }
 
@@ -78,6 +84,8 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
         configured = byteData.readBoolean();
         ticksSinceLastRefill = byteData.readLong();
         tickBudget.restore(byteData.readDouble());
+        this.nextSyncWorldTick = Long.MIN_VALUE;
+        resetBackoff();
         super.readDataFromPacket(byteData);
     }
 
@@ -88,7 +96,9 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
         tag.setDouble("amperageDecimal", amperage);
         tag.setDouble("fractionalEU", tickBudget.remainder());
         tag.setLong("capacity", capacity);
-        tag.setLong("ticksSinceLastRefill", ticksSinceLastRefill);
+        long persistedElapsed = WirelessCoverBackoff
+            .elapsedTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastRefill, Config.interactionRateTicks);
+        tag.setLong("ticksSinceLastRefill", persistedElapsed);
         return tag;
     }
 
@@ -100,7 +110,9 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
         byteBuf.writeLong(capacity);
         byteBuf.writeLong(storedEU);
         byteBuf.writeBoolean(configured);
-        byteBuf.writeLong(ticksSinceLastRefill);
+        long syncedElapsed = WirelessCoverBackoff
+            .elapsedTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastRefill, Config.interactionRateTicks);
+        byteBuf.writeLong(syncedElapsed);
         byteBuf.writeDouble(tickBudget.remainder());
         super.writeDataToByteBuf(byteBuf);
     }
@@ -109,12 +121,18 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
     public void doCoverThings(byte aInputRedstone, long aTimer) {
         if (!this.configured || this.voltage <= 0 || this.amperage <= 0 || this.capacity <= 0) return;
 
-        // v1.6.19：性能审计——覆盖板 tick 计数 + 本 tick 耗时采样（开关关闭时零开销）
-        PerformanceAudit.recordWirelessTick();
-        long auditT0 = PerformanceAudit.start();
-
         ICoverable tileEntity = coveredTile.get();
         if (!(tileEntity instanceof BaseMetaTileEntity bmte)) return;
+
+        // v1.6.19：性能审计——覆盖板 tick 计数 + 本 tick 耗时采样（开关关闭时零开销）
+        boolean audit = PerformanceAudit.enabled();
+        long auditT0 = 0L;
+        if (audit) {
+            PerformanceAudit.recordWirelessTick();
+            auditT0 = PerformanceAudit.start();
+        }
+
+        boolean transferredOrCommitted = false;
 
         // 每 tick:像导线一样持续输入 V×A(从缓冲池扣)
         // Per tick: continuously inject V×A like a cable (deduct from buffer)
@@ -127,27 +145,57 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
                 if (euPerTick == 0) {
                     // A live sub-EU work tick accumulates its fraction, but an idle/empty tick does not.
                     tickBudget.commit();
+                    transferredOrCommitted = true;
                 } else {
                     long euToInput = Math.min(neededEU, Math.min(euPerTick, this.storedEU));
                     if (bmte.increaseStoredEnergyUnits(euToInput, true)) {
                         this.storedEU -= euToInput;
                         tickBudget.commit();
+                        transferredOrCommitted = true;
                     }
                 }
             }
         }
 
-        // 每基础值 tick(默认 600):从电网补满到电容量上限
-        // Every base-value ticks (default 600): refill buffer to capacity from network
-        ticksSinceLastRefill++;
-        if (ticksSinceLastRefill >= Config.interactionRateTicks) {
-            ticksSinceLastRefill = 0L;
-            refillFromNetwork(bmte);
+        // 每基础值 tick(默认 600):从电网补满到电容量上限（基于世界时钟截止时间，自适应退避期间不漂移）
+        // Every base-value ticks (default 600): refill buffer to capacity from network (world-clock deadline)
+        long now = currentWorldTick();
+        boolean syncDue;
+        if (now != Long.MIN_VALUE) {
+            if (nextSyncWorldTick == Long.MIN_VALUE) {
+                nextSyncWorldTick = WirelessCoverBackoff
+                    .initialSyncDeadline(now, ticksSinceLastRefill, Config.interactionRateTicks);
+            }
+            syncDue = now >= nextSyncWorldTick;
+            if (syncDue) {
+                ticksSinceLastRefill = 0L;
+                nextSyncWorldTick = now + Math.max(1, Config.interactionRateTicks);
+            }
+        } else {
+            ticksSinceLastRefill++;
+            syncDue = ticksSinceLastRefill >= Config.interactionRateTicks;
+            if (syncDue) {
+                ticksSinceLastRefill = 0L;
+            }
         }
-        // v1.6.19：性能审计——本 tick 覆盖板耗时采样终点
-        PerformanceAudit.record(auditT0);
-        // v1.6.23：性能审计——覆盖板切片（gt.cover，GT cover API 宿主归属）
-        PerformanceAudit.endSlice(PerformanceAudit.SLICE_GT_COVER, auditT0);
+        if (syncDue) {
+            if (refillFromNetwork(bmte)) {
+                transferredOrCommitted = true;
+            }
+        }
+
+        if (transferredOrCommitted) {
+            resetBackoff();
+        } else {
+            advanceBackoff();
+        }
+
+        if (audit) {
+            // v1.6.19：性能审计——本 tick 覆盖板耗时采样终点
+            PerformanceAudit.record(auditT0);
+            // v1.6.23：性能审计——覆盖板切片（gt.cover，GT cover API 宿主归属）
+            PerformanceAudit.endSlice(PerformanceAudit.SLICE_GT_COVER, auditT0);
+        }
     }
 
     /**
@@ -155,26 +203,28 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
      * 电网扣除量 = (capacity - storedEU) × (1 + 下行损耗)
      * Refill buffer to capacity from wireless network, with downlink loss
      */
-    private void refillFromNetwork(BaseMetaTileEntity bmte) {
-        if (this.capacity <= 0) return;
+    private boolean refillFromNetwork(BaseMetaTileEntity bmte) {
+        if (this.capacity <= 0) return false;
         long needed = this.capacity - this.storedEU;
-        if (needed <= 0) return;
+        if (needed <= 0) return false;
         // 计算下行损耗:电网额外扣除 downlinkLossEU 倍
         // Downlink loss: network deducts (1 + downlinkLossEU) × needed
         java.math.BigInteger totalDeducted = CoverMaths.downlinkDeduction(needed, Config.downlinkLossEU);
         UUID owner = getOwner(bmte);
-        if (owner == null) return;
+        if (owner == null) return false;
         if (addEUToGlobalEnergyMap(owner, totalDeducted.negate())) {
             this.storedEU = this.capacity;
             // An idle host need not change its own EU this tick. Persist the matching buffer credit.
             bmte.markDirty();
             // v1.6.19：性能审计——下行补满成功计数
-            PerformanceAudit.recordWirelessDraw();
+            if (PerformanceAudit.enabled()) PerformanceAudit.recordWirelessDraw();
             if (DebugTestGate.probesActive()) BusinessDiagnostics
                 .at(bmte, Type.EU_DOWNLINK, "bufferEU=" + needed + ";networkEU=" + totalDeducted + ";committed=true");
+            return true;
         } else {
             if (DebugTestGate.probesActive()) BusinessDiagnostics
                 .at(bmte, Type.EU_DOWNLINK, "bufferEU=" + needed + ";networkEU=" + totalDeducted + ";committed=false");
+            return false;
         }
     }
 
@@ -187,6 +237,7 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
         // SWN-BUG-06+SWN-OPT-17：公式收敛至 CoverMaths.bufferCapacity 单源（与链路终端预告共享）
         this.capacity = CoverMaths.bufferCapacity(voltage, amperage);
         this.configured = true;
+        resetBackoff();
         // 配置时立即从电网补满到电容量上限
         // Refill to capacity immediately upon configuration
         ICoverable tileEntity = coveredTile.get();
@@ -205,6 +256,7 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
         if (!configured || !CoverMaths.validAmperage(value)) return;
         amperage = value;
         capacity = CoverMaths.bufferCapacity(voltage, amperage);
+        resetBackoff();
         // Editing the limit neither discards stored EU nor resets the refill clock.
         if (getTile() != null) getTile().markDirty();
     }
@@ -221,7 +273,8 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
 
     @Override
     public long getRemainingTicks() {
-        return Math.max(0, Config.interactionRateTicks - ticksSinceLastRefill);
+        return WirelessCoverBackoff
+            .remainingTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastRefill, Config.interactionRateTicks);
     }
 
 }

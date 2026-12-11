@@ -60,14 +60,19 @@ public final class PacketSetQuantumNetworkColor implements IMessage {
         color = buffer.readableBytes() == 1 ? buffer.readUnsignedByte() : -1;
     }
 
+    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+        PacketSetQuantumNetworkColor::drainPending,
+        () -> {
+            synchronized (PENDING) {
+                return !PENDING.isEmpty();
+            }
+        });
+
     public static void register() {
         Drain listener = new Drain();
         FMLCommonHandler.instance()
             .bus()
             .register(listener);
-        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
-            "PacketSetQuantumNetworkColor",
-            () -> listener.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
     }
 
     public static final class Handler implements IMessageHandler<PacketSetQuantumNetworkColor, IMessage> {
@@ -78,11 +83,14 @@ public final class PacketSetQuantumNetworkColor implements IMessage {
                 EntityPlayerMP player = context.getServerHandler().playerEntity;
                 if (player != null && player.openContainer instanceof ContainerTerminal terminal) {
                     UUID id = player.getUniqueID();
+                    boolean enqueued = false;
                     synchronized (PENDING) {
                         if (PENDING.containsKey(id) || PENDING.size() < MAX_PENDING_PLAYERS) {
                             PENDING.put(id, new Job(player, message.color, terminal));
+                            enqueued = true;
                         }
                     }
+                    if (enqueued) DRAIN_TRIGGER.arm();
                 }
             }
             return null;
@@ -94,6 +102,20 @@ public final class PacketSetQuantumNetworkColor implements IMessage {
         synchronized (PENDING) {
             PENDING.clear();
         }
+    }
+
+    private static void drainPending() {
+        if (PENDING.isEmpty()) return;
+        ArrayList<Job> jobs = new ArrayList<>(REQUESTS_PER_TICK);
+        synchronized (PENDING) {
+            Iterator<Job> iterator = PENDING.values()
+                .iterator();
+            while (jobs.size() < REQUESTS_PER_TICK && iterator.hasNext()) {
+                jobs.add(iterator.next());
+                iterator.remove();
+            }
+        }
+        for (Job job : jobs) apply(job);
     }
 
     public static final class Drain {
@@ -108,17 +130,7 @@ public final class PacketSetQuantumNetworkColor implements IMessage {
 
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
-            if (PENDING.isEmpty()) return;
-            ArrayList<Job> jobs = new ArrayList<>(REQUESTS_PER_TICK);
-            synchronized (PENDING) {
-                Iterator<Job> iterator = PENDING.values()
-                    .iterator();
-                while (jobs.size() < REQUESTS_PER_TICK && iterator.hasNext()) {
-                    jobs.add(iterator.next());
-                    iterator.remove();
-                }
-            }
-            for (Job job : jobs) apply(job);
+            drainPending();
         }
     }
 

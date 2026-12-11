@@ -89,13 +89,20 @@ public final class PacketRenameQuantumTerminal implements IMessage {
         valid = buffer.readableBytes() == 0 && validFields();
     }
 
+    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+        () -> queue.drain(),
+        () -> !queue.isEmpty());
+
     public static final class Handler implements IMessageHandler<PacketRenameQuantumTerminal, IMessage> {
 
         @Override
         public IMessage onMessage(PacketRenameQuantumTerminal message, MessageContext context) {
             if (context.side.isServer() && message.valid) {
                 EntityPlayerMP player = context.getServerHandler().playerEntity;
-                if (player != null) queue.enqueue(player, message);
+                if (player != null) {
+                    queue.enqueue(player, message);
+                    DRAIN_TRIGGER.arm();
+                }
             }
             return null;
         }

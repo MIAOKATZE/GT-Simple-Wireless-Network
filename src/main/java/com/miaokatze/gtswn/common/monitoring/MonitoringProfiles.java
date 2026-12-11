@@ -541,9 +541,25 @@ public final class MonitoringProfiles extends WorldSavedData {
         markDirty();
     }
 
+    private long stateRevision = 1L;
+
+    @Override
+    public void markDirty() {
+        super.markDirty();
+        stateRevision++;
+    }
+
+    public long stateRevision() {
+        return stateRevision;
+    }
+
+    public boolean isEmpty() {
+        return profiles.isEmpty();
+    }
+
     /** Explicit persisted jobs only; no online player references, no forced dimension/chunk loading. */
     public void tickNonDeviceJobs(long now) {
-        if (now % 20 != 0) return;
+        if (profiles.isEmpty() || now % 20 != 0) return;
         for (MonitorProfile profile : profiles.values()) {
             if (!profile.offline || !(isPortable(profile) || isQuantum(profile)) || !authorizedSources(profile, true))
                 continue;

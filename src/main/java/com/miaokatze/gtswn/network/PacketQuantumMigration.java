@@ -97,6 +97,18 @@ public final class PacketQuantumMigration implements IMessage {
         buffer.writeInt(z);
     }
 
+    private static final Drain SELF_DRAIN = new Drain();
+    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+        () -> SELF_DRAIN.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT),
+        () -> !CHARGES.isEmpty() || hasPendingInbox());
+
+    private static boolean hasPendingInbox() {
+        for (Inbox inbox : PENDING.values()) {
+            if (!inbox.isEmpty()) return true;
+        }
+        return false;
+    }
+
     public static class Handler implements IMessageHandler<PacketQuantumMigration, IMessage> {
 
         @Override
@@ -105,6 +117,7 @@ public final class PacketQuantumMigration implements IMessage {
             if (player != null && message.action >= BEGIN && message.action <= COMPLETE && message.session > 0) {
                 Inbox inbox = PENDING.computeIfAbsent(player.getUniqueID(), ignored -> new Inbox());
                 inbox.add(new Request(player, message));
+                DRAIN_TRIGGER.arm();
             }
             return null;
         }
@@ -372,6 +385,10 @@ public final class PacketQuantumMigration implements IMessage {
 
         synchronized Request poll() {
             return queue.poll();
+        }
+
+        synchronized boolean isEmpty() {
+            return cancellation == null && queue.isEmpty();
         }
     }
 }

@@ -56,31 +56,34 @@ public final class NodeRevealRequestQueue {
     public static final int REVEAL_DURATION_TICKS = 300;
 
     private static final Map<EntityPlayerMP, LinkNodeRevealSession> REVEAL_SESSIONS = new WeakHashMap<>();
+    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+        NodeRevealRequestQueue::drainAll,
+        () -> !PENDING.isEmpty() || !PENDING_NODE_REGISTRATIONS.isEmpty() || !REVEAL_SESSIONS.isEmpty());
 
     private NodeRevealRequestQueue() {}
 
     /**
-     * 注册自宿主 tick 监听（CommonProxy.preInit 与 {@code DeviceTerminalActionQueue.register()} 同址调用一次）。
+     * 注册登出清理监听（排空由 {@link #DRAIN_TRIGGER} 自武装驱动，空闲 tick 零轮询）。
      */
     public static void register() {
         NodeRevealRequestQueue listener = new NodeRevealRequestQueue();
         FMLCommonHandler.instance()
             .bus()
             .register(listener);
-        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
-            "NodeRevealRequestQueue",
-            () -> listener.onServerTick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
     }
 
     /** Netty 线程入队：包 11 显形请求（只带玩家引用，世界访问留给主线程） */
     public static void enqueue(EntityPlayerMP player) {
         PENDING.enqueue(player, null);
+        DRAIN_TRIGGER.arm();
     }
 
     /** Uses the same per-player coalescing and eight-request server tick budget as held reveals. */
     public static void enqueueWheel(EntityPlayerMP player, ItemStack stack) {
-        if (player != null && stack != null && stack.getItem() instanceof WirelessEnergyTap)
+        if (player != null && stack != null && stack.getItem() instanceof WirelessEnergyTap) {
             PENDING.enqueue(player, stack);
+            DRAIN_TRIGGER.arm();
+        }
     }
 
     /**
@@ -90,19 +93,26 @@ public final class NodeRevealRequestQueue {
     public static void enqueueNodeRegistration(GTswnCoverWirelessBase cover) {
         if (cover != null) {
             PENDING_NODE_REGISTRATIONS.add(new PendingNodeRegistration(cover));
+            DRAIN_TRIGGER.arm();
         }
+    }
+
+    private static void drainAll() {
+        if (!REVEAL_SESSIONS.isEmpty()) {
+            long now = System.currentTimeMillis();
+            REVEAL_SESSIONS.entrySet()
+                .removeIf(
+                    entry -> !PlayerRequestQueue.isOnline(entry.getKey()) || !entry.getValue()
+                        .isActive(entry.getKey().worldObj, now));
+        }
+        drainNodeRegistrations();
+        drain();
     }
 
     /** ServerTickEvent END phase 主线程排空（由 ServerTickTaskQueue 统一调度） */
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
-        long now = System.currentTimeMillis();
-        REVEAL_SESSIONS.entrySet()
-            .removeIf(
-                entry -> !PlayerRequestQueue.isOnline(entry.getKey()) || !entry.getValue()
-                    .isActive(entry.getKey().worldObj, now));
-        drainNodeRegistrations();
-        drain();
+        drainAll();
     }
 
     /** 主线程排空待注册覆盖板清单：空清单早退（常态零开销）→ 逐条回调 */

@@ -21,6 +21,9 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 public final class AnimationQualityHints {
 
     private static final DelayedPlayerMessages<List<IChatComponent>> PENDING = new DelayedPlayerMessages<>(4096);
+    private static final SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new SelfArmingMainThreadQueue.Trigger(
+        AnimationQualityHints::advancePending,
+        () -> !PENDING.isEmpty());
 
     public static void show(EntityPlayer player, QualityHintCounter.Kind kind) {
         if (player.worldObj.isRemote) return;
@@ -38,11 +41,15 @@ public final class AnimationQualityHints {
         List<IChatComponent> copy = new ArrayList<>();
         for (IChatComponent message : messages) copy.add(message.createCopy());
         PENDING.schedule(player.getUniqueID(), copy, 40);
+        DRAIN_TRIGGER.arm();
     }
 
-    @SubscribeEvent
     public void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
+        advancePending();
+    }
+
+    private static void advancePending() {
         PENDING.advance((id, messages) -> {
             MinecraftServer server = MinecraftServer.getServer();
             if (server == null || server.getConfigurationManager() == null) return;

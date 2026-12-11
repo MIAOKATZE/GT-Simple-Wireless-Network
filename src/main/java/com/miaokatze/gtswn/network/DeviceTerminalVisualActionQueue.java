@@ -44,6 +44,9 @@ public final class DeviceTerminalVisualActionQueue {
         pending -> pending.playerId);
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
     private static final Map<UUID, Rate> RATES = new HashMap<>();
+    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+        DeviceTerminalVisualActionQueue::drain,
+        () -> !PENDING.isEmpty() || !SESSIONS.isEmpty() || !RATES.isEmpty());
     private static long lastErrorNanos;
 
     private static final class Pending {
@@ -107,8 +110,6 @@ public final class DeviceTerminalVisualActionQueue {
         FMLCommonHandler.instance()
             .bus()
             .register(new DeviceTerminalVisualActionQueue());
-        com.miaokatze.gtswn.common.util.ServerTickTaskQueue
-            .registerEndHook("DeviceTerminalVisualActionQueue", DeviceTerminalVisualActionQueue::drain);
     }
 
     public static void enqueue(EntityPlayerMP player, PacketDeviceTerminalVisualAction message) {
@@ -127,6 +128,7 @@ public final class DeviceTerminalVisualActionQueue {
 
     private static void offer(String key, Pending action) {
         PENDING.offer(action.playerId, key, action);
+        DRAIN_TRIGGER.arm();
     }
 
     public void onServerTick(TickEvent.ServerTickEvent event) {

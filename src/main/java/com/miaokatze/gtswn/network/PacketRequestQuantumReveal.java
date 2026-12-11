@@ -59,8 +59,10 @@ public class PacketRequestQuantumReveal implements IMessage {
 
     /** Shares the existing per-player pending slot, authorization and reveal cooldown. */
     public static void enqueueWheel(EntityPlayerMP player, ItemStack stack) {
-        if (player != null && stack != null && stack.getItem() instanceof ItemNetworkQuantumTerminal)
+        if (player != null && stack != null && stack.getItem() instanceof ItemNetworkQuantumTerminal) {
             PENDING.putIfAbsent(player.getUniqueID(), new Request(player, stack));
+            DRAIN_TRIGGER.arm();
+        }
     }
 
     @Override
@@ -69,12 +71,19 @@ public class PacketRequestQuantumReveal implements IMessage {
     @Override
     public void toBytes(ByteBuf buffer) {}
 
+    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+        PacketRequestQuantumReveal::drainPending,
+        () -> !PENDING.isEmpty());
+
     public static class Handler implements IMessageHandler<PacketRequestQuantumReveal, IMessage> {
 
         @Override
         public IMessage onMessage(PacketRequestQuantumReveal message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().playerEntity;
-            if (player != null) PENDING.putIfAbsent(player.getUniqueID(), new Request(player, null));
+            if (player != null) {
+                PENDING.putIfAbsent(player.getUniqueID(), new Request(player, null));
+                DRAIN_TRIGGER.arm();
+            }
             return null;
         }
     }
@@ -82,6 +91,18 @@ public class PacketRequestQuantumReveal implements IMessage {
     /** Pending actions belong to the old server, not the next integrated save. */
     public static void clearServerState() {
         PENDING.clear();
+    }
+
+    private static void drainPending() {
+        for (Map.Entry<UUID, Request> entry : PENDING.entrySet()) {
+            if (PENDING.remove(entry.getKey(), entry.getValue())) {
+                try {
+                    handle(entry.getValue());
+                } catch (RuntimeException failure) {
+                    com.miaokatze.gtswn.main.GTSimpleWirelessNetwork.LOG.error("[量子检索] 请求失败", failure);
+                }
+            }
+        }
     }
 
     public static class Drain {
@@ -93,15 +114,7 @@ public class PacketRequestQuantumReveal implements IMessage {
 
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
-            for (Map.Entry<UUID, Request> entry : PENDING.entrySet()) {
-                if (PENDING.remove(entry.getKey(), entry.getValue())) {
-                    try {
-                        handle(entry.getValue());
-                    } catch (RuntimeException failure) {
-                        com.miaokatze.gtswn.main.GTSimpleWirelessNetwork.LOG.error("[量子检索] 请求失败", failure);
-                    }
-                }
-            }
+            drainPending();
         }
     }
 

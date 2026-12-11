@@ -173,9 +173,15 @@ public class QuantumControllerComponentCacheTest {
         return QuantumControllerRegistry.pack(x, 64, 0);
     }
 
-    private static final class CountingSet extends HashSet<Long> {
+    private static final class CountingSet extends it.unimi.dsi.fastutil.longs.LongOpenHashSet {
 
         int containsCalls;
+
+        @Override
+        public boolean contains(long value) {
+            containsCalls++;
+            return super.contains(value);
+        }
 
         @Override
         public boolean contains(Object value) {

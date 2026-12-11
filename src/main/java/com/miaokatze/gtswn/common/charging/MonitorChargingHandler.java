@@ -36,7 +36,15 @@ import gregtech.common.misc.WirelessNetworkManager;
 /** Server authoritative charging; empty players only pay for a scan once per second. */
 public final class MonitorChargingHandler {
 
-    private final Map<EntityPlayer, Boolean> active = new WeakHashMap<>();
+    private static final int IDLE_SLEEP_TICKS = 20;
+
+    private static final class PlayerChargeState {
+
+        boolean hasBattery;
+        int sleepUntilTick = Integer.MIN_VALUE;
+    }
+
+    private final Map<EntityPlayer, PlayerChargeState> states = new WeakHashMap<>();
     private final List<ItemStack> scratchTargets = new ArrayList<>();
     private final List<ItemStack> scratchMonitors = new ArrayList<>();
     private final List<ChargingTarget> scratchDirect = new ArrayList<>();
@@ -64,7 +72,14 @@ public final class MonitorChargingHandler {
     public void onTick(TickEvent.PlayerTickEvent event) {
         EntityPlayer player = event.player;
         if (event.phase != TickEvent.Phase.END || player.worldObj.isRemote) return;
-        if (!shouldScan(Boolean.TRUE.equals(active.get(player)), player.ticksExisted)) return;
+        PlayerChargeState state = states.get(player);
+        boolean knownBattery = state != null && state.hasBattery;
+        int sleepUntil = state != null ? state.sleepUntilTick : Integer.MIN_VALUE;
+        if (!shouldScan(knownBattery, player.ticksExisted, sleepUntil)) return;
+        if (state == null) {
+            state = new PlayerChargeState();
+            states.put(player, state);
+        }
         List<ItemStack> targets = scratchTargets;
         List<ItemStack> monitors = scratchMonitors;
         List<ChargingTarget> direct = scratchDirect;
@@ -81,10 +96,16 @@ public final class MonitorChargingHandler {
                     break;
                 }
             }
-            active.put(player, hasBattery);
-            if (monitors.isEmpty()) return;
+            state.hasBattery = hasBattery;
+            if (monitors.isEmpty()) {
+                state.sleepUntilTick = Integer.MIN_VALUE;
+                return;
+            }
             if (player.ticksExisted % 20 == 0) remind(player, monitors);
-            if (!hasBattery) return;
+            if (!hasBattery) {
+                state.sleepUntilTick = Integer.MIN_VALUE;
+                return;
+            }
             for (int i = 0, n = targets.size(); i < n; i++) {
                 ItemStack target = targets.get(i);
                 if (seen.containsKey(target)) continue;
@@ -99,12 +120,16 @@ public final class MonitorChargingHandler {
             // Rotate priority when several terminals share finite caches.
             int monitorCount = monitors.size();
             int first = Math.floorMod(player.ticksExisted, monitorCount);
+            boolean anyCharged = false;
+            boolean anyRefilled = false;
             for (int i = 0; i < monitorCount; i++) {
                 ItemStack monitor = monitors.get((first + i) % monitorCount);
                 if (!MonitorBattery.hasBattery(monitor)) continue;
                 NBTTagCompound data = MonitorBattery.data(monitor);
-                if (player.ticksExisted % 200 == 0) refill(monitor, data);
-                charging.put(monitor, chargeTargets(data, direct, player.ticksExisted));
+                if (player.ticksExisted % 200 == 0 && refill(monitor, data)) anyRefilled = true;
+                boolean didCharge = chargeTargets(data, direct, player.ticksExisted);
+                if (didCharge) anyCharged = true;
+                charging.put(monitor, didCharge);
             }
             // Read contents after all outer-manager battery writes, avoiding a stale handler overwriting the battery.
             if (player.ticksExisted % ToolboxCharging.INTERVAL == 0 && !toolboxes.isEmpty()) {
@@ -128,6 +153,7 @@ public final class MonitorChargingHandler {
                             if (!MonitorBattery.hasBattery(monitor)) continue;
                             if (chargeTargets(MonitorBattery.data(monitor), box.targets, player.ticksExisted)) {
                                 charging.put(monitor, true);
+                                anyCharged = true;
                                 dirty = true;
                             }
                         }
@@ -135,11 +161,20 @@ public final class MonitorChargingHandler {
                     }
                 }
             }
+            boolean anyQuietTransition = false;
             for (int i = 0; i < monitorCount; i++) {
                 ItemStack monitor = monitors.get(i);
-                if (MonitorBattery.hasBattery(monitor))
-                    updateStatus(MonitorBattery.data(monitor), Boolean.TRUE.equals(charging.get(monitor)));
+                if (MonitorBattery.hasBattery(monitor)) {
+                    NBTTagCompound data = MonitorBattery.data(monitor);
+                    updateStatus(data, Boolean.TRUE.equals(charging.get(monitor)));
+                    if (BatteryCharge.get(data)
+                        .signum() > 0) {
+                        int st = data.getInteger("Status");
+                        if (st == 2 || st == 3) anyQuietTransition = true;
+                    }
+                }
             }
+            state.sleepUntilTick = nextSleepUntilTick(player.ticksExisted, anyCharged, anyRefilled, anyQuietTransition);
         } finally {
             targets.clear();
             monitors.clear();
@@ -152,6 +187,18 @@ public final class MonitorChargingHandler {
 
     static boolean shouldScan(boolean hasInstalledBattery, int tick) {
         return hasInstalledBattery || tick % 20 == 0;
+    }
+
+    public static boolean shouldScan(boolean hasInstalledBattery, int tick, int sleepUntilTick) {
+        if (!hasInstalledBattery) return tick % IDLE_SLEEP_TICKS == 0;
+        return tick >= sleepUntilTick || tick % IDLE_SLEEP_TICKS == 0;
+    }
+
+    public static int nextSleepUntilTick(int tick, boolean anyCharged, boolean anyRefilled,
+        boolean anyQuietTransition) {
+        if (anyCharged || anyRefilled || anyQuietTransition) return tick + 1;
+        int mod = Math.floorMod(tick, IDLE_SLEEP_TICKS);
+        return tick + (IDLE_SLEEP_TICKS - mod);
     }
 
     private static boolean chargeTargets(NBTTagCompound data, List<ChargingTarget> targets, int tick) {
@@ -192,17 +239,20 @@ public final class MonitorChargingHandler {
         collect(BaublesApi.getBaubles(player), targets, monitors, true);
     }
 
-    private static void refill(ItemStack monitor, NBTTagCompound data) {
+    private static boolean refill(ItemStack monitor, NBTTagCompound data) {
         BigDecimal missing = BatteryCharge.missing(data);
-        if (missing.signum() <= 0 || !PortableWirelessNetworkMonitor.isMonitorBound(monitor)) return;
+        if (missing.signum() <= 0 || !PortableWirelessNetworkMonitor.isMonitorBound(monitor)) return false;
         try {
             UUID owner = UUID.fromString(PortableWirelessNetworkMonitor.getOwnerUUID(monitor));
             BigInteger deduction = ChargeMath.deduction(missing, Config.downlinkLossEU);
-            if (WirelessNetworkManager.addEUToGlobalEnergyMap(owner, deduction.negate()))
+            if (WirelessNetworkManager.addEUToGlobalEnergyMap(owner, deduction.negate())) {
                 BatteryCharge.set(data, BatteryCharge.capacity(data));
+                return true;
+            }
         } catch (IllegalArgumentException ignored) {
             // Invalid saved owner UUID cannot withdraw energy.
         }
+        return false;
     }
 
     private static void updateStatus(NBTTagCompound data, boolean charging) {

@@ -62,6 +62,7 @@ public final class QuantumTileLifecycle {
             QuantumControllerEventHandler
                 .cancelStructure(world, QuantumControllerRegistry.pack(tile.xCoord, tile.yCoord, tile.zCoord));
         }
+        QuantumControllerEventHandler.markDirtyWithNeighbors(world, tile.xCoord, tile.yCoord, tile.zCoord);
     }
 
     public static void unloaded(TileEntity tile) {
@@ -105,6 +106,10 @@ public final class QuantumTileLifecycle {
         QuantumNodePart center = QuantumNodePart.centerOf(tile);
         if (center != null) center.quantumNode()
             .nativeHostLoaded();
+        World world = tile.getWorldObj();
+        if (world != null && !world.isRemote) {
+            QuantumControllerEventHandler.markDirtyWithNeighbors(world, tile.xCoord, tile.yCoord, tile.zCoord);
+        }
     }
 
     public static void reinserted(TileEntity tile) {

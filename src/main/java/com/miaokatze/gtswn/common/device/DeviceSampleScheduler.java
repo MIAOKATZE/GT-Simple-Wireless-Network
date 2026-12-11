@@ -121,8 +121,17 @@ public class DeviceSampleScheduler {
             fifoStates.clear();
             intervalCounter = 0;
         }
-        com.miaokatze.gtswn.common.monitoring.MonitoringProfiles.get(overworld)
-            .tickNonDeviceJobs(overworld.getTotalWorldTime());
+        com.miaokatze.gtswn.common.monitoring.MonitoringProfiles profiles = com.miaokatze.gtswn.common.monitoring.MonitoringProfiles
+            .get(overworld);
+        boolean hasProfiles = !profiles.isEmpty();
+        if (hasProfiles) {
+            profiles.tickNonDeviceJobs(overworld.getTotalWorldTime());
+        }
+        // Dormant fast-path: skip interval accumulation and refill allocations when no terminals/profiles/work exist.
+        if (this.workQueue.isEmpty() && !DeviceTerminalDataStore.hasActiveTerminals() && !hasProfiles) {
+            this.intervalCounter = 0;
+            return;
+        }
         // 采样间隔（读时钳 ≥20t，防 Config 调 0 引发每 tick 全量采样）
         int intervalTicks = Math.max(20, Config.deviceSampleIntervalSeconds * 20);
         this.intervalCounter++;

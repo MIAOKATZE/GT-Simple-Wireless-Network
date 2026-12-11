@@ -17,6 +17,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 
 import com.cleanroommc.modularui.api.drawable.IKey;
@@ -72,6 +73,15 @@ public abstract class GTswnCoverWirelessBase extends Cover {
     /** Installation events are transient and are never restored from NBT. */
     private transient boolean installationBroadcast;
 
+    /** Fast latch so hosts with no backed-off wireless cover pay zero scan overhead on EU mutations. */
+    private static volatile boolean anyCoverBackedOff = false;
+
+    /** Current adaptive tick step (1 -> 2 -> 4 -> 10 -> 20). */
+    protected transient int adaptiveTickRate = WirelessCoverBackoff.STEP_1;
+
+    /** World-clock deadline ({@code world.getTotalWorldTime()}) for the next network refill/upload sync. */
+    protected transient long nextSyncWorldTick = Long.MIN_VALUE;
+
     /** v1.7.21 节点显形修复（旧世界空索引自愈）：构造即挂起延迟注册。 */
     public GTswnCoverWirelessBase(CoverContext context) {
         super(context, null);
@@ -118,9 +128,47 @@ public abstract class GTswnCoverWirelessBase extends Cover {
         return true;
     }
 
+    protected boolean isActiveForTicking() {
+        return configured;
+    }
+
+    protected final long currentWorldTick() {
+        ICoverable tileEntity = coveredTile.get();
+        if (tileEntity == null) return Long.MIN_VALUE;
+        World world = tileEntity.getWorld();
+        return world != null && world.getWorldInfo() != null ? world.getTotalWorldTime() : Long.MIN_VALUE;
+    }
+
+    protected final void resetBackoff() {
+        this.adaptiveTickRate = WirelessCoverBackoff.STEP_1;
+    }
+
+    protected final void advanceBackoff() {
+        int next = WirelessCoverBackoff.nextStep(this.adaptiveTickRate);
+        this.adaptiveTickRate = next;
+        if (next > WirelessCoverBackoff.STEP_1) {
+            anyCoverBackedOff = true;
+        }
+    }
+
+    public final void wakeFromHostMutation() {
+        this.adaptiveTickRate = WirelessCoverBackoff.STEP_1;
+    }
+
+    public static void wakeCoversOnHost(BaseMetaTileEntity bmte) {
+        if (!anyCoverBackedOff || bmte == null) return;
+        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            Cover cover = bmte.getCoverAtSide(side);
+            if (cover instanceof GTswnCoverWirelessBase wireless) {
+                wireless.wakeFromHostMutation();
+            }
+        }
+    }
+
     @Override
     public int getMinimumTickRate() {
-        return 1; // 每 tick 执行 / Run every tick
+        return WirelessCoverBackoff
+            .effectiveTickRate(isActiveForTicking(), adaptiveTickRate, currentWorldTick(), nextSyncWorldTick);
     }
 
     @Override
@@ -470,6 +518,7 @@ public abstract class GTswnCoverWirelessBase extends Cover {
     /** 附着时（GT5U {@code CoverPlacer.placeCover} 在 attachCover 之后回调）： */
     @Override
     public void onPlayerAttach(EntityPlayer player, ItemStack coverItem) {
+        resetBackoff();
         registerIntoNodeIndex();
         ICoverable host = coveredTile.get();
         if (host == null || host.getWorld() == null || host.getWorld().isRemote) return;

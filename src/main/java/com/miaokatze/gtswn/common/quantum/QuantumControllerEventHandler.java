@@ -6,6 +6,7 @@ package com.miaokatze.gtswn.common.quantum;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
@@ -26,6 +27,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.world.BlockEvent;
+import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.ExplosionEvent;
 import net.minecraftforge.event.world.WorldEvent;
 
@@ -65,11 +67,11 @@ public class QuantumControllerEventHandler {
     /** 冷却表条目保留窗口（tick）：冷却 40t 的 10 倍 = 400t（20s）。 */
     private static final long BLOCKED_MSG_RETAIN_TICKS = BLOCKED_MSG_COOLDOWN_TICKS * 10L;
 
-    /** tick 巡检间隔（tick）：20t = 1 秒 */
-    private static final long SWEEP_INTERVAL_TICKS = 20L;
-
     /** D8 合并事件聊天提示半径（格，平方距离比较） */
     private static final double MERGE_NOTIFY_RADIUS_SQ = 48.0D * 48.0D;
+
+    /** Per-world deduplicated dirty controller positions awaiting reconciliation at tick END. */
+    private static final Map<World, DirtyControllerQueue> DIRTY_BY_WORLD = new IdentityHashMap<>();
 
     /** 右键拦截提示冷却表：玩家 UUID → 上次提示的世界 tick */
     private final Map<UUID, Long> lastBlockedMsgTick = new HashMap<>();
@@ -77,8 +79,8 @@ public class QuantumControllerEventHandler {
     /** Only allocated while a controller placement awaits Forge's final cancellation decision. */
     private ArrayList<PendingPlacement> pendingPlacements;
 
-    /** 上次巡检的世界 tick（-1 = 未巡检过） */
-    private long lastSweepTick = -1L;
+    /** Last overworld tick when {@link #lastBlockedMsgTick} was lazily pruned. */
+    private long lastCooldownPruneTick = -1L;
 
     /** 上一次处理的服务器实例，用于切换存档时清理运行期缓存。 */
     private MinecraftServer lastCacheServer;
@@ -259,6 +261,54 @@ public class QuantumControllerEventHandler {
                 event.y + d.offsetY,
                 event.z + d.offsetZ);
         }
+        markDirtyWithNeighbors(event.world, event.x, event.y, event.z);
+    }
+
+    /** Block break: enqueue affected quantized controller and its 6 neighbors for tick-END reconciliation. */
+    @SubscribeEvent
+    public void onBlockBreak(BlockEvent.BreakEvent event) {
+        if (event.world == null || event.world.isRemote) return;
+        markDirtyWithNeighbors(event.world, event.x, event.y, event.z);
+    }
+
+    /** Chunk load: enqueue any registered quantized controllers inside the newly loaded chunk. */
+    @SubscribeEvent
+    public void onChunkLoad(ChunkEvent.Load event) {
+        if (event.world == null || event.world.isRemote) return;
+        QuantumControllerRegistry registry = QuantumControllerRegistry.get(event.world);
+        if (registry.isEmpty()) return;
+        DirtyControllerQueue queue = DIRTY_BY_WORLD.computeIfAbsent(event.world, ignored -> new DirtyControllerQueue());
+        registry.enqueueChunkControllers(event.getChunk().xPosition, event.getChunk().zPosition, queue);
+        if (queue.isEmpty()) {
+            DIRTY_BY_WORLD.remove(event.world);
+        }
+    }
+
+    public static void markDirtyPosition(World world, long packedPos) {
+        if (world == null || world.isRemote) return;
+        DIRTY_BY_WORLD.computeIfAbsent(world, ignored -> new DirtyControllerQueue())
+            .enqueue(packedPos);
+    }
+
+    public static void markDirtyWithNeighbors(World world, int x, int y, int z) {
+        if (world == null || world.isRemote) return;
+        QuantumControllerRegistry registry = QuantumControllerRegistry.get(world);
+        if (registry.isEmpty()) return;
+        DirtyControllerQueue queue = null;
+        long self = QuantumControllerRegistry.pack(x, y, z);
+        if (registry.isQuantized(self)) {
+            queue = DIRTY_BY_WORLD.computeIfAbsent(world, ignored -> new DirtyControllerQueue());
+            queue.enqueue(self);
+        }
+        for (ForgeDirection d : ForgeDirection.VALID_DIRECTIONS) {
+            long neighbor = QuantumControllerRegistry.pack(x + d.offsetX, y + d.offsetY, z + d.offsetZ);
+            if (registry.isQuantized(neighbor)) {
+                if (queue == null) {
+                    queue = DIRTY_BY_WORLD.computeIfAbsent(world, ignored -> new DirtyControllerQueue());
+                }
+                queue.enqueue(neighbor);
+            }
+        }
     }
 
     /** Commit after every PlaceEvent listener and vanilla rollback have completed, within this natural tick. */
@@ -294,6 +344,7 @@ public class QuantumControllerEventHandler {
 
     @SubscribeEvent
     public void onWorldUnload(WorldEvent.Unload event) {
+        DIRTY_BY_WORLD.remove(event.world);
         if (pendingPlacements == null) return;
         pendingPlacements.removeIf(pending -> pending.event.world == event.world);
         if (pendingPlacements.isEmpty()) pendingPlacements = null;
@@ -376,39 +427,52 @@ public class QuantumControllerEventHandler {
         if (this.lastCacheServer != server) {
             if (this.lastCacheServer != null) this.pendingPlacements = null;
             this.lastCacheServer = server;
-            this.lastSweepTick = -1L;
+            this.lastCooldownPruneTick = -1L;
+            this.lastBlockedMsgTick.clear();
+            DIRTY_BY_WORLD.clear();
             QuantumNetworkStatsCache.clear();
             QuantumNetworkData.clearCache();
             QuantumOverloadCountdown.clear();
         }
         commitPendingPlacements();
-        // v1.6.1 问题 4b：每 tick 在主线程排空量子终端数据请求队列（独立于下方每秒巡检节奏）
+        // v1.6.1 问题 4b：每 tick 在主线程排空量子终端数据请求队列（独立于下方事件驱动对账）
         QuantumTerminalRequestQueue.drain();
         // v1.6.19：每 tick 在主线程排空无线 EU 查询请求队列（WirelessNetworkManager 主线程安全）
         WirelessEURequestQueue.drain();
-        // 以 overworld 总 tick 做间隔基准（与 NetworkInfoMonitorScheduler 一致）
-        World overworld = server.worldServerForDimension(0);
-        if (overworld == null) {
-            return;
+        // Lazy cooldown pruning: O(1) skip whenever no player has a recent blocked-interaction message
+        if (!this.lastBlockedMsgTick.isEmpty()) {
+            World overworld = server.worldServerForDimension(0);
+            if (overworld != null) {
+                long tick = overworld.getTotalWorldTime();
+                if (this.lastCooldownPruneTick < 0L
+                    || tick - this.lastCooldownPruneTick >= BLOCKED_MSG_RETAIN_TICKS) {
+                    this.lastCooldownPruneTick = tick;
+                    pruneBlockedMsgCooldowns(tick);
+                }
+            }
         }
-        long tick = overworld.getTotalWorldTime();
-        if (this.lastSweepTick >= 0L && tick - this.lastSweepTick < SWEEP_INTERVAL_TICKS) {
-            return;
-        }
-        this.lastSweepTick = tick;
-        // SWN-OPT-12：每秒巡检顺带清理右键拦截提示冷却表的过期条目（防无上界增长）
-        pruneBlockedMsgCooldowns(tick);
-        // WorldSavedData 是 perWorldStorage 每世界一份，逐世界各自巡检
-        for (WorldServer world : server.worldServers) {
-            try {
-                sweepWorld(world);
-            } catch (Throwable t) {
-                // 单世界巡检异常不影响其他世界与主循环
-                long now = System.nanoTime();
-                if (lastLoggedNanos == 0L || now - lastLoggedNanos >= LOG_COOLDOWN_NANOS) {
-                    lastLoggedNanos = now;
-                    com.miaokatze.gtswn.main.GTSimpleWirelessNetwork.LOG
-                        .error("[量子化] 世界 " + world.provider.dimensionId + " 巡检异常", t);
+        // Event-driven dirty controller reconciliation: O(1) skip on idle ticks
+        if (!DIRTY_BY_WORLD.isEmpty()) {
+            Iterator<Map.Entry<World, DirtyControllerQueue>> it = DIRTY_BY_WORLD.entrySet()
+                .iterator();
+            while (it.hasNext()) {
+                Map.Entry<World, DirtyControllerQueue> entry = it.next();
+                World world = entry.getKey();
+                DirtyControllerQueue queue = entry.getValue();
+                try {
+                    if (world != null && !world.isRemote && !queue.isEmpty()) {
+                        drainDirtyWorld(world, queue);
+                    }
+                } catch (Throwable t) {
+                    long now = System.nanoTime();
+                    if (lastLoggedNanos == 0L || now - lastLoggedNanos >= LOG_COOLDOWN_NANOS) {
+                        lastLoggedNanos = now;
+                        com.miaokatze.gtswn.main.GTSimpleWirelessNetwork.LOG
+                            .error("[量子化] 世界 " + (world != null ? world.provider.dimensionId : "?") + " 脏队列巡检异常", t);
+                    }
+                }
+                if (queue.isEmpty()) {
+                    it.remove();
                 }
             }
         }
@@ -416,6 +480,7 @@ public class QuantumControllerEventHandler {
 
     /** 清理右键拦截提示冷却表中超过保留窗口未再触发的条目（SWN-OPT-12） */
     private void pruneBlockedMsgCooldowns(long now) {
+        if (this.lastBlockedMsgTick.isEmpty()) return;
         Iterator<Long> it = this.lastBlockedMsgTick.values()
             .iterator();
         while (it.hasNext()) {
@@ -426,31 +491,33 @@ public class QuantumControllerEventHandler {
         }
     }
 
-    /** 巡检单个世界：出册失效坐标、重算过滤、D8 合并 */
-    private static void sweepWorld(WorldServer world) {
+    /** Reconcile only dirty controller positions in the given world: stale eviction, filter update, D8 merge. */
+    private static void drainDirtyWorld(World world, DirtyControllerQueue queue) {
         QuantumControllerRegistry registry = QuantumControllerRegistry.get(world);
-        Set<Long> all = registry.getAll();
-        if (all.isEmpty()) {
+        if (registry.isEmpty()) {
+            queue.clear();
             return;
         }
-        // v1.6.19：性能审计——巡检计数
-        PerformanceAudit.recordControllerSweep();
-        // v1.6.20：允许面集合在循环外建一次复用，避免每控制器每次调用新建 EnumSet
-        EnumSet<ForgeDirection> allowed = EnumSet.noneOf(ForgeDirection.class);
-        // Reconcile only changed physical members, retaining every surviving quantum controller.
-        for (long packed : all) {
-            if (registry.isQuantized(packed) && !registry.isCurrentController(world, packed)) {
-                if (!registry.refreshController(world, packed)) cancelStructure(world, packed);
-            }
+        if (PerformanceAudit.enabled()) {
+            PerformanceAudit.recordControllerSweep();
         }
-        for (long packed : all) {
+        EnumSet<ForgeDirection> allowed = EnumSet.noneOf(ForgeDirection.class);
+        int budget = queue.size();
+        while (budget-- > 0 && !queue.isEmpty()) {
+            long packed = queue.dequeue();
+            if (!registry.isQuantized(packed)) continue;
+            if (!registry.isCurrentController(world, packed)) {
+                if (!registry.refreshController(world, packed)) {
+                    cancelStructure(world, packed);
+                    continue;
+                }
+            }
             int x = QuantumControllerRegistry.unpackX(packed);
             int y = QuantumControllerRegistry.unpackY(packed);
             int z = QuantumControllerRegistry.unpackZ(packed);
             if (!registry.isQuantized(packed) || !world.blockExists(x, y, z)) continue;
             TileEntity te = world.getTileEntity(x, y, z);
             if (!(te instanceof TileController)) continue;
-            // 单次 6 向邻接扫描同时完成连接过滤白名单重算与 D8 未入册邻接控制器探测
             allowed.clear();
             boolean hasMerge = false;
             int mergeX = 0, mergeY = 0, mergeZ = 0;

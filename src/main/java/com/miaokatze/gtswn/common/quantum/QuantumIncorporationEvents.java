@@ -6,8 +6,7 @@ package com.miaokatze.gtswn.common.quantum;
 import java.util.Iterator;
 
 import net.minecraft.world.ChunkPosition;
-import net.minecraft.world.WorldServer;
-import net.minecraftforge.common.DimensionManager;
+import net.minecraft.world.World;
 import net.minecraftforge.event.world.ExplosionEvent;
 import net.minecraftforge.event.world.WorldEvent;
 
@@ -22,7 +21,8 @@ public class QuantumIncorporationEvents {
 
     public void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
-        for (WorldServer world : DimensionManager.getWorlds()) {
+        if (!QuantumIncorporationRegistry.hasActiveWorlds()) return;
+        for (World world : QuantumIncorporationRegistry.activeWorldsSnapshot()) {
             try {
                 QuantumIncorporationRegistry.getRaw(world)
                     .tick(world);
@@ -40,6 +40,7 @@ public class QuantumIncorporationEvents {
     public void unload(WorldEvent.Unload event) {
         if (!event.world.isRemote) {
             QuantumTileLifecycle.worldUnloading(event.world);
+            QuantumIncorporationRegistry.onWorldUnloaded(event.world);
             QuantumIncorporationRegistry.getRaw(event.world)
                 .unload();
         }
@@ -54,7 +55,10 @@ public class QuantumIncorporationEvents {
 
     @SubscribeEvent
     public void load(WorldEvent.Load event) {
-        if (!event.world.isRemote) QuantumTileLifecycle.worldLoaded(event.world);
+        if (!event.world.isRemote) {
+            QuantumTileLifecycle.worldLoaded(event.world);
+            QuantumIncorporationRegistry.onWorldLoaded(event.world);
+        }
     }
 
     @SubscribeEvent

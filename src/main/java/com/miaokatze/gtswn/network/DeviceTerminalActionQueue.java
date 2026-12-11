@@ -32,17 +32,17 @@ public final class DeviceTerminalActionQueue {
         MAX_PENDING,
         MAX_PLAYER_PENDING,
         action -> action.player.getUniqueID());
+    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+        DeviceTerminalActionQueue::drain,
+        () -> !PENDING.isEmpty());
     private static long cycleSequence;
 
     private DeviceTerminalActionQueue() {}
 
     /**
-     * 注册自宿主 tick 监听（CommonProxy.preInit 与 {@code PanelActionQueue.register()} 同址调用一次）。
+     * 自武装排空模式：无需常驻 ServerTick 钩子，空闲 tick 零轮询。
      */
-    public static void register() {
-        com.miaokatze.gtswn.common.util.ServerTickTaskQueue
-            .registerEndHook("DeviceTerminalActionQueue", DeviceTerminalActionQueue::drain);
-    }
+    public static void register() {}
 
     /** Netty 线程入队：包 10 动作载荷（fromBytes 后线程封闭，可直接引用传递） */
     public static void enqueue(EntityPlayerMP player, byte action, byte column, byte direction, byte countMode,
@@ -74,6 +74,7 @@ public final class DeviceTerminalActionQueue {
                 token,
                 new Action(player, action, column, direction, countMode, key, terminalId, targetMetaTileId));
         }
+        DRAIN_TRIGGER.arm();
     }
 
     /** ServerTickEvent END phase 主线程排空（由 ServerTickTaskQueue 统一调度） */

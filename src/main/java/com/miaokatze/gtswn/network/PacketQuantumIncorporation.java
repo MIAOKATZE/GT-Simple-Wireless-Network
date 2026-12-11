@@ -76,12 +76,19 @@ public class PacketQuantumIncorporation implements IMessage {
         buffer.writeBoolean(remove);
     }
 
+    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+        PacketQuantumIncorporation::drainPending,
+        () -> !PENDING.isEmpty());
+
     public static class Handler implements IMessageHandler<PacketQuantumIncorporation, IMessage> {
 
         @Override
         public IMessage onMessage(PacketQuantumIncorporation message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().playerEntity;
-            if (player != null) PENDING.putIfAbsent(player.getUniqueID(), new Job(player, message));
+            if (player != null) {
+                PENDING.putIfAbsent(player.getUniqueID(), new Job(player, message));
+                DRAIN_TRIGGER.arm();
+            }
             return null;
         }
     }
@@ -89,6 +96,18 @@ public class PacketQuantumIncorporation implements IMessage {
     /** Pending actions belong to the old server, not the next integrated save. */
     public static void clearServerState() {
         PENDING.clear();
+    }
+
+    private static void drainPending() {
+        for (Map.Entry<UUID, Job> pending : PENDING.entrySet()) {
+            if (PENDING.remove(pending.getKey(), pending.getValue())) {
+                try {
+                    handle(pending.getValue());
+                } catch (RuntimeException failure) {
+                    com.miaokatze.gtswn.main.GTSimpleWirelessNetwork.LOG.error("[量子并入] 请求失败", failure);
+                }
+            }
+        }
     }
 
     public static class Drain {
@@ -100,15 +119,7 @@ public class PacketQuantumIncorporation implements IMessage {
 
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
-            for (Map.Entry<UUID, Job> pending : PENDING.entrySet()) {
-                if (PENDING.remove(pending.getKey(), pending.getValue())) {
-                    try {
-                        handle(pending.getValue());
-                    } catch (RuntimeException failure) {
-                        com.miaokatze.gtswn.main.GTSimpleWirelessNetwork.LOG.error("[量子并入] 请求失败", failure);
-                    }
-                }
-            }
+            drainPending();
         }
     }
 

@@ -33,6 +33,9 @@ import appeng.api.networking.IGridNode;
 import appeng.core.AEConfig;
 import appeng.core.features.AEFeature;
 import appeng.tile.networking.TileController;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongIterator;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 /** 量子化控制器注册表（WorldSavedData，每世界一份）。 */
 public class QuantumControllerRegistry extends WorldSavedData {
@@ -46,26 +49,26 @@ public class QuantumControllerRegistry extends WorldSavedData {
     /** 洪泛安全上限：AE2 控制器结构理论最大 7x7x7=343，留余量防异常数据死循环 */
     private static final int FLOOD_LIMIT = 512;
 
-    /** 已量子化控制器坐标集（long 打包值） */
-    private final Set<Long> controllers = new HashSet<>();
+    /** 已量子化控制器坐标集（long 打包值，fastutil 原始类型无装箱） */
+    private final LongOpenHashSet controllers = new LongOpenHashSet();
 
-    private final Map<Long, String> identities = new HashMap<>();
-    private final Map<Long, TileEntity> loadedTiles = new HashMap<>();
+    private final Long2ObjectOpenHashMap<String> identities = new Long2ObjectOpenHashMap<>();
+    private final Long2ObjectOpenHashMap<TileEntity> loadedTiles = new Long2ObjectOpenHashMap<>();
     private static final int ANCHOR_SCHEMA = 3;
-    private final Map<Long, String> memberGenerations = new HashMap<>();
+    private final Long2ObjectOpenHashMap<String> memberGenerations = new Long2ObjectOpenHashMap<>();
     private final Map<String, CanonicalAnchor> canonicalAnchors = new HashMap<>();
     private final Map<String, Integer> generationCounts = new HashMap<>();
-    private final Map<Long, String> legacyAnchorAliases = new HashMap<>();
+    private final Long2ObjectOpenHashMap<String> legacyAnchorAliases = new Long2ObjectOpenHashMap<>();
     /** Historical component evidence lets a removed default point find its surviving companions. */
     private final Map<String, Set<Long>> recoveryGroups = new HashMap<>();
     private final Map<String, Long> recoveryDefaults = new HashMap<>();
-    private final Map<Long, String> recoveryAliases = new HashMap<>();
+    private final Long2ObjectOpenHashMap<String> recoveryAliases = new Long2ObjectOpenHashMap<>();
     private final Set<String> recoveryDirtyGenerations = new HashSet<>();
     private final Map<String, CanonicalAnchor> recoveredAnchors = new HashMap<>();
     private long recoveryRevision = -1L;
     /** Explicitly disabled structures retain physical continuity, but are never active anchors. */
     private final Set<String> suspendedGenerations = new HashSet<>();
-    private final Map<Long, Integer> suspendedNativeOwners = new HashMap<>();
+    private final Long2ObjectOpenHashMap<Integer> suspendedNativeOwners = new Long2ObjectOpenHashMap<>();
     private World world;
 
     /** 运行期结构 revision；不持久化，仅用于让统计缓存感知量子化结构变化。 */
@@ -78,7 +81,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
     private long snapshotRevision = -1L;
 
     /** Each saved graph component shares one immutable membership snapshot until the revision changes. */
-    private final Map<Long, Set<Long>> structureByMember = new HashMap<>();
+    private final Long2ObjectOpenHashMap<Set<Long>> structureByMember = new Long2ObjectOpenHashMap<>();
 
     private long structureRevision = -1L;
 
@@ -126,6 +129,21 @@ public class QuantumControllerRegistry extends WorldSavedData {
     /** 解包 Z（先左移 38 位把符号位顶到最高位，再算术右移 38 位） */
     public static int unpackZ(long packed) {
         return PackedBlockPosition.unpackZ(packed);
+    }
+
+    public boolean isEmpty() {
+        return controllers.isEmpty();
+    }
+
+    public void enqueueChunkControllers(int chunkX, int chunkZ, DirtyControllerQueue queue) {
+        if (controllers.isEmpty() || queue == null) return;
+        it.unimi.dsi.fastutil.longs.LongIterator it = controllers.iterator();
+        while (it.hasNext()) {
+            long packed = it.nextLong();
+            if ((unpackX(packed) >> 4) == chunkX && (unpackZ(packed) >> 4) == chunkZ) {
+                queue.enqueue(packed);
+            }
+        }
     }
 
     /** 入册单个坐标（已存在则无效果）；修改后标记 dirty 触发落盘 */
@@ -272,7 +290,13 @@ public class QuantumControllerRegistry extends WorldSavedData {
         if (explicitResume && world != null)
             for (long member : packedCoords) if (controllers.contains(member) && !isCurrentController(world, member)
                 && !refreshController(world, member)) return false;
-        return quantizeAs(packedCoords, firstClick, generation, false);
+        boolean quantized = quantizeAs(packedCoords, firstClick, generation, false);
+        if (quantized && world != null && !world.isRemote) {
+            for (long member : packedCoords) {
+                QuantumControllerEventHandler.markDirtyPosition(world, member);
+            }
+        }
+        return quantized;
     }
 
     private long firstSuspendedMember(Set<Long> members, String generation) {
@@ -621,6 +645,10 @@ public class QuantumControllerRegistry extends WorldSavedData {
             this.revision++;
             markDirty();
             QuantumTerminalSyncEpoch.bindingsChanged();
+            if (world != null && !world.isRemote) {
+                QuantumControllerEventHandler
+                    .markDirtyWithNeighbors(world, unpackX(packed), unpackY(packed), unpackZ(packed));
+            }
             if (DebugTestGate.probesActive()) BusinessDiagnostics
                 .at(world, unpackX(packed), unpackY(packed), unpackZ(packed), Type.QUANTUM_CONTROLLER_REMOVE, "");
         }
@@ -935,7 +963,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
                 NBTTagCompound entry = owners.getCompoundTagAt(i);
                 long position = entry.getLong("pos");
                 if (suspendedGenerations.contains(memberGenerations.get(position)))
-                    suspendedNativeOwners.put(position, entry.getInteger("owner"));
+                    suspendedNativeOwners.put(position, Integer.valueOf(entry.getInteger("owner")));
             }
         }
         if (tag.getInteger("anchorSchema") < 2) {

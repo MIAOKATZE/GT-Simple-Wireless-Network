@@ -78,13 +78,20 @@ public final class PacketDeviceTeleportRequest implements IMessage {
         if (!valid()) action = -1;
     }
 
+    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+        () -> queue.drain(),
+        () -> !queue.isEmpty());
+
     public static final class Handler implements IMessageHandler<PacketDeviceTeleportRequest, IMessage> {
 
         @Override
         public IMessage onMessage(PacketDeviceTeleportRequest message, MessageContext context) {
             if (context.side.isServer() && message.valid()) {
                 EntityPlayerMP player = context.getServerHandler().playerEntity;
-                if (player != null) queue.offerRequest(new Job(player, message));
+                if (player != null) {
+                    queue.offerRequest(new Job(player, message));
+                    DRAIN_TRIGGER.arm();
+                }
             }
             return null;
         }

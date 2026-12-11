@@ -19,9 +19,15 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 public final class MonitoringRuntime {
 
     private static long ticks;
+    private static World lastValidatedWorld;
+    private static long lastProfilesRevision = Long.MIN_VALUE;
+    private static long lastDashboardsRevision = Long.MIN_VALUE;
 
     public static void start() {
         ticks = 0;
+        lastValidatedWorld = null;
+        lastProfilesRevision = Long.MIN_VALUE;
+        lastDashboardsRevision = Long.MIN_VALUE;
         TelemetryTransport.configure(
             Config.monitorPlayerBytesPerSecond,
             Config.monitorGlobalBytesPerSecond,
@@ -55,6 +61,9 @@ public final class MonitoringRuntime {
         com.miaokatze.gtswn.network.NetworkPanelBroadcastPort.clear();
         com.miaokatze.gtswn.network.PortableMonitorRequestQueue.clear();
         ticks = 0;
+        lastValidatedWorld = null;
+        lastProfilesRevision = Long.MIN_VALUE;
+        lastDashboardsRevision = Long.MIN_VALUE;
     }
 
     @SubscribeEvent
@@ -71,11 +80,21 @@ public final class MonitoringRuntime {
         com.miaokatze.gtswn.common.monitoring.web.WebDashboardRegistry dashboards = com.miaokatze.gtswn.common.monitoring.web.WebDashboardRegistry
             .get(world);
         boolean publishing = ++ticks % 40 == 0;
+        long profilesRev = profiles.stateRevision();
+        long dashboardsRev = dashboards.stateRevision();
+        if (!publishing && lastValidatedWorld == world
+            && lastProfilesRevision == profilesRev
+            && lastDashboardsRevision == dashboardsRev) {
+            return;
+        }
         long started = com.miaokatze.gtswn.common.performance.PerformanceAudit.startSlice();
         try {
             // exportSnapshots revalidates before projecting; do not repeat the same check on publication ticks.
             if (publishing) ReadonlyWebService.publish(dashboards.exportSnapshots(profiles));
             else dashboards.revalidate(profiles);
+            lastValidatedWorld = world;
+            lastProfilesRevision = profilesRev;
+            lastDashboardsRevision = dashboardsRev;
         } finally {
             com.miaokatze.gtswn.common.performance.PerformanceAudit
                 .endSlice(publishing ? "gtswn.monitor.webPublish" : "gtswn.monitor.webValidate", started);

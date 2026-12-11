@@ -346,7 +346,14 @@ public final class WebDashboardRegistry extends WorldSavedData {
         if (!operator) throw new IllegalArgumentException("Operator permission level 2 required");
     }
 
+    private long stateRevision = 1L;
+
+    public long stateRevision() {
+        return stateRevision;
+    }
+
     private void changed() {
+        stateRevision++;
         markDirty();
         ReadonlyWebService.clearPublished();
     }

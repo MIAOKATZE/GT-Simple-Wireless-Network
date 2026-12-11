@@ -24,6 +24,9 @@ public final class LinkNodeDismantleMarkerQueue {
 
     /** 待处理请求队列（仅缓存玩家引用，主线程 drain 时再复验在线） */
     private static final MarkerQueue PENDING = new MarkerQueue();
+    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+        LinkNodeDismantleMarkerQueue::drain,
+        () -> !PENDING.isEmpty());
 
     /** 已标记玩家 UUID → 原连接及过期时刻（overworld 总 tick + 20）；仅服务端主线程读写 */
     private static final Map<UUID, Mark> MARKED = new HashMap<>();
@@ -34,20 +37,18 @@ public final class LinkNodeDismantleMarkerQueue {
     private LinkNodeDismantleMarkerQueue() {}
 
     /**
-     * 注册自宿主 tick 监听（CommonProxy.preInit 与 {@code NodeRevealRequestQueue.register()}
-     * 同址调用一次）。
+     * 注册登出清理监听（排空由 {@link #DRAIN_TRIGGER} 自武装驱动，空闲 tick 零轮询）。
      */
     public static void register() {
         FMLCommonHandler.instance()
             .bus()
             .register(new LinkNodeDismantleMarkerQueue());
-        com.miaokatze.gtswn.common.util.ServerTickTaskQueue
-            .registerEndHook("LinkNodeDismantleMarkerQueue", LinkNodeDismantleMarkerQueue::drain);
     }
 
     /** Netty 线程入队：包 14 Alt 拆机标记（只带玩家引用，Map 写入留给主线程） */
     public static void enqueue(EntityPlayerMP player) {
         PENDING.enqueue(player);
+        DRAIN_TRIGGER.arm();
     }
 
     /**

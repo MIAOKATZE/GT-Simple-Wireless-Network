@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtswn.common.util;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -79,6 +80,7 @@ public final class ServerTickTaskQueue {
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase == TickEvent.Phase.START) {
+            SavedDataUtil.bindServerThread(Thread.currentThread());
             drainStart();
         } else if (event.phase == TickEvent.Phase.END) {
             drainEnd();
@@ -101,11 +103,22 @@ public final class ServerTickTaskQueue {
         drainQueue(END_TASKS);
     }
 
+    private static final ThreadLocal<ArrayList<Runnable>> DRAIN_SCRATCH = ThreadLocal.withInitial(ArrayList::new);
+
     private static void drainQueue(ConcurrentLinkedQueue<Runnable> queue) {
         if (queue.isEmpty()) return;
+        ArrayList<Runnable> batch = DRAIN_SCRATCH.get();
         Runnable task;
         while ((task = queue.poll()) != null) {
-            task.run();
+            batch.add(task);
+        }
+        try {
+            for (int i = 0, n = batch.size(); i < n; i++) {
+                batch.get(i)
+                    .run();
+            }
+        } finally {
+            batch.clear();
         }
     }
 

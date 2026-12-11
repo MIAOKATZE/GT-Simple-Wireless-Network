@@ -68,6 +68,10 @@ public final class PacketTerminalGesture implements IMessage {
         }
     }
 
+    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+        PacketTerminalGesture::drainPending,
+        () -> !PENDING.isEmpty() || !CHARGES.isEmpty());
+
     static void enqueue(EntityPlayerMP player, int action) {
         PENDING.compute(
             player.getUniqueID(),
@@ -75,6 +79,7 @@ public final class PacketTerminalGesture implements IMessage {
                 player,
                 action,
                 action == CANCEL_REVEAL || previous != null && previous.player == player && previous.cancelPrevious));
+        DRAIN_TRIGGER.arm();
     }
 
     static boolean cancellationPending(EntityPlayerMP player) {
@@ -99,15 +104,19 @@ public final class PacketTerminalGesture implements IMessage {
 
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
-            Iterator<Charge> iterator = CHARGES.values()
-                .iterator();
-            while (iterator.hasNext()) {
-                Charge charge = iterator.next();
-                if (!charge.valid() || tickNow() - charge.started > 60) iterator.remove();
-            }
-            for (Map.Entry<UUID, Request> entry : PENDING.entrySet()) {
-                if (PENDING.remove(entry.getKey(), entry.getValue())) handle(entry.getValue());
-            }
+            drainPending();
+        }
+    }
+
+    private static void drainPending() {
+        Iterator<Charge> iterator = CHARGES.values()
+            .iterator();
+        while (iterator.hasNext()) {
+            Charge charge = iterator.next();
+            if (!charge.valid() || tickNow() - charge.started > 60) iterator.remove();
+        }
+        for (Map.Entry<UUID, Request> entry : PENDING.entrySet()) {
+            if (PENDING.remove(entry.getKey(), entry.getValue())) handle(entry.getValue());
         }
     }
 

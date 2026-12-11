@@ -45,6 +45,10 @@ final class DelayedPlayerMessages<T> {
         tick = 0;
     }
 
+    boolean isEmpty() {
+        return pending.isEmpty();
+    }
+
     private static final class Entry<T> {
 
         final UUID player;

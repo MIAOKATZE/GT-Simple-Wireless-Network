@@ -121,20 +121,32 @@ public class PacketQuantumTerminalSwapBus implements IMessage {
     /** 待处理作业队列（Netty 线程生产 / 主线程消费，仅服务端非空） */
     private static final int MAX_PENDING = 256, TICK_BUDGET = 8;
     private static final ArrayBlockingQueue<SwapJob> QUEUE = new ArrayBlockingQueue<>(MAX_PENDING);
+    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+        PacketQuantumTerminalSwapBus::drainQueue,
+        () -> !QUEUE.isEmpty());
 
     public static void clear() {
         QUEUE.clear();
     }
 
-    /** 包 13 注册时同步挂载本排水器（双端安全：客户端队列恒空） */
+    /** 包 13 注册时同步挂载登出清理监听（排空由 {@link #DRAIN_TRIGGER} 自武装驱动，空闲 tick 零轮询） */
     public static void register() {
         DrainListener listener = new DrainListener();
         FMLCommonHandler.instance()
             .bus()
             .register(listener);
-        com.miaokatze.gtswn.common.util.ServerTickTaskQueue.registerEndHook(
-            "PacketQuantumTerminalSwapBus",
-            () -> listener.onServerTick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT));
+    }
+
+    private static void drainQueue() {
+        for (int processed = 0; processed < TICK_BUDGET; processed++) {
+            SwapJob job = QUEUE.poll();
+            if (job == null) break;
+            try {
+                handleSwap(job);
+            } catch (Throwable t) {
+                GTSimpleWirelessNetwork.LOG.error("Quantum terminal center interaction failed", t);
+            }
+        }
     }
 
     /** ServerTickEvent(END) 主线程排水器（包 8/10/11 同款线程切换模式） */
@@ -149,15 +161,7 @@ public class PacketQuantumTerminalSwapBus implements IMessage {
             if (event.phase != TickEvent.Phase.END) {
                 return;
             }
-            for (int processed = 0; processed < TICK_BUDGET; processed++) {
-                SwapJob job = QUEUE.poll();
-                if (job == null) break;
-                try {
-                    handleSwap(job);
-                } catch (Throwable t) {
-                    GTSimpleWirelessNetwork.LOG.error("Quantum terminal center interaction failed", t);
-                }
-            }
+            drainQueue();
         }
     }
 
@@ -169,7 +173,9 @@ public class PacketQuantumTerminalSwapBus implements IMessage {
             EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             if (player != null) {
                 // Full queue rejects the new intent; never coalesce or overwrite ordered world mutations.
-                QUEUE.offer(new SwapJob(player, msg.x, msg.y, msg.z, msg.side, msg.removeCore));
+                if (QUEUE.offer(new SwapJob(player, msg.x, msg.y, msg.z, msg.side, msg.removeCore))) {
+                    DRAIN_TRIGGER.arm();
+                }
             }
             return null;
         }

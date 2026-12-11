@@ -61,13 +61,38 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
     private final Map<Long, Entry> entries = new HashMap<>();
     private final Map<Long, Map<Long, Entry>> chunks = new HashMap<>();
     private final Map<AnchorKey, Map<Long, Entry>> sources = new HashMap<>();
-    private ArrayList<Entry> maintenanceOrder;
-    private int cursor;
+    private final IncorporationScheduleHeap<Entry> scheduleHeap = new IncorporationScheduleHeap<>();
+    private final Set<Entry> dormantConnected = Collections.newSetFromMap(new IdentityHashMap<>());
+    private boolean scheduleInitialized;
+    private long lastPolicyEpoch = Long.MIN_VALUE;
     private long migrationRevision = -1L;
     private static long budgetTick = Long.MIN_VALUE;
     private static int connectionsThisTick;
+    /** Non-empty worlds with at least one incorporated entry (zero lookups for empty dimensions). */
+    private static final Set<World> ACTIVE_WORLDS = Collections.newSetFromMap(new IdentityHashMap<>());
     /** Only live bridges, indexed across dimensions by their controller anchor. */
     private static final Map<AnchorKey, Set<Entry>> ACTIVE = new HashMap<>();
+
+    static boolean hasActiveWorlds() {
+        return !ACTIVE_WORLDS.isEmpty();
+    }
+
+    static ArrayList<World> activeWorldsSnapshot() {
+        return new ArrayList<>(ACTIVE_WORLDS);
+    }
+
+    static void onWorldLoaded(World world) {
+        if (world == null || world.isRemote) return;
+        QuantumIncorporationRegistry reg = getRaw(world);
+        if (!reg.entries.isEmpty()) {
+            ACTIVE_WORLDS.add(world);
+        }
+    }
+
+    static void onWorldUnloaded(World world) {
+        if (world == null) return;
+        ACTIVE_WORLDS.remove(world);
+    }
 
     static boolean isBillingHost(IGridHost host) {
         return host instanceof BillingLeaf;
@@ -225,11 +250,12 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
         tile.markDirty();
         entries.put(key, entry);
         index(entry);
-        maintenanceOrder = null;
+        ACTIVE_WORLDS.add(world);
         markDirty();
         QuantumIncorporationVisualSync.changed(world, x, y, z);
         disconnectExternal(tile, null);
         maintain(world, entry);
+        rescheduleAfterInspect(entry, world.getTotalWorldTime());
         if (DebugTestGate.probesActive()) BusinessDiagnostics.at(world, x, y, z, Type.INCORPORATION_ADD, "");
         return true;
     }
@@ -331,7 +357,13 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
                     QuantumControllerRegistry.unpackX(position),
                     QuantumControllerRegistry.unpackY(position),
                     QuantumControllerRegistry.unpackZ(position)));
-            if (anchored != null) for (Entry entry : anchored.values()) entry.disconnect();
+            if (anchored != null) {
+                for (Entry entry : anchored.values()) {
+                    entry.disconnect();
+                    dormantConnected.remove(entry);
+                    scheduleHeap.schedule(entry, 0L);
+                }
+            }
         }
     }
 
@@ -388,16 +420,63 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
         }
     }
 
-    /** Bounded round-robin inspection; sharing a two-bridge-per-tick budget across every dimension. */
+    /** Min-heap deadline maintenance; sleeps in O(1) when no entry is due and policy epoch is unchanged. */
     public void tick(World world) {
-        if (entries.isEmpty()) return;
+        if (entries.isEmpty()) {
+            ACTIVE_WORLDS.remove(world);
+            return;
+        }
         applyPendingMigrations(world, QuantumMigrationJournal.get(world));
-        if (maintenanceOrder == null) maintenanceOrder = new ArrayList<>(entries.values());
-        ArrayList<Entry> order = maintenanceOrder;
-        for (int i = 0, limit = Math.min(16, order.size()); i < limit; i++) {
-            if (cursor >= order.size()) cursor = 0;
-            Entry entry = order.get(cursor++);
-            if (entries.get(entry.position) == entry) inspect(world, entry);
+        long now = world.getTotalWorldTime();
+        if (!scheduleInitialized) {
+            scheduleHeap.clear();
+            dormantConnected.clear();
+            for (Entry entry : entries.values()) {
+                scheduleHeap.schedule(entry, 0L);
+            }
+            scheduleInitialized = true;
+            lastPolicyEpoch = QuantumPolicyEpoch.current();
+        } else {
+            long policyEpoch = QuantumPolicyEpoch.current();
+            if (policyEpoch != lastPolicyEpoch) {
+                lastPolicyEpoch = policyEpoch;
+                if (!dormantConnected.isEmpty()) {
+                    for (Entry entry : dormantConnected) {
+                        if (entries.get(entry.position) == entry) {
+                            scheduleHeap.schedule(entry, now);
+                        }
+                    }
+                    dormantConnected.clear();
+                }
+            }
+        }
+        if (scheduleHeap.isEmpty() || now < scheduleHeap.peekNextTick()) {
+            return;
+        }
+        for (int i = 0; i < 16; i++) {
+            Entry entry = scheduleHeap.pollDue(now);
+            if (entry == null) break;
+            if (entries.get(entry.position) != entry) {
+                dormantConnected.remove(entry);
+                continue;
+            }
+            inspect(world, entry);
+            if (entries.get(entry.position) == entry) {
+                rescheduleAfterInspect(entry, now);
+            }
+        }
+    }
+
+    private void rescheduleAfterInspect(Entry entry, long now) {
+        if (entry.hasLiveConnections()) {
+            dormantConnected.add(entry);
+            long nextIsolation = entry.lastIsolation == Long.MIN_VALUE ? now + 20L
+                : Math.max(now + 1L, entry.lastIsolation + 20L);
+            scheduleHeap.schedule(entry, nextIsolation);
+        } else {
+            dormantConnected.remove(entry);
+            long nextTry = entry.nextAttempt > now ? entry.nextAttempt : now + 20L;
+            scheduleHeap.schedule(entry, nextTry);
         }
     }
 
@@ -446,7 +525,9 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
             chunk.remove(entry.position);
             if (chunk.isEmpty()) chunks.remove(chunkKey);
         }
-        maintenanceOrder = null;
+        scheduleHeap.remove(entry);
+        dormantConnected.remove(entry);
+        if (entries.isEmpty()) ACTIVE_WORLDS.remove(world);
         markDirty();
         int x = QuantumControllerRegistry.unpackX(entry.position),
             y = QuantumControllerRegistry.unpackY(entry.position),
@@ -787,6 +868,9 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
             entry.loadedTile = null;
             entry.normalizedRegistry = null;
         }
+        scheduleHeap.clear();
+        dormantConnected.clear();
+        scheduleInitialized = false;
     }
 
     @Override
@@ -796,7 +880,9 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
         migrationRevision = -1L;
         chunks.clear();
         sources.clear();
-        maintenanceOrder = null;
+        scheduleHeap.clear();
+        dormantConnected.clear();
+        scheduleInitialized = false;
         NBTTagList list = tag.getTagList("entries", 10);
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound n = list.getCompoundTagAt(i);

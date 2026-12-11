@@ -95,14 +95,30 @@ public final class DeviceScanManager {
 
     /** 后台合并结果队列（后台线程生产，主线程排水消费） */
     private static final ConcurrentLinkedQueue<ScanResult> RESULTS = new ConcurrentLinkedQueue<>();
+    private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
+        DeviceScanManager::drainOnMainThread,
+        () -> !RESULTS.isEmpty());
     /** Closing a session and publishing a result share one lock: no late worker can refill a cleared queue. */
     private static final Object RESULT_LOCK = new Object();
     private static volatile Object scanSession = new Object();
 
     private static void publishResult(ScanResult result) {
+        boolean added = false;
         synchronized (RESULT_LOCK) {
-            if (result.state.session == scanSession && !result.state.cancelled) RESULTS.add(result);
+            if (result.state.session == scanSession && !result.state.cancelled) {
+                RESULTS.add(result);
+                added = true;
+            }
         }
+        if (added) DRAIN_TRIGGER.arm();
+    }
+
+    private static void drainOnMainThread() {
+        MinecraftServer server = MinecraftServer.getServer();
+        if (server == null) return;
+        World overworld = server.worldServerForDimension(0);
+        if (overworld == null) return;
+        drainResults(overworld);
     }
 
     /** 后台单线程 executor（静态懒建，daemon：不阻塞 JVM 退出） */
@@ -142,20 +158,11 @@ public final class DeviceScanManager {
         executeScan(fresh);
     }
 
-    @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
-        MinecraftServer server = MinecraftServer.getServer();
-        if (server == null) {
-            return;
-        }
-        World overworld = server.worldServerForDimension(0);
-        if (overworld == null) {
-            return;
-        }
-        drainResults(overworld);
+        drainOnMainThread();
     }
 
     /** 玩家登出：清理扫描状态（后台结果到达时因状态缺失被丢弃） */

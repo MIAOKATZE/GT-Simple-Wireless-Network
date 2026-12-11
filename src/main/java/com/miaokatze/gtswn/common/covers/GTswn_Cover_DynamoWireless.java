@@ -68,6 +68,8 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
         amperageConfigured = byteData.readBoolean();
         amperage = CoverMaths.restoredAmperage(byteData.readDouble());
         tickBudget.restore(byteData.readDouble());
+        this.nextSyncWorldTick = Long.MIN_VALUE;
+        resetBackoff();
         super.readDataFromPacket(byteData);
     }
 
@@ -76,7 +78,9 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
         NBTTagCompound tag = (NBTTagCompound) super.saveDataToNbt();
         if (amperageConfigured) tag.setDouble("amperageDecimal", amperage);
         tag.setDouble("fractionalEU", tickBudget.remainder());
-        tag.setLong("ticksSinceLastUpload", ticksSinceLastUpload);
+        long persistedElapsed = WirelessCoverBackoff
+            .elapsedTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastUpload, Config.interactionRateTicks);
+        tag.setLong("ticksSinceLastUpload", persistedElapsed);
         return tag;
     }
 
@@ -85,7 +89,9 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
         // 顺序必须与 readDataFromPacket 一致
         byteBuf.writeLong(storedEU);
         byteBuf.writeBoolean(configured);
-        byteBuf.writeLong(ticksSinceLastUpload);
+        long syncedElapsed = WirelessCoverBackoff
+            .elapsedTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastUpload, Config.interactionRateTicks);
+        byteBuf.writeLong(syncedElapsed);
         byteBuf.writeBoolean(amperageConfigured);
         byteBuf.writeDouble(amperage);
         byteBuf.writeDouble(tickBudget.remainder());
@@ -96,12 +102,16 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
     public void doCoverThings(byte aInputRedstone, long aTimer) {
         if (!this.configured) return;
 
-        // v1.6.19：性能审计——覆盖板 tick 计数 + 本 tick 耗时采样（开关关闭时零开销）
-        PerformanceAudit.recordWirelessTick();
-        long auditT0 = PerformanceAudit.start();
-
         ICoverable tileEntity = coveredTile.get();
         if (!(tileEntity instanceof BaseMetaTileEntity bmte)) return;
+
+        // v1.6.19：性能审计——覆盖板 tick 计数 + 本 tick 耗时采样（开关关闭时零开销）
+        boolean audit = PerformanceAudit.enabled();
+        long auditT0 = 0L;
+        if (audit) {
+            PerformanceAudit.recordWirelessTick();
+            auditT0 = PerformanceAudit.start();
+        }
 
         // 每 tick:读取机器输出,按 V×A 从机器取电存入缓冲池
         // Per tick: read machine output, drain V×A EU into buffer
@@ -114,6 +124,7 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
         long outputV = laserHatch ? LaserHatchUtil.getLaserVoltage(laserMte) : bmte.getOutputVoltage();
         long outputA = laserHatch ? LaserHatchUtil.getLaserAmperage(laserMte) : bmte.getOutputAmperage();
         boolean filledThisTick = false;
+        boolean drainedOrCommitted = false;
         if (outputV > 0 && outputA > 0) {
             long currentEU = bmte.getStoredEUuncapped();
             long minStoredEU = laserMte instanceof MetaTileEntity mte ? mte.getMinimumStoredEU() : 0L;
@@ -122,20 +133,41 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
                 long budget = tickBudget.peek(outputV, amperageConfigured ? Math.min(amperage, outputA) : outputA);
                 budget = Math.min(budget, CoverMaths.multiplySaturated(outputV, outputA));
                 long euToTake = Math.min(CAPACITY - this.storedEU, Math.min(availableEU, budget));
-                if (budget == 0) tickBudget.commit();
+                if (budget == 0) {
+                    tickBudget.commit();
+                    drainedOrCommitted = true;
+                }
                 if (euToTake > 0 && bmte.decreaseStoredEU(euToTake, true)) {
                     this.storedEU += euToTake;
                     filledThisTick = this.storedEU == CAPACITY;
                     tickBudget.commit();
+                    drainedOrCommitted = true;
                 }
             }
         }
 
-        // 每基础值 tick(默认 600):把缓冲池累积的 EU 送到电网(计算上行损耗)
-        // Every base-value ticks (default 600): upload buffer to network (with uplink loss)
-        ticksSinceLastUpload++;
-        if (filledThisTick || ticksSinceLastUpload >= Config.interactionRateTicks) {
-            ticksSinceLastUpload = 0L;
+        // 每基础值 tick(默认 600):把缓冲池累积的 EU 送到电网(计算上行损耗，基于世界时钟截止时间)
+        // Every base-value ticks (default 600): upload buffer to network (with uplink loss, world-clock deadline)
+        long now = currentWorldTick();
+        boolean syncDue;
+        if (now != Long.MIN_VALUE) {
+            if (nextSyncWorldTick == Long.MIN_VALUE) {
+                nextSyncWorldTick = WirelessCoverBackoff
+                    .initialSyncDeadline(now, ticksSinceLastUpload, Config.interactionRateTicks);
+            }
+            syncDue = filledThisTick || now >= nextSyncWorldTick;
+            if (syncDue) {
+                ticksSinceLastUpload = 0L;
+                nextSyncWorldTick = now + Math.max(1, Config.interactionRateTicks);
+            }
+        } else {
+            ticksSinceLastUpload++;
+            syncDue = filledThisTick || ticksSinceLastUpload >= Config.interactionRateTicks;
+            if (syncDue) {
+                ticksSinceLastUpload = 0L;
+            }
+        }
+        if (syncDue) {
             if (this.storedEU > 0) {
                 UUID owner = getOwner(bmte);
                 if (owner != null) {
@@ -150,7 +182,7 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
                         // even when no machine-energy mutation dirtied the chunk this tick.
                         bmte.markDirty();
                         // v1.6.19：性能审计——上行上传成功计数
-                        PerformanceAudit.recordWirelessUpload();
+                        if (audit) PerformanceAudit.recordWirelessUpload();
                     } else {
                         if (DebugTestGate.probesActive()) BusinessDiagnostics.at(
                             bmte,
@@ -160,10 +192,19 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
                 }
             }
         }
-        // v1.6.19：性能审计——本 tick 覆盖板耗时采样终点
-        PerformanceAudit.record(auditT0);
-        // v1.6.23：性能审计——覆盖板切片（gt.cover，GT cover API 宿主归属）
-        PerformanceAudit.endSlice(PerformanceAudit.SLICE_GT_COVER, auditT0);
+
+        if (drainedOrCommitted) {
+            resetBackoff();
+        } else {
+            advanceBackoff();
+        }
+
+        if (audit) {
+            // v1.6.19：性能审计——本 tick 覆盖板耗时采样终点
+            PerformanceAudit.record(auditT0);
+            // v1.6.23：性能审计——覆盖板切片（gt.cover，GT cover API 宿主归属）
+            PerformanceAudit.endSlice(PerformanceAudit.SLICE_GT_COVER, auditT0);
+        }
     }
 
     /**
@@ -182,6 +223,7 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
     public void configure() {
         this.configured = true;
         this.storedEU = 0L;
+        resetBackoff();
     }
 
     private long hostAmperage() {
@@ -200,6 +242,7 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
         if (!configured || !CoverMaths.validAmperage(value)) return;
         amperage = value;
         amperageConfigured = true;
+        resetBackoff();
         if (getTile() != null) getTile().markDirty();
     }
 
@@ -217,7 +260,8 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
 
     @Override
     public long getRemainingTicks() {
-        return Math.max(0, Config.interactionRateTicks - ticksSinceLastUpload);
+        return WirelessCoverBackoff
+            .remainingTicks(currentWorldTick(), nextSyncWorldTick, ticksSinceLastUpload, Config.interactionRateTicks);
     }
 
 }

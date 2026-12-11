@@ -41,6 +41,12 @@ public abstract class PlayerRequestQueue<P> {
      */
     protected abstract void process(P payload);
 
+    public boolean isEmpty() {
+        synchronized (pending) {
+            return pending.isEmpty();
+        }
+    }
+
     /**
      * Netty 线程入队（仅缓存 payload，主线程 drain 时再校验在线/手持）。
      * <p>
@@ -113,6 +119,10 @@ public abstract class PlayerRequestQueue<P> {
             this.maxPending = maxPending;
             this.maxPerPlayer = maxPerPlayer;
             this.playerIdOf = playerIdOf;
+        }
+
+        public synchronized boolean isEmpty() {
+            return pending.isEmpty();
         }
 
         public synchronized void offer(UUID playerId, String key, A action) {
