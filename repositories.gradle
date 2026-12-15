@@ -4,19 +4,14 @@
 repositories {
 
 	// Allow resolving artifacts from the developer's local Maven repo if needed
-	mavenLocal()
-
-}
-
-// Route Core only through its immutable distribution, avoiding probes in unrelated Maven repositories.
-repositories {
+    def localRepository = mavenLocal()
+    def coreUrl = providers.gradleProperty("miaokatzeCoreRepository").orNull
+    def coreRepository = coreUrl ? maven {
+        name = "miaokatzeCore"
+        url = uri(coreUrl)
+    } : localRepository
     exclusiveContent {
-        forRepository {
-            maven {
-                name = "miaokatzeCore"
-                url = uri(project.findProperty("miaokatzeCoreRepository") ?: "https://raw.githubusercontent.com/MIAOKATZE/MIAOKATZE-Core/maven/")
-            }
-        }
+        forRepositories(coreRepository)
         filter { includeGroup("com.miaokatze.miaokatzecore") }
     }
 }
