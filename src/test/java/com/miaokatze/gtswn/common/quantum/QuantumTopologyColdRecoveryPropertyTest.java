@@ -116,7 +116,8 @@ public class QuantumTopologyColdRecoveryPropertyTest {
         Arbitrary<Long> keys = Arbitraries.longs()
             .between(1L, 100_000L);
         Arbitrary<MigrationHop> hop = idx.flatMap(
-            s -> idx.flatMap(t -> paired.flatMap(p -> keys.flatMap(fk -> keys.map(tk -> new MigrationHop(s, t, p, fk, tk))))));
+            s -> idx.flatMap(
+                t -> paired.flatMap(p -> keys.flatMap(fk -> keys.map(tk -> new MigrationHop(s, t, p, fk, tk))))));
         return hop.list()
             .ofMinSize(1)
             .ofMaxSize(12);
@@ -127,12 +128,9 @@ public class QuantumTopologyColdRecoveryPropertyTest {
     // -------------------------------------------------------------------------
 
     @Property(tries = 200)
-    void migrationJournalRoundTripsAndConvergesWithoutRedirectLoops(
-        @ForAll @IntRange(min = -4, max = 4) int dimension,
-        @ForAll("migrationHops") List<MigrationHop> hops,
-        @ForAll @IntRange(min = 0, max = 4) int startIndex,
-        @ForAll @IntRange(min = 0, max = 14) int initialCursor,
-        @ForAll boolean initiallyPaired) {
+    void migrationJournalRoundTripsAndConvergesWithoutRedirectLoops(@ForAll @IntRange(min = -4, max = 4) int dimension,
+        @ForAll("migrationHops") List<MigrationHop> hops, @ForAll @IntRange(min = 0, max = 4) int startIndex,
+        @ForAll @IntRange(min = 0, max = 14) int initialCursor, @ForAll boolean initiallyPaired) {
         QuantumMigrationJournal journal = new QuantumMigrationJournal("prop_d1_journal");
         AnchorKey[] anchors = new AnchorKey[5];
         long[] packed = new long[5];
@@ -201,17 +199,12 @@ public class QuantumTopologyColdRecoveryPropertyTest {
 
     @Property(tries = 200)
     void legacyMigrationBuildRollbackAndDeferredSidePartPersistenceLoseZeroParts(
-        @ForAll @IntRange(min = -3, max = 3) int anchorDim,
-        @ForAll @IntRange(min = -512, max = 512) int anchorX,
-        @ForAll @IntRange(min = 1, max = 250) int anchorY,
-        @ForAll @IntRange(min = -512, max = 512) int anchorZ,
-        @ForAll @IntRange(min = 0, max = 6) int dropCount,
-        @ForAll @IntRange(min = 0, max = 2) int installOutcome,
-        @ForAll boolean rollbackThrows,
-        @ForAll ForgeDirection partSide,
-        @ForAll boolean nodeAlreadyCreated,
-        @ForAll boolean destinationAlreadyHasTag,
-        @ForAll @IntRange(min = 1, max = 9999) int proxyKey) throws Exception {
+        @ForAll @IntRange(min = -3, max = 3) int anchorDim, @ForAll @IntRange(min = -512, max = 512) int anchorX,
+        @ForAll @IntRange(min = 1, max = 250) int anchorY, @ForAll @IntRange(min = -512, max = 512) int anchorZ,
+        @ForAll @IntRange(min = 0, max = 6) int dropCount, @ForAll @IntRange(min = 0, max = 2) int installOutcome,
+        @ForAll boolean rollbackThrows, @ForAll ForgeDirection partSide, @ForAll boolean nodeAlreadyCreated,
+        @ForAll boolean destinationAlreadyHasTag, @ForAll @IntRange(min = 1, max = 9999) int proxyKey)
+        throws Exception {
         ensureItemsRegistered();
 
         // 1a. QuantumLegacyNodeMigration.buildNativeData preserves all binding fields and recoveredPartDrops.
@@ -250,7 +243,10 @@ public class QuantumTopologyColdRecoveryPropertyTest {
         assertEquals("gen-" + proxyKey, extra.getString("anchorGeneration"));
         assertEquals(proxyKey, extra.getLong("lastAppliedMigration"));
         assertEquals(nativeProxy, extra.getCompoundTag("part"));
-        assertEquals(dropCount, extra.getTagList("recoveredPartDrops", 10).tagCount());
+        assertEquals(
+            dropCount,
+            extra.getTagList("recoveredPartDrops", 10)
+                .tagCount());
         assertTrue(built.hasKey("def:6", 10));
 
         // 1b. QuantumBusReplacement.installPrepared rollback contract.
@@ -344,8 +340,8 @@ public class QuantumTopologyColdRecoveryPropertyTest {
     void coldRecoveryDenialCacheConvergesWithoutDuplicateAuthStorms(
         @ForAll @IntRange(min = 1, max = 12) int sameTickRetries,
         @ForAll @IntRange(min = 1, max = 4) int existingMembers,
-        @ForAll @IntRange(min = 0, max = 2) int invalidationMode,
-        @ForAll @IntRange(min = 1, max = 500) int baseTick) throws Exception {
+        @ForAll @IntRange(min = 0, max = 2) int invalidationMode, @ForAll @IntRange(min = 1, max = 500) int baseTick)
+        throws Exception {
         Map<String, QuantumSharedBridgeHub> hubs = sharedHubsMap();
         String generation = "prop-cold-storm-" + baseTick + "-" + existingMembers;
         World world = QuantumControllerPlacementTest.world();
@@ -437,12 +433,9 @@ public class QuantumTopologyColdRecoveryPropertyTest {
     // -------------------------------------------------------------------------
 
     @Property(tries = 200)
-    void coldRejectionOnlySkipsExactMatchingDiscoveryAndNeverDestroysNativeCables(
-        @ForAll ForgeDirection discoveryFace,
-        @ForAll ForgeDirection exceptionFace,
-        @ForAll @IntRange(min = 0, max = 3) int mismatchMode,
-        @ForAll boolean firstIsQuantumCenter,
-        @ForAll boolean secondIsQuantumCenter) throws Exception {
+    void coldRejectionOnlySkipsExactMatchingDiscoveryAndNeverDestroysNativeCables(@ForAll ForgeDirection discoveryFace,
+        @ForAll ForgeDirection exceptionFace, @ForAll @IntRange(min = 0, max = 3) int mismatchMode,
+        @ForAll boolean firstIsQuantumCenter, @ForAll boolean secondIsQuantumCenter) throws Exception {
         clearSharedHubStaticState();
         try {
             IGridNode peer = firstIsQuantumCenter ? quantumCenterNode() : ordinaryNode();
@@ -499,10 +492,8 @@ public class QuantumTopologyColdRecoveryPropertyTest {
     @Property(tries = 200)
     void crossDimensionLateLoadAndRelayResidencyAreOrderIndependent(
         @ForAll @IntRange(min = 10001, max = 10099) int anchorDim,
-        @ForAll @IntRange(min = 2, max = 5) int remoteDimCount,
-        @ForAll @IntRange(min = 0, max = 4) int unloadOrderSeed,
-        @ForAll @IntRange(min = -200, max = 200) int anchorX,
-        @ForAll @IntRange(min = 10, max = 200) int anchorY,
+        @ForAll @IntRange(min = 2, max = 5) int remoteDimCount, @ForAll @IntRange(min = 0, max = 4) int unloadOrderSeed,
+        @ForAll @IntRange(min = -200, max = 200) int anchorX, @ForAll @IntRange(min = 10, max = 200) int anchorY,
         @ForAll @IntRange(min = -200, max = 200) int anchorZ) throws Exception {
         // 4a. Unloaded anchor dimension always makes waitForAnchor hold regardless of remote dimension order.
         assertNull(DimensionManager.getWorld(anchorDim), "synthetic anchor dimension must not be mounted");
@@ -523,7 +514,9 @@ public class QuantumTopologyColdRecoveryPropertyTest {
             assertEquals(0.0, relay.getIdlePowerUsage());
             assertEquals(EnumSet.of(GridFlags.DENSE_CAPACITY), relay.getFlags());
             assertFalse(relay.isWorldAccessible());
-            assertTrue(relay.getConnectableSides().isEmpty());
+            assertTrue(
+                relay.getConnectableSides()
+                    .isEmpty());
             IGridNode relayNode = emptyGridNode(relay, null, 1);
             relay.attach(relayNode);
             assertFalse(relay.isOwned());
@@ -565,9 +558,8 @@ public class QuantumTopologyColdRecoveryPropertyTest {
                     }
                 }
                 if (survivor >= 0) {
-                    residency.moveTo(
-                        carriers.get(survivor),
-                        new DimensionalCoord(worlds.get(survivor), survivor, 64, 0));
+                    residency
+                        .moveTo(carriers.get(survivor), new DimensionalCoord(worlds.get(survivor), survivor, 64, 0));
                     assertTrue(residency.hasCarrier());
                     assertFalse(residency.livesIn(unloading));
                     assertTrue(residency.livesIn(worlds.get(survivor)));
@@ -588,11 +580,10 @@ public class QuantumTopologyColdRecoveryPropertyTest {
 
     @Property(tries = 200)
     void preSaveAndWorldUnloadCleanupAreIdempotentWithZeroDanglingSharedHubs(
-        @ForAll @IntRange(min = 1, max = 5) int hubCount,
-        @ForAll @IntRange(min = 1, max = 3) int dimCount,
+        @ForAll @IntRange(min = 1, max = 5) int hubCount, @ForAll @IntRange(min = 1, max = 3) int dimCount,
         @ForAll @IntRange(min = 1, max = 3) int branchesPerHub,
-        @ForAll @IntRange(min = 1, max = 3) int clearRepetitions,
-        @ForAll boolean unloadWorldsBeforeClear) throws Exception {
+        @ForAll @IntRange(min = 1, max = 3) int clearRepetitions, @ForAll boolean unloadWorldsBeforeClear)
+        throws Exception {
         clearSharedHubStaticState();
         Map<String, QuantumSharedBridgeHub> hubs = sharedHubsMap();
         Map<TileEntity, QuantumSharedBridgeHub> targets = sharedTargetsMap();
@@ -854,10 +845,8 @@ public class QuantumTopologyColdRecoveryPropertyTest {
     }
 
     private static IGrid emptyGrid() {
-        return (IGrid) Proxy.newProxyInstance(
-            IGrid.class.getClassLoader(),
-            new Class<?>[] { IGrid.class },
-            (proxy, method, args) -> {
+        return (IGrid) Proxy
+            .newProxyInstance(IGrid.class.getClassLoader(), new Class<?>[] { IGrid.class }, (proxy, method, args) -> {
                 switch (method.getName()) {
                     case "getMachinesClasses":
                         return Collections.emptySet();

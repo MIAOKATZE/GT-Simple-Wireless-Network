@@ -45,7 +45,8 @@ public class FormatUtilPropertyTest {
                 0.005,
                 1234.56,
                 1e15),
-            Arbitraries.doubles().between(-1e15, 1e15));
+            Arbitraries.doubles()
+                .between(-1e15, 1e15));
     }
 
     @Property(tries = 200)
@@ -55,25 +56,26 @@ public class FormatUtilPropertyTest {
         assertFalse(out.contains("NaN"), "output must never contain NaN: " + out);
         assertFalse(out.contains("Inf"), "output must never contain Infinity: " + out);
         assertFalse(out.contains("In,"), "output must never comma-split Infinity: " + out);
-        assertTrue(VALID_GROUPED_NUMBER.matcher(out).matches(), "output must be a valid grouped number: " + out);
+        assertTrue(
+            VALID_GROUPED_NUMBER.matcher(out)
+                .matches(),
+            "output must be a valid grouped number: " + out);
         if (out.startsWith("-")) {
             assertTrue(
-                out.chars().anyMatch(c -> c >= '1' && c <= '9'),
+                out.chars()
+                    .anyMatch(c -> c >= '1' && c <= '9'),
                 "negative output must never represent zero: " + out);
         }
     }
 
     @Property(tries = 200)
-    void formatNormalDoubleAvoidsNegativeZeroForTinyNegativeValues(
-        @ForAll @IntRange(min = 0, max = 6) int decimals,
+    void formatNormalDoubleAvoidsNegativeZeroForTinyNegativeValues(@ForAll @IntRange(min = 0, max = 6) int decimals,
         @ForAll @DoubleRange(min = 0.0, max = 0.49) double fractionOfHalfUlp) {
         double scale = Math.pow(10.0, decimals);
         double tinyNegative = -(fractionOfHalfUlp / scale);
         String out = FormatUtil.formatNormalDouble(tinyNegative, decimals);
         assertFalse(out.startsWith("-"), "tiny negative rounding to zero must not emit '-': " + out);
-        String expectedZero = decimals == 0
-            ? "0"
-            : "0." + new String(new char[decimals]).replace('\0', '0');
+        String expectedZero = decimals == 0 ? "0" : "0." + new String(new char[decimals]).replace('\0', '0');
         assertEquals(expectedZero, out);
     }
 

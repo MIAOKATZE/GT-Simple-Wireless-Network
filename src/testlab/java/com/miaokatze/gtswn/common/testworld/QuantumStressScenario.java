@@ -109,7 +109,8 @@ final class QuantumStressScenario implements TestScenario {
             ((ItemNetworkQuantumTerminal) terminal.getItem())
                 .onItemUseFirst(terminal, owner, ctx.world(), X, Y, Z, 1, .5f, .5f, .5f);
             ctx.operationEnd("stress.native_bind_controller", started);
-            require(ctx,
+            require(
+                ctx,
                 ItemNetworkQuantumTerminal.isBound(terminal),
                 "Real first controller click binds stress terminal");
             next(ctx, 4);
@@ -134,7 +135,8 @@ final class QuantumStressScenario implements TestScenario {
                 return;
             }
             NBTTagCompound before = terminal.writeToNBT(new NBTTagCompound());
-            require(ctx,
+            require(
+                ctx,
                 QuantumSecurityFailure.NO_PROVIDER.key()
                     .equals(QuantumTerminalAccess.changeNetworkSafety(owner, terminal, true))
                     && before.equals(terminal.writeToNBT(new NBTTagCompound()))
@@ -161,13 +163,15 @@ final class QuantumStressScenario implements TestScenario {
             if (mask != (1 << NODES) - 1 || !sharedBeforeOn && recovered < NODES) return;
             IGridNode target = NativeSecurityStationSupport.node(controller);
             for (TileEntityNetworkQuantumNode tile : nodes) {
-                require(ctx,
+                require(
+                    ctx,
                     tile.sharedBridgeAuthorization(tile.getCoreGridNode(), target) == QuantumSecurityFailure.NONE,
                     "Each real placed actor is authorized by the active native provider under ON");
             }
             TestWorldFixtures
                 .require(ctx, ctx.tick() - stageTick <= 40, "All eight bridges reauthorized within 40 ticks");
-            require(ctx,
+            require(
+                ctx,
                 NativeSecurityStationSupport.ready(controller, station)
                     && QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), X, Y, Z),
                 "All eight bridges naturally settled with the real powered provider still enforcing ON");
@@ -195,7 +199,8 @@ final class QuantumStressScenario implements TestScenario {
                 bridgesBeforeOutage[i] = TestFixtureAccess.wirelessBridge(nodes.get(i), target);
             disconnectsBeforeOutage = TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT);
             removeFixtureStation(ctx);
-            require(ctx,
+            require(
+                ctx,
                 QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), X, Y, Z),
                 "Removing the fixture station preserves the enabled local policy");
             next(ctx, 7);
@@ -207,19 +212,22 @@ final class QuantumStressScenario implements TestScenario {
                 - disconnectsBeforeOutage;
             if (!sharedBeforeOn && disconnects < NODES) return;
             IGridNode target = NativeSecurityStationSupport.node(controller);
-            require(ctx,
+            require(
+                ctx,
                 QuantumControllerRegistry.get(ctx.world())
                     .isQuantized(X, Y, Z) && QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), X, Y, Z),
                 "Provider loss leaves the original controller quantized with its local ON policy");
             for (int i = 0; i < nodes.size(); i++) {
                 TileEntityNetworkQuantumNode tile = nodes.get(i);
-                require(ctx,
+                require(
+                    ctx,
                     tile.sharedBridgeAuthorization(tile.getCoreGridNode(), target) == QuantumSecurityFailure.NO_PROVIDER
                         && (sharedBeforeOn ? bridgesBeforeOutage[i].uplink == bridgesBeforeOutage[0].uplink
                             : !bridgesBeforeOutage[i].shared),
                     "The missing native provider denies each original center on the observed topology");
             }
-            require(ctx,
+            require(
+                ctx,
                 disconnects == (sharedBeforeOn ? 0 : NODES),
                 "Outage probe counts describe the removed native center legs");
             ctx.event(
@@ -230,7 +238,8 @@ final class QuantumStressScenario implements TestScenario {
                     + " nodeDisconnectEvents="
                     + disconnects);
             long started = ctx.operationStart();
-            require(ctx,
+            require(
+                ctx,
                 QuantumTerminalAccess.setNetworkSafety(owner, terminal, false),
                 "Native owner restores local OFF after policy revocation");
             safetyRaised = false;
@@ -238,15 +247,18 @@ final class QuantumStressScenario implements TestScenario {
             next(ctx, 8);
         } else if (stage == 8) {
             if (observeConnectivity(ctx, "recover_off") != (1 << NODES) - 1) return;
-            require(ctx,
+            require(
+                ctx,
                 ctx.tick() - stageTick <= 40,
                 "All eight bridges recover within the native permission retry window");
-            require(ctx,
+            require(
+                ctx,
                 TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_CONNECT) >= NODES,
                 "Production probes observed real native stress node connections");
             IGridNode target = NativeSecurityStationSupport.node(controller);
             for (int i = 0; i < nodes.size(); i++) {
-                require(ctx,
+                require(
+                    ctx,
                     bridgesBeforeOutage[i].recoveredWith(TestFixtureAccess.wirelessBridge(nodes.get(i), target)),
                     "Each native center recovers on a replacement upstream with its expected local leg");
             }
@@ -289,7 +301,8 @@ final class QuantumStressScenario implements TestScenario {
         if (sample >= 0) ctx.operationEnd(
             "stress.graph_" + side + "_" + (section == 0 ? "cold" : section == 1 ? "warm_alias" : "changed"),
             started);
-        require(ctx,
+        require(
+            ctx,
             checksum == side * side * side * calls,
             "Stress graph membership remains complete across aliases and revision changes");
         if (++sample < SAMPLES) return;
@@ -368,8 +381,10 @@ final class QuantumStressScenario implements TestScenario {
 
     private void removeFixtureStation(TestContext ctx) {
         if (station == null) return;
-        require(ctx,
-            ctx.world().getTileEntity(station.xCoord, station.yCoord, station.zCoord) == station,
+        require(
+            ctx,
+            ctx.world()
+                .getTileEntity(station.xCoord, station.yCoord, station.zCoord) == station,
             "Only the current owned station can be removed");
         ctx.world()
             .setBlockToAir(station.xCoord, station.yCoord, station.zCoord);
@@ -385,7 +400,8 @@ final class QuantumStressScenario implements TestScenario {
     @Override
     public void cleanup(TestContext ctx) {
         if (safetyRaised && owner != null && terminal != null) {
-            require(ctx,
+            require(
+                ctx,
                 QuantumTerminalAccess.setNetworkSafety(owner, terminal, false),
                 "Stress cleanup restores its local OFF policy");
             safetyRaised = false;

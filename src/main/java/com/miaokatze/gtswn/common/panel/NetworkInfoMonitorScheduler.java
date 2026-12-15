@@ -322,9 +322,10 @@ public class NetworkInfoMonitorScheduler {
             World world = entry.getKey();
             DueTickQueue<TileEntityNetworkInfoPanel> queue = entry.getValue();
             if (world == null || world.isRemote || queue.isEmpty()) {
-                for (Iterator<Map.Entry<TileEntityNetworkInfoPanel, World>> pit = PANEL_WORLDS.entrySet().iterator(); pit
-                    .hasNext();) {
-                    if (pit.next().getValue() == world) pit.remove();
+                for (Iterator<Map.Entry<TileEntityNetworkInfoPanel, World>> pit = PANEL_WORLDS.entrySet()
+                    .iterator(); pit.hasNext();) {
+                    if (pit.next()
+                        .getValue() == world) pit.remove();
                 }
                 queue.clear();
                 it.remove();

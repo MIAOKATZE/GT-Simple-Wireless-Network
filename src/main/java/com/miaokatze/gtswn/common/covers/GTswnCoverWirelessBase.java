@@ -170,7 +170,8 @@ public abstract class GTswnCoverWirelessBase extends Cover {
         if (nextSyncWorldTick == Long.MIN_VALUE && now != Long.MIN_VALUE) {
             nextSyncWorldTick = WirelessCoverBackoff.initialSyncDeadline(now, ticksSinceLastSync, interval);
         }
-        boolean due = force || (now != Long.MIN_VALUE && nextSyncWorldTick != Long.MIN_VALUE && now >= nextSyncWorldTick);
+        boolean due = force
+            || (now != Long.MIN_VALUE && nextSyncWorldTick != Long.MIN_VALUE && now >= nextSyncWorldTick);
         if (!due && now == Long.MIN_VALUE) {
             ticksSinceLastSync++;
             due = ticksSinceLastSync >= interval;
@@ -179,7 +180,8 @@ public abstract class GTswnCoverWirelessBase extends Cover {
             ticksSinceLastSync = 0L;
             nextSyncWorldTick = now != Long.MIN_VALUE ? now + interval : Long.MIN_VALUE;
         } else if (now != Long.MIN_VALUE && nextSyncWorldTick != Long.MIN_VALUE) {
-            ticksSinceLastSync = WirelessCoverBackoff.elapsedTicks(now, nextSyncWorldTick, ticksSinceLastSync, interval);
+            ticksSinceLastSync = WirelessCoverBackoff
+                .elapsedTicks(now, nextSyncWorldTick, ticksSinceLastSync, interval);
         }
         return due;
     }

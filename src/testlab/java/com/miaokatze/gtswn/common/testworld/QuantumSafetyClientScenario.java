@@ -6,8 +6,6 @@ package com.miaokatze.gtswn.common.testworld;
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
 
 import java.io.File;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -211,21 +209,9 @@ public final class QuantumSafetyClientScenario implements TestScenario {
             !owner.canCommandSenderUseCommand(2, "gtswn") && !owner.canCommandSenderUseCommand(4, "gtswn"),
             "Synthetic fixture owner is ordinary");
         controllerPlaced = true;
-        controller = TestWorldFixtures.aeOwnedBlock(
-            ctx.world(),
-            X,
-            Y,
-            Z,
-            aeStack(aeBlocks().controller()),
-            owner);
+        controller = TestWorldFixtures.aeOwnedBlock(ctx.world(), X, Y, Z, aeStack(aeBlocks().controller()), owner);
         stationPlaced = true;
-        station = TestWorldFixtures.aeOwnedBlock(
-            ctx.world(),
-            X + 1,
-            Y,
-            Z,
-            aeStack(aeBlocks().security()),
-            owner);
+        station = TestWorldFixtures.aeOwnedBlock(ctx.world(), X + 1, Y, Z, aeStack(aeBlocks().security()), owner);
         channel = NetworkRegistry.INSTANCE.getChannel("gtswn", Side.SERVER);
         require(channel != null, "Native server FML channel exists");
         ChannelHandlerContext codec = channel.pipeline()
@@ -344,7 +330,8 @@ public final class QuantumSafetyClientScenario implements TestScenario {
             allGrantsNode.isLinked() && memberCount(centerEdge) == 2 && memberCount(anchorEdge) == 2,
             "The actor's actual bridge has both reciprocal native edges before station removal");
         require(
-            context.world().getTileEntity(X + 1, Y, Z) == station && station instanceof AEBaseTile
+            context.world()
+                .getTileEntity(X + 1, Y, Z) == station && station instanceof AEBaseTile
                 && !station.isInvalid(),
             "Only the active run-owned native station is removed");
         ProviderOutage check = new ProviderOutage(
@@ -474,10 +461,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                 "Actual BUILD teammate is a different native station/controller owner");
             card = NativeSecurityStationSupport.card(actor, SecurityPermissions.BUILD);
             IAEItemStack remainder = ((ITerminalHost) station).getItemInventory()
-                .injectItems(
-                    aeStack(card.copy()),
-                    Actionable.MODULATE,
-                    new PlayerSource(owner, (IActionHost) station));
+                .injectItems(aeStack(card.copy()), Actionable.MODULATE, new PlayerSource(owner, (IActionHost) station));
             require(remainder == null, "Real actor BUILD-only card inserted natively");
             ownerTerminal = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
             owner.inventory.mainInventory[0] = ownerTerminal;
@@ -577,12 +561,14 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                 "Actual ordinary client C08 bound the previously unbound native-encoded terminal; native owner differs from actor");
         }
         if (stage == -9) {
-            TileEntity candidate = ctx.world().getTileEntity(NODE_X, NODE_Y, NODE_Z);
+            TileEntity candidate = ctx.world()
+                .getTileEntity(NODE_X, NODE_Y, NODE_Z);
             buildNode = QuantumNodePart.find(candidate);
             if (buildNode != null && buildNode.isLinked()) {
                 IGridConnection connection = (IGridConnection) field(buildNode, "connection");
                 require(
-                    buildNode.getNativeOwnerID() == actorId(actor) && buildNode.getNativeOwnerID() != ((ISecurityProvider) station).getOwner(),
+                    buildNode.getNativeOwnerID() == actorId(actor)
+                        && buildNode.getNativeOwnerID() != ((ISecurityProvider) station).getOwner(),
                     "Actual C08-created node carries teammate native actor, distinct from owner");
                 require(
                     buildNode.getAnchorDim() == ctx.world().provider.dimensionId && buildNode.getAnchorX() == X
@@ -651,7 +637,8 @@ public final class QuantumSafetyClientScenario implements TestScenario {
             writeFixtureReceipt("security-ready");
         }
         if (stage == -4 && allGrantsReadRequest) {
-            TileEntity candidate = ctx.world().getTileEntity(NODE_X, NODE_Y, ALL_NODE_Z);
+            TileEntity candidate = ctx.world()
+                .getTileEntity(NODE_X, NODE_Y, ALL_NODE_Z);
             allGrantsNode = QuantumNodePart.find(candidate);
             if (allGrantsNode != null && allGrantsNode.isLinked()) {
                 IGridConnection edge = (IGridConnection) field(allGrantsNode, "connection");
@@ -659,7 +646,8 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                     allNativePermissions() && policy() && !MonitoringProfiles.hasProfileReference(terminal),
                     "All-native-grants C08 operation retains ON policy and no managed Profile");
                 require(
-                    allGrantsNode.getNativeOwnerID() == actorId(actor) && allGrantsNode.getNativeOwnerID() != ((ISecurityProvider) station).getOwner(),
+                    allGrantsNode.getNativeOwnerID() == actorId(actor)
+                        && allGrantsNode.getNativeOwnerID() != ((ISecurityProvider) station).getOwner(),
                     "Second real C08 node carries nonowner full-grants teammate actor");
                 require(
                     allGrantsNode.getAnchorDim() == ctx.world().provider.dimensionId && allGrantsNode.getAnchorX() == X
@@ -964,10 +952,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
 
     private void extractActorCard() {
         IAEItemStack removed = ((ITerminalHost) station).getItemInventory()
-            .extractItems(
-                aeStack(card),
-                Actionable.MODULATE,
-                new PlayerSource(owner, (IActionHost) station));
+            .extractItems(aeStack(card), Actionable.MODULATE, new PlayerSource(owner, (IActionHost) station));
         require(removed != null && removed.getStackSize() == 1, "Owner extracts exact real actor biometric card");
     }
 
@@ -1055,29 +1040,33 @@ public final class QuantumSafetyClientScenario implements TestScenario {
     }
 
     private boolean matchesContext(Object capability, Wire wire) throws Exception {
-        return Boolean.TRUE.equals(declaredMethod(capability.getClass(), "matches", EntityPlayerMP.class, ItemStack.class, String.class)
-            .invoke(capability, actor, terminal, wire.identity));
+        return Boolean.TRUE.equals(
+            declaredMethod(capability.getClass(), "matches", EntityPlayerMP.class, ItemStack.class, String.class)
+                .invoke(capability, actor, terminal, wire.identity));
     }
 
     private void unchanged() {
         NBTTagCompound controllersNow = snapshot(QuantumControllerRegistry.get(context.world()));
         NBTTagCompound securityNow = snapshot(QuantumNetworkSecurityRegistry.get(context.world()));
         NBTTagCompound providersNow = snapshot(QuantumNetworkSecurityRegistry.providerRegistry(context.world()));
-        require(policy() && !security().hasPermission(actor, SecurityPermissions.SECURITY),
+        require(
+            policy() && !security().hasPermission(actor, SecurityPermissions.SECURITY),
             "Rejected stale intent preserves policy ON and actor revocation");
         require(
             terminalAtRevoke.equals(businessTerminalNbt(terminal)) && controllersAtRevoke.equals(controllersNow)
-                && securityAtRevoke.equals(securityNow) && providersAtRevoke.equals(providersNow),
+                && securityAtRevoke.equals(securityNow)
+                && providersAtRevoke.equals(providersNow),
             "Terminal and persistent controller/security/provider resource snapshots unchanged after rejection");
         require(
-            ((ISecurityProvider) station).getSecurityKey() == stationKey
-                && grid(controller) == grid && grid(station) == grid,
+            ((ISecurityProvider) station).getSecurityKey() == stationKey && grid(controller) == grid
+                && grid(station) == grid,
             "Native station key and grid resource identity unchanged");
     }
 
     static NBTTagCompound businessTerminalNbt(ItemStack terminal) {
         NBTTagCompound snapshot = snapshot(terminal);
-        snapshot.getCompoundTag("tag").removeTag(PHASE); // Test-only handshake state is not a business resource.
+        snapshot.getCompoundTag("tag")
+            .removeTag(PHASE); // Test-only handshake state is not a business resource.
         return snapshot;
     }
 
@@ -1207,9 +1196,7 @@ public final class QuantumSafetyClientScenario implements TestScenario {
                     .getSimpleName());
         }
         try {
-            facts.put(
-                "nativeActorId",
-                actorId(actor));
+            facts.put("nativeActorId", actorId(actor));
             facts.put("nativeStationOwnerId", station == null ? null : ((ISecurityProvider) station).getOwner());
             facts.put(
                 "keyMatchesNativeStation",
@@ -1259,8 +1246,11 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         IGridNode a = node(controller), b = node(station);
         if (a == null || b == null || a.getGrid() != b.getGrid()) return false;
         try {
-            return ((IGridProxyable) controller).getProxy().getPath().getControllerState() == ControllerState.CONTROLLER_ONLINE
-                && ((IGridProxyable) controller).getProxy().getEnergy().isNetworkPowered()
+            return ((IGridProxyable) controller).getProxy()
+                .getPath()
+                .getControllerState() == ControllerState.CONTROLLER_ONLINE && ((IGridProxyable) controller).getProxy()
+                    .getEnergy()
+                    .isNetworkPowered()
                 && security().isAvailable();
         } catch (GridAccessException warmingUp) {
             return false;
@@ -1275,9 +1265,13 @@ public final class QuantumSafetyClientScenario implements TestScenario {
         return field(target, target.getClass(), name);
     }
 
-    private static Object field(Object target, Class<?> type, String name) throws Exception { return readField(target, type, name); }
+    private static Object field(Object target, Class<?> type, String name) throws Exception {
+        return readField(target, type, name);
+    }
 
-    static NBTTagCompound persisted(EntityPlayer player) { return persistedTag(player); }
+    static NBTTagCompound persisted(EntityPlayer player) {
+        return persistedTag(player);
+    }
 
     static void save(EntityPlayerMP player) {
         player.worldObj.getSaveHandler()

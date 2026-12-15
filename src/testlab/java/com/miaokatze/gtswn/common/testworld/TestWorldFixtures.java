@@ -59,24 +59,9 @@ public final class TestWorldFixtures {
         machine(world, MONITOR_X, EU_Z, GTSWNItemList.Wireless_Energy_Monitor.get(1), null);
         machine(world, DEVICE_X, DEVICE_Z, ItemList.Machine_LV_Macerator.get(1), displayOwner);
         panel(world, null);
-        aeBlock(
-            world,
-            CONTROLLER_X,
-            Y,
-            CONTROLLER_Z,
-            TestWorldScenarioOps.aeBlock(aeBlocks().controller()));
-        aeBlock(
-            world,
-            TARGET_X,
-            Y,
-            CONTROLLER_Z,
-            TestWorldScenarioOps.aeBlock(aeBlocks().controller()));
-        aeBlock(
-            world,
-            INCORPORATION_X,
-            Y,
-            INCORPORATION_Z,
-            TestWorldScenarioOps.aeBlock(aeBlocks().energyCell()));
+        aeBlock(world, CONTROLLER_X, Y, CONTROLLER_Z, TestWorldScenarioOps.aeBlock(aeBlocks().controller()));
+        aeBlock(world, TARGET_X, Y, CONTROLLER_Z, TestWorldScenarioOps.aeBlock(aeBlocks().controller()));
+        aeBlock(world, INCORPORATION_X, Y, INCORPORATION_Z, TestWorldScenarioOps.aeBlock(aeBlocks().energyCell()));
         placeQuantumNode(world, NODE_X, Y, NODE_Z);
         place(world, -24, Y, 8, Blocks.chest, 2);
         TileEntityChest chest = (TileEntityChest) world.getTileEntity(-24, Y, 8);
@@ -85,12 +70,8 @@ public final class TestWorldFixtures {
             ItemStack stack = item.get(1);
             if (stack != null) chest.setInventorySlotContents(slot++, stack);
         }
-        chest.setInventorySlotContents(
-            slot++,
-            aeStack(aeBlocks().controller()));
-        chest.setInventorySlotContents(
-            slot,
-            aeStack(aeBlocks().energyCell()));
+        chest.setInventorySlotContents(slot++, aeStack(aeBlocks().controller()));
+        chest.setInventorySlotContents(slot, aeStack(aeBlocks().energyCell()));
         chest.markDirty();
     }
 

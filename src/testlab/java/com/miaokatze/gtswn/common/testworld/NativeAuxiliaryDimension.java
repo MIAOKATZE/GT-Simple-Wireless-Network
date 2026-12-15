@@ -5,7 +5,6 @@ package com.miaokatze.gtswn.common.testworld;
 
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
 
-import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -56,7 +55,8 @@ public final class NativeAuxiliaryDimension {
         WorldServer runner = ctx.world();
         MinecraftServer server = MinecraftServer.getServer();
         TestWorldFixtures.requireTestWorld(runner);
-        require(ctx,
+        require(
+            ctx,
             server.isDedicatedServer() && server.getConfigurationManager().playerEntityList.isEmpty(),
             "An owned dedicated Testlab save with no connected players is required");
         Path root = DimensionManager.getCurrentSaveRootDirectory()
@@ -66,7 +66,8 @@ public final class NativeAuxiliaryDimension {
             .toString();
         require(ctx, folder.startsWith("MiaoHost-"), "Only the owned disposable save may host an auxiliary world");
         UUID.fromString(folder.substring("MiaoHost-".length()));
-        require(ctx,
+        require(
+            ctx,
             runner.getSaveHandler()
                 .getWorldDirectory()
                 .toPath()
@@ -75,7 +76,8 @@ public final class NativeAuxiliaryDimension {
             "The runner uses the verified disposable save root");
 
         int id = DimensionManager.getNextFreeDimId();
-        require(ctx,
+        require(
+            ctx,
             id > 1 && id != runner.provider.dimensionId
                 && !DimensionManager.isDimensionRegistered(id)
                 && DimensionManager.getWorld(id) == null,
@@ -114,7 +116,8 @@ public final class NativeAuxiliaryDimension {
             throw new IllegalStateException("The auxiliary dimension cannot be loaded from its present state");
         DimensionManager.initDimension(id);
         world = DimensionManager.getWorld(id);
-        require(ctx,
+        require(
+            ctx,
             world != null && world != ctx.world()
                 && world.provider instanceof WorldProviderTest
                 && directory.getFileName()
@@ -154,7 +157,8 @@ public final class NativeAuxiliaryDimension {
                 + (chunk == null ? "null"
                     : chunk.getClass()
                         .getName()));
-        require(ctx,
+        require(
+            ctx,
             loaded && chunk != null
                 && !(chunk instanceof EmptyChunk)
                 && chunk.xPosition == chunkX

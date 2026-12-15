@@ -20,8 +20,7 @@ class WirelessCapBankMergePropertyTest {
 
     @Property(tries = 200)
     void mergeNextRefillIsCommutativeAssociativeAndIgnoresUninitializedSentinel(
-        @ForAll @LongRange(min = -1L, max = 1_000_000L) long a,
-        @ForAll @LongRange(min = -1L, max = 1_000_000L) long b,
+        @ForAll @LongRange(min = -1L, max = 1_000_000L) long a, @ForAll @LongRange(min = -1L, max = 1_000_000L) long b,
         @ForAll @LongRange(min = -1L, max = 1_000_000L) long c) {
         assertEquals(
             WirelessStoragePlacement.mergeNextRefill(a, b),

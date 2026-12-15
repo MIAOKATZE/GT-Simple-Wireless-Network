@@ -50,23 +50,13 @@ public class Wave6BClientUtilPropertyTest {
                 0.5,
                 1.0,
                 1e9),
-            Arbitraries.doubles().between(-1e6, 1e6));
+            Arbitraries.doubles()
+                .between(-1e6, 1e6));
     }
 
     @Provide
     Arbitrary<String> mcFormattedStrings() {
-        Arbitrary<String> token = Arbitraries.of(
-            "a",
-            "Z",
-            "0",
-            " ",
-            "§a",
-            "§l",
-            "§r",
-            "§",
-            "机",
-            "⚡",
-            "\uD83D\uDE80");
+        Arbitrary<String> token = Arbitraries.of("a", "Z", "0", " ", "§a", "§l", "§r", "§", "机", "⚡", "\uD83D\uDE80");
         return token.list()
             .ofMinSize(0)
             .ofMaxSize(32)
@@ -100,12 +90,10 @@ public class Wave6BClientUtilPropertyTest {
     }
 
     @Property(tries = 200)
-    void intScrollbarThumbAlwaysStaysWithinTrack(
-        @ForAll @IntRange(min = -500, max = 500) int trackStart,
+    void intScrollbarThumbAlwaysStaysWithinTrack(@ForAll @IntRange(min = -500, max = 500) int trackStart,
         @ForAll @IntRange(min = -50, max = 2000) int trackSize,
         @ForAll @IntRange(min = -20, max = 2000) int visibleCount,
-        @ForAll @IntRange(min = -20, max = 5000) int totalCount,
-        @ForAll @IntRange(min = -10, max = 200) int minThumb,
+        @ForAll @IntRange(min = -20, max = 5000) int totalCount, @ForAll @IntRange(min = -10, max = 200) int minThumb,
         @ForAll @IntRange(min = -500, max = 5000) int scrollOffset,
         @ForAll @IntRange(min = -50, max = 5000) int maxScroll) {
 
@@ -124,12 +112,9 @@ public class Wave6BClientUtilPropertyTest {
     }
 
     @Property(tries = 200)
-    void doubleScrollbarThumbIsFiniteAndWithinTrack(
-        @ForAll("anyDoubles") double trackStart,
-        @ForAll("anyDoubles") double trackSize,
-        @ForAll("anyDoubles") double contentSize,
-        @ForAll("anyDoubles") double minThumb,
-        @ForAll("anyDoubles") double scrollOffset,
+    void doubleScrollbarThumbIsFiniteAndWithinTrack(@ForAll("anyDoubles") double trackStart,
+        @ForAll("anyDoubles") double trackSize, @ForAll("anyDoubles") double contentSize,
+        @ForAll("anyDoubles") double minThumb, @ForAll("anyDoubles") double scrollOffset,
         @ForAll("anyDoubles") double maxScroll) {
 
         double thumb = GuiLayoutMath.thumbSizeDouble(trackSize, contentSize, minThumb);
@@ -146,12 +131,9 @@ public class Wave6BClientUtilPropertyTest {
     }
 
     @Property(tries = 200)
-    void scissorBoxNeverNegativeAndClampedToDisplay(
-        @ForAll @IntRange(min = -1000, max = 3000) int x,
-        @ForAll @IntRange(min = -1000, max = 3000) int y,
-        @ForAll @IntRange(min = -200, max = 3000) int w,
-        @ForAll @IntRange(min = -200, max = 3000) int h,
-        @ForAll("anyDoubles") double scaleFactor,
+    void scissorBoxNeverNegativeAndClampedToDisplay(@ForAll @IntRange(min = -1000, max = 3000) int x,
+        @ForAll @IntRange(min = -1000, max = 3000) int y, @ForAll @IntRange(min = -200, max = 3000) int w,
+        @ForAll @IntRange(min = -200, max = 3000) int h, @ForAll("anyDoubles") double scaleFactor,
         @ForAll @IntRange(min = -50, max = 4096) int displayWidth,
         @ForAll @IntRange(min = -50, max = 2160) int displayHeight) {
 
@@ -166,14 +148,10 @@ public class Wave6BClientUtilPropertyTest {
     }
 
     @Property(tries = 200)
-    void intersectRectIsCommutativeIdempotentAndNonNegative(
-        @ForAll @IntRange(min = -500, max = 500) int ax,
-        @ForAll @IntRange(min = -500, max = 500) int ay,
-        @ForAll @IntRange(min = -100, max = 500) int aw,
-        @ForAll @IntRange(min = -100, max = 500) int ah,
-        @ForAll @IntRange(min = -500, max = 500) int bx,
-        @ForAll @IntRange(min = -500, max = 500) int by,
-        @ForAll @IntRange(min = -100, max = 500) int bw,
+    void intersectRectIsCommutativeIdempotentAndNonNegative(@ForAll @IntRange(min = -500, max = 500) int ax,
+        @ForAll @IntRange(min = -500, max = 500) int ay, @ForAll @IntRange(min = -100, max = 500) int aw,
+        @ForAll @IntRange(min = -100, max = 500) int ah, @ForAll @IntRange(min = -500, max = 500) int bx,
+        @ForAll @IntRange(min = -500, max = 500) int by, @ForAll @IntRange(min = -100, max = 500) int bw,
         @ForAll @IntRange(min = -100, max = 500) int bh) {
 
         int[] ab = GuiLayoutMath.intersectRect(ax, ay, aw, ah, bx, by, bw, bh);
@@ -192,16 +170,11 @@ public class Wave6BClientUtilPropertyTest {
     }
 
     @Property(tries = 200)
-    void colorPackingAndInterpolationPreserveInvariants(
-        @ForAll int c1,
-        @ForAll int c2,
+    void colorPackingAndInterpolationPreserveInvariants(@ForAll int c1, @ForAll int c2,
         @ForAll("anyDoubles") double fraction) {
 
-        int repacked = GuiLayoutMath.packArgb(
-            GuiLayoutMath.alpha(c1),
-            GuiLayoutMath.red(c1),
-            GuiLayoutMath.green(c1),
-            GuiLayoutMath.blue(c1));
+        int repacked = GuiLayoutMath
+            .packArgb(GuiLayoutMath.alpha(c1), GuiLayoutMath.red(c1), GuiLayoutMath.green(c1), GuiLayoutMath.blue(c1));
         assertEquals(c1, repacked);
 
         int mixed = GuiLayoutMath.mixRgb(c1, c2, fraction);
@@ -218,8 +191,7 @@ public class Wave6BClientUtilPropertyTest {
     }
 
     @Property(tries = 200)
-    void ellipsisRespectsMaxWidthAndPreservesValidUtf16(
-        @ForAll("mcFormattedStrings") String text,
+    void ellipsisRespectsMaxWidthAndPreservesValidUtf16(@ForAll("mcFormattedStrings") String text,
         @ForAll @IntRange(min = -10, max = 160) int maxWidth) {
 
         String result = GuiLayoutMath.ellipsis(text, maxWidth, "...", MONOSPACE_MEASURER);
@@ -227,9 +199,7 @@ public class Wave6BClientUtilPropertyTest {
             assertEquals("", result);
             return;
         }
-        assertTrue(
-            MONOSPACE_MEASURER.applyAsInt(result) <= maxWidth,
-            "truncated width must not exceed maxWidth");
+        assertTrue(MONOSPACE_MEASURER.applyAsInt(result) <= maxWidth, "truncated width must not exceed maxWidth");
         if (MONOSPACE_MEASURER.applyAsInt(text) <= maxWidth) {
             assertEquals(text, result);
         }

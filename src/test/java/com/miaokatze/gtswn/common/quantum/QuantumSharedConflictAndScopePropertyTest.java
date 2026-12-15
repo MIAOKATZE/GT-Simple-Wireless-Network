@@ -11,12 +11,10 @@ import static com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.wor
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -33,7 +31,6 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.LongHashMap;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.ChunkPosition;
-import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.gen.ChunkProviderServer;
@@ -74,10 +71,8 @@ public class QuantumSharedConflictAndScopePropertyTest {
     // -------------------------------------------------------------------------
 
     @Property(tries = 200)
-    void resolveIsMonotonicTowardConflictAndNeverRelaxesExistingConflict(
-        @ForAll ControllerState stock,
-        @ForAll boolean standalone,
-        @ForAll boolean coldPending) {
+    void resolveIsMonotonicTowardConflictAndNeverRelaxesExistingConflict(@ForAll ControllerState stock,
+        @ForAll boolean standalone, @ForAll boolean coldPending) {
         TrackingPending path = new TrackingPending();
         path.coldPending = coldPending;
 
@@ -135,8 +130,8 @@ public class QuantumSharedConflictAndScopePropertyTest {
         Arbitrary<Boolean> flag = Arbitraries.of(true, false);
         Arbitrary<TransferStep> step = gridIdx.flatMap(
             prev -> gridIdx.flatMap(
-                curr -> flag.flatMap(
-                    pp -> flag.flatMap(cp -> flag.map(st -> new TransferStep(prev, curr, pp, cp, st))))));
+                curr -> flag
+                    .flatMap(pp -> flag.flatMap(cp -> flag.map(st -> new TransferStep(prev, curr, pp, cp, st))))));
         return step.list()
             .ofMinSize(1)
             .ofMaxSize(12);
@@ -219,13 +214,9 @@ public class QuantumSharedConflictAndScopePropertyTest {
     @Property(tries = 200)
     @SuppressWarnings("unchecked")
     void uplinkRevocationBlocksInventoryImmediatelyWithoutTearingDownAuthorizedAdjacentCables(
-        @ForAll boolean uplinkActive,
-        @ForAll boolean cuttingUplink,
-        @ForAll boolean branchLeaving,
-        @ForAll boolean actorGrantedBuild,
-        @ForAll boolean adjacentIsQuantumPeer,
-        @ForAll boolean adjacentMatchesDirection,
-        @ForAll ForgeDirection rawDirection) throws Exception {
+        @ForAll boolean uplinkActive, @ForAll boolean cuttingUplink, @ForAll boolean branchLeaving,
+        @ForAll boolean actorGrantedBuild, @ForAll boolean adjacentIsQuantumPeer,
+        @ForAll boolean adjacentMatchesDirection, @ForAll ForgeDirection rawDirection) throws Exception {
         ForgeDirection direction = rawDirection == ForgeDirection.UNKNOWN ? ForgeDirection.EAST : rawDirection;
         boolean previousSafety = Config.quantumSafetyEnabled;
         Config.quantumSafetyEnabled = true;
@@ -237,7 +228,8 @@ public class QuantumSharedConflictAndScopePropertyTest {
         WorldServer previousWorld = null;
         FixtureWorld world = null;
         try {
-            // Part A: Immediate shared-inventory blocking on uplink revocation vs. leaving-branch exemption (3463aba, 06bb9c0).
+            // Part A: Immediate shared-inventory blocking on uplink revocation vs. leaving-branch exemption (3463aba,
+            // 06bb9c0).
             TrackingPending path = new TrackingPending();
             QuantumSharedBridgeHub hub = (QuantumSharedBridgeHub) allocate(QuantumSharedBridgeHub.class);
             Map<TileEntityNetworkQuantumNode, QuantumSharedBridgeHub.Branch> members = new IdentityHashMap<>();
@@ -248,10 +240,8 @@ public class QuantumSharedConflictAndScopePropertyTest {
             List<IGridConnection> targetEdges = new ArrayList<>();
             IGridNode[] relayRef = new IGridNode[1];
             IGrid[] gridRef = new IGrid[1];
-            IGrid grid = (IGrid) Proxy.newProxyInstance(
-                IGrid.class.getClassLoader(),
-                new Class<?>[] { IGrid.class },
-                (p, m, a) -> {
+            IGrid grid = (IGrid) Proxy
+                .newProxyInstance(IGrid.class.getClassLoader(), new Class<?>[] { IGrid.class }, (p, m, a) -> {
                     if ("getCache".equals(m.getName()) && a[0] == IPathingGrid.class) return path;
                     if ("isEmpty".equals(m.getName())) return false;
                     if ("getMachinesClasses".equals(m.getName()))
@@ -299,7 +289,8 @@ public class QuantumSharedConflictAndScopePropertyTest {
                 expectedBlocked ? ControllerState.CONTROLLER_CONFLICT : ControllerState.CONTROLLER_ONLINE,
                 QuantumSharedConflict.resolve(ControllerState.CONTROLLER_ONLINE, expectedBlocked, path));
 
-            // Part B: Authorized native adjacent cable remains permitted without override even when uplink is revoked (cd45fef).
+            // Part B: Authorized native adjacent cable remains permitted without override even when uplink is revoked
+            // (cd45fef).
             world = world();
             world.provider.dimensionId = dim;
             previousWorld = worlds.put(dim, world);
@@ -337,9 +328,8 @@ public class QuantumSharedConflictAndScopePropertyTest {
             localBus.centerNode = localCenterNode;
             field(appeng.parts.AEBasePart.class, "host").set(centerPart, localBus);
             field(appeng.parts.AEBasePart.class, "tile").set(centerPart, localBus);
-            field(appeng.parts.AEBasePart.class, "proxy").set(
-                centerPart,
-                new FixedNodeProxy(centerPart, localCenterNode));
+            field(appeng.parts.AEBasePart.class, "proxy")
+                .set(centerPart, new FixedNodeProxy(centerPart, localCenterNode));
 
             IGridNode peerNode;
             TileEntity adjacentTile;
@@ -348,7 +338,9 @@ public class QuantumSharedConflictAndScopePropertyTest {
                 peerQuantum.setWorldObj(world);
                 peerNode = localGrid.add(peerQuantum);
                 peerQuantum.nativeNode = peerNode;
-                AdjHostTile hostTile = new AdjHostTile(peerNode, adjacentMatchesDirection ? direction.getOpposite() : direction);
+                AdjHostTile hostTile = new AdjHostTile(
+                    peerNode,
+                    adjacentMatchesDirection ? direction.getOpposite() : direction);
                 hostTile.setWorldObj(world);
                 hostTile.xCoord = ax;
                 hostTile.yCoord = ay;
@@ -357,7 +349,9 @@ public class QuantumSharedConflictAndScopePropertyTest {
             } else {
                 PlainHost cable = new PlainHost();
                 peerNode = localGrid.add(cable);
-                AdjHostTile hostTile = new AdjHostTile(peerNode, adjacentMatchesDirection ? direction.getOpposite() : direction);
+                AdjHostTile hostTile = new AdjHostTile(
+                    peerNode,
+                    adjacentMatchesDirection ? direction.getOpposite() : direction);
                 hostTile.setWorldObj(world);
                 hostTile.xCoord = ax;
                 hostTile.yCoord = ay;
@@ -433,8 +427,7 @@ public class QuantumSharedConflictAndScopePropertyTest {
 
     @Property(tries = 200)
     void securityScopeIndexIncrementalMutationsMatchFullScanOracleAndPurgeOnWorldUnload(
-        @ForAll("scopeOps") List<ScopeOp> ops,
-        @ForAll @IntRange(min = -5, max = 5) int sharedDimId) throws Exception {
+        @ForAll("scopeOps") List<ScopeOp> ops, @ForAll @IntRange(min = -5, max = 5) int sharedDimId) throws Exception {
         FixtureWorld worldA = world();
         FixtureWorld worldB = world();
         worldA.provider.dimensionId = sharedDimId;
@@ -552,10 +545,7 @@ public class QuantumSharedConflictAndScopePropertyTest {
                     for (QuantumSecurityScopeIndex.ControllerMember m : index.controllers()) {
                         actualCtrls.add(m.node);
                     }
-                    assertEquals(
-                        liveControllers,
-                        actualCtrls,
-                        "incremental controllers() must match full-scan oracle");
+                    assertEquals(liveControllers, actualCtrls, "incremental controllers() must match full-scan oracle");
                 }
             }
 

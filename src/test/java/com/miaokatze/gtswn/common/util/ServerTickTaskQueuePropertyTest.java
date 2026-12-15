@@ -74,8 +74,7 @@ public class ServerTickTaskQueuePropertyTest {
     }
 
     @Property(tries = 200)
-    void reentrantDrainQueueDoesNotCorruptScratchOrDropTasks(
-        @ForAll @IntRange(min = 1, max = 12) int initialCount,
+    void reentrantDrainQueueDoesNotCorruptScratchOrDropTasks(@ForAll @IntRange(min = 1, max = 12) int initialCount,
         @ForAll @IntRange(min = 1, max = 6) int nestedCount) {
         ServerTickTaskQueue.resetForTest();
         try {

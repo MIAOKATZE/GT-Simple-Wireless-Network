@@ -147,8 +147,7 @@ public class WirelessMonitorHUD extends Gui {
             cachedLargestUnit = largestUnit;
             cachedPages = pages;
             cachedPageHeights = pageHeights;
-            cachedAeStockPrefix = "\u00a73["
-                + StatCollector.translateToLocal(PortableHudLayout.Group.AE_STOCK.labelKey)
+            cachedAeStockPrefix = "\u00a73[" + StatCollector.translateToLocal(PortableHudLayout.Group.AE_STOCK.labelKey)
                 + "] ";
         }
         List<List<PortableMonitorClientCache.PinnedLine>> pages = cachedPages;
@@ -193,8 +192,7 @@ public class WirelessMonitorHUD extends Gui {
                 GL11.glEnable(GL11.GL_BLEND);
                 GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
                 GtswnGuiDrawing.drawStretch(GtswnGuiTextures.HUD_BASE, hudX - 2, rowY - 2, rowWidth + 4, rowHeight, 0);
-                if (pin.graph)
-                    PortableMonitorCharts.drawCompact(pin, hudX, rowY, rowWidth, rowHeight, mc.fontRenderer);
+                if (pin.graph) PortableMonitorCharts.drawCompact(pin, hudX, rowY, rowWidth, rowHeight, mc.fontRenderer);
                 else {
                     int column = PortableHudLayout.iconColumn(pin, Config.hudRenderMode);
                     String prefix = pin.group == PortableHudLayout.Group.AE_STOCK ? cachedAeStockPrefix : "";

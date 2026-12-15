@@ -10,7 +10,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -355,7 +354,11 @@ public class QuantumNetworkData {
     public static void onWorldUnload(int dimension) {
         LAST_PRUNE_BUCKET_BY_DIM.remove(dimension);
         FULL_CACHE.entrySet()
-            .removeIf(e -> e.getKey().getDimension() == dimension || e.getValue().get() == null);
+            .removeIf(
+                e -> e.getKey()
+                    .getDimension() == dimension
+                    || e.getValue()
+                        .get() == null);
     }
 
     private static void pruneFullCache(int dimension, long currentBucket) {
@@ -369,8 +372,8 @@ public class QuantumNetworkData {
         while (iterator.hasNext()) {
             Map.Entry<AnchorKey, FullCacheEntry> pair = iterator.next();
             FullCacheEntry entry = pair.getValue();
-            if (entry.get() == null || (pair.getKey().getDimension() == dimension
-                && entry.lastAccessBucket < currentBucket - FULL_CACHE_RETAIN_BUCKETS)) {
+            if (entry.get() == null || (pair.getKey()
+                .getDimension() == dimension && entry.lastAccessBucket < currentBucket - FULL_CACHE_RETAIN_BUCKETS)) {
                 iterator.remove();
             }
         }

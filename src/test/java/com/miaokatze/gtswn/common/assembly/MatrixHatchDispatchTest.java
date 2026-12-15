@@ -63,9 +63,11 @@ public class MatrixHatchDispatchTest {
                 ifaceMethod.getName(),
                 methodDescriptor(ifaceMethod));
             if (shadowingSuper != null) {
-                Method resolved = concreteClass.getDeclaredMethod(ifaceMethod.getName(), ifaceMethod.getParameterTypes());
+                Method resolved = concreteClass
+                    .getDeclaredMethod(ifaceMethod.getName(), ifaceMethod.getParameterTypes());
                 assertEquals(
-                    concreteClass.getSimpleName() + " must explicitly override " + ifaceMethod.getName()
+                    concreteClass.getSimpleName() + " must explicitly override "
+                        + ifaceMethod.getName()
                         + " so "
                         + shadowingSuper.getSimpleName()
                         + " does not shadow MatrixAssemblyHatch default",
@@ -100,8 +102,10 @@ public class MatrixHatchDispatchTest {
         if (type == long.class) return "J";
         if (type == float.class) return "F";
         if (type == double.class) return "D";
-        if (type.isArray()) return type.getName().replace('.', '/');
-        return "L" + type.getName().replace('.', '/') + ";";
+        if (type.isArray()) return type.getName()
+            .replace('.', '/');
+        return "L" + type.getName()
+            .replace('.', '/') + ";";
     }
 
     /**
@@ -247,11 +251,14 @@ public class MatrixHatchDispatchTest {
         }
         assertTrue("Expected at least one connectable side with AECableType.SMART", sawSmart);
 
-        // 3. gridChanged() must delegate to port.networkChanged(), setting patternChange=true (not MetaTileEntity no-op)
+        // 3. gridChanged() must delegate to port.networkChanged(), setting patternChange=true (not MetaTileEntity
+        // no-op)
         Field patternChangeField = findField(MatrixAssemblyPort.class, "patternChange");
         patternChangeField.setBoolean(port, false);
         hatch.gridChanged();
-        assertTrue("gridChanged() must propagate through MatrixAssemblyPort.networkChanged()", patternChangeField.getBoolean(port));
+        assertTrue(
+            "gridChanged() must propagate through MatrixAssemblyPort.networkChanged()",
+            patternChangeField.getBoolean(port));
     }
 
     private static Field findField(Class<?> owner, String name) throws Exception {

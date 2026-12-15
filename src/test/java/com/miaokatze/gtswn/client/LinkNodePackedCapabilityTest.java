@@ -23,7 +23,9 @@ public class LinkNodePackedCapabilityTest {
         assertEquals(PackedVertexStream.class, packedField.getType());
 
         for (Field field : handler.getDeclaredFields()) {
-            assertFalse("Legacy reflection fallback field should be removed", "packedUnavailable".equals(field.getName()));
+            assertFalse(
+                "Legacy reflection fallback field should be removed",
+                "packedUnavailable".equals(field.getName()));
         }
         for (Method method : handler.getDeclaredMethods()) {
             assertFalse("Legacy reflection probe method should be removed", "preparePacked".equals(method.getName()));

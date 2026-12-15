@@ -83,8 +83,8 @@ public final class WirelessEURequestQueue extends PlayerRequestQueue<WirelessEUR
                 request.player,
                 "wireless-eu:" + request.ownerUUID,
                 response,
-                () -> holdsMonitorFor(request.player, request.ownerUUID, ownerId) && sample.account.equals(
-                    com.miaokatze.gtswn.common.panel.NetworkInfoDataStore.resolveAccount(ownerId)),
+                () -> holdsMonitorFor(request.player, request.ownerUUID, ownerId) && sample.account
+                    .equals(com.miaokatze.gtswn.common.panel.NetworkInfoDataStore.resolveAccount(ownerId)),
                 null);
             else GTSWNPacketHandler.NETWORK.sendTo(response, request.player);
         } catch (RuntimeException ignored) {

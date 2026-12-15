@@ -13,9 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
-import com.miaokatze.gtswn.common.device.KeyFormat;
-import com.miaokatze.gtswn.common.engineering.EngineeringSnapshot.Power;
-
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
 import net.jqwik.api.Combinators;
@@ -25,6 +22,9 @@ import net.jqwik.api.Provide;
 import net.jqwik.api.constraints.DoubleRange;
 import net.jqwik.api.constraints.IntRange;
 import net.jqwik.api.constraints.LongRange;
+
+import com.miaokatze.gtswn.common.device.KeyFormat;
+import com.miaokatze.gtswn.common.engineering.EngineeringSnapshot.Power;
 
 /**
  * Wave 7 Lane B2 property-based proofs for pure-Java engineering primitives:
@@ -40,28 +40,11 @@ class Wave7EngineeringPropertyTest {
 
     @Provide
     Arbitrary<String> malformedKeys() {
-        Arbitrary<String> wrongArity = Arbitraries.of(
-            "",
-            "0",
-            "0:1",
-            "0:1:2",
-            "0:1:2:3:4",
-            ":::",
-            "0:1:2:",
-            ":1:2:3");
-        Arbitrary<String> nonNumeric = Arbitraries.of(
-            "a:1:2:3",
-            "0:b:2:3",
-            "0:1:c:3",
-            "0:1:2:d",
-            "0:1.5:2:3",
-            "0: 1:2:3",
-            "0:1:2:3 ");
-        Arbitrary<String> intOverflow = Arbitraries.of(
-            "2147483648:0:0:0",
-            "0:-2147483649:0:0",
-            "0:0:999999999999:0",
-            "0:0:0:-999999999999");
+        Arbitrary<String> wrongArity = Arbitraries.of("", "0", "0:1", "0:1:2", "0:1:2:3:4", ":::", "0:1:2:", ":1:2:3");
+        Arbitrary<String> nonNumeric = Arbitraries
+            .of("a:1:2:3", "0:b:2:3", "0:1:c:3", "0:1:2:d", "0:1.5:2:3", "0: 1:2:3", "0:1:2:3 ");
+        Arbitrary<String> intOverflow = Arbitraries
+            .of("2147483648:0:0:0", "0:-2147483649:0:0", "0:0:999999999999:0", "0:0:0:-999999999999");
         Arbitrary<String> randomNonKey = Arbitraries.strings()
             .alpha()
             .ofMinLength(1)
@@ -145,10 +128,16 @@ class Wave7EngineeringPropertyTest {
         assertPowerEquals(a.plus(b), b.plus(a));
 
         // Associativity (exact in IEEE-754 double since 3e12 << 2^53)
-        assertPowerEquals(a.plus(b).plus(c), a.plus(b.plus(c)));
+        assertPowerEquals(
+            a.plus(b)
+                .plus(c),
+            a.plus(b.plus(c)));
 
         // Subtraction inverse
-        assertPowerEquals(a, a.plus(b).minus(b));
+        assertPowerEquals(
+            a,
+            a.plus(b)
+                .minus(b));
     }
 
     @Property(tries = 200)

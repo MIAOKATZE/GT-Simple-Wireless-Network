@@ -702,8 +702,7 @@ public final class QuantumMultiplayerScenario implements TestScenario {
 
     private long physicalStock() {
         ICellInventory<IAEItemStack> cell = cellInventory(stockCell);
-        IAEItemStack stone = cell.getAvailableItems(
-            aeItemList())
+        IAEItemStack stone = cell.getAvailableItems(aeItemList())
             .findPrecise(AEItemStack.create(new ItemStack(Blocks.stone)));
         long count = stone == null ? 0 : stone.getStackSize();
         require(count == cell.getStoredItemCount(), "Foreign material in the original player-test cell");
@@ -750,7 +749,8 @@ public final class QuantumMultiplayerScenario implements TestScenario {
                 } finally {
                     for (int i = placed.size() - 1; i >= 0; i--) {
                         TileEntity tile = placed.get(i);
-                        if (ctx.world().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile) continue;
+                        if (ctx.world()
+                            .getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile) continue;
                         if (tile instanceof AEBaseTile ae) ae.disableDrops();
                         ctx.world()
                             .setBlockToAir(tile.xCoord, tile.yCoord, tile.zCoord);
@@ -843,17 +843,16 @@ public final class QuantumMultiplayerScenario implements TestScenario {
                     .isAirBlock(x, Y, Z),
                 "Empty remote center position");
             center = TestWorldFixtures.placeQuantumNode(ctx.world(), x, Y, Z);
-            host = (TileCableBus) ctx.world().getTileEntity(x, Y, Z);
+            host = (TileCableBus) ctx.world()
+                .getTileEntity(x, Y, Z);
             placed.add(host);
         }
 
         void bind(ItemStack terminal, EntityPlayerMP owner) {
             ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, center, owner);
             require(
-                center.hasAnchor() && host.addPart(
-                    aeStack(aeParts().terminal()),
-                    ForgeDirection.SOUTH,
-                    owner) == ForgeDirection.SOUTH,
+                center.hasAnchor()
+                    && host.addPart(aeStack(aeParts().terminal()), ForgeDirection.SOUTH, owner) == ForgeDirection.SOUTH,
                 "Bound center accepts a native ME terminal");
             face = host.getPart(ForgeDirection.SOUTH);
         }
@@ -878,7 +877,8 @@ public final class QuantumMultiplayerScenario implements TestScenario {
         }
 
         void checkParkedInventory() {
-            require(snapshot(player.inventory).equals(parkedInventory),
+            require(
+                snapshot(player.inventory).equals(parkedInventory),
                 name + " main inventory and armor retained throughout terminal transactions");
         }
 
@@ -904,7 +904,8 @@ public final class QuantumMultiplayerScenario implements TestScenario {
         }
 
         boolean sameInstallation(TestContext ctx) {
-            return ctx.world().getTileEntity(x, Y, Z) == host && host.getPart(ForgeDirection.SOUTH) == face;
+            return ctx.world()
+                .getTileEntity(x, Y, Z) == host && host.getPart(ForgeDirection.SOUTH) == face;
         }
 
         int cursor() {

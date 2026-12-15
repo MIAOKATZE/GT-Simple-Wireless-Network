@@ -20,21 +20,49 @@ public final class GtswnGuiDrawing {
     private static final Map<ResourceLocation, int[]> TEX_SIZES = new HashMap<>(24);
 
     static {
-        TEX_SIZES.put(GtswnGuiTextures.PANEL_DEVICE_INFO, new int[] { GtswnGuiTextures.PANEL_DEVICE_INFO_W, GtswnGuiTextures.PANEL_DEVICE_INFO_H });
-        TEX_SIZES.put(GtswnGuiTextures.PANEL_QUANTUM, new int[] { GtswnGuiTextures.PANEL_QUANTUM_W, GtswnGuiTextures.PANEL_QUANTUM_H });
-        TEX_SIZES.put(GtswnGuiTextures.PANEL_NETWORK_INFO, new int[] { GtswnGuiTextures.PANEL_NETWORK_INFO_W, GtswnGuiTextures.PANEL_NETWORK_INFO_H });
-        TEX_SIZES.put(GtswnGuiTextures.BUTTON_NORMAL, new int[] { GtswnGuiTextures.BUTTON_NORMAL_W, GtswnGuiTextures.BUTTON_NORMAL_H });
-        TEX_SIZES.put(GtswnGuiTextures.BUTTON_HOVER, new int[] { GtswnGuiTextures.BUTTON_HOVER_W, GtswnGuiTextures.BUTTON_HOVER_H });
-        TEX_SIZES.put(GtswnGuiTextures.BUTTON_DISABLED, new int[] { GtswnGuiTextures.BUTTON_DISABLED_W, GtswnGuiTextures.BUTTON_DISABLED_H });
-        TEX_SIZES.put(GtswnGuiTextures.TAB_ACTIVE, new int[] { GtswnGuiTextures.TAB_ACTIVE_W, GtswnGuiTextures.TAB_ACTIVE_H });
-        TEX_SIZES.put(GtswnGuiTextures.TAB_INACTIVE, new int[] { GtswnGuiTextures.TAB_INACTIVE_W, GtswnGuiTextures.TAB_INACTIVE_H });
-        TEX_SIZES.put(GtswnGuiTextures.CHIP_NORMAL, new int[] { GtswnGuiTextures.CHIP_NORMAL_W, GtswnGuiTextures.CHIP_NORMAL_H });
-        TEX_SIZES.put(GtswnGuiTextures.CHIP_ACTIVE, new int[] { GtswnGuiTextures.CHIP_ACTIVE_W, GtswnGuiTextures.CHIP_ACTIVE_H });
-        TEX_SIZES.put(GtswnGuiTextures.SCROLLBAR_TRACK, new int[] { GtswnGuiTextures.SCROLLBAR_TRACK_W, GtswnGuiTextures.SCROLLBAR_TRACK_H });
-        TEX_SIZES.put(GtswnGuiTextures.SCROLLBAR_THUMB, new int[] { GtswnGuiTextures.SCROLLBAR_THUMB_W, GtswnGuiTextures.SCROLLBAR_THUMB_H });
-        TEX_SIZES.put(GtswnGuiTextures.ROW_HOVER, new int[] { GtswnGuiTextures.ROW_HOVER_W, GtswnGuiTextures.ROW_HOVER_H });
-        TEX_SIZES.put(GtswnGuiTextures.HUD_BASE, new int[] { GtswnGuiTextures.HUD_BASE_W, GtswnGuiTextures.HUD_BASE_H });
-        TEX_SIZES.put(GtswnGuiTextures.LIST_PANEL, new int[] { GtswnGuiTextures.LIST_PANEL_W, GtswnGuiTextures.LIST_PANEL_H });
+        TEX_SIZES.put(
+            GtswnGuiTextures.PANEL_DEVICE_INFO,
+            new int[] { GtswnGuiTextures.PANEL_DEVICE_INFO_W, GtswnGuiTextures.PANEL_DEVICE_INFO_H });
+        TEX_SIZES.put(
+            GtswnGuiTextures.PANEL_QUANTUM,
+            new int[] { GtswnGuiTextures.PANEL_QUANTUM_W, GtswnGuiTextures.PANEL_QUANTUM_H });
+        TEX_SIZES.put(
+            GtswnGuiTextures.PANEL_NETWORK_INFO,
+            new int[] { GtswnGuiTextures.PANEL_NETWORK_INFO_W, GtswnGuiTextures.PANEL_NETWORK_INFO_H });
+        TEX_SIZES.put(
+            GtswnGuiTextures.BUTTON_NORMAL,
+            new int[] { GtswnGuiTextures.BUTTON_NORMAL_W, GtswnGuiTextures.BUTTON_NORMAL_H });
+        TEX_SIZES.put(
+            GtswnGuiTextures.BUTTON_HOVER,
+            new int[] { GtswnGuiTextures.BUTTON_HOVER_W, GtswnGuiTextures.BUTTON_HOVER_H });
+        TEX_SIZES.put(
+            GtswnGuiTextures.BUTTON_DISABLED,
+            new int[] { GtswnGuiTextures.BUTTON_DISABLED_W, GtswnGuiTextures.BUTTON_DISABLED_H });
+        TEX_SIZES.put(
+            GtswnGuiTextures.TAB_ACTIVE,
+            new int[] { GtswnGuiTextures.TAB_ACTIVE_W, GtswnGuiTextures.TAB_ACTIVE_H });
+        TEX_SIZES.put(
+            GtswnGuiTextures.TAB_INACTIVE,
+            new int[] { GtswnGuiTextures.TAB_INACTIVE_W, GtswnGuiTextures.TAB_INACTIVE_H });
+        TEX_SIZES.put(
+            GtswnGuiTextures.CHIP_NORMAL,
+            new int[] { GtswnGuiTextures.CHIP_NORMAL_W, GtswnGuiTextures.CHIP_NORMAL_H });
+        TEX_SIZES.put(
+            GtswnGuiTextures.CHIP_ACTIVE,
+            new int[] { GtswnGuiTextures.CHIP_ACTIVE_W, GtswnGuiTextures.CHIP_ACTIVE_H });
+        TEX_SIZES.put(
+            GtswnGuiTextures.SCROLLBAR_TRACK,
+            new int[] { GtswnGuiTextures.SCROLLBAR_TRACK_W, GtswnGuiTextures.SCROLLBAR_TRACK_H });
+        TEX_SIZES.put(
+            GtswnGuiTextures.SCROLLBAR_THUMB,
+            new int[] { GtswnGuiTextures.SCROLLBAR_THUMB_W, GtswnGuiTextures.SCROLLBAR_THUMB_H });
+        TEX_SIZES
+            .put(GtswnGuiTextures.ROW_HOVER, new int[] { GtswnGuiTextures.ROW_HOVER_W, GtswnGuiTextures.ROW_HOVER_H });
+        TEX_SIZES
+            .put(GtswnGuiTextures.HUD_BASE, new int[] { GtswnGuiTextures.HUD_BASE_W, GtswnGuiTextures.HUD_BASE_H });
+        TEX_SIZES.put(
+            GtswnGuiTextures.LIST_PANEL,
+            new int[] { GtswnGuiTextures.LIST_PANEL_W, GtswnGuiTextures.LIST_PANEL_H });
     }
 
     private GtswnGuiDrawing() {}

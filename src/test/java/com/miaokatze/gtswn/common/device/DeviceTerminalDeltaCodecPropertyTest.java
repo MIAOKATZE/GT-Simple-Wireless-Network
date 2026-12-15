@@ -55,10 +55,8 @@ class DeviceTerminalDeltaCodecPropertyTest {
     }
 
     @Property(tries = 200)
-    void negativeZeroAvgRatesCanonicalizeToPositiveZeroInFullAndDelta(
-        @ForAll @IntRange(min = 1, max = 100) int id,
-        @ForAll boolean negIn,
-        @ForAll boolean negOut) {
+    void negativeZeroAvgRatesCanonicalizeToPositiveZeroInFullAndDelta(@ForAll @IntRange(min = 1, max = 100) int id,
+        @ForAll boolean negIn, @ForAll boolean negOut) {
         double inVal = negIn ? -0.0D : 0.0D;
         double outVal = negOut ? -0.0D : 0.0D;
         Entry raw = makeRow(id, 100L + id, inVal, outVal, "Machine-" + id, "Alias-" + id);
@@ -78,8 +76,7 @@ class DeviceTerminalDeltaCodecPropertyTest {
     }
 
     @Property(tries = 200)
-    void surrogatePairsRoundTripThroughFullAndDeltaCodec(
-        @ForAll @IntRange(min = 1, max = 500) int id,
+    void surrogatePairsRoundTripThroughFullAndDeltaCodec(@ForAll @IntRange(min = 1, max = 500) int id,
         @ForAll @StringLength(min = 0, max = 12) String asciiSuffix,
         @ForAll @LongRange(min = 0L, max = 1_000_000L) long instIn) {
         String safeSuffix = asciiSuffix.replaceAll("[^a-zA-Z0-9_-]", "x");
@@ -100,8 +97,8 @@ class DeviceTerminalDeltaCodecPropertyTest {
     }
 
     @Property(tries = 200)
-    void unpairedSurrogatesAndMalformedUtf8AreRejected(
-        @ForAll @IntRange(min = 0xD800, max = 0xDFFF) int loneSurrogate) throws Exception {
+    void unpairedSurrogatesAndMalformedUtf8AreRejected(@ForAll @IntRange(min = 0xD800, max = 0xDFFF) int loneSurrogate)
+        throws Exception {
         String bad = "prefix" + (char) loneSurrogate + "suffix";
         // Entry normalizes displayName (stripping lone surrogates) so it round-trips cleanly
         Entry sanitizedDisplay = makeRow(1, 100L, 0.0D, 0.0D, "ValidName", bad);
@@ -130,8 +127,7 @@ class DeviceTerminalDeltaCodecPropertyTest {
     }
 
     @Property(tries = 200)
-    void preIndexedBaseMatchesUnindexedDeltaEncode(
-        @ForAll @IntRange(min = 1, max = 16) int rowCount,
+    void preIndexedBaseMatchesUnindexedDeltaEncode(@ForAll @IntRange(min = 1, max = 16) int rowCount,
         @ForAll @IntRange(min = 0, max = 15) int mutatedIndex) {
         List<Entry> base = new ArrayList<>(rowCount);
         List<Entry> target = new ArrayList<>(rowCount);

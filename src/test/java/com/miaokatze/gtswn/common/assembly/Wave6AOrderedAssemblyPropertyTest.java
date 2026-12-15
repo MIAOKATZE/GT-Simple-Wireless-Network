@@ -29,18 +29,22 @@ class Wave6AOrderedAssemblyPropertyTest {
 
     @Property(tries = 200)
     void partialRefundNeverLeavesGroupWedgedInRefundingAndEmptyRefundResetsToIdle(
-        @ForAll @IntRange(min = 1, max = 5) int patternSlots,
-        @ForAll @IntRange(min = 1, max = 64) int stackSize,
+        @ForAll @IntRange(min = 1, max = 5) int patternSlots, @ForAll @IntRange(min = 1, max = 64) int stackSize,
         @ForAll boolean partialLeaveStock) throws Exception {
         Fixture fixture = new Fixture();
         List<MatrixAssemblyMember> items = fixture.items(false);
         OrderedAssemblyGroup.refreshTopology(items.get(0));
-        OrderedAssemblyGroup group = items.get(0).matrixPort().group();
+        OrderedAssemblyGroup group = items.get(0)
+            .matrixPort()
+            .group();
         assertNotNull(group);
         new Graph(fixture).external(items.get(0));
 
         OrderedPatternLayout layout = layout(patternSlots, new int[0]);
-        group.master().matrixPort().patterns().setStackInSlot(0, layout.pattern());
+        group.master()
+            .matrixPort()
+            .patterns()
+            .setStackInSlot(0, layout.pattern());
         assertTrue(deliver(group, layout, 1));
         assertEquals(OrderedAssemblyGroup.Stage.STAGED, field(OrderedAssemblyGroup.class, "stage").get(group));
 
@@ -49,14 +53,19 @@ class Wave6AOrderedAssemblyPropertyTest {
                 m.matrixSetItem(null);
             }
         } else {
-            group.itemMembers().get(0).matrixSetItem(
-                new net.minecraft.item.ItemStack(new net.minecraft.item.Item(), stackSize));
+            group.itemMembers()
+                .get(0)
+                .matrixSetItem(new net.minecraft.item.ItemStack(new net.minecraft.item.Item(), stackSize));
         }
         // Make getStorage() throw GridAccessException (allocated without AEConfig.instance) to test stage recovery
-        appeng.me.helpers.AENetworkProxy activeProxy = group.master().matrixPort().getProxy();
+        appeng.me.helpers.AENetworkProxy activeProxy = group.master()
+            .matrixPort()
+            .getProxy();
         field(MatrixAssemblyPort.class, "proxy").set(
-            group.master().matrixPort(),
+            group.master()
+                .matrixPort(),
             new appeng.me.helpers.AENetworkProxy(null, "test", null, true) {
+
                 @Override
                 public appeng.api.networking.IGridNode getNode() {
                     return activeProxy.getNode();
@@ -68,8 +77,7 @@ class Wave6AOrderedAssemblyPropertyTest {
                 }
 
                 @Override
-                public appeng.api.networking.storage.IStorageGrid getStorage()
-                    throws appeng.me.GridAccessException {
+                public appeng.api.networking.storage.IStorageGrid getStorage() throws appeng.me.GridAccessException {
                     try {
                         Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
                         unsafeField.setAccessible(true);
@@ -89,7 +97,8 @@ class Wave6AOrderedAssemblyPropertyTest {
         refund.invoke(group);
 
         assertFalse(field(OrderedAssemblyGroup.class, "refunding").getBoolean(group));
-        OrderedAssemblyGroup.Stage after = (OrderedAssemblyGroup.Stage) field(OrderedAssemblyGroup.class, "stage").get(group);
+        OrderedAssemblyGroup.Stage after = (OrderedAssemblyGroup.Stage) field(OrderedAssemblyGroup.class, "stage")
+            .get(group);
         assertNotEquals(
             OrderedAssemblyGroup.Stage.REFUNDING,
             after,
@@ -106,17 +115,22 @@ class Wave6AOrderedAssemblyPropertyTest {
     }
 
     @Property(tries = 200)
-    void stagedGroupAllowsSleepWhenCleanAndRefundingBlocksSleep(
-        @ForAll @IntRange(min = 1, max = 5) int patternSlots) throws Exception {
+    void stagedGroupAllowsSleepWhenCleanAndRefundingBlocksSleep(@ForAll @IntRange(min = 1, max = 5) int patternSlots)
+        throws Exception {
         Fixture fixture = new Fixture();
         List<MatrixAssemblyMember> items = fixture.items(false);
         OrderedAssemblyGroup.refreshTopology(items.get(0));
-        OrderedAssemblyGroup group = items.get(0).matrixPort().group();
+        OrderedAssemblyGroup group = items.get(0)
+            .matrixPort()
+            .group();
         assertNotNull(group);
         new Graph(fixture).external(items.get(0));
 
         OrderedPatternLayout layout = layout(patternSlots, new int[0]);
-        group.master().matrixPort().patterns().setStackInSlot(0, layout.pattern());
+        group.master()
+            .matrixPort()
+            .patterns()
+            .setStackInSlot(0, layout.pattern());
         assertTrue(deliver(group, layout, 1));
 
         Field networkDirty = field(OrderedAssemblyGroup.class, "networkDirty");
@@ -133,17 +147,22 @@ class Wave6AOrderedAssemblyPropertyTest {
     }
 
     @Property(tries = 200)
-    void quarantinedGroupRemainsQuarantinedWhenRefundCannotDrain(
-        @ForAll @IntRange(min = 1, max = 5) int patternSlots) throws Exception {
+    void quarantinedGroupRemainsQuarantinedWhenRefundCannotDrain(@ForAll @IntRange(min = 1, max = 5) int patternSlots)
+        throws Exception {
         Fixture fixture = new Fixture();
         List<MatrixAssemblyMember> items = fixture.items(false);
         OrderedAssemblyGroup.refreshTopology(items.get(0));
-        OrderedAssemblyGroup group = items.get(0).matrixPort().group();
+        OrderedAssemblyGroup group = items.get(0)
+            .matrixPort()
+            .group();
         assertNotNull(group);
         new Graph(fixture).external(items.get(0));
 
         OrderedPatternLayout layout = layout(patternSlots, new int[0]);
-        group.master().matrixPort().patterns().setStackInSlot(0, layout.pattern());
+        group.master()
+            .matrixPort()
+            .patterns()
+            .setStackInSlot(0, layout.pattern());
         assertTrue(deliver(group, layout, 1));
 
         field(OrderedAssemblyGroup.class, "quarantinedLedger").set(group, new net.minecraft.nbt.NBTTagCompound());
@@ -153,9 +172,7 @@ class Wave6AOrderedAssemblyPropertyTest {
         refund.setAccessible(true);
         refund.invoke(group);
 
-        assertEquals(
-            OrderedAssemblyGroup.Stage.QUARANTINED,
-            field(OrderedAssemblyGroup.class, "stage").get(group));
+        assertEquals(OrderedAssemblyGroup.Stage.QUARANTINED, field(OrderedAssemblyGroup.class, "stage").get(group));
         assertFalse(field(OrderedAssemblyGroup.class, "refunding").getBoolean(group));
     }
 }

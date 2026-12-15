@@ -62,24 +62,18 @@ public class WindowChainPropertyTest {
         Arbitrary<Integer> raw = Arbitraries.oneOf(
             Arbitraries.of(Integer.MIN_VALUE, -100, -1, 0, 1, 11, 12, 100, Integer.MAX_VALUE),
             Arbitraries.integers());
-        return raw.list().ofSize(COUNTER_KEYS.length);
+        return raw.list()
+            .ofSize(COUNTER_KEYS.length);
     }
 
     @Provide
     Arbitrary<List<Double>> extremeFiniteTwelve() {
         Arbitrary<Double> val = Arbitraries.oneOf(
-            Arbitraries.of(
-                -Double.MAX_VALUE,
-                -1e308,
-                -1e307,
-                -1.0,
-                0.0,
-                1.0,
-                1e307,
-                1e308,
-                Double.MAX_VALUE),
-            Arbitraries.doubles().between(-1e308, 1e308));
-        return val.list().ofSize(12);
+            Arbitraries.of(-Double.MAX_VALUE, -1e308, -1e307, -1.0, 0.0, 1.0, 1e307, 1e308, Double.MAX_VALUE),
+            Arbitraries.doubles()
+                .between(-1e308, 1e308));
+        return val.list()
+            .ofSize(12);
     }
 
     @Property(tries = 200)
@@ -123,8 +117,8 @@ public class WindowChainPropertyTest {
     }
 
     @Property(tries = 200)
-    void windowChainFifoCapacityAndNbtRoundTripPreserveBounds(
-        @ForAll @IntRange(min = 0, max = 140) int count, @ForAll boolean eager) {
+    void windowChainFifoCapacityAndNbtRoundTripPreserveBounds(@ForAll @IntRange(min = 0, max = 140) int count,
+        @ForAll boolean eager) {
         TestChain chain = new TestChain(eager);
         for (int i = 0; i < count; i++) {
             chain.record(i * 1.5D);

@@ -3,9 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
-import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
-
 import static com.miaokatze.gtswn.common.testworld.TestWorldFixtures.require;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
 import static com.miaokatze.gtswn.common.testworld.WirelessStorageFixtures.*;
 
 import java.math.BigInteger;
@@ -102,7 +101,8 @@ final class WirelessStorageScenario implements TestScenario {
         savedRatioAE = PowerUnits.EU.conversionRatio;
         savedRatioRF = GregTechAPI.mEUtoRF;
         captured = true;
-        require(ctx,
+        require(
+            ctx,
             java.util.Arrays.stream(savedIntervals)
                 .allMatch(period -> period == 500),
             "Registered Linux server loaded all four 500-tick defaults");
@@ -129,7 +129,8 @@ final class WirelessStorageScenario implements TestScenario {
                 18,
                 net.minecraft.block.Block.getBlockFromItem(identity.getItem()),
                 identity.getItemDamage());
-            unbound[i] = ctx.world().getTileEntity(-24 + 4 * i, Y, 18);
+            unbound[i] = ctx.world()
+                .getTileEntity(-24 + 4 * i, Y, 18);
         }
         groupOwner = account(ctx, "membership");
         teammate = account(ctx, "same-team-other-placer");
@@ -174,20 +175,23 @@ final class WirelessStorageScenario implements TestScenario {
     }
 
     private void groups(TestContext ctx) {
-        require(ctx,
+        require(
+            ctx,
             SpaceProjectManager.getLeader(teammate)
                 .equals(groupOwner),
             "Other placer has the same real GT team leader");
         for (int i = 0; i < groups.length; i++) {
             TileCapBank left = groups[i][0], right = groups[i][1];
-            require(ctx,
+            require(
+                ctx,
                 left.getNetwork() != null && right.getNetwork() != null
                     && left.getNetwork() != right.getNetwork()
                     && !left.canConnectTo(right)
                     && !right.canConnectTo(left),
                 "Different networks in both placement orders for original/tier/teammate pair " + i);
         }
-        require(ctx,
+        require(
+            ctx,
             joinedTotal() == 74_999_999 && localTotal() == 74_999_999
                 && remainder[0].getNetwork()
                     .getMembers()
@@ -196,16 +200,19 @@ final class WirelessStorageScenario implements TestScenario {
         TileCapBank removed = remainder[1];
         require(ctx, removed.getEnergyStored() > 0, "Middle member has its own native energy share");
         ItemStack middle = WirelessStorageReload.drop(ctx, removed);
-        require(ctx,
+        require(
+            ctx,
             itemEnergy(middle) == removed.getEnergyStored(),
             "Safe native bank drop carries that member's exact amount");
         ctx.world()
             .setBlockToAir(removed.xCoord, removed.yCoord, removed.zCoord);
-        require(ctx,
+        require(
+            ctx,
             remainder[0].getEnergyStored() + itemEnergy(middle) + remainder[2].getEnergyStored() == 74_999_999,
             "Separating the middle member preserves every RF across the two chunk columns");
         remainder[1] = bank(ctx, 16, 76, 15, middle, TestWorldFixtures.player(ctx.world(), groupOwner));
-        require(ctx,
+        require(
+            ctx,
             large.get(0)
                 .getNetwork()
                 .getMembers()
@@ -228,12 +235,14 @@ final class WirelessStorageScenario implements TestScenario {
             checkInput(ctx);
             groups(ctx);
             for (int i = 0; i < TYPES.length; i++) {
-                require(ctx,
+                require(
+                    ctx,
                     energy(devices[i]) == 0 && balance(owners[i]).signum() == 0,
                     "Unfunded placement preserved the empty device and owner balance, type=" + TYPES[i]);
                 fund(owners[i], RESERVE);
             }
-            require(ctx,
+            require(
+                ctx,
                 energy(large.get(0)) == 0 && balance(largeOwner).signum() == 0,
                 "The unfunded 86-bank placement did not credit RF or debit EU");
             fund(largeOwner, cost(3, 2_150_000_000L).add(RESERVE));
@@ -242,11 +251,13 @@ final class WirelessStorageScenario implements TestScenario {
             boolean due = time == 500;
             for (int i = 0; i < TYPES.length; i++) {
                 long cap = capacity(devices[i]), stored = energy(devices[i]);
-                if (TYPES[i] == 1) require(ctx,
+                if (TYPES[i] == 1) require(
+                    ctx,
                     cap == 16_000_000L && cost(1, cap).equals(BigInteger.valueOf(8_800_000L)),
                     "Dense AE cell on the registered pack stores 16,000,000 AE and costs 8,800,000 EU from empty at 10%");
                 BigInteger expected = due ? RESERVE.subtract(cost(TYPES[i], cap)) : RESERVE;
-                require(ctx,
+                require(
+                    ctx,
                     cap > 0 && stored == (due ? cap : 0) && expected.equals(balance(owners[i])),
                     "Natural tick " + time
                         + " type="
@@ -262,7 +273,8 @@ final class WirelessStorageScenario implements TestScenario {
             }
             long energy = large.get(0)
                 .getEnergyStoredL();
-            require(ctx,
+            require(
+                ctx,
                 energy == (due ? 2_150_000_000L : 0L)
                     && balance(largeOwner).equals(due ? RESERVE : cost(3, 2_150_000_000L).add(RESERVE)),
                 "Natural tick " + time
@@ -276,7 +288,8 @@ final class WirelessStorageScenario implements TestScenario {
         if (time == 501) {
             long distributed = 0;
             for (TileCapBank tile : large) distributed += tile.getEnergyStored();
-            require(ctx,
+            require(
+                ctx,
                 distributed == 2_150_000_000L && joinedTotal() == 74_999_999 && localTotal() == 74_999_999,
                 "Native member writeback conserves the long-valued 86-bank group and the reconnected three-bank remainder");
             output(ctx);
@@ -292,13 +305,15 @@ final class WirelessStorageScenario implements TestScenario {
 
     private void checkAeInput(TestContext ctx, int index) {
         TileEnergyCell ae = (TileEnergyCell) devices[index];
-        require(ctx,
+        require(
+            ctx,
             ae.getPowerFlow() == AccessRestriction.READ && ae.injectAEPower(19, Actionable.SIMULATE) == 19
                 && ae.injectAEPower(19, Actionable.MODULATE) == 19
                 && energy(ae) == 0,
             "AE grid permission plus direct simulated/real injection leave the cell at zero");
         ItemStack cell = wireless(TYPES[index]), ordinaryCell = original(TYPES[index], 0);
-        require(ctx,
+        require(
+            ctx,
             ((IAEItemPowerStorage) cell.getItem()).injectAEPower(cell, 23) == 23 && itemEnergy(cell) == 0
                 && ((IAEItemPowerStorage) ordinaryCell.getItem()).injectAEPower(ordinaryCell, 23) == 0
                 && itemEnergy(ordinaryCell) == 23,
@@ -307,7 +322,8 @@ final class WirelessStorageScenario implements TestScenario {
 
     private void checkRfInput(TestContext ctx, int i) {
         TileCapBank bank = (TileCapBank) devices[i];
-        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) require(ctx,
+        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) require(
+            ctx,
             bank.receiveEnergy(side, 37, true) == 0 && bank.receiveEnergy(side, 37, false) == 0
                 && !bank.isInputEnabled(side)
                 && bank.getMaxEnergyRecieved(side) == 0,
@@ -316,7 +332,8 @@ final class WirelessStorageScenario implements TestScenario {
         require(ctx, energy(bank) == 0, "Positive conduit balancing cannot inject RF");
         ItemStack item = wireless(TYPES[i]), ordinary = original(TYPES[i], 0);
         IEnergyContainerItem api = (IEnergyContainerItem) item.getItem();
-        require(ctx,
+        require(
+            ctx,
             api.receiveEnergy(item, 37, true) == 0 && api.receiveEnergy(item, 37, false) == 0
                 && itemEnergy(item) == 0
                 && ((IEnergyContainerItem) ordinary.getItem()).receiveEnergy(ordinary, 37, false) == 37,
@@ -334,7 +351,8 @@ final class WirelessStorageScenario implements TestScenario {
             .getGrid()
             .getCache(IEnergyGrid.class);
         double drained = grid.extractAEPower(99, Actionable.MODULATE, PowerMultiplier.ONE);
-        require(ctx,
+        require(
+            ctx,
             drained == 99 && cell.getAECurrentPower() < cell.getAEMaxPower(),
             "Real ME energy cache can withdraw power from the previously empty isolated cell: " + drained + " AE");
     }
@@ -369,7 +387,8 @@ final class WirelessStorageScenario implements TestScenario {
             shortCosts[i] = cost(type, missing[i]);
             fund(shortOwners[i], shortCosts[i].subtract(BigInteger.ONE));
             shortDevices[i] = place(ctx, 2 + 4 * i, Y, 22, item, TestWorldFixtures.player(ctx.world(), shortOwners[i]));
-            require(ctx,
+            require(
+                ctx,
                 capacity(shortDevices[i]) - energy(shortDevices[i]) == missing[i],
                 "A new placer inherits only the crafted " + type + " item's stored energy");
         }
@@ -382,14 +401,16 @@ final class WirelessStorageScenario implements TestScenario {
             TileEntity tile = shortDevices[i];
             long gap = capacity(tile) - energy(tile);
             if (age == period - 1 || age == period) {
-                require(ctx,
+                require(
+                    ctx,
                     gap == missing[i] && balance(shortOwners[i]).equals(price.subtract(BigInteger.ONE)),
                     "At age " + age + " period " + period + " insufficient funds preserve RF/AE and EU");
                 if (age == period) fund(shortOwners[i], price.add(BigInteger.TEN));
             }
             if (age == 2 * period - 1 || age == 2 * period) {
                 boolean before = age % period != 0;
-                require(ctx,
+                require(
+                    ctx,
                     gap == (before ? missing[i] : 0)
                         && balance(shortOwners[i]).equals(before ? price.add(BigInteger.TEN) : BigInteger.TEN),
                     "At age " + age
@@ -401,19 +422,22 @@ final class WirelessStorageScenario implements TestScenario {
                         + balance(shortOwners[i]));
             }
             if (age == 3 * period) {
-                require(ctx,
+                require(
+                    ctx,
                     gap == 0 && balance(shortOwners[i]).equals(BigInteger.TEN),
                     "Full device skips the next " + period + "-tick settlement");
                 if (TYPES[i] < 2) ((TileEnergyCell) tile).extractAEPower(1, Actionable.MODULATE, PowerMultiplier.ONE);
                 else((TileCapBank) tile).addEnergy(-1);
             }
-            if (age == 4 * period) require(ctx,
+            if (age == 4 * period) require(
+                ctx,
                 gap == 0 && balance(shortOwners[i]).equals(BigInteger.valueOf(9)),
                 "Exactly one missing native unit is refilled for one whole EU, type=" + TYPES[i]);
         }
         if (age == 4L * SHORT[3] + 2) {
             ItemStack charged = ((TileCapBank) devices[1]).getStackInSlot(3);
-            require(ctx,
+            require(
+                ctx,
                 charged != null && itemEnergy(charged) > 0 && rfLoad.getEnergyStoredL() > 0,
                 "Native capacitor inventory and adjacent RF load received "
                     + (charged == null ? 0 : itemEnergy(charged))
@@ -423,7 +447,8 @@ final class WirelessStorageScenario implements TestScenario {
             for (int i = 0; i < TYPES.length; i++) rebind(ctx, i);
         }
         if (age == 6L * SHORT[3] + 2) {
-            for (int i = 0; i < TYPES.length; i++) require(ctx,
+            for (int i = 0; i < TYPES.length; i++) require(
+                ctx,
                 energy(shortDevices[i]) == capacity(shortDevices[i])
                     && balance(replacementOwners[i]).equals(BigInteger.valueOf(9))
                     && balance(shortOwners[i]).equals(BigInteger.valueOf(9)),
@@ -450,12 +475,14 @@ final class WirelessStorageScenario implements TestScenario {
             ((TileCapBank) tile).addEnergy(-1);
             net.minecraft.block.Block block = tile.getBlockType();
             int meta = tile.getBlockMetadata();
-            require(ctx,
+            require(
+                ctx,
                 block.removedByPlayer(ctx.world(), first, x, y, z, true),
                 "Native bank authorized its survival harvest");
             block.harvestBlock(ctx.world(), first, x, y, z, meta);
         }
-        require(ctx,
+        require(
+            ctx,
             ctx.world()
                 .isAirBlock(x, y, z),
             "Ordinary dismantling removed wireless type=" + type);
@@ -473,10 +500,12 @@ final class WirelessStorageScenario implements TestScenario {
             item.setDead();
         }
         long cap = capacity(devices[index]);
-        require(ctx,
+        require(
+            ctx,
             drop != null && itemEnergy(drop) == cap - 1,
             "Real dismantled item keeps its paid native energy, type=" + type);
-        require(ctx,
+        require(
+            ctx,
             balance(shortOwners[index]).equals(balanceBeforeRemoval),
             "Removing the charged device leaves its placer's wireless account unchanged, type=" + type);
         replacementOwners[index] = account(ctx, "replacer-" + type);
@@ -488,7 +517,8 @@ final class WirelessStorageScenario implements TestScenario {
             z,
             drop,
             TestWorldFixtures.player(ctx.world(), replacementOwners[index]));
-        require(ctx,
+        require(
+            ctx,
             energy(shortDevices[index]) == cap && balance(replacementOwners[index]).equals(BigInteger.valueOf(9))
                 && balance(shortOwners[index]).equals(balanceBeforeRemoval),
             "Re-placement returned with the full native buffer after the new owner paid one EU, type=" + type);
@@ -513,7 +543,8 @@ final class WirelessStorageScenario implements TestScenario {
         teardown.add(rfLoad);
         java.util.Collections.addAll(teardown, unbound);
         for (TileEntity tile : teardown) {
-            if (tile != null && ctx.world().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) == tile) ctx.world()
+            if (tile != null && ctx.world()
+                .getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) == tile) ctx.world()
                     .setBlockToAir(tile.xCoord, tile.yCoord, tile.zCoord);
         }
     }

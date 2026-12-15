@@ -42,11 +42,8 @@ class WirelessEnergyMonitorAndDynamoPropertyTest {
     }
 
     @Property(tries = 200)
-    void hysteresisModes3And4AreOrderIndependentAndStableInsideBand(
-        @ForAll("bigEuValues") BigInteger eu,
-        @ForAll("bigEuValues") BigInteger p1,
-        @ForAll("bigEuValues") BigInteger p2,
-        @ForAll boolean prevOutput,
+    void hysteresisModes3And4AreOrderIndependentAndStableInsideBand(@ForAll("bigEuValues") BigInteger eu,
+        @ForAll("bigEuValues") BigInteger p1, @ForAll("bigEuValues") BigInteger p2, @ForAll boolean prevOutput,
         @ForAll @IntRange(min = 3, max = 4) int mode) {
         boolean out = MTEWirelessEnergyMonitor.computeRedstoneOutput(mode, eu, p1, p2, prevOutput);
         boolean swapped = MTEWirelessEnergyMonitor.computeRedstoneOutput(mode, eu, p2, p1, prevOutput);
@@ -81,10 +78,8 @@ class WirelessEnergyMonitorAndDynamoPropertyTest {
     }
 
     @Property(tries = 200)
-    void corruptNbtLoadNeverThrowsAndClampsModesAndRates(
-        @ForAll @IntRange(min = -10, max = 10) int rawRedstoneMode,
-        @ForAll @IntRange(min = -5, max = 5) int rawAnchorMode,
-        @ForAll boolean nonFiniteRates,
+    void corruptNbtLoadNeverThrowsAndClampsModesAndRates(@ForAll @IntRange(min = -10, max = 10) int rawRedstoneMode,
+        @ForAll @IntRange(min = -5, max = 5) int rawAnchorMode, @ForAll boolean nonFiniteRates,
         @ForAll boolean corruptParams) throws Exception {
         Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
         Field theUnsafe = unsafeClass.getDeclaredField("theUnsafe");
@@ -100,9 +95,7 @@ class WirelessEnergyMonitorAndDynamoPropertyTest {
         dataSetField.set(monitor, new com.miaokatze.gtswn.common.util.EUDataSet());
         Field nativeHistoryField = MTEWirelessEnergyMonitor.class.getDeclaredField("nativeHistory");
         nativeHistoryField.setAccessible(true);
-        nativeHistoryField.set(
-            monitor,
-            new com.miaokatze.gtswn.common.monitoring.NativeEUHistory());
+        nativeHistoryField.set(monitor, new com.miaokatze.gtswn.common.monitoring.NativeEUHistory());
         Field p1Field = MTEWirelessEnergyMonitor.class.getDeclaredField("param1Value");
         p1Field.setAccessible(true);
         p1Field.set(monitor, BigInteger.ZERO);
@@ -160,6 +153,7 @@ class WirelessEnergyMonitorAndDynamoPropertyTest {
         final BigInteger[] credited = { BigInteger.ZERO };
         final int[] creditIdx = { 0 };
         WirelessDynamoBuffer buffer = new WirelessDynamoBuffer() {
+
             @Override
             long stored() {
                 return stored[0];
@@ -197,6 +191,7 @@ class WirelessEnergyMonitorAndDynamoPropertyTest {
         final long[] stored = { Long.MAX_VALUE };
         final int[] uploadAttempts = { 0 };
         WirelessDynamoBuffer buffer = new WirelessDynamoBuffer() {
+
             @Override
             long stored() {
                 return stored[0];

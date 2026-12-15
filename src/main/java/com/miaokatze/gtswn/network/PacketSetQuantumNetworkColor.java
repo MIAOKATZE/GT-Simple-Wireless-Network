@@ -137,8 +137,7 @@ public final class PacketSetQuantumNetworkColor implements IMessage {
 
     private static void apply(Job job) {
         EntityPlayerMP player = job.player;
-        if (!PlayerRequestQueue.isOnline(player)
-            || !(player.openContainer instanceof ContainerTerminal terminal)
+        if (!PlayerRequestQueue.isOnline(player) || !(player.openContainer instanceof ContainerTerminal terminal)
             || !terminal.matchesColorContext(player)) return;
         ItemStack stack = player.getHeldItem();
         if (stack == null || !(stack.getItem() instanceof ItemNetworkQuantumTerminal)) return;

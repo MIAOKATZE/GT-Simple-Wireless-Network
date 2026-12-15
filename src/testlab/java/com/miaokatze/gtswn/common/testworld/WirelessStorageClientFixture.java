@@ -3,9 +3,8 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
-import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
-
 import static com.miaokatze.gtswn.common.testworld.TestWorldFixtures.require;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
 import static com.miaokatze.gtswn.common.testworld.WirelessStorageClientRoute.*;
 
 import java.math.BigInteger;
@@ -19,7 +18,6 @@ import net.minecraft.init.Items;
 import net.minecraft.inventory.Container;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.play.server.S09PacketHeldItemChange;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
@@ -103,7 +101,8 @@ public final class WirelessStorageClientFixture implements TestScenario {
             require(ctx, actor == null, "Only one real TCP actor can own this scenario");
             actor = player;
         }
-        require(ctx,
+        require(
+            ctx,
             actor != null && !actor.playerNetServerHandler.netManager.isLocalChannel()
                 && actor.playerNetServerHandler.netManager.getSocketAddress() instanceof InetSocketAddress
                 && actor.theItemInWorldManager.getGameType() == WorldSettings.GameType.SURVIVAL
@@ -113,7 +112,8 @@ public final class WirelessStorageClientFixture implements TestScenario {
         ctx.result.actor = "actual non-OP TCP " + actor.getUniqueID();
         ctx.result.transport = "Remote non-OP survival TCP client, server-observed clicks, placements, container and hotbar changes";
         ctx.result.actorLevel2 = ctx.result.actorLevel4 = false;
-        require(ctx,
+        require(
+            ctx,
             Config.secondaryDownlinkLossEU == .5f && Config.secondaryUplinkLossEU == .125f
                 && Config.downlinkLossEU == .375f
                 && Config.uplinkLossEU == .25f
@@ -123,7 +123,8 @@ public final class WirelessStorageClientFixture implements TestScenario {
                 && Config.wirelessLinkDenseEnergyCellSyncIntervalTicks == 23,
             "Rates and four distinct intervals came from the dedicated configuration before login");
         NBTTagCompound persisted = QuantumSafetyClientScenario.persisted(actor);
-        require(ctx,
+        require(
+            ctx,
             !persisted.hasKey(BACKUP) && actor.inventory.getItemStack() == null && !TestUiKit.hasBackup(actor),
             "Actor has no pending recovery, cursor item or borrowed item kit");
         account = new TestEuScope(actor.getUniqueID());
@@ -172,22 +173,8 @@ public final class WirelessStorageClientFixture implements TestScenario {
         machine(ctx, ORDINARY, Y, Z, ItemList.Machine_LV_Macerator.get(1));
         placed
             .add(WirelessStorageFixtures.place(ctx, ORIGINAL_AE, Y, Z, WirelessStorageFixtures.original(0, 0), actor));
-        placed.add(
-            WirelessStorageFixtures.place(
-                ctx,
-                QUANTUM,
-                Y,
-                Z,
-                aeStack(aeBlocks().drive()),
-                actor));
-        placed.add(
-            WirelessStorageFixtures.place(
-                ctx,
-                ANCHOR_X,
-                Y,
-                ANCHOR_Z,
-                aeStack(aeBlocks().controller()),
-                actor));
+        placed.add(WirelessStorageFixtures.place(ctx, QUANTUM, Y, Z, aeStack(aeBlocks().drive()), actor));
+        placed.add(WirelessStorageFixtures.place(ctx, ANCHOR_X, Y, ANCHOR_Z, aeStack(aeBlocks().controller()), actor));
         machine(ctx, PARTICLE_HATCH, PARTICLE_Y, PARTICLE_Z, GTSWNItemList.Wireless_Link_Dynamo_Hatch.get(1));
         attach(
             machine(ctx, PARTICLE_LV, PARTICLE_Y, PARTICLE_Z, ItemList.Hatch_Energy_LV.get(1)),
@@ -239,7 +226,8 @@ public final class WirelessStorageClientFixture implements TestScenario {
             controllers.canonicalAnchor(QuantumControllerRegistry.pack(ANCHOR_X, Y, ANCHOR_Z)).generation);
         quantum = QuantumIncorporationRegistry.get(ctx.world())
             .add(ctx.world(), QUANTUM, Y, Z, binding, actor);
-        require(ctx,
+        require(
+            ctx,
             quantum,
             "Actual ME drive joined its player's quantized controller for the legacy 12-byte ray lookup");
     }
@@ -278,7 +266,8 @@ public final class WirelessStorageClientFixture implements TestScenario {
             .isEmpty()) || "stale".equals(action) || "legacy".equals(action);
         boolean standard = "normal".equals(action) || ("alt".equals(action) && step.chat()
             .isEmpty());
-        if (query || standard || "shift".equals(action)) require(ctx,
+        if (query || standard || "shift".equals(action)) require(
+            ctx,
             (!query || serverUses == 0) && (!standard || serverUses == 1)
                 && nativeOpens == (step.gui()
                     .isEmpty() ? 0 : 1),
@@ -286,8 +275,10 @@ public final class WirelessStorageClientFixture implements TestScenario {
         if ("tool".equals(action)) require(ctx, serverUses == 1, "Actual screwdriver reached GT once");
         if ("place".equals(action)) {
             int type = step.x() == AE ? 0 : step.x() == DENSE ? 1 : step.x() == BANK ? 2 : 3;
-            TileEntity tile = ctx.world().getTileEntity(step.x(), Y, Z);
-            require(ctx,
+            TileEntity tile = ctx.world()
+                .getTileEntity(step.x(), Y, Z);
+            require(
+                ctx,
                 serverUses == 1 && nativeOpens == 0
                     && tile instanceof com.miaokatze.gtswn.common.storage.WirelessStorageStatus
                     && WirelessStorageFixtures.energy(tile) == 0
@@ -302,7 +293,8 @@ public final class WirelessStorageClientFixture implements TestScenario {
         if ("port".equals(action)) {
             IoMode expected = step.name()
                 .endsWith("output") ? IoMode.PUSH : IoMode.DISABLED;
-            TileCapBank bank = (TileCapBank) ctx.world().getTileEntity(BANK, Y, Z);
+            TileCapBank bank = (TileCapBank) ctx.world()
+                .getTileEntity(BANK, Y, Z);
             IoMode mode = bank.getIoMode(ForgeDirection.UP);
             long stored = bank.getEnergyStoredL();
             String observed = step.name() + " serverUses="
@@ -315,7 +307,8 @@ public final class WirelessStorageClientFixture implements TestScenario {
                 + stored;
             ctx.event("wrench_port", observed);
             // The Yeta wrench posts its own Forge protection event in addition to the normal use event.
-            require(ctx,
+            require(
+                ctx,
                 serverUses >= 1 && serverUses <= 2 && nativeOpens == 0 && mode == expected && stored == 0,
                 "One player wrench click changed the physical top to " + expected + ": " + observed);
         }
@@ -369,7 +362,8 @@ public final class WirelessStorageClientFixture implements TestScenario {
                 System.arraycopy(savedHotbar, 0, actor.inventory.mainInventory, 0, savedHotbar.length);
                 savedHotbar = null;
             }
-            TileCapBank bank = (TileCapBank) ctx.world().getTileEntity(BANK, Y, Z);
+            TileCapBank bank = (TileCapBank) ctx.world()
+                .getTileEntity(BANK, Y, Z);
             IoMode before = bank.getIoMode(ForgeDirection.UP);
             IoMode expectedBefore = step.name()
                 .endsWith("output") ? IoMode.NONE : IoMode.PUSH;
@@ -384,7 +378,8 @@ public final class WirelessStorageClientFixture implements TestScenario {
         }
         if ("shared-bank-balance".equals(step.name()))
             placed.add(WirelessStorageFixtures.place(ctx, BANK + 1, Y, Z, WirelessStorageFixtures.wireless(2), actor));
-        if ("turned".equals(step.action())) ((BaseMetaTileEntity) ctx.world().getTileEntity(PARTICLE_HATCH, PARTICLE_Y, PARTICLE_Z)).setFrontFacing(ForgeDirection.EAST);
+        if ("turned".equals(step.action())) ((BaseMetaTileEntity) ctx.world()
+            .getTileEntity(PARTICLE_HATCH, PARTICLE_Y, PARTICLE_Z)).setFrontFacing(ForgeDirection.EAST);
         if ("occluded".equals(step.action()))
             TestWorldFixtures.place(ctx.world(), PARTICLE_HATCH + 1, PARTICLE_Y, PARTICLE_Z, Blocks.stone, 0);
         if ("removed".equals(step.action())) {
@@ -442,11 +437,13 @@ public final class WirelessStorageClientFixture implements TestScenario {
         int[] positions = { AE, DENSE, BANK, VIBRANT };
         for (int type = 0; type < positions.length; type++) {
             long capacity = WirelessStorageFixtures.capacity(
-                ctx.world().getTileEntity(positions[type], Y, Z));
+                ctx.world()
+                    .getTileEntity(positions[type], Y, Z));
             int stored = (int) (capacity / 2);
             ItemStack charged = WirelessStorageRecipes
                 .conversion(type, WirelessStorageFixtures.original(type, stored)).mOutputs[0].copy();
-            require(ctx,
+            require(
+                ctx,
                 stored > 0 && WirelessStorageFixtures.itemEnergy(charged) == stored,
                 "Native review hotbar slot " + reviewStorageSlot(type) + " type " + type + " stores " + stored);
             actor.inventory.mainInventory[reviewStorageSlot(type)] = charged;
@@ -496,7 +493,8 @@ public final class WirelessStorageClientFixture implements TestScenario {
         observing = false;
         try {
             restorePeriods();
-            require(ctx,
+            require(
+                ctx,
                 Config.wirelessLinkDynamoSyncIntervalTicks == originalHatchTicks
                     && Config.interactionRateTicks == originalNodeTicks,
                 "Original server hatch and node periods restored");
@@ -527,7 +525,8 @@ public final class WirelessStorageClientFixture implements TestScenario {
             } finally {
                 if (account != null) {
                     account.close();
-                    require(ctx,
+                    require(
+                        ctx,
                         account.restored(),
                         "Original test player's global EU account and team restored exactly");
                 }
@@ -561,7 +560,8 @@ public final class WirelessStorageClientFixture implements TestScenario {
         actor.setSneaking(backup.getBoolean("sneak"));
         actor.playerNetServerHandler.sendPacket(new S09PacketHeldItemChange(actor.inventory.currentItem));
         actor.sendContainerToPlayer(actor.inventoryContainer);
-        require(ctx,
+        require(
+            ctx,
             actor.dimension == dimension && actor.posX == backup.getDouble("x")
                 && actor.posY == backup.getDouble("y")
                 && actor.posZ == backup.getDouble("z")

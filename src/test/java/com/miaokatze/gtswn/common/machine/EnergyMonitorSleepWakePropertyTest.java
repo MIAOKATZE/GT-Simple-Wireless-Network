@@ -75,8 +75,7 @@ public class EnergyMonitorSleepWakePropertyTest {
 
     @Property(tries = 200)
     void versionGatedRedstoneMatchesTwoTickPollingOracleBitForBit(@ForAll("monitorSteps") List<MonitorStep> steps,
-        @ForAll @IntRange(min = 0, max = 4) int initialMode,
-        @ForAll @LongRange(min = 0, max = 5000) long initialParam1,
+        @ForAll @IntRange(min = 0, max = 4) int initialMode, @ForAll @LongRange(min = 0, max = 5000) long initialParam1,
         @ForAll @LongRange(min = 0, max = 5000) long initialParam2,
         @ForAll @IntRange(min = 0, max = 10) int reloadDelayTicks) {
         UUID[] owners = { UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID() };

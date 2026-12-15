@@ -96,8 +96,8 @@ public class WirelessPowerConservationPropertyTest {
         Arbitrary<Boolean> whole = Arbitraries.of(true, false);
         Arbitrary<Long> ticks = Arbitraries.longs()
             .between(0L, 20L);
-        Arbitrary<BufferStep> step = kinds.flatMap(
-            k -> amounts.flatMap(a -> whole.flatMap(w -> ticks.map(t -> new BufferStep(k, a, w, t)))));
+        Arbitrary<BufferStep> step = kinds
+            .flatMap(k -> amounts.flatMap(a -> whole.flatMap(w -> ticks.map(t -> new BufferStep(k, a, w, t)))));
         return step.list()
             .ofMinSize(1)
             .ofMaxSize(32);

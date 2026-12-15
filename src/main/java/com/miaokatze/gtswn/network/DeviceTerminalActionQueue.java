@@ -13,7 +13,6 @@ import com.miaokatze.gtswn.common.device.DeviceTerminalRecognitionMode;
 import com.miaokatze.gtswn.common.device.DeviceTerminalRequestQueue;
 import com.miaokatze.gtswn.common.device.DeviceTerminalSettings;
 import com.miaokatze.gtswn.common.items.ItemDeviceInfoTerminal;
-import com.miaokatze.gtswn.common.util.PlayerRequestQueue;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
 import cpw.mods.fml.common.gameevent.TickEvent;

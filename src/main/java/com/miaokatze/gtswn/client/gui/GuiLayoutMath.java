@@ -52,14 +52,18 @@ public final class GuiLayoutMath {
     /** Double-precision scrollbar thumb length, finite and always in {@code [0, max(0, trackSize)]}. */
     public static double thumbSizeDouble(double trackSize, double contentSize, double minThumb) {
         if (!Double.isFinite(trackSize) || trackSize <= 0.0) return 0.0;
-        double safeContent = (!Double.isFinite(contentSize) || contentSize <= 0.0) ? trackSize : Math.max(trackSize, contentSize);
+        double safeContent = (!Double.isFinite(contentSize) || contentSize <= 0.0) ? trackSize
+            : Math.max(trackSize, contentSize);
         double safeMin = (!Double.isFinite(minThumb) || minThumb <= 0.0) ? 0.0 : Math.min(trackSize, minThumb);
         double proportional = trackSize * (trackSize / safeContent);
         if (!Double.isFinite(proportional)) return trackSize;
         return Math.min(trackSize, Math.max(safeMin, proportional));
     }
 
-    /** Double-precision scrollbar thumb start coordinate, finite and always within {@code [trackStart, trackStart + travel]}. */
+    /**
+     * Double-precision scrollbar thumb start coordinate, finite and always within
+     * {@code [trackStart, trackStart + travel]}.
+     */
     public static double thumbOffsetDouble(double trackStart, double trackSize, double thumbSize, double scrollOffset,
         double maxScroll) {
         if (!Double.isFinite(trackStart)) return 0.0;

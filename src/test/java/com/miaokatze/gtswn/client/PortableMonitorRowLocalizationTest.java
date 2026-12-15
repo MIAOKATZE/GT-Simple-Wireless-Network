@@ -52,37 +52,24 @@ public class PortableMonitorRowLocalizationTest {
     void resolveDisplayNamePrioritizesItemOverFluidAndFallback() {
         assertEquals(
             "铁锭",
-            PortableMonitorClientCache.resolveDisplayName(
-                () -> "铁锭",
-                () -> "熔融铁",
-                "Iron Ingot",
-                "item:minecraft:iron_ingot:0"));
+            PortableMonitorClientCache
+                .resolveDisplayName(() -> "铁锭", () -> "熔融铁", "Iron Ingot", "item:minecraft:iron_ingot:0"));
     }
 
     @Test
     void resolveDisplayNameUsesFluidWhenItemAbsentEmptyOrThrows() {
         assertEquals(
             "熔融铁",
-            PortableMonitorClientCache.resolveDisplayName(
-                null,
-                () -> "熔融铁",
-                "Molten Iron",
-                "fluid:molten.iron"));
+            PortableMonitorClientCache.resolveDisplayName(null, () -> "熔融铁", "Molten Iron", "fluid:molten.iron"));
+
+        assertEquals(
+            "熔融铁",
+            PortableMonitorClientCache.resolveDisplayName(() -> "", () -> "熔融铁", "Molten Iron", "fluid:molten.iron"));
 
         assertEquals(
             "熔融铁",
             PortableMonitorClientCache.resolveDisplayName(
-                () -> "",
-                () -> "熔融铁",
-                "Molten Iron",
-                "fluid:molten.iron"));
-
-        assertEquals(
-            "熔融铁",
-            PortableMonitorClientCache.resolveDisplayName(
-                () -> {
-                    throw new IllegalStateException("uninitialized item");
-                },
+                () -> { throw new IllegalStateException("uninitialized item"); },
                 () -> "熔融铁",
                 "Molten Iron",
                 "fluid:molten.iron"));
@@ -93,12 +80,8 @@ public class PortableMonitorRowLocalizationTest {
         assertEquals(
             "Server Fallback Name",
             PortableMonitorClientCache.resolveDisplayName(
-                () -> {
-                    throw new RuntimeException("item fail");
-                },
-                () -> {
-                    throw new RuntimeException("fluid fail");
-                },
+                () -> { throw new RuntimeException("item fail"); },
+                () -> { throw new RuntimeException("fluid fail"); },
                 "Server Fallback Name",
                 "item:gt:dust:1"));
 

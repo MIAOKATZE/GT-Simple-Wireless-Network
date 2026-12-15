@@ -4,7 +4,6 @@
 package com.miaokatze.gtswn.common.testworld;
 
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
-
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.clearBlockNoDrops;
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.grid;
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.require;
@@ -104,37 +103,29 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         member.setPosition(X + .5, Y, Z + 2.5);
         outsider.setPosition(X + .5, Y, Z + 2.5);
         for (int x = X; x <= REMOTE_STATION_X; x++) {
-            require(ctx,
+            require(
+                ctx,
                 ctx.world()
                     .isAirBlock(x, Y, Z),
                 "Topology fixture positions start empty");
-            if (x > X && x < REMOTE_STATION_X) require(ctx,
+            if (x > X && x < REMOTE_STATION_X) require(
+                ctx,
                 ctx.world()
                     .isAirBlock(x, Y - 1, Z),
                 "Cable support positions start empty");
         }
         started = true;
-        controller = TestWorldFixtures.aeOwnedBlock(
-            ctx.world(),
-            X,
-            Y,
-            Z,
-            aeStack(aeBlocks().controller()),
-            owner);
+        controller = TestWorldFixtures.aeOwnedBlock(ctx.world(), X, Y, Z, aeStack(aeBlocks().controller()), owner);
         placeCable(ctx, X + 1);
         placeCable(ctx, X + 2);
         station = placeStation(ctx, REMOTE_STATION_X);
-        require(ctx,
+        require(
+            ctx,
             ctx.world()
                 .isAirBlock(X + 8, Y, Z),
             "Open migration source position starts empty");
-        migrationSource = TestWorldFixtures.aeOwnedBlock(
-            ctx.world(),
-            X + 8,
-            Y,
-            Z,
-            aeStack(aeBlocks().controller()),
-            owner);
+        migrationSource = TestWorldFixtures
+            .aeOwnedBlock(ctx.world(), X + 8, Y, Z, aeStack(aeBlocks().controller()), owner);
         ctx.event("transport", "Synthetic non-OP server actors and real native callbacks; no TCP or client claim");
     }
 
@@ -155,11 +146,13 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         switch (stage) {
             case 0:
                 if (!NativeSecurityStationSupport.ready(controller, station)) return;
-                require(ctx,
+                require(
+                    ctx,
                     !QuantumControllerRegistry.get(ctx.world())
                         .isQuantized(X, Y, Z),
                     "Glass-cable fixture begins as an ordinary unquantized native network");
-                require(ctx,
+                require(
+                    ctx,
                     NativeSecurityStationSupport
                         .insertCard(ctx, station, owner, NativeSecurityStationSupport.allPermissionsCard(member))
                         == null,
@@ -178,7 +171,8 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                     owner,
                     introducedKeys::add);
                 originalKey = ((ISecurityProvider) station).getSecurityKey();
-                require(ctx,
+                require(
+                    ctx,
                     encodedProvider(originalKey) == station,
                     "Native encoder pairs to the actual same-grid station");
                 assertUnsafeQuantizationRejected(ctx);
@@ -186,7 +180,8 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                 assertOpenMigrationRejected(ctx);
                 // Seed an explicit legacy fixture using the old saved-state shape, not the guarded player entry.
                 Set<Long> legacyMembers = QuantumControllerRegistry.floodControllers(ctx.world(), X, Y, Z);
-                require(ctx,
+                require(
+                    ctx,
                     QuantumControllerRegistry.get(ctx.world())
                         .quantizeAll(legacyMembers, QuantumControllerRegistry.pack(X, Y, Z)),
                     "Test-only legacy fixture records the pre-fix quantum state");
@@ -204,7 +199,8 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                     || grid(controller) == grid(station)
                     || proxySides().contains(ForgeDirection.EAST)) return;
                 NBTTagCompound beforeEnable = snapshot(ownerTerminal);
-                require(ctx,
+                require(
+                    ctx,
                     !QuantumTerminalAccess.setNetworkSafety(owner, ownerTerminal, true)
                         && !QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), X, Y, Z)
                         && beforeEnable.equals(snapshot(ownerTerminal)),
@@ -221,27 +217,33 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                     "fixture",
                     "LEGACY_ON_WITH_MISSING_STATION: registry seed only, after real enabling rejection");
                 assertGrants(ctx);
-                require(ctx,
+                require(
+                    ctx,
                     encodedProvider(originalKey) == station && key(handoff) == originalKey,
                     "Legacy handed-off terminal key still identifies the original station");
-                require(ctx,
+                require(
+                    ctx,
                     !MonitoringProfiles.hasProfileReference(handoff),
                     "Legacy fixture has no independent Profile ACL");
                 rejectBoundAndFresh(ctx, "LEGACY_VALID_KEY_DIFFERENT_GRID", "gtswn.chat.quantum.security_missing");
-                require(ctx,
+                require(
+                    ctx,
                     !QuantumTerminalAccess.canRecoverController(member, handoff, ctx.world(), X, Y, Z),
                     "SEC grants on a detached grid cannot authorize management of the current controller");
                 member.clearMessages();
                 click(ctx, member, handoff, true);
-                require(ctx,
+                require(
+                    ctx,
                     QuantumControllerRegistry.get(ctx.world())
                         .isQuantized(X, Y, Z) && hasChat(member, "gtswn.chat.quantum.controller_owner_required"),
                     "Detached teammate cannot cancel legacy control and receives the current-provider diagnostic");
-                require(ctx,
+                require(
+                    ctx,
                     QuantumTerminalAccess.canRecoverController(owner, ownerTerminal, ctx.world(), X, Y, Z),
                     "Real current controller owner retains explicit keyless recovery");
                 click(ctx, owner, ownerTerminal, true);
-                require(ctx,
+                require(
+                    ctx,
                     !QuantumControllerRegistry.get(ctx.world())
                         .isQuantized(X, Y, Z) && !ItemNetworkQuantumTerminal.isBound(ownerTerminal),
                     "Owner production Shift gesture suspends legacy quantization and clears the held anchor");
@@ -249,7 +251,8 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                 return;
             case 3:
                 if (!NativeSecurityStationSupport.ready(controller, station)) return;
-                require(ctx,
+                require(
+                    ctx,
                     grid(controller) == grid(station) && allNativeGrants(),
                     "Legacy cancellation naturally restores the original native same-grid station");
                 observe(ctx, "LEGACY_OWNER_RECOVERED_NATIVE_GRID");
@@ -261,7 +264,8 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                 return;
             case 4:
                 if (!NativeSecurityStationSupport.ready(controller, station)) return;
-                require(ctx,
+                require(
+                    ctx,
                     QuantumSecurityPreflight.preservesNativeSecurity(
                         ctx.world(),
                         QuantumControllerRegistry.floodControllers(ctx.world(), X, Y, Z)),
@@ -269,15 +273,18 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                 ownerTerminal = NativeSecurityStationSupport
                     .encodeAt(ctx, ownerTerminal, station, owner, introducedKeys::add);
                 click(ctx, owner, ownerTerminal);
-                require(ctx,
+                require(
+                    ctx,
                     QuantumControllerRegistry.get(ctx.world())
                         .isQuantized(X, Y, Z) && bindingExists(ctx, ownerTerminal),
                     "Actual owner resumes quantum control through the guarded supported gesture");
-                require(ctx,
+                require(
+                    ctx,
                     QuantumTerminalAccess.setNetworkSafety(owner, ownerTerminal, false),
                     "Native owner selects local OFF for the existing cancellation compatibility control");
                 currentCard = NativeSecurityStationSupport.card(member, SecurityPermissions.BUILD);
-                require(ctx,
+                require(
+                    ctx,
                     NativeSecurityStationSupport.insertCard(ctx, station, owner, currentCard) == null,
                     "Owner inserts BUILD-only pairing negative control");
                 next(ctx, 5);
@@ -285,7 +292,8 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
             case 5:
                 if (!NativeSecurityStationSupport.ready(controller, station) || !hasGrant(SecurityPermissions.BUILD)
                     || hasGrant(SecurityPermissions.SECURITY)) return;
-                require(ctx,
+                require(
+                    ctx,
                     ((ISecurityProvider) station).getSecurityKey() != originalKey,
                     "Replacement station has its own native key");
                 if (!openCancellationCompatibility(ctx)) return;
@@ -297,14 +305,17 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                 if (!NativeSecurityStationSupport.ready(controller, station) || !hasGrant(SecurityPermissions.SECURITY)
                     || hasGrant(SecurityPermissions.BUILD)) return;
                 assertUnpairedManagementBinding(ctx);
-                require(ctx,
+                require(
+                    ctx,
                     QuantumTerminalAccess.canRecoverController(member, handoff, ctx.world(), X, Y, Z),
                     "Current-grid SECURITY-only actor can manage recovery without gaining ordinary BUILD access");
-                require(ctx,
+                require(
+                    ctx,
                     NativeSecurityStationSupport.extractCard(ctx, station, owner, currentCard) != null,
                     "Owner removes SECURITY-only card");
                 currentCard = NativeSecurityStationSupport.allPermissionsCard(member);
-                require(ctx,
+                require(
+                    ctx,
                     NativeSecurityStationSupport.insertCard(ctx, station, owner, currentCard) == null,
                     "Owner inserts all-native-grants card for explicit repair");
                 next(ctx, 7);
@@ -312,20 +323,24 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
             case 7:
                 if (!NativeSecurityStationSupport.ready(controller, station) || !allNativeGrants()) return;
                 assertGrants(ctx);
-                require(ctx,
+                require(
+                    ctx,
                     key(handoff) == originalKey && !QuantumTerminalAccess.validate(member, handoff),
                     "All-grants terminal is still stale before its explicit repair gesture");
                 member.clearMessages();
                 click(ctx, member, handoff);
-                require(ctx,
+                require(
+                    ctx,
                     key(handoff) == ((ISecurityProvider) station).getSecurityKey()
                         && encodedProvider(key(handoff)) == station,
                     "Explicit target BUILD plus native owner/SEC gesture repairs via native INetworkEncodable");
-                require(ctx,
+                require(
+                    ctx,
                     bindingExists(ctx, handoff) && QuantumTerminalAccess.validate(member, handoff),
                     "Repaired teammate binding permits ordinary access");
                 QuantumNetworkData full = QuantumNetworkData.assemble(member, handoff);
-                require(ctx,
+                require(
+                    ctx,
                     full != null && full.online
                         && !full.managementOnly
                         && full.networkSafetyEnabled
@@ -350,7 +365,8 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
     }
 
     private void rejectBoundAndFresh(TestContext ctx, String reason, String expectedFailure) {
-        require(ctx,
+        require(
+            ctx,
             bindingExists(ctx, handoff),
             "Negative control starts with a legitimate bound controller generation");
         member.inventory.setInventorySlotContents(0, handoff);
@@ -359,12 +375,15 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         member.clearMessages();
         click(ctx, member, handoff);
         require(ctx, before.equals(snapshot(handoff)), "Denied bound interaction leaves all terminal NBT intact");
-        require(ctx, !QuantumTerminalAccess.validate(member, handoff),
+        require(
+            ctx,
+            !QuantumTerminalAccess.validate(member, handoff),
             "Bound terminal format does not replace native same-grid permission");
         QuantumNetworkData denied = QuantumNetworkData.assemble(member, handoff);
         require(ctx, denied == null || denied.managementOnly, "Refused business access returns no full network data");
         if (denied != null) NativeSecurityMatrix.assertManagementOnly(ctx, member, handoff);
-        require(ctx,
+        require(
+            ctx,
             hasChat(member, expectedFailure),
             "Real bound-terminal callback reports the actual missing-station or pairing cause");
         ctx.event("topology_denial_chat", reason + "; bound=" + member.messages());
@@ -373,14 +392,16 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
             .removeTag(ItemNetworkQuantumTerminal.NBT_BOUND);
         member.clearMessages();
         click(ctx, member, fresh);
-        require(ctx,
+        require(
+            ctx,
             !ItemNetworkQuantumTerminal.isBound(fresh) && hasChat(member, expectedFailure),
             "Same key on an unbound control is refused without writing a controller binding");
         ctx.event("topology_denial_chat", reason + "; fresh=" + member.messages());
         ItemStack neverEncoded = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
         member.clearMessages();
         click(ctx, member, neverEncoded);
-        require(ctx,
+        require(
+            ctx,
             !ItemNetworkQuantumTerminal.isBound(neverEncoded) && hasChat(
                 member,
                 "gtswn.chat.quantum.security_missing".equals(expectedFailure) ? expectedFailure
@@ -392,7 +413,8 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         ItemStack management = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
         member.clearMessages();
         click(ctx, member, management);
-        require(ctx,
+        require(
+            ctx,
             ItemNetworkQuantumTerminal.isBound(management) && management.getTagCompound()
                 .getString(QuantumTerminalAccess.NBT_ENCRYPTION_KEY)
                 .isEmpty()
@@ -403,12 +425,14 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         NativeSecurityMatrix.assertManagementOnly(ctx, member, management);
         String confirmation = StatCollector
             .translateToLocalFormatted("gtswn.chat.quantum.bound_management_only", X, Y, Z);
-        require(ctx,
+        require(
+            ctx,
             member.messages()
                 .stream()
                 .anyMatch(message -> message.contains(confirmation)),
             "Management binding is explicitly explained by the real interaction reply");
-        require(ctx,
+        require(
+            ctx,
             hasGrant(SecurityPermissions.SECURITY) && !hasGrant(SecurityPermissions.BUILD),
             "Management binding does not change the actual native ACL");
     }
@@ -438,13 +462,15 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
     private boolean openCancellationCompatibility(TestContext ctx) {
         NativeSecurityMatrix.assertOrdinaryActors(ctx, "OFF/ON cancellation compatibility", outsider);
         ISecurityGrid security = grid(station).getCache(ISecurityGrid.class);
-        require(ctx,
+        require(
+            ctx,
             !security.hasPermission(outsider, SecurityPermissions.BUILD)
                 && !security.hasPermission(outsider, SecurityPermissions.SECURITY),
             "Cancellation compatibility actor has no native BUILD or SECURITY card");
         if (!openCancellationRestored && openCancellationResumed) {
             if (!NativeSecurityStationSupport.ready(controller, station)) return false;
-            require(ctx,
+            require(
+                ctx,
                 QuantumTerminalAccess.setNetworkSafety(owner, ownerTerminal, true),
                 "Owner restores safety ON after natural native station readiness");
             openCancellationRestored = true;
@@ -452,18 +478,21 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         }
         if (!openCancellationRestored) {
             ItemStack offControl = ownerTerminal.copy();
-            require(ctx,
+            require(
+                ctx,
                 !QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), X, Y, Z)
                     && QuantumTerminalAccess.canManageAnchor(outsider, offControl, ctx.world(), X, Y, Z)
                     && !QuantumTerminalAccess.canRecoverController(outsider, offControl, ctx.world(), X, Y, Z),
                 "Local OFF retains the old bearer cancellation path without granting native recovery authority");
             click(ctx, outsider, offControl, true);
-            require(ctx,
+            require(
+                ctx,
                 !QuantumControllerRegistry.get(ctx.world())
                     .isQuantized(X, Y, Z) && !ItemNetworkQuantumTerminal.isBound(offControl),
                 "Actual OFF Shift callback still cancels quantization for the non-owner no-card actor");
             click(ctx, owner, ownerTerminal);
-            require(ctx,
+            require(
+                ctx,
                 QuantumControllerRegistry.get(ctx.world())
                     .isQuantized(X, Y, Z),
                 "Owner resumes the supported topology; safety waits for native station readiness");
@@ -472,15 +501,18 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
             return false;
         }
         ItemStack onControl = ownerTerminal.copy();
-        require(ctx,
+        require(
+            ctx,
             !QuantumTerminalAccess.canManageAnchor(outsider, onControl, ctx.world(), X, Y, Z)
                 && !QuantumTerminalAccess.canRecoverController(outsider, onControl, ctx.world(), X, Y, Z),
             "The same ON actor fails both ordinary and keyless recovery authority");
         NBTTagCompound before = snapshot(onControl);
         outsider.clearMessages();
         click(ctx, outsider, onControl, true);
-        require(ctx,
-            QuantumControllerRegistry.get(ctx.world()).isQuantized(X, Y, Z) && before.equals(snapshot(onControl))
+        require(
+            ctx,
+            QuantumControllerRegistry.get(ctx.world())
+                .isQuantized(X, Y, Z) && before.equals(snapshot(onControl))
                 && hasChat(outsider, "gtswn.chat.quantum.manage_permission_required"),
             "Actual ON Shift callback rejects the same no-card actor without changing the held binding");
         ctx.event(
@@ -495,12 +527,15 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         NBTTagList inventoryBefore = snapshot(owner.inventory);
         NBTTagCompound registryBefore = snapshot(QuantumControllerRegistry.get(ctx.world()));
         NBTTagCompound safetyBefore = snapshot(QuantumNetworkSecurityRegistry.get(ctx.world()));
-        long journalBefore = QuantumMigrationJournal.get(ctx.world()).currentSequence();
+        long journalBefore = QuantumMigrationJournal.get(ctx.world())
+            .currentSequence();
         EnumSet<ForgeDirection> sidesBefore = EnumSet.copyOf(proxySides());
         IGrid gridBefore = grid(controller);
         List<IGridConnection> edgesBefore = new ArrayList<>();
-        for (IGridConnection edge : NativeSecurityStationSupport.node(controller).getConnections()) edgesBefore.add(edge);
-        require(ctx,
+        for (IGridConnection edge : NativeSecurityStationSupport.node(controller)
+            .getConnections()) edgesBefore.add(edge);
+        require(
+            ctx,
             !edgesBefore.isEmpty() && !QuantumSecurityPreflight
                 .preservesNativeSecurity(ctx.world(), QuantumControllerRegistry.floodControllers(ctx.world(), X, Y, Z)),
             "Real existing glass-cable path is rejected by preflight");
@@ -508,18 +543,25 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         click(ctx, owner, ownerTerminal);
         NBTTagCompound registryAfter = snapshot(QuantumControllerRegistry.get(ctx.world()));
         NBTTagCompound safetyAfter = snapshot(QuantumNetworkSecurityRegistry.get(ctx.world()));
-        require(ctx,
-            !QuantumControllerRegistry.get(ctx.world()).isQuantized(X, Y, Z) && !ItemNetworkQuantumTerminal.isBound(ownerTerminal),
+        require(
+            ctx,
+            !QuantumControllerRegistry.get(ctx.world())
+                .isQuantized(X, Y, Z) && !ItemNetworkQuantumTerminal.isBound(ownerTerminal),
             "Unsafe production gesture writes neither controller registration nor terminal anchor");
-        require(ctx,
+        require(
+            ctx,
             terminalBefore.equals(snapshot(ownerTerminal)) && inventoryBefore.equals(snapshot(owner.inventory))
-                && registryBefore.equals(registryAfter) && safetyBefore.equals(safetyAfter)
-                && journalBefore == QuantumMigrationJournal.get(ctx.world()).currentSequence(),
+                && registryBefore.equals(registryAfter)
+                && safetyBefore.equals(safetyAfter)
+                && journalBefore == QuantumMigrationJournal.get(ctx.world())
+                    .currentSequence(),
             "Unsafe gesture leaves full terminal/inventory/registry/safety/journal state unchanged");
-        require(ctx,
+        require(
+            ctx,
             grid(controller) == gridBefore && grid(station) == gridBefore && sidesBefore.equals(proxySides()),
             "Unsafe gesture leaves actual native grid membership and validSides unchanged");
-        for (IGridConnection edge : edgesBefore) require(ctx,
+        for (IGridConnection edge : edgesBefore) require(
+            ctx,
             edge.a()
                 .getConnections()
                 .contains(edge)
@@ -527,7 +569,8 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                     .getConnections()
                     .contains(edge),
             "Unsafe gesture keeps both actual endpoints of the original native edge");
-        require(ctx,
+        require(
+            ctx,
             hasChat(owner, "gtswn.chat.quantum.security_topology_unsafe"),
             "Unsafe gesture emits the specific topology explanation");
         ctx.event("unsafe_topology_rejected", "No mutation; native original edges retained; chat=" + owner.messages());
@@ -538,14 +581,17 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         NBTTagCompound before = snapshot(fresh);
         outsider.clearMessages();
         click(ctx, outsider, fresh);
-        require(ctx,
-            !QuantumControllerRegistry.get(ctx.world()).isQuantized(X, Y, Z) && before.equals(snapshot(fresh))
+        require(
+            ctx,
+            !QuantumControllerRegistry.get(ctx.world())
+                .isQuantized(X, Y, Z) && before.equals(snapshot(fresh))
                 && hasChat(outsider, "gtswn.chat.quantum.manage_permission_required"),
             "Unprivileged actor cannot first-convert a native secured grid through default OFF");
     }
 
     private void assertSecurityStationPlacement(TestContext ctx) {
-        require(ctx,
+        require(
+            ctx,
             ctx.world()
                 .isAirBlock(X, Y + 1, Z),
             "Direct security-station placement target is empty");
@@ -560,13 +606,16 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
             1,
             ctx.world());
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
-        require(ctx,
+        require(
+            ctx,
             !event.isCanceled() && event.useItem != cpw.mods.fml.common.eventhandler.Event.Result.DENY,
             "Actual Forge right-click event allows a security station on a quantum controller");
         owner.theItemInWorldManager.activateBlockOrUseItem(owner, ctx.world(), placed, X, Y, Z, 1, .5f, 1f, .5f);
-        TileEntity result = ctx.world().getTileEntity(X, Y + 1, Z);
+        TileEntity result = ctx.world()
+            .getTileEntity(X, Y + 1, Z);
         if (result instanceof appeng.tile.misc.TileSecurity) placementStation = result;
-        require(ctx,
+        require(
+            ctx,
             placed.stackSize == 0 && placementStation != null,
             "Native ItemBlock placement consumes one real station and creates it directly above the quantum controller");
         remove(ctx, X, Y + 1);
@@ -578,7 +627,8 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         ItemStack open = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
         owner.inventory.setInventorySlotContents(0, open);
         owner.theItemInWorldManager.activateBlockOrUseItem(owner, ctx.world(), open, X + 8, Y, Z, 1, .5f, .5f, .5f);
-        require(ctx,
+        require(
+            ctx,
             QuantumControllerRegistry.get(ctx.world())
                 .isQuantized(X + 8, Y, Z) && ItemNetworkQuantumTerminal.isBound(open),
             "Real no-station first conversion remains usable and OFF");
@@ -588,30 +638,41 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         IGrid nativeGrid = grid(controller);
         EnumSet<ForgeDirection> sides = EnumSet.copyOf(proxySides());
         List<IGridConnection> edges = new ArrayList<>();
-        for (IGridConnection edge : NativeSecurityStationSupport.node(controller).getConnections()) edges.add(edge);
+        for (IGridConnection edge : NativeSecurityStationSupport.node(controller)
+            .getConnections()) edges.add(edge);
         NBTTagCompound registry = snapshot(QuantumControllerRegistry.get(ctx.world()));
         NBTTagCompound safety = snapshot(QuantumNetworkSecurityRegistry.get(ctx.world()));
-        long journal = QuantumMigrationJournal.get(ctx.world()).currentSequence();
+        long journal = QuantumMigrationJournal.get(ctx.world())
+            .currentSequence();
         boolean global = Config.quantumSafetyEnabled;
         try {
             for (boolean enabled : new boolean[] { true, false }) {
                 Config.quantumSafetyEnabled = enabled;
                 owner.clearMessages();
-                require(ctx,
-                    !com.miaokatze.gtswn.common.quantum.QuantumNetworkMigration.migrate(owner, open, ctx.world(), X, Y, Z),
+                require(
+                    ctx,
+                    !com.miaokatze.gtswn.common.quantum.QuantumNetworkMigration
+                        .migrate(owner, open, ctx.world(), X, Y, Z),
                     "OFF-to-OFF unsafe migration rejected; globalSafety=" + enabled);
                 NBTTagCompound afterRegistry = snapshot(QuantumControllerRegistry.get(ctx.world()));
                 NBTTagCompound afterSafety = snapshot(QuantumNetworkSecurityRegistry.get(ctx.world()));
-                require(ctx,
-                    before.equals(snapshot(open)) && registry.equals(afterRegistry) && safety.equals(afterSafety)
-                        && journal == QuantumMigrationJournal.get(ctx.world()).currentSequence()
+                require(
+                    ctx,
+                    before.equals(snapshot(open)) && registry.equals(afterRegistry)
+                        && safety.equals(afterSafety)
+                        && journal == QuantumMigrationJournal.get(ctx.world())
+                            .currentSequence()
                         && hasChat(owner, "gtswn.chat.quantum.security_topology_unsafe"),
                     "Rejected open migration preserves held item, both registries and journal with specific reason");
                 List<IGridConnection> actualEdges = new ArrayList<>();
-                for (IGridConnection edge : NativeSecurityStationSupport.node(controller).getConnections()) actualEdges.add(edge);
-                require(ctx,
+                for (IGridConnection edge : NativeSecurityStationSupport.node(controller)
+                    .getConnections()) actualEdges.add(edge);
+                require(
+                    ctx,
                     inventory.equals(snapshot(owner.inventory)) && nativeGrid == grid(controller)
-                        && sides.equals(proxySides()) && edges.size() == actualEdges.size() && edges.containsAll(actualEdges),
+                        && sides.equals(proxySides())
+                        && edges.size() == actualEdges.size()
+                        && edges.containsAll(actualEdges),
                     "Rejected open migration preserves actual inventory, controller sides, native grid and edge identities");
             }
         } finally {
@@ -623,7 +684,8 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         } finally {
             owner.setSneaking(false);
         }
-        require(ctx,
+        require(
+            ctx,
             !QuantumControllerRegistry.get(ctx.world())
                 .isQuantized(X + 8, Y, Z) && !ItemNetworkQuantumTerminal.isBound(open),
             "Open no-station cancellation remains usable");
@@ -636,22 +698,27 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
     }
 
     private void replaceCard(TestContext ctx, SecurityPermissions permission) {
-        require(ctx,
+        require(
+            ctx,
             NativeSecurityStationSupport.extractCard(ctx, station, owner, currentCard) != null,
             "Owner removes the previous exact native permission card");
         currentCard = NativeSecurityStationSupport.card(member, permission);
-        require(ctx,
+        require(
+            ctx,
             NativeSecurityStationSupport.insertCard(ctx, station, owner, currentCard) == null,
             "Owner inserts the next exact native permission card");
     }
 
     private void placeCable(TestContext ctx, int x) {
         TestWorldFixtures.place(ctx.world(), x, Y - 1, Z, Blocks.stone, 0);
-        ItemStack cable = aeParts().cableGlass().stack(AEColor.Transparent, 1);
+        ItemStack cable = aeParts().cableGlass()
+            .stack(AEColor.Transparent, 1);
         owner.inventory.setInventorySlotContents(0, cable);
         owner.theItemInWorldManager.activateBlockOrUseItem(owner, ctx.world(), cable, x, Y - 1, Z, 1, .5f, .5f, .5f);
-        TileEntity placed = ctx.world().getTileEntity(x, Y, Z);
-        require(ctx,
+        TileEntity placed = ctx.world()
+            .getTileEntity(x, Y, Z);
+        require(
+            ctx,
             cable.stackSize == 0 && placed instanceof TileCableBus
                 && ((TileCableBus) placed).getPart(ForgeDirection.UNKNOWN) instanceof PartCable,
             "Real ordinary AE glass cable placement consumes its item and creates native cable part");
@@ -659,13 +726,7 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
     }
 
     private TileEntity placeStation(TestContext ctx, int x) {
-        return TestWorldFixtures.aeOwnedBlock(
-            ctx.world(),
-            x,
-            Y,
-            Z,
-            aeStack(aeBlocks().security()),
-            owner);
+        return TestWorldFixtures.aeOwnedBlock(ctx.world(), x, Y, Z, aeStack(aeBlocks().security()), owner);
     }
 
     private boolean allNativeGrants() {
@@ -682,17 +743,20 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         ((ISecurityProvider) station).readPermissions(cards);
         int actor = actorId(member);
         int nativeOwner = actorId(owner);
-        require(ctx,
+        require(
+            ctx,
             nativeOwner >= 0 && actor >= 0 && nativeOwner != actor,
             "Topology teammate B has a distinct ordinary native AE identity from owner A");
-        require(ctx,
+        require(
+            ctx,
             ((ISecurityProvider) station).getOwner() == nativeOwner && NativeSecurityStationSupport.node(controller)
                 .getPlayerID() == nativeOwner,
             "Native station and controller retain owner A throughout teammate access tests");
         EnumSet<SecurityPermissions> actual = cards.get(actor);
         ISecurityGrid security = grid(station).getCache(ISecurityGrid.class);
         for (SecurityPermissions permission : SecurityPermissions.values()) {
-            require(ctx,
+            require(
+                ctx,
                 actual != null && actual.contains(permission),
                 "Actual biometric card grants teammate " + permission);
             ctx.event(
@@ -774,8 +838,10 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
         if (!started) return;
         try {
             if (placementStation != null) {
-                require(ctx,
-                    ctx.world().getTileEntity(X, Y + 1, Z) == placementStation,
+                require(
+                    ctx,
+                    ctx.world()
+                        .getTileEntity(X, Y + 1, Z) == placementStation,
                     "Owned placement station was not replaced before cleanup");
                 remove(ctx, X, Y + 1);
                 placementStation = null;

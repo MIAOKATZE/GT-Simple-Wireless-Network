@@ -48,7 +48,10 @@ public class NativeEUHistoryPropertyTest {
             // Oldest entries must have been evicted FIFO; newest archive holds the final rollback sample.
             EUDataSet newestArchived = new EUDataSet();
             newestArchived.loadFromNBT(savedArchives.getCompoundTagAt(savedArchives.tagCount() - 1), "history");
-            assertEquals(BigInteger.valueOf(rollbacks), newestArchived.snapshot().get(0).eu);
+            assertEquals(
+                BigInteger.valueOf(rollbacks),
+                newestArchived.snapshot()
+                    .get(0).eu);
         }
     }
 
@@ -79,8 +82,7 @@ public class NativeEUHistoryPropertyTest {
     }
 
     @Property(tries = 200)
-    void nbtRoundTripPreservesSourceAndBoundedArchiveCount(
-        @ForAll @IntRange(min = 0, max = 40) int sourceSwitches,
+    void nbtRoundTripPreservesSourceAndBoundedArchiveCount(@ForAll @IntRange(min = 0, max = 40) int sourceSwitches,
         @ForAll @IntRange(min = 0, max = 40) int rollbacks) {
         NativeEUHistory history = new NativeEUHistory();
         EUDataSet active = new EUDataSet();

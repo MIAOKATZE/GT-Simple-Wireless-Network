@@ -187,11 +187,11 @@ public class QuantumControllerRegistry extends WorldSavedData {
             long packed = it.nextLong();
             CanonicalAnchor anchor = canonicalAnchor(packed);
             long target = anchor != null ? anchor.position : packed;
-            QuantumNetworkStatsCache.invalidate(
-                new AnchorKey(dimensionId, unpackX(target), unpackY(target), unpackZ(target)));
+            QuantumNetworkStatsCache
+                .invalidate(new AnchorKey(dimensionId, unpackX(target), unpackY(target), unpackZ(target)));
             if (target != packed) {
-                QuantumNetworkStatsCache.invalidate(
-                    new AnchorKey(dimensionId, unpackX(packed), unpackY(packed), unpackZ(packed)));
+                QuantumNetworkStatsCache
+                    .invalidate(new AnchorKey(dimensionId, unpackX(packed), unpackY(packed), unpackZ(packed)));
             }
         }
     }

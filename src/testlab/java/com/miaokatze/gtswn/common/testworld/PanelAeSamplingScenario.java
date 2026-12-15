@@ -92,9 +92,7 @@ final class PanelAeSamplingScenario implements TestScenario {
             aeStack(aeBlocks().drive()),
             player);
         drive.getInternalInventory()
-            .setInventorySlotContents(
-                0,
-                aeStack(aeItems().cell1k()));
+            .setInventorySlotContents(0, aeStack(aeItems().cell1k()));
         remaining = AEItemStack.create(new ItemStack(Items.iron_ingot, 7));
         dataKey = panel.getAEMonitorDataKey();
         itemKey = TileEntityNetworkInfoPanel.getAEKey(new ItemStack(Items.iron_ingot));
@@ -125,14 +123,17 @@ final class PanelAeSamplingScenario implements TestScenario {
             .getIfPresent(dataKey);
         AEMonitorSample latest = data == null ? null : data.newest(itemKey);
         if (stage == 0 && remaining == null && latest != null && latest.amount == 7) {
-            require(ctx,
+            require(
+                ctx,
                 panel.getAEItemAmount(new ItemStack(Items.iron_ingot)) == 7,
                 "Production panel query sees actual seven-item cell stock");
-            require(ctx,
+            require(
+                ctx,
                 TestWorldProbes.count(TestWorldProbes.Type.PANEL_SAMPLE) > 0,
                 "Natural panel sampling hook recorded real AE inventory data");
             panel = (TileEntityNetworkInfoPanel) TestWorldFixtures.reload(ctx.world(), panel);
-            require(ctx,
+            require(
+                ctx,
                 panel.getChartItem() != null && panel.getChartItem()
                     .getItem() == Items.iron_ingot,
                 "Panel NBT preserves actual inventory chart binding");
@@ -147,10 +148,9 @@ final class PanelAeSamplingScenario implements TestScenario {
                 stage = 2;
                 stageTick = ctx.tick();
             } else if (stage == 2 && ctx.tick() - stageTick >= 20) {
-                require(ctx,
-                    !panel.isAEConnected(),
-                    "Physical controller removal disconnects the actual panel grid");
-                require(ctx,
+                require(ctx, !panel.isAEConnected(), "Physical controller removal disconnects the actual panel grid");
+                require(
+                    ctx,
                     latest != null && latest.amount == 7,
                     "Offline transition preserves historical server sample without fabricating new stock");
                 ctx.pass(

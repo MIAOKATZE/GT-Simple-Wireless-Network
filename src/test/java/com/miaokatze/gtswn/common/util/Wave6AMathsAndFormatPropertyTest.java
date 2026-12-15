@@ -28,20 +28,21 @@ class Wave6AMathsAndFormatPropertyTest {
         if (first <= 0L || second <= 0L) {
             assertEquals(0L, actual);
         } else {
-            BigInteger exact = BigInteger.valueOf(first).multiply(BigInteger.valueOf(second));
-            long expected = exact.min(BigInteger.valueOf(Long.MAX_VALUE)).longValue();
+            BigInteger exact = BigInteger.valueOf(first)
+                .multiply(BigInteger.valueOf(second));
+            long expected = exact.min(BigInteger.valueOf(Long.MAX_VALUE))
+                .longValue();
             assertEquals(expected, actual);
             assertTrue(actual >= 0L);
         }
     }
 
     @Property(tries = 200)
-    void formatScientificHugeBigIntegerBeyondDoubleMaxIsSound(
-        @ForAll @IntRange(min = 310, max = 600) int exponent,
-        @ForAll @IntRange(min = 1, max = 9999) int prefix,
-        @ForAll boolean negative,
+    void formatScientificHugeBigIntegerBeyondDoubleMaxIsSound(@ForAll @IntRange(min = 310, max = 600) int exponent,
+        @ForAll @IntRange(min = 1, max = 9999) int prefix, @ForAll boolean negative,
         @ForAll @IntRange(min = 0, max = 4) int decimals) {
-        BigInteger magnitude = BigInteger.valueOf(prefix).multiply(BigInteger.TEN.pow(exponent));
+        BigInteger magnitude = BigInteger.valueOf(prefix)
+            .multiply(BigInteger.TEN.pow(exponent));
         BigInteger value = negative ? magnitude.negate() : magnitude;
 
         String formatted = FormatUtil.formatScientific(value, decimals);
@@ -55,19 +56,19 @@ class Wave6AMathsAndFormatPropertyTest {
         }
         int eIdx = formatted.indexOf('E');
         int parsedExp = Integer.parseInt(formatted.substring(eIdx + 1));
-        int prefixDigits = String.valueOf(prefix).length() - 1;
+        int prefixDigits = String.valueOf(prefix)
+            .length() - 1;
         assertTrue(
             parsedExp == exponent + prefixDigits || parsedExp == exponent + prefixDigits + 1,
             "Exponent must match magnitude: " + formatted);
     }
 
     @Property(tries = 200)
-    void formatMetricHugeBigIntegerBeyondDoubleMaxIsSound(
-        @ForAll @IntRange(min = 310, max = 500) int exponent,
-        @ForAll @IntRange(min = 1, max = 999) int prefix,
-        @ForAll boolean negative,
+    void formatMetricHugeBigIntegerBeyondDoubleMaxIsSound(@ForAll @IntRange(min = 310, max = 500) int exponent,
+        @ForAll @IntRange(min = 1, max = 999) int prefix, @ForAll boolean negative,
         @ForAll @IntRange(min = 0, max = 3) int decimals) {
-        BigInteger magnitude = BigInteger.valueOf(prefix).multiply(BigInteger.TEN.pow(exponent));
+        BigInteger magnitude = BigInteger.valueOf(prefix)
+            .multiply(BigInteger.TEN.pow(exponent));
         BigInteger value = negative ? magnitude.negate() : magnitude;
 
         String formatted = FormatUtil.formatMetric(value, decimals);
@@ -82,11 +83,10 @@ class Wave6AMathsAndFormatPropertyTest {
     }
 
     @Property(tries = 200)
-    void formatNormalHandlesArbitrarySignAndCommas(
-        @ForAll @IntRange(min = 0, max = 400) int exponent,
-        @ForAll @IntRange(min = 0, max = 99999) int prefix,
-        @ForAll boolean negative) {
-        BigInteger magnitude = BigInteger.valueOf(prefix).multiply(BigInteger.TEN.pow(exponent));
+    void formatNormalHandlesArbitrarySignAndCommas(@ForAll @IntRange(min = 0, max = 400) int exponent,
+        @ForAll @IntRange(min = 0, max = 99999) int prefix, @ForAll boolean negative) {
+        BigInteger magnitude = BigInteger.valueOf(prefix)
+            .multiply(BigInteger.TEN.pow(exponent));
         BigInteger value = negative ? magnitude.negate() : magnitude;
         String out = FormatUtil.formatNormal(value);
         assertFalse(out.startsWith("-,"), "Negative sign must never be grouped with comma: " + out);

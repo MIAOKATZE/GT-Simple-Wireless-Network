@@ -40,14 +40,8 @@ import net.minecraft.nbt.NBTTagCompound;
  */
 class Wave7MonitoringProfilePropertyTest {
 
-    private static final UUID[] ACTORS = {
-        new UUID(0x1000L, 1L),
-        new UUID(0x1000L, 2L),
-        new UUID(0x1000L, 3L),
-        new UUID(0x1000L, 4L),
-        new UUID(0x1000L, 5L),
-        new UUID(0x1000L, 6L)
-    };
+    private static final UUID[] ACTORS = { new UUID(0x1000L, 1L), new UUID(0x1000L, 2L), new UUID(0x1000L, 3L),
+        new UUID(0x1000L, 4L), new UUID(0x1000L, 5L), new UUID(0x1000L, 6L) };
 
     enum AclOp {
         SHARE,
@@ -141,9 +135,7 @@ class Wave7MonitoringProfilePropertyTest {
                     assertThrows(IllegalArgumentException.class, () -> store.revoke(intruder, profile.id, ACTORS[0]));
                     assertThrows(IllegalArgumentException.class, () -> store.rename(intruder, profile.id, "Hijack"));
                     assertThrows(IllegalArgumentException.class, () -> store.transfer(intruder, profile.id, intruder));
-                    assertThrows(
-                        IllegalArgumentException.class,
-                        () -> store.setWebEnabled(intruder, profile.id, true));
+                    assertThrows(IllegalArgumentException.class, () -> store.setWebEnabled(intruder, profile.id, true));
                     assertThrows(
                         IllegalArgumentException.class,
                         () -> store.setOffline(intruder, profile.id, true, 100));
@@ -178,8 +170,7 @@ class Wave7MonitoringProfilePropertyTest {
 
     @Property(tries = 200)
     void repeatedShareAndRevokeAreIdempotentWithStableRevision(@ForAll @IntRange(min = 1, max = 6) int shareRepeats,
-        @ForAll @IntRange(min = 1, max = 6) int revokeRepeats,
-        @ForAll @IntRange(min = 1, max = 5) int readerIdx) {
+        @ForAll @IntRange(min = 1, max = 6) int revokeRepeats, @ForAll @IntRange(min = 1, max = 5) int readerIdx) {
         MonitoringProfiles store = newLiveStore();
         UUID owner = ACTORS[0];
         UUID reader = ACTORS[readerIdx];
@@ -190,7 +181,10 @@ class Wave7MonitoringProfilePropertyTest {
             store.share(owner, profile.id, reader);
         }
         assertEquals(initialRev + 1, profile.revision(), "Repeated share must bump revision exactly once");
-        assertEquals(1, profile.readers().size());
+        assertEquals(
+            1,
+            profile.readers()
+                .size());
         assertTrue(store.canRead(reader, profile.id));
         assertFalse(store.canModify(reader, profile.id));
 
@@ -208,7 +202,9 @@ class Wave7MonitoringProfilePropertyTest {
             store.revoke(owner, profile.id, reader);
         }
         assertEquals(afterShareRev + 1, profile.revision(), "Repeated revoke must bump revision exactly once");
-        assertTrue(profile.readers().isEmpty());
+        assertTrue(
+            profile.readers()
+                .isEmpty());
         assertFalse(store.canRead(reader, profile.id));
         assertFalse(store.canModify(reader, profile.id));
 

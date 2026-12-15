@@ -338,8 +338,9 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
     public static void clearPendingChannelRechecks(int dimension) {
         if (PENDING_CHANNEL_RECHECKS.isEmpty()) return;
         PENDING_CHANNEL_RECHECKS.entrySet()
-            .removeIf(e -> e.getKey()
-                .getDimension() == dimension);
+            .removeIf(
+                e -> e.getKey()
+                    .getDimension() == dimension);
     }
 
     @MENetworkEventSubscribe

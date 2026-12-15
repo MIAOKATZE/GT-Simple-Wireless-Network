@@ -158,23 +158,28 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
                 actor = player;
             }
         }
-        require(ctx,
+        require(
+            ctx,
             actor != null && !actor.canCommandSenderUseCommand(2, "gtswn")
                 && !actor.canCommandSenderUseCommand(4, "gtswn"),
             "Actual TCP actor is non-OP");
-        require(ctx,
+        require(
+            ctx,
             actor.theItemInWorldManager.getGameType() == WorldSettings.GameType.SURVIVAL,
             "Actual actor is in survival mode");
-        require(ctx,
+        require(
+            ctx,
             !actor.playerNetServerHandler.netManager.isLocalChannel()
                 && actor.playerNetServerHandler.netManager.getSocketAddress() instanceof InetSocketAddress,
             "Actual peer uses a TCP socket");
         require(ctx, actor.inventory.getItemStack() == null && !TestUiKit.hasBackup(actor), "No other actor fixture");
-        require(ctx,
+        require(
+            ctx,
             !QuantumSafetyClientScenario.persisted(actor)
                 .hasKey(BACKUP),
             "No actor recovery pending");
-        require(ctx,
+        require(
+            ctx,
             ctx.world()
                 .isAirBlock(X, Y, Z)
                 && ctx.world()
@@ -187,33 +192,14 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
         connection = actor.playerNetServerHandler;
         backup(ctx);
         marksInstalled = true;
-        controller = (TileController) TestWorldFixtures.aeOwnedBlock(
-            ctx.world(),
-            CONTROLLER_X,
-            Y,
-            Z,
-            aeStack(aeBlocks().controller()),
-            actor);
-        host = (TileCableBus) TestWorldFixtures.aeOwnedBlock(
-            ctx.world(),
-            X,
-            Y,
-            Z,
-            aeStack(aeBlocks().multiPart()),
-            actor);
+        controller = (TileController) TestWorldFixtures
+            .aeOwnedBlock(ctx.world(), CONTROLLER_X, Y, Z, aeStack(aeBlocks().controller()), actor);
+        host = (TileCableBus) TestWorldFixtures
+            .aeOwnedBlock(ctx.world(), X, Y, Z, aeStack(aeBlocks().multiPart()), actor);
         container = host.getCableBus();
-        storage = add(
-            ctx,
-            aeStack(aeParts().storageBus()),
-            ForgeDirection.EAST);
-        fiber = add(
-            ctx,
-            aeStack(aeParts().quartzFiber()),
-            ForgeDirection.UP);
-        iface = add(
-            ctx,
-            aeStack(aeParts().iface()),
-            ForgeDirection.WEST);
+        storage = add(ctx, aeStack(aeParts().storageBus()), ForgeDirection.EAST);
+        fiber = add(ctx, aeStack(aeParts().quartzFiber()), ForgeDirection.UP);
+        iface = add(ctx, aeStack(aeParts().iface()), ForgeDirection.WEST);
         capacity = aeStack(aeMaterials().cardCapacity());
         ((IPriorityHost) storage).setPriority(702);
         ((IUpgradeableHost) storage).getInventoryByName("upgrades")
@@ -223,8 +209,7 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
             .setInventorySlotContents(0, stock());
         buffers.getInventoryByName("storage")
             .setInventorySlotContents(0, stock());
-        ItemFacade item = (ItemFacade) aeItems()
-            .facade()
+        ItemFacade item = (ItemFacade) aeItems().facade()
             .maybeItem()
             .get();
         facadeItem = item.createFacadeForItem(new ItemStack(Blocks.stone), false);
@@ -442,7 +427,8 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
             case BIND -> {
                 if (!ItemNetworkQuantumTerminal.isBound(terminal)) return;
                 int[] anchor = ItemNetworkQuantumTerminal.getAnchor(terminal);
-                require(ctx,
+                require(
+                    ctx,
                     anchor[0] == ctx.world().provider.dimensionId && anchor[1] == CONTROLLER_X
                         && anchor[2] == Y
                         && anchor[3] == Z,
@@ -453,7 +439,8 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
                 center = QuantumNodePart.centerOf(host);
                 if (center == null) return;
                 require(ctx, decodedPlacementPackets.get() == 1, "One decoded packet 13 from the actual actor");
-                require(ctx,
+                require(
+                    ctx,
                     center.quantumNode()
                         .hasAnchor()
                         && center.quantumNode()
@@ -463,7 +450,8 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
                                     .toString()),
                     "Terminal binding and actual actor owner in native center");
                 assertHost(ctx, true, true, true);
-                require(ctx,
+                require(
+                    ctx,
                     center.getGridNode() != null && fiber instanceof PartQuartzFiber quartz
                         && quartz.getGridNode() != null
                         && quartz.getExternalFacingNode() != null
@@ -476,7 +464,8 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
                             != quartz.getExternalFacingNode()
                                 .getGrid(),
                     "Quantum center connects only to Quartz Fiber inner grid");
-                require(ctx,
+                require(
+                    ctx,
                     actor.inventory.mainInventory[0] == terminal && terminal.stackSize == 1
                         && items(ctx.world()).isEmpty(),
                     "Terminal remained reusable and placement made no item drops");
@@ -492,7 +481,8 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
             }
             case BUS -> {
                 if (host.getPart(ForgeDirection.EAST) != null) return;
-                require(ctx,
+                require(
+                    ctx,
                     breaks.get() == 1 && host.getFacadeContainer()
                         .getFacade(ForgeDirection.NORTH) == facade,
                     "Storage bus wrench event kept the original facade");
@@ -502,7 +492,8 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
             }
             case CORE -> {
                 if (host.getPart(ForgeDirection.UNKNOWN) != null) return;
-                require(ctx,
+                require(
+                    ctx,
                     breaks.get() == 2 && host.getFacadeContainer()
                         .getFacade(ForgeDirection.NORTH) == null,
                     "Center wrench event removed the unsupported facade");
@@ -520,11 +511,14 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
             case INTERFACE -> {
                 if (!ctx.world()
                     .isAirBlock(X, Y, Z)) return;
-                require(ctx,
-                    breaks.get() == 4 && ctx.world().getTileEntity(X, Y, Z) == null,
+                require(
+                    ctx,
+                    breaks.get() == 4 && ctx.world()
+                        .getTileEntity(X, Y, Z) == null,
                     "Wrenching the last side part removed the empty host");
                 requireDrops(ctx);
-                require(ctx,
+                require(
+                    ctx,
                     actor.inventory.mainInventory[2] == wrench && wrench.stackSize == 1,
                     "Native AE wrench survived the sequence");
                 ctx.result.transport = "real TCP peer: decoded GTSWN packet 13 and four native AE BreakEvents";
@@ -558,7 +552,8 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
                 ItemStack part = storage.getItemStack(PartItemStack.Wrench)
                     .copy();
                 NBTTagCompound settings = part.getTagCompound();
-                require(ctx,
+                require(
+                    ctx,
                     settings != null && settings.getInteger("priority") == 702 && settings.hasKey("configManager", 10),
                     "AE2 wrench stack carries configured storage bus settings");
                 yield new ItemStack[] { part, capacity.copy() };
@@ -574,15 +569,18 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
     }
 
     private void assertHost(TestContext ctx, boolean keepCore, boolean keepStorage, boolean keepFiber) {
-        require(ctx,
-            ctx.world().getTileEntity(X, Y, Z) == host && host.getCableBus() == container
+        require(
+            ctx,
+            ctx.world()
+                .getTileEntity(X, Y, Z) == host && host.getCableBus() == container
                 && host.getPart(ForgeDirection.UNKNOWN) == (keepCore ? center : null)
                 && host.getPart(ForgeDirection.EAST) == (keepStorage ? storage : null)
                 && host.getPart(ForgeDirection.UP) == (keepFiber ? fiber : null)
                 && host.getPart(ForgeDirection.WEST) == iface,
             "Same native host, container and untargeted parts at " + step);
         ISegmentedInventory buffers = (ISegmentedInventory) iface;
-        require(ctx,
+        require(
+            ctx,
             ItemStack.areItemStacksEqual(
                 stock(),
                 buffers.getInventoryByName("config")
@@ -592,7 +590,8 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
                     buffers.getInventoryByName("storage")
                         .getStackInSlot(0)),
             "Original interface config and eight-item buffer preserved at " + step);
-        if (keepStorage) require(ctx,
+        if (keepStorage) require(
+            ctx,
             ((IPriorityHost) storage).getPriority() == 702 && ItemStack.areItemStacksEqual(
                 capacity,
                 ((IUpgradeableHost) storage).getInventoryByName("upgrades")
@@ -659,7 +658,8 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
         actorChannel = null;
         try {
             if (marksInstalled) {
-                TileEntity tile = ctx.world().getTileEntity(X, Y, Z);
+                TileEntity tile = ctx.world()
+                    .getTileEntity(X, Y, Z);
                 if (tile instanceof TileCableBus bus) bus.disableDrops();
                 ctx.world()
                     .setBlockToAir(X, Y, Z);
@@ -673,7 +673,8 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
                 QuantumNetworkColorRegistry.get(ctx.world())
                     .forgetColors(position -> position == anchor);
                 for (EntityItem drop : items(ctx.world())) drop.setDead();
-                require(ctx,
+                require(
+                    ctx,
                     ctx.world()
                         .isAirBlock(X, Y, Z)
                         && ctx.world()
@@ -722,7 +723,8 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
             original.getFloat("Yaw"),
             original.getFloat("Pitch"));
         sync();
-        require(ctx,
+        require(
+            ctx,
             actor.dimension == dimension && actor.posX == original.getDouble("X")
                 && actor.posY == original.getDouble("Y")
                 && actor.posZ == original.getDouble("Z")
@@ -730,9 +732,11 @@ public final class QuantumNativePartsClientScenario implements TestScenario {
             "Exact actor dimension, position and selected slot restored");
         for (int slot = 0; slot < 3; slot++) {
             ItemStack restored = actor.inventory.mainInventory[slot];
-            require(ctx,
+            require(
+                ctx,
                 restored == null ? !original.hasKey("Slot" + slot)
-                    : original.getCompoundTag("Slot" + slot).equals(snapshot(restored)),
+                    : original.getCompoundTag("Slot" + slot)
+                        .equals(snapshot(restored)),
                 "Exact actor inventory restored for slot " + slot);
         }
         QuantumSafetyClientScenario.persisted(actor)

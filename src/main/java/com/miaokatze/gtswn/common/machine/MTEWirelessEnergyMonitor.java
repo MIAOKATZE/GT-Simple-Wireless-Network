@@ -182,8 +182,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
         if (aBaseMetaTileEntity.isServerSide()) {
             WirelessEnergyMonitorScheduler.register(this);
             stepServer(aBaseMetaTileEntity);
-            if (aTick >= 20L
-                && aBaseMetaTileEntity instanceof gregtech.api.metatileentity.BaseMetaTileEntity bmte
+            if (aTick >= 20L && aBaseMetaTileEntity instanceof gregtech.api.metatileentity.BaseMetaTileEntity bmte
                 && bmte.getWorld() != null
                 && bmte.getWorld().loadedTileEntityList != null) {
                 bmte.tryDisableTicking();

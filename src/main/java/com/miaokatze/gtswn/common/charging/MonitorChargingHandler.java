@@ -136,9 +136,8 @@ public final class MonitorChargingHandler {
                 boolean hasCharge = false;
                 for (int i = 0; i < monitorCount; i++) {
                     ItemStack monitor = monitors.get(i);
-                    if (MonitorBattery.hasBattery(monitor)
-                        && BatteryCharge.get(MonitorBattery.data(monitor))
-                            .signum() > 0) {
+                    if (MonitorBattery.hasBattery(monitor) && BatteryCharge.get(MonitorBattery.data(monitor))
+                        .signum() > 0) {
                         hasCharge = true;
                         break;
                     }

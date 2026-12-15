@@ -19,7 +19,6 @@ import com.miaokatze.gtswn.common.storage.WirelessLinkStatus;
 
 import appeng.util.LookDirection;
 import appeng.util.Platform;
-import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -87,7 +86,8 @@ public final class PacketRequestQuantumInfo implements IMessage {
         @Override
         public IMessage onMessage(PacketRequestQuantumInfo message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().playerEntity;
-            if (message.valid && connected(player)) QUEUE.enqueueIfAbsent(player.getUniqueID(), new Job(player, message));
+            if (message.valid && connected(player))
+                QUEUE.enqueueIfAbsent(player.getUniqueID(), new Job(player, message));
             return null;
         }
     }

@@ -507,8 +507,18 @@ public final class PortableSuperDashboard extends Gui {
             int track = Math.max(1, viewBottom - start);
             trackTop = start;
             trackBottom = viewBottom;
-            com.miaokatze.gtswn.client.gui.GtswnGuiDrawing
-                .drawScrollbar(width - 15, start, 3, track, track, track + maxScroll, 14, scroll, maxScroll, HEADER, ACCENT);
+            com.miaokatze.gtswn.client.gui.GtswnGuiDrawing.drawScrollbar(
+                width - 15,
+                start,
+                3,
+                track,
+                track,
+                track + maxScroll,
+                14,
+                scroll,
+                maxScroll,
+                HEADER,
+                ACCENT);
         }
         text(font, saveFailed ? tr("save.failed") : tr("hint"), 20, height - 21, saveFailed ? WARN : MUTED, width - 40);
         if (settings) drawSettings(font);

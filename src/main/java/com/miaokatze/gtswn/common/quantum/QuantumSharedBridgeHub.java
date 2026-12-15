@@ -5,13 +5,11 @@ package com.miaokatze.gtswn.common.quantum;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 
-import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
@@ -25,17 +23,12 @@ import appeng.api.AEApi;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.exceptions.FailedConnection;
 import appeng.api.exceptions.SecurityConnectionException;
-import appeng.api.networking.GridFlags;
-import appeng.api.networking.GridNotification;
 import appeng.api.networking.IGrid;
-import appeng.api.networking.IGridBlock;
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.security.ISecurityGrid;
-import appeng.api.util.AECableType;
-import appeng.api.util.AEColor;
 import appeng.api.util.DimensionalCoord;
 import appeng.me.GridNode;
 
@@ -658,7 +651,8 @@ public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
         QuantumSharedConflict.Pending cuttingPath = members.isEmpty() ? null
             : QuantumSharedConflict.beginInventoryChange(oldHubGrid);
         try {
-            // On upstream loss retain the live remote component. On final retirement or security revoke retain the anchor.
+            // On upstream loss retain the live remote component. On final retirement or security revoke retain the
+            // anchor.
             if (preferTargetPivot || members.isEmpty()) keepPivot(oldTarget, node, uplink);
             else keepPivot(node, oldTarget, uplink);
             destroy(uplink);

@@ -3,13 +3,10 @@
 
 package com.miaokatze.gtswn.client.testworld;
 
-import com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps;
-
 import java.io.File;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -62,6 +59,7 @@ import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.testworld.TestDimension;
 import com.miaokatze.gtswn.common.testworld.TestWorldFixtures;
+import com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.config.Config;
@@ -611,8 +609,10 @@ public final class EffectsBenchmark {
             for (Object source : (Collection<?>) field(LinkNodeVisualHandler.INSTANCE, "visible")) {
                 TileEntity host = (TileEntity) field(source, "host");
                 Method valid = TestWorldScenarioOps.declaredMethod(source.getClass(), "valid");
-                Method front = TestWorldScenarioOps.declaredMethod(LinkNodeVisualHandler.class, "front", source.getClass(), Entity.class);
-                Method inView = TestWorldScenarioOps.declaredMethod(LinkNodeVisualHandler.class, "inView", source.getClass(), Frustrum.class);
+                Method front = TestWorldScenarioOps
+                    .declaredMethod(LinkNodeVisualHandler.class, "front", source.getClass(), Entity.class);
+                Method inView = TestWorldScenarioOps
+                    .declaredMethod(LinkNodeVisualHandler.class, "inView", source.getClass(), Frustrum.class);
                 if (Boolean.TRUE.equals(valid.invoke(source))
                     && host.getDistanceFrom(x, y, z) <= (double) Config.tapRenderDistance * Config.tapRenderDistance
                     && Boolean.TRUE.equals(front.invoke(LinkNodeVisualHandler.INSTANCE, source, camera))
@@ -791,7 +791,8 @@ public final class EffectsBenchmark {
         map.put("linkedClientNodes", linked);
         map.put("incorporatedClientTiles", incorporatedCount);
         int cacheEntries = 0, invalidStates = 0, unboundStates = 0, actualIncorporationTiles = 0;
-        for (Object chunk : ((Map<?, ?>) TestWorldScenarioOps.readStaticField(QuantumIncorporationClientState.class, "CHUNKS")).values()) {
+        for (Object chunk : ((Map<?, ?>) TestWorldScenarioOps
+            .readStaticField(QuantumIncorporationClientState.class, "CHUNKS")).values()) {
             for (Object state : ((Map<?, ?>) chunk).values()) {
                 cacheEntries++;
                 if (Boolean.TRUE.equals(field(state, "invalid"))) invalidStates++;
@@ -1021,9 +1022,15 @@ public final class EffectsBenchmark {
             : -1;
     }
 
-    private static Object field(Object object, String name) throws Exception { return TestWorldScenarioOps.readField(object, name); }
+    private static Object field(Object object, String name) throws Exception {
+        return TestWorldScenarioOps.readField(object, name);
+    }
 
-    private static int size(Object object, String name) throws Exception { return ((Collection<?>) field(object, name)).size(); }
+    private static int size(Object object, String name) throws Exception {
+        return ((Collection<?>) field(object, name)).size();
+    }
 
-    private static void setField(Object object, String name, Object value) throws Exception { TestWorldScenarioOps.writeField(object, name, value); }
+    private static void setField(Object object, String name, Object value) throws Exception {
+        TestWorldScenarioOps.writeField(object, name, value);
+    }
 }

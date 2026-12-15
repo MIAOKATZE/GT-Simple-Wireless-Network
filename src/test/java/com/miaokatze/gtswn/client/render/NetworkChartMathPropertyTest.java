@@ -34,7 +34,8 @@ public class NetworkChartMathPropertyTest {
                 1e12,
                 1e150,
                 Double.MAX_VALUE),
-            Arbitraries.doubles().between(-1e12, 1e12));
+            Arbitraries.doubles()
+                .between(-1e12, 1e12));
     }
 
     @Provide
@@ -45,9 +46,8 @@ public class NetworkChartMathPropertyTest {
     }
 
     @Property(tries = 200)
-    void normalizeIsAlwaysFiniteForFiniteInputsAndZeroSpan(
-        @ForAll("finiteDoubles") double value, @ForAll("finiteDoubles") double low,
-        @ForAll("finiteDoubles") double high) {
+    void normalizeIsAlwaysFiniteForFiniteInputsAndZeroSpan(@ForAll("finiteDoubles") double value,
+        @ForAll("finiteDoubles") double low, @ForAll("finiteDoubles") double high) {
         double normalized = NetworkChartMath.normalize(value, new double[] { low, high });
         assertTrue(Double.isFinite(normalized), "normalize must stay finite for finite inputs and range");
 
@@ -61,8 +61,8 @@ public class NetworkChartMathPropertyTest {
     }
 
     @Property(tries = 200)
-    void includeZeroHandlesShortRangesAndAlwaysContainsZero(
-        @ForAll("finiteDoubles") double low, @ForAll("finiteDoubles") double high) {
+    void includeZeroHandlesShortRangesAndAlwaysContainsZero(@ForAll("finiteDoubles") double low,
+        @ForAll("finiteDoubles") double high) {
         assertNull(NetworkChartMath.includeZero(null));
         assertNull(NetworkChartMath.includeZero(new double[0]));
         assertNull(NetworkChartMath.includeZero(new double[] { low }));
@@ -75,11 +75,9 @@ public class NetworkChartMathPropertyTest {
     }
 
     @Property(tries = 200)
-    void barBoundsNeverInvertsOrProducesNonFiniteForArbitraryIntInputs(
-        @ForAll("arbitraryInts") int index, @ForAll("arbitraryInts") int count,
-        @ForAll("arbitraryInts") int group, @ForAll("arbitraryInts") int groups,
-        @ForAll @IntRange(min = 1, max = 200) int validCount,
-        @ForAll @IntRange(min = 1, max = 8) int validGroups) {
+    void barBoundsNeverInvertsOrProducesNonFiniteForArbitraryIntInputs(@ForAll("arbitraryInts") int index,
+        @ForAll("arbitraryInts") int count, @ForAll("arbitraryInts") int group, @ForAll("arbitraryInts") int groups,
+        @ForAll @IntRange(min = 1, max = 200) int validCount, @ForAll @IntRange(min = 1, max = 8) int validGroups) {
         double[] any = NetworkChartMath.barBounds(index, count, group, groups);
         assertNotNull(any);
         assertEquals(2, any.length);
@@ -90,6 +88,8 @@ public class NetworkChartMathPropertyTest {
         int validIndex = Math.floorMod(index, validCount);
         int validGroup = Math.floorMod(group, validGroups);
         double[] valid = NetworkChartMath.barBounds(validIndex, validCount, validGroup, validGroups);
-        assertTrue(valid[0] >= 0.0 && valid[0] < valid[1] && valid[1] <= 1.0, "valid barBounds must have positive width");
+        assertTrue(
+            valid[0] >= 0.0 && valid[0] < valid[1] && valid[1] <= 1.0,
+            "valid barBounds must have positive width");
     }
 }

@@ -22,8 +22,7 @@ import net.jqwik.api.constraints.Size;
 class FifoMathPropertyTest {
 
     @Property(tries = 200)
-    void longFifoPushMatchesRebuildSumAcrossWraparound(
-        @ForAll @IntRange(min = 1, max = 32) int capacity,
+    void longFifoPushMatchesRebuildSumAcrossWraparound(@ForAll @IntRange(min = 1, max = 32) int capacity,
         @ForAll @Size(min = 1, max = 80) List<@LongRange(min = 0L, max = 1_000_000L) Long> values) {
         long[] fifo = new long[capacity];
         int idx = 0;
@@ -44,8 +43,7 @@ class FifoMathPropertyTest {
     }
 
     @Property(tries = 200)
-    void doubleFifoPushMatchesRebuildSumAcrossWraparound(
-        @ForAll @IntRange(min = 1, max = 24) int capacity,
+    void doubleFifoPushMatchesRebuildSumAcrossWraparound(@ForAll @IntRange(min = 1, max = 24) int capacity,
         @ForAll @Size(min = 1, max = 60) List<@DoubleRange(min = 0.0, max = 1e6) Double> values) {
         double[] fifo = new double[capacity];
         int idx = 0;
@@ -63,8 +61,7 @@ class FifoMathPropertyTest {
     }
 
     @Property(tries = 200)
-    void scaledFifoClearsFloatingResidualWhenAllSamplesReturnToZero(
-        @ForAll @IntRange(min = 1, max = 20) int capacity,
+    void scaledFifoClearsFloatingResidualWhenAllSamplesReturnToZero(@ForAll @IntRange(min = 1, max = 20) int capacity,
         @ForAll @Size(min = 1, max = 20) List<@DoubleRange(min = 0.1, max = 1e12) Double> nonzeroPrefix) {
         double[] fifo = new double[capacity];
         int[] nonzero = new int[1];
@@ -90,8 +87,7 @@ class FifoMathPropertyTest {
     }
 
     @Property(tries = 200)
-    void outOfBoundsIndexNeverMutatesRunningSum(
-        @ForAll @IntRange(min = 1, max = 16) int capacity,
+    void outOfBoundsIndexNeverMutatesRunningSum(@ForAll @IntRange(min = 1, max = 16) int capacity,
         @ForAll @IntRange(min = -10, max = 30) int badIdx,
         @ForAll @LongRange(min = 0L, max = 10_000L) long initialSum) {
         if (badIdx >= 0 && badIdx < capacity) return;

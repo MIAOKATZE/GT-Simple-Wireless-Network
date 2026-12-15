@@ -35,7 +35,8 @@ public class TelemetryByteBudgetPropertyTest {
                 Long.MAX_VALUE / 2L,
                 Long.MAX_VALUE - 1L,
                 Long.MAX_VALUE),
-            Arbitraries.longs().between(1L, Long.MAX_VALUE));
+            Arbitraries.longs()
+                .between(1L, Long.MAX_VALUE));
     }
 
     @Provide
@@ -54,13 +55,15 @@ public class TelemetryByteBudgetPropertyTest {
                 Long.MAX_VALUE - 1L,
                 Long.MAX_VALUE),
             Arbitraries.longs());
-        return tick.list().ofMinSize(1).ofMaxSize(16);
+        return tick.list()
+            .ofMinSize(1)
+            .ofMaxSize(16);
     }
 
     @Property(tries = 200)
-    void arbitraryRateCapacityAndTickSequencesNeverOverflowOrViolateBounds(
-        @ForAll("extremePositiveLongs") long rate, @ForAll("extremePositiveLongs") long capacity,
-        @ForAll("tickSequences") List<Long> ticks, @ForAll @IntRange(min = 0, max = 100_000) int requestedBytes) {
+    void arbitraryRateCapacityAndTickSequencesNeverOverflowOrViolateBounds(@ForAll("extremePositiveLongs") long rate,
+        @ForAll("extremePositiveLongs") long capacity, @ForAll("tickSequences") List<Long> ticks,
+        @ForAll @IntRange(min = 0, max = 100_000) int requestedBytes) {
         TelemetryByteBudget budget = new TelemetryByteBudget(rate, capacity);
         for (long tick : ticks) {
             assertTrue(budget.available(0, tick), "0 bytes must always be available");
@@ -75,9 +78,8 @@ public class TelemetryByteBudgetPropertyTest {
     }
 
     @Property(tries = 200)
-    void fractionalRatesAccumulateRemainderWithoutExceedingCapacity(
-        @ForAll @LongRange(min = 1, max = 500) long rate, @ForAll @LongRange(min = 1, max = 2000) long capacity,
-        @ForAll @IntRange(min = 1, max = 60) int steps) {
+    void fractionalRatesAccumulateRemainderWithoutExceedingCapacity(@ForAll @LongRange(min = 1, max = 500) long rate,
+        @ForAll @LongRange(min = 1, max = 2000) long capacity, @ForAll @IntRange(min = 1, max = 60) int steps) {
         TelemetryByteBudget budget = new TelemetryByteBudget(rate, capacity);
         int initialConsume = (int) Math.min(capacity, Integer.MAX_VALUE);
         assertTrue(budget.available(initialConsume, 0L));
@@ -92,13 +94,15 @@ public class TelemetryByteBudgetPropertyTest {
             assertTrue(rem >= 0L && rem <= capacity, "remaining must stay in [0, capacity]");
         }
         long expected = Math.min(capacity, (steps * rate) / 20L);
-        assertEquals(expected, budget.remaining(), "exact refill across 1-tick steps must match floor(ticks * rate / 20)");
+        assertEquals(
+            expected,
+            budget.remaining(),
+            "exact refill across 1-tick steps must match floor(ticks * rate / 20)");
     }
 
     @Property(tries = 200)
-    void clockRollbackRestoresFullCapacityAndAdmitsZeroBytes(
-        @ForAll("extremePositiveLongs") long rate, @ForAll("extremePositiveLongs") long capacity,
-        @ForAll @LongRange(min = 10, max = 1_000_000) long startTick,
+    void clockRollbackRestoresFullCapacityAndAdmitsZeroBytes(@ForAll("extremePositiveLongs") long rate,
+        @ForAll("extremePositiveLongs") long capacity, @ForAll @LongRange(min = 10, max = 1_000_000) long startTick,
         @ForAll @LongRange(min = 1, max = 1000) long rollbackDelta) {
         TelemetryByteBudget budget = new TelemetryByteBudget(rate, capacity);
         int drain = (int) Math.min(capacity, 1024L);

@@ -70,7 +70,8 @@ final class WirelessStorageReload implements TestScenario {
         owner = null;
         if (!verify) {
             UUID fresh = TestWorldFixtures.owner("storage-restart:" + ctx.runId());
-            require(ctx,
+            require(
+                ctx,
                 !GlobalVariableStorage.GlobalEnergy.containsKey(fresh)
                     && !SpaceProjectManager.spaceTeams.containsKey(fresh),
                 "Restart job owns a previously absent team and account");
@@ -94,7 +95,8 @@ final class WirelessStorageReload implements TestScenario {
         require(ctx, bank instanceof WirelessStorageStatus, "Persisted member occupies the expected chunk edge");
         if (verify) {
             ItemStack marker = chest.getStackInSlot(0);
-            require(ctx,
+            require(
+                ctx,
                 marker != null && marker.hasTagCompound()
                     && marker.getTagCompound()
                         .hasKey(KEY),
@@ -102,17 +104,20 @@ final class WirelessStorageReload implements TestScenario {
             NBTTagCompound record = marker.getTagCompound()
                 .getCompoundTag(KEY);
             UUID persistedOwner = UUID.fromString(record.getString("owner"));
-            require(ctx,
+            require(
+                ctx,
                 !PROCESS.equals(record.getString("process")) && !ctx.runId()
                     .equals(record.getString("businessRun"))
                     && persistedOwner
                         .equals(TestWorldFixtures.owner("storage-restart:" + record.getString("businessRun"))),
                 "Distinct JVM and business run opened the original prepared account and world");
             owner = persistedOwner;
-            require(ctx,
+            require(
+                ctx,
                 ((WirelessStorageStatus) bank).wirelessTicksRemaining() > 0 && balance(owner).equals(CREDIT)
                     && energy(
-                        ctx.world().getTileEntity(12, Y, 14))
+                        ctx.world()
+                            .getTileEntity(12, Y, 14))
                         == 15_999_999,
                 "Reading the same world in another JVM preserved the future deadline and both outstanding shortfalls");
             ctx.event(
@@ -126,7 +131,8 @@ final class WirelessStorageReload implements TestScenario {
                     + record.getString("balance"));
         }
         BaseMetaTileEntity persisted = tileAt(ctx.world(), 10, Y, 14, BaseMetaTileEntity.class);
-        require(ctx,
+        require(
+            ctx,
             persisted != null && persisted.getMetaTileEntity() instanceof WirelessLinkDynamoHatch hatch
                 && hatch.getWorkingVoltageTier() == 0
                 && hatch.getWorkingAmperage() == Integer.MAX_VALUE - 1
@@ -146,7 +152,8 @@ final class WirelessStorageReload implements TestScenario {
             chest.markDirty();
         } else {
             ItemStack saved = chest.getStackInSlot(1);
-            require(ctx,
+            require(
+                ctx,
                 saved != null && saved.isItemEqual(GTSWNItemList.Wireless_Link_Dynamo_Hatch.get(1))
                     && ctx.world()
                         .isAirBlock(11, Y, 12)
@@ -163,9 +170,15 @@ final class WirelessStorageReload implements TestScenario {
                         .5F,
                         0),
                 "The second JVM placed the exact persisted native GT dismantle drop from chest slot 1");
-            WirelessLinkDynamoHatch placed = (WirelessLinkDynamoHatch) requireTile(ctx.world(), 11, Y, 12,
-                BaseMetaTileEntity.class, "Stored GT drop tile").getMetaTileEntity();
-            require(ctx,
+            WirelessLinkDynamoHatch placed = (WirelessLinkDynamoHatch) requireTile(
+                ctx.world(),
+                11,
+                Y,
+                12,
+                BaseMetaTileEntity.class,
+                "Stored GT drop tile").getMetaTileEntity();
+            require(
+                ctx,
                 placed.getWorkingVoltageTier() == 1 && placed.getWorkingAmperage() == 2,
                 "Stored GT drop retained LV and 2 A across the restart");
         }
@@ -174,28 +187,35 @@ final class WirelessStorageReload implements TestScenario {
     @Override
     public void tick(TestContext ctx) throws Exception {
         if (!verify && ctx.tick() == 2) {
-            require(ctx,
+            require(
+                ctx,
                 balance(owner).signum() == 0 && energy(bank) == 74_999_999
                     && energy(
-                        ctx.world().getTileEntity(12, Y, 14))
+                        ctx.world()
+                            .getTileEntity(12, Y, 14))
                         == 15_999_999,
                 "Unfunded placement kept all charged inputs before the restart account was credited");
             fund(owner, CREDIT);
         }
         if (ctx.tick() != (verify ? 515 : 12)) return;
-        require(ctx,
+        require(
+            ctx,
             bank.getNetwork() != null && bank.getNetwork()
                 .getMembers()
                 .size() == 3 && capacity(bank) == 75_000_000L,
             "Three real members span chunk columns zero and one after load");
         long total = 0;
-        for (int i = 0; i < 3; i++) total += requireTile(ctx.world(), 15 + i, Y, 14, TileCapBank.class, "Cap bank member").getEnergyStored();
-        net.minecraft.tileentity.TileEntity dense = ctx.world().getTileEntity(12, Y, 14);
-        require(ctx,
+        for (int i = 0; i < 3; i++)
+            total += requireTile(ctx.world(), 15 + i, Y, 14, TileCapBank.class, "Cap bank member").getEnergyStored();
+        net.minecraft.tileentity.TileEntity dense = ctx.world()
+            .getTileEntity(12, Y, 14);
+        require(
+            ctx,
             dense instanceof WirelessStorageStatus && capacity(dense) == 16_000_000L
                 && energy(dense) == (verify ? 16_000_000L : 15_999_999L),
             "Persisted dense cell uses its ordinary AE storage and refills one missing unit once");
-        require(ctx,
+        require(
+            ctx,
             total == energy(bank) && total == (verify ? 75_000_000L : 74_999_999L)
                 && balance(owner).equals(verify ? CREDIT.subtract(BigInteger.valueOf(2)) : CREDIT),
             "Actual member sum=" + total + " network=" + energy(bank) + " persisted owner EU=" + balance(owner));
@@ -235,7 +255,8 @@ final class WirelessStorageReload implements TestScenario {
         SpaceProjectManager.spaceTeams.remove(owner);
         if (GlobalEnergyWorldSavedData.INSTANCE != null) GlobalEnergyWorldSavedData.INSTANCE.markDirty();
         if (SpaceProjectWorldSavedData.INSTANCE != null) SpaceProjectWorldSavedData.INSTANCE.markDirty();
-        require(ctx,
+        require(
+            ctx,
             !GlobalVariableStorage.GlobalEnergy.containsKey(owner)
                 && !SpaceProjectManager.spaceTeams.containsKey(owner),
             "Restored the exact original absence of the persisted account and GT team");

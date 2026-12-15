@@ -255,8 +255,7 @@ public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
 
     private boolean canUploadStored() {
         long stored = buffer.stored();
-        return stored > 0L && hasValidOwner()
-            && CoverMaths.afterUplinkLoss(stored, Config.secondaryUplinkLossEU) > 0L;
+        return stored > 0L && hasValidOwner() && CoverMaths.afterUplinkLoss(stored, Config.secondaryUplinkLossEU) > 0L;
     }
 
     private void wakeIfStored() {

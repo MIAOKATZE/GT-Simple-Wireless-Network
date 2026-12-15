@@ -152,7 +152,9 @@ public final class QuantumNetworkStatsCache {
         });
     }
 
-    /** Pure 6-neighbor BFS from {@code start} restricted to loaded controllers (and registered members when non-empty). */
+    /**
+     * Pure 6-neighbor BFS from {@code start} restricted to loaded controllers (and registered members when non-empty).
+     */
     static Set<Long> onlineConnectedComponent(long start, Set<Long> registered, LongPredicate isLoadedController) {
         if (isLoadedController == null) return Collections.emptySet();
         boolean filterRegistered = registered != null && !registered.isEmpty();
@@ -221,7 +223,11 @@ public final class QuantumNetworkStatsCache {
     public static void onWorldUnload(int dimension) {
         LAST_PRUNE_BUCKET_BY_DIM.remove(dimension);
         CACHE.entrySet()
-            .removeIf(e -> e.getKey().getDimension() == dimension || e.getValue().get() == null);
+            .removeIf(
+                e -> e.getKey()
+                    .getDimension() == dimension
+                    || e.getValue()
+                        .get() == null);
     }
 
     private static void prune(int dimension, long currentBucket) {
@@ -235,8 +241,8 @@ public final class QuantumNetworkStatsCache {
         while (iterator.hasNext()) {
             Map.Entry<AnchorKey, CacheEntry> pair = iterator.next();
             CacheEntry entry = pair.getValue();
-            if (entry.get() == null
-                || (pair.getKey().getDimension() == dimension && entry.lastAccessBucket < currentBucket - RETAIN_BUCKETS)) {
+            if (entry.get() == null || (pair.getKey()
+                .getDimension() == dimension && entry.lastAccessBucket < currentBucket - RETAIN_BUCKETS)) {
                 iterator.remove();
             }
         }

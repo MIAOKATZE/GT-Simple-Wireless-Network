@@ -432,7 +432,9 @@ final class LegacyMigrationScenario implements TestScenario {
             .size();
     }
 
-    private static NBTTagCompound snapshot(TileEntity tile) { return TestWorldScenarioOps.snapshot(tile); }
+    private static NBTTagCompound snapshot(TileEntity tile) {
+        return TestWorldScenarioOps.snapshot(tile);
+    }
 
     private static Path savedReceipt() {
         return saveRoot().resolve("stage5-migrated-receipt.dat");

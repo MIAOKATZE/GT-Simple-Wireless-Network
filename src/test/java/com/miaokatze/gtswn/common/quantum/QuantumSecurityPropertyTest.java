@@ -43,11 +43,10 @@ public class QuantumSecurityPropertyTest {
     private static final ItemNetworkQuantumTerminal QUANTUM_TERMINAL_ITEM = new ItemNetworkQuantumTerminal();
 
     @Property(tries = 200)
-    void nonQuantumHostsNeverBypassNativeCheckAndSymmetryHolds(@ForAll boolean safetyEnabled,
-        @ForAll boolean firstNull, @ForAll boolean secondNull,
-        @ForAll @IntRange(min = -1, max = 64) int firstPlayerId,
-        @ForAll @IntRange(min = -1, max = 64) int secondPlayerId,
-        @ForAll boolean firstHasGrid, @ForAll boolean secondHasGrid) {
+    void nonQuantumHostsNeverBypassNativeCheckAndSymmetryHolds(@ForAll boolean safetyEnabled, @ForAll boolean firstNull,
+        @ForAll boolean secondNull, @ForAll @IntRange(min = -1, max = 64) int firstPlayerId,
+        @ForAll @IntRange(min = -1, max = 64) int secondPlayerId, @ForAll boolean firstHasGrid,
+        @ForAll boolean secondHasGrid) {
         boolean previousSafety = Config.quantumSafetyEnabled;
         Config.quantumSafetyEnabled = safetyEnabled;
         QuantumConnectionSecurity.clearConnections();
@@ -71,11 +70,10 @@ public class QuantumSecurityPropertyTest {
     }
 
     @Property(tries = 200)
-    void enrolledPermissionMatrixNeverEscalatesOnMissingKeyOrUnavailableGrid(
-        @ForAll boolean keyMatches, @ForAll boolean available,
-        @ForAll @IntRange(min = -2, max = 10) int ownerId,
-        @ForAll @IntRange(min = -2, max = 10) int actorId,
-        @ForAll boolean hasBuild, @ForAll boolean hasSecurity, @ForAll boolean management) {
+    void enrolledPermissionMatrixNeverEscalatesOnMissingKeyOrUnavailableGrid(@ForAll boolean keyMatches,
+        @ForAll boolean available, @ForAll @IntRange(min = -2, max = 10) int ownerId,
+        @ForAll @IntRange(min = -2, max = 10) int actorId, @ForAll boolean hasBuild, @ForAll boolean hasSecurity,
+        @ForAll boolean management) {
         EnumSet<SecurityPermissions> grants = EnumSet.noneOf(SecurityPermissions.class);
         if (hasBuild) {
             grants.add(SecurityPermissions.BUILD);
@@ -103,8 +101,7 @@ public class QuantumSecurityPropertyTest {
 
     @Property(tries = 200)
     void providerChecksSeparateBuildFromSecurityAndRejectInvalidActors(
-        @ForAll @IntRange(min = -2, max = 10) int ownerId,
-        @ForAll @IntRange(min = -2, max = 10) int actorId,
+        @ForAll @IntRange(min = -2, max = 10) int ownerId, @ForAll @IntRange(min = -2, max = 10) int actorId,
         @ForAll boolean hasBuild, @ForAll boolean hasSecurity, @ForAll boolean wildcardGrant) {
         EnumSet<SecurityPermissions> grants = EnumSet.noneOf(SecurityPermissions.class);
         if (hasBuild) {
@@ -150,11 +147,10 @@ public class QuantumSecurityPropertyTest {
     }
 
     @Property(tries = 200)
-    void globalSafetyOffFallsBackToLocalScopeForQuantizedController(
-        @ForAll boolean globalSafetyEnabled, @ForAll boolean networkSafetyEnabled,
-        @ForAll @IntRange(min = -256, max = 256) int ownX,
-        @ForAll @IntRange(min = 16, max = 128) int peerOffset,
-        @ForAll @IntRange(min = -10, max = 10) int dimensionId) throws Exception {
+    void globalSafetyOffFallsBackToLocalScopeForQuantizedController(@ForAll boolean globalSafetyEnabled,
+        @ForAll boolean networkSafetyEnabled, @ForAll @IntRange(min = -256, max = 256) int ownX,
+        @ForAll @IntRange(min = 16, max = 128) int peerOffset, @ForAll @IntRange(min = -10, max = 10) int dimensionId)
+        throws Exception {
         boolean previousSafety = Config.quantumSafetyEnabled;
         QuantumConnectionSecurity.clearConnections();
         try {
@@ -162,10 +158,8 @@ public class QuantumSecurityPropertyTest {
             world.provider.dimensionId = dimensionId;
             QuantumSecurityTestFixtures.Grid grid = new QuantumSecurityTestFixtures.Grid();
             int peerX = ownX + peerOffset;
-            QuantumSecurityTestFixtures.Controller own = QuantumSecurityTestFixtures
-                .controller(world, ownX, grid);
-            QuantumSecurityTestFixtures.Controller peer = QuantumSecurityTestFixtures
-                .controller(world, peerX, grid);
+            QuantumSecurityTestFixtures.Controller own = QuantumSecurityTestFixtures.controller(world, ownX, grid);
+            QuantumSecurityTestFixtures.Controller peer = QuantumSecurityTestFixtures.controller(world, peerX, grid);
 
             QuantumNetworkSecurityRegistry.get(world)
                 .setSafety(world, QuantumTerminalAccess.networkMembers(world, ownX, 64, 0), networkSafetyEnabled);
@@ -174,8 +168,7 @@ public class QuantumSecurityPropertyTest {
             Config.quantumSafetyEnabled = globalSafetyEnabled;
 
             boolean expectedLocalFallback = !globalSafetyEnabled || !networkSafetyEnabled;
-            boolean actual = QuantumConnectionSecurity
-                .bypassesNetworkSafety(world, ownX, 64, 0, own.node, peer.node);
+            boolean actual = QuantumConnectionSecurity.bypassesNetworkSafety(world, ownX, 64, 0, own.node, peer.node);
             assertEquals(
                 expectedLocalFallback,
                 actual,
@@ -238,10 +231,8 @@ public class QuantumSecurityPropertyTest {
     }
 
     private static IGrid emptyGrid() {
-        return (IGrid) Proxy.newProxyInstance(
-            IGrid.class.getClassLoader(),
-            new Class<?>[] { IGrid.class },
-            (proxy, method, args) -> {
+        return (IGrid) Proxy
+            .newProxyInstance(IGrid.class.getClassLoader(), new Class<?>[] { IGrid.class }, (proxy, method, args) -> {
                 if ("getMachinesClasses".equals(method.getName())) {
                     return Collections.emptySet();
                 }
@@ -284,8 +275,7 @@ public class QuantumSecurityPropertyTest {
                     return ownerId;
                 }
                 if ("readPermissions".equals(method.getName())) {
-                    ((HashMap<Integer, EnumSet<SecurityPermissions>>) args[0])
-                        .put(grantTarget, EnumSet.copyOf(grants));
+                    ((HashMap<Integer, EnumSet<SecurityPermissions>>) args[0]).put(grantTarget, EnumSet.copyOf(grants));
                     return null;
                 }
                 return null;

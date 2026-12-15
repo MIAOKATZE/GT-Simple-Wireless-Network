@@ -52,16 +52,17 @@ public class EUCacheBridgeSyncPropertyTest {
     void staleReorderedFullSyncNeverRegressesSeqOrOverwritesState(
         @ForAll @LongRange(min = 1, max = 10_000) long newerSeq,
         @ForAll @LongRange(min = 1, max = 10_000) long staleDelta,
-        @ForAll @IntRange(min = 1, max = 30) int newerSamples,
-        @ForAll @IntRange(min = 1, max = 30) int staleSamples) {
+        @ForAll @IntRange(min = 1, max = 30) int newerSamples, @ForAll @IntRange(min = 1, max = 30) int staleSamples) {
         EUCacheBridge bridge = new EUCacheBridge(null, null);
         bridge.readSync(fullPacket(newerSeq, newerSamples, 1000L));
 
         BigInteger expectedEu = bridge.getCachedEu();
         double expectedEut = bridge.getCachedEut();
         String expectedStatus = bridge.getCachedStatus();
-        int expectedSize = bridge.getCachedSamples().size();
-        long expectedNewestTick = bridge.getCachedSamples().get(expectedSize - 1).tick;
+        int expectedSize = bridge.getCachedSamples()
+            .size();
+        long expectedNewestTick = bridge.getCachedSamples()
+            .get(expectedSize - 1).tick;
 
         long staleSeq = Math.max(0L, newerSeq - staleDelta);
         if (staleSeq < newerSeq) {
@@ -69,10 +70,15 @@ public class EUCacheBridgeSyncPropertyTest {
             assertEquals(expectedEu, bridge.getCachedEu(), "stale full sync must not overwrite cachedEu");
             assertEquals(expectedEut, bridge.getCachedEut(), "stale full sync must not overwrite cachedEut");
             assertEquals(expectedStatus, bridge.getCachedStatus(), "stale full sync must not overwrite cachedStatus");
-            assertEquals(expectedSize, bridge.getCachedSamples().size(), "stale full sync must not alter sample count");
+            assertEquals(
+                expectedSize,
+                bridge.getCachedSamples()
+                    .size(),
+                "stale full sync must not alter sample count");
             assertEquals(
                 expectedNewestTick,
-                bridge.getCachedSamples().get(expectedSize - 1).tick,
+                bridge.getCachedSamples()
+                    .get(expectedSize - 1).tick,
                 "stale full sync must not replace sample window");
         }
     }
@@ -101,37 +107,55 @@ public class EUCacheBridgeSyncPropertyTest {
 
     @Property(tries = 200)
     void monotonicFullAndDeltaSequencesMaintainBoundedWindowAndRecoverFromDesync(
-        @ForAll @IntRange(min = 1, max = 80) int initialSamples,
-        @ForAll @IntRange(min = 1, max = 40) int deltaSteps,
+        @ForAll @IntRange(min = 1, max = 80) int initialSamples, @ForAll @IntRange(min = 1, max = 40) int deltaSteps,
         @ForAll @IntRange(min = 2, max = 10) int gapJump) {
         EUCacheBridge bridge = new EUCacheBridge(null, null);
         long seq = 1L;
         long tick = 1000L;
         bridge.readSync(fullPacket(seq, initialSamples, tick));
         tick += initialSamples;
-        assertTrue(bridge.getCachedSamples().size() <= WindowChain.CAPACITY);
+        assertTrue(
+            bridge.getCachedSamples()
+                .size() <= WindowChain.CAPACITY);
 
         for (int i = 0; i < deltaSteps; i++) {
             seq++;
             tick++;
             bridge.readSync(deltaPacket(seq, tick));
-            assertTrue(bridge.getCachedSamples().size() <= WindowChain.CAPACITY);
+            assertTrue(
+                bridge.getCachedSamples()
+                    .size() <= WindowChain.CAPACITY);
         }
 
         // Introduce a real gap -> desync locks sample window
         long gapSeq = seq + gapJump;
-        int sizeBeforeGap = bridge.getCachedSamples().size();
+        int sizeBeforeGap = bridge.getCachedSamples()
+            .size();
         bridge.readSync(deltaPacket(gapSeq, tick + 100L));
-        assertEquals(sizeBeforeGap, bridge.getCachedSamples().size(), "gap delta must preserve existing sample window");
+        assertEquals(
+            sizeBeforeGap,
+            bridge.getCachedSamples()
+                .size(),
+            "gap delta must preserve existing sample window");
 
         // Stale full sync before gapSeq must be ignored
         bridge.readSync(fullPacket(seq, 3, 1L));
-        assertEquals(sizeBeforeGap, bridge.getCachedSamples().size(), "stale full sync must be ignored during desync");
+        assertEquals(
+            sizeBeforeGap,
+            bridge.getCachedSamples()
+                .size(),
+            "stale full sync must be ignored during desync");
 
         // Monotonic full sync at gapSeq recovers and allows subsequent deltas
         bridge.readSync(fullPacket(gapSeq, 5, tick + 200L));
-        assertEquals(5, bridge.getCachedSamples().size());
+        assertEquals(
+            5,
+            bridge.getCachedSamples()
+                .size());
         bridge.readSync(deltaPacket(gapSeq + 1L, tick + 300L));
-        assertEquals(6, bridge.getCachedSamples().size());
+        assertEquals(
+            6,
+            bridge.getCachedSamples()
+                .size());
     }
 }

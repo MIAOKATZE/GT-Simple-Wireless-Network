@@ -41,11 +41,8 @@ public final class QuantumTerminalColorHintHandler {
             terminals += stack.stackSize;
         }
         if (terminals < 2) return;
-        if (InventoryHintReminder.remind(
-            player,
-            COUNT_KEY,
-            "GTSWNQuantumColorHeldTicks",
-            "gtswn.chat.quantum.color_hint")) {
+        if (InventoryHintReminder
+            .remind(player, COUNT_KEY, "GTSWNQuantumColorHeldTicks", "gtswn.chat.quantum.color_hint")) {
             exhausted.put(player, Boolean.TRUE);
         }
     }

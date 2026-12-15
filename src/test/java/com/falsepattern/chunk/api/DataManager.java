@@ -9,7 +9,9 @@ package com.falsepattern.chunk.api;
  */
 public interface DataManager {
 
-    interface PacketDataManager extends DataManager {}
+    interface PacketDataManager extends DataManager {
+    }
 
-    interface BlockPacketDataManager extends DataManager {}
+    interface BlockPacketDataManager extends DataManager {
+    }
 }

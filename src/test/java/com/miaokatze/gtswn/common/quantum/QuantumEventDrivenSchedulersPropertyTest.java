@@ -120,8 +120,7 @@ class QuantumEventDrivenSchedulersPropertyTest {
     }
 
     @Property(tries = 200)
-    void dirtyControllerQueueAllowsReEnqueueImmediatelyAfterDequeue(
-        @ForAll @IntRange(min = 1, max = 30) int rounds,
+    void dirtyControllerQueueAllowsReEnqueueImmediatelyAfterDequeue(@ForAll @IntRange(min = 1, max = 30) int rounds,
         @ForAll @IntRange(min = 0, max = 100_000) int posSeed) {
 
         DirtyControllerQueue queue = new DirtyControllerQueue();

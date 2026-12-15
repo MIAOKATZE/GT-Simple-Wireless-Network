@@ -23,8 +23,6 @@ import org.lwjgl.input.Keyboard;
 import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.miaokatze.gtswn.client.DevicePowerFilter;
 import com.miaokatze.gtswn.client.DeviceTerminalNames;
-import com.miaokatze.gtswn.client.TerminalBaubleController;
-import com.miaokatze.gtswn.client.TerminalKeyNames;
 import com.miaokatze.gtswn.client.engineering.FactoryControlSettings.Preset;
 import com.miaokatze.gtswn.client.engineering.FactoryControlSettings.Setting;
 import com.miaokatze.gtswn.client.engineering.FactoryShortcuts.Action;
@@ -1720,13 +1718,7 @@ final class WorkbenchHud extends Gui {
         Node node;
 
         Row(Entry entry, String status, String statusKey) {
-            this(
-                DeviceTerminalNames.plainName(entry),
-                entry.state,
-                null,
-                false,
-                status,
-                statusKey);
+            this(DeviceTerminalNames.plainName(entry), entry.state, null, false, status, statusKey);
             this.entry = entry;
         }
 

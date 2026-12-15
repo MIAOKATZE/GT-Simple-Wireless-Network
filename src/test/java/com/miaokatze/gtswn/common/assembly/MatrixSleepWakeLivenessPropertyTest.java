@@ -27,10 +27,9 @@ import net.jqwik.api.constraints.LongRange;
 public class MatrixSleepWakeLivenessPropertyTest {
 
     @Property(tries = 200)
-    void topologyChangedRefundAndAcceptAlwaysBlockSleepAndWakeMaster(
-        @ForAll @IntRange(min = 2, max = 12) int itemCount, @ForAll @IntRange(min = 0, max = 4) int fluidCount,
-        @ForAll @IntRange(min = 0, max = 2) int axis, @ForAll @IntRange(min = 0, max = 2) int wakeCause)
-        throws Exception {
+    void topologyChangedRefundAndAcceptAlwaysBlockSleepAndWakeMaster(@ForAll @IntRange(min = 2, max = 12) int itemCount,
+        @ForAll @IntRange(min = 0, max = 4) int fluidCount, @ForAll @IntRange(min = 0, max = 2) int axis,
+        @ForAll @IntRange(min = 0, max = 2) int wakeCause) throws Exception {
         Fixture fixture = new Fixture();
         int actualFluids = Math.min(fluidCount, itemCount);
         List<MatrixAssemblyMember> items = addColumn(fixture, false, axis, itemCount, 0, 64, 0, -1);
@@ -87,7 +86,8 @@ public class MatrixSleepWakeLivenessPropertyTest {
 
         // Model the exact Wave 4 sleepIfIdle guard:
         // patternChange blocks sleep ONLY when !member.matrixMirror() && proxyActive.
-        boolean blockedByPatternChange = (group.master() == master) && patternChangePending && !master.matrixMirror()
+        boolean blockedByPatternChange = (group.master() == master) && patternChangePending
+            && !master.matrixMirror()
             && proxyActive;
         boolean canSleep = tick >= 20L && group.canMemberSleep(master) && !blockedByPatternChange;
 
@@ -108,8 +108,7 @@ public class MatrixSleepWakeLivenessPropertyTest {
     void matrixFluidInputHatchMatchesItemInputBusNonElectricFlag(@ForAll @IntRange(min = 0, max = 15) int tier)
         throws Exception {
         sun.misc.Unsafe unsafe = unsafe();
-        MatrixFluidInputHatch fluidHatch = (MatrixFluidInputHatch) unsafe
-            .allocateInstance(MatrixFluidInputHatch.class);
+        MatrixFluidInputHatch fluidHatch = (MatrixFluidInputHatch) unsafe.allocateInstance(MatrixFluidInputHatch.class);
         MatrixItemInputBus itemBus = (MatrixItemInputBus) unsafe.allocateInstance(MatrixItemInputBus.class);
         assertFalse(fluidHatch.isElectric(), "MatrixFluidInputHatch must be non-electric");
         assertEquals(itemBus.isElectric(), fluidHatch.isElectric(), "Fluid hatch must match item bus isElectric()");

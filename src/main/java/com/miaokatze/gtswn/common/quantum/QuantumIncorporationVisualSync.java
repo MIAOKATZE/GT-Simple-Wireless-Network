@@ -32,8 +32,7 @@ public final class QuantumIncorporationVisualSync {
 
     private static final Map<World, Map<Long, Watchers>> WORLDS = new IdentityHashMap<>();
     private static final Map<EntityPlayerMP, Set<Watchers>> PLAYERS = new IdentityHashMap<>();
-    private static final Set<Watchers> ACTIVE_WATCHERS = java.util.Collections
-        .newSetFromMap(new IdentityHashMap<>());
+    private static final Set<Watchers> ACTIVE_WATCHERS = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
     private static final Map<EntityPlayerMP, Map<String, Ack>> ACKS = new ConcurrentHashMap<>();
     private static long tick;
@@ -100,7 +99,11 @@ public final class QuantumIncorporationVisualSync {
             PacketSyncQuantumIncorporationState current = snapshot(watchers);
             // Retained central-queue entries need no polling. Only rejected recipients retry the current snapshot.
             if (recipients.size() == 1) {
-                transmit(watchers, recipients.iterator().next(), current);
+                transmit(
+                    watchers,
+                    recipients.iterator()
+                        .next(),
+                    current);
             } else {
                 for (EntityPlayerMP player : new ArrayList<>(recipients)) transmit(watchers, player, current);
             }

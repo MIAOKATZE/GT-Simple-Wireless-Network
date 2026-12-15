@@ -75,8 +75,8 @@ class MonitorIdentityGridCachePropertyTest {
     @Property(tries = 200)
     @SuppressWarnings("unchecked")
     void crossGridRemovalsIsolationPreventsOnUpdateTickFromEvictingOtherGrids(
-        @ForAll @IntRange(min = 1, max = 8) int gridANodes,
-        @ForAll @IntRange(min = 1, max = 8) int gridBNodes) throws Exception {
+        @ForAll @IntRange(min = 1, max = 8) int gridANodes, @ForAll @IntRange(min = 1, max = 8) int gridBNodes)
+        throws Exception {
         MonitorIdentityGridCache.clearSession();
         try {
             MonitorIdentityGridCache cacheA = new MonitorIdentityGridCache(dummyGrid());
@@ -84,8 +84,8 @@ class MonitorIdentityGridCachePropertyTest {
             field("server").setBoolean(cacheA, true);
             field("server").setBoolean(cacheB, true);
 
-            Map<IGridNode, WeakReference<MonitorIdentityGridCache>> removals =
-                (Map<IGridNode, WeakReference<MonitorIdentityGridCache>>) field("REMOVALS").get(null);
+            Map<IGridNode, WeakReference<MonitorIdentityGridCache>> removals = (Map<IGridNode, WeakReference<MonitorIdentityGridCache>>) field(
+                "REMOVALS").get(null);
 
             IGridNode[] nodesA = new IGridNode[gridANodes];
             IGridNode[] nodesB = new IGridNode[gridBNodes];
@@ -114,18 +114,16 @@ class MonitorIdentityGridCachePropertyTest {
 
     @Property(tries = 200)
     @SuppressWarnings("unchecked")
-    void transfersCapClearsTableAndBumpsSafetyGeneration(
-        @ForAll @IntRange(min = 1, max = 32) int extraEntries) throws Exception {
+    void transfersCapClearsTableAndBumpsSafetyGeneration(@ForAll @IntRange(min = 1, max = 32) int extraEntries)
+        throws Exception {
         MonitorIdentityGridCache.clearSession();
         try {
-            Map<IGridStorage, GridIdentityState.Origin> transfers =
-                (Map<IGridStorage, GridIdentityState.Origin>) field("TRANSFERS").get(null);
+            Map<IGridStorage, GridIdentityState.Origin> transfers = (Map<IGridStorage, GridIdentityState.Origin>) field(
+                "TRANSFERS").get(null);
             int limit = field("TRANSFER_LIMIT").getInt(null);
             Field genField = field("safetyGeneration");
-            Method putTransfer = MonitorIdentityGridCache.class.getDeclaredMethod(
-                "putTransfer",
-                IGridStorage.class,
-                GridIdentityState.Origin.class);
+            Method putTransfer = MonitorIdentityGridCache.class
+                .getDeclaredMethod("putTransfer", IGridStorage.class, GridIdentityState.Origin.class);
             putTransfer.setAccessible(true);
 
             long gen0 = genField.getLong(null);
@@ -151,8 +149,8 @@ class MonitorIdentityGridCachePropertyTest {
 
     @Property(tries = 200)
     @SuppressWarnings("unchecked")
-    void clearSessionInvalidatesObservedGenerationAndEmptiesMaps(
-        @ForAll @IntRange(min = 1, max = 10) int entryCount) throws Exception {
+    void clearSessionInvalidatesObservedGenerationAndEmptiesMaps(@ForAll @IntRange(min = 1, max = 10) int entryCount)
+        throws Exception {
         MonitorIdentityGridCache.clearSession();
         try {
             MonitorIdentityGridCache cache = new MonitorIdentityGridCache(dummyGrid());

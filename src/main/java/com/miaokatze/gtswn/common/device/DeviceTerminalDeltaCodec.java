@@ -24,7 +24,9 @@ import java.util.Set;
 import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalData;
 import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalData.Entry;
 
-/** Bounded DIT row codec. A delta references the server-acknowledged COMPLETE row dictionary, never a display prefix. */
+/**
+ * Bounded DIT row codec. A delta references the server-acknowledged COMPLETE row dictionary, never a display prefix.
+ */
 public final class DeviceTerminalDeltaCodec {
 
     public static final int MAX_BYTES = 2 * 1024 * 1024;

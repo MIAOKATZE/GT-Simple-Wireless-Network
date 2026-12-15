@@ -71,15 +71,11 @@ public class QuantumTerminalAndBusSwapStatePropertyTest {
     // -------------------------------------------------------------------------
 
     @Property(tries = 200)
-    void deniedTerminalActionsAndInvalidGuardsNeverCorruptStackNbt(
-        @ForAll boolean bound,
-        @ForAll boolean remoteWorld,
-        @ForAll boolean nonTerminal,
-        @ForAll @IntRange(min = -8, max = 8) int dim,
-        @ForAll @IntRange(min = -256, max = 256) int x,
-        @ForAll @IntRange(min = 1, max = 240) int y,
-        @ForAll @IntRange(min = -256, max = 256) int z,
-        @ForAll @IntRange(min = 0, max = 1000) int customTagValue) throws Exception {
+    void deniedTerminalActionsAndInvalidGuardsNeverCorruptStackNbt(@ForAll boolean bound, @ForAll boolean remoteWorld,
+        @ForAll boolean nonTerminal, @ForAll @IntRange(min = -8, max = 8) int dim,
+        @ForAll @IntRange(min = -256, max = 256) int x, @ForAll @IntRange(min = 1, max = 240) int y,
+        @ForAll @IntRange(min = -256, max = 256) int z, @ForAll @IntRange(min = 0, max = 1000) int customTagValue)
+        throws Exception {
         boolean previousSafety = Config.quantumSafetyEnabled;
         Config.quantumSafetyEnabled = true;
         QuantumConnectionSecurity.clearConnections();
@@ -174,8 +170,7 @@ public class QuantumTerminalAndBusSwapStatePropertyTest {
     @Property(tries = 200)
     @SuppressWarnings("unchecked")
     void terminalUpgradeDefersWhileUnloadedThenConvergesIdempotentlyOnLoad(
-        @ForAll @IntRange(min = -64, max = 64) int ctrlX,
-        @ForAll @IntRange(min = 0, max = 500) int externalTag,
+        @ForAll @IntRange(min = -64, max = 64) int ctrlX, @ForAll @IntRange(min = 0, max = 500) int externalTag,
         @ForAll boolean staleSchema) throws Exception {
         int dim = 37402;
         Map<Integer, WorldServer> worlds = (Map<Integer, WorldServer>) field(DimensionManager.class, "worlds")
@@ -222,9 +217,7 @@ public class QuantumTerminalAndBusSwapStatePropertyTest {
             assertEquals(
                 ItemNetworkQuantumTerminal.ANCHOR_SCHEMA,
                 tag.getByte(ItemNetworkQuantumTerminal.NBT_ANCHOR_SCHEMA));
-            assertEquals(
-                QuantumTerminalSyncEpoch.current(),
-                tag.getLong(ItemNetworkQuantumTerminal.NBT_SYNC_EPOCH));
+            assertEquals(QuantumTerminalSyncEpoch.current(), tag.getLong(ItemNetworkQuantumTerminal.NBT_SYNC_EPOCH));
             assertEquals(externalTag, tag.getInteger("ExternalTag"));
 
             // Step 3: Idempotency — re-running upgrade leaves NBT byte-identical.
@@ -245,12 +238,10 @@ public class QuantumTerminalAndBusSwapStatePropertyTest {
 
     @Property(tries = 200)
     void deprecatedPartConversionVerifiesStructuredStateAndPreservesOriginalNbtOnRejection(
-        @ForAll ForgeDirection rawSide,
-        @ForAll @IntRange(min = 0, max = 5) int conversionMode,
-        @ForAll @IntRange(min = -500, max = 500) int legacyPriority,
-        @ForAll StorageFilter filter,
-        @ForAll @IntRange(min = 1, max = 999) int playerId,
-        @ForAll @IntRange(min = 1, max = 99999) long securityKey) throws Exception {
+        @ForAll ForgeDirection rawSide, @ForAll @IntRange(min = 0, max = 5) int conversionMode,
+        @ForAll @IntRange(min = -500, max = 500) int legacyPriority, @ForAll StorageFilter filter,
+        @ForAll @IntRange(min = 1, max = 999) int playerId, @ForAll @IntRange(min = 1, max = 99999) long securityKey)
+        throws Exception {
         registerFixtureItems();
         ForgeDirection side = rawSide == ForgeDirection.UNKNOWN ? ForgeDirection.EAST : rawSide;
         String defKey = "def:" + side.ordinal();
@@ -309,10 +300,9 @@ public class QuantumTerminalAndBusSwapStatePropertyTest {
 
     @Property(tries = 200)
     void legacyMigrationFaultsAndConcurrentMutationRollBackToByteIdenticalHostNbt(
-        @ForAll @IntRange(min = 1, max = 5) int scenario,
-        @ForAll ForgeDirection rawSide,
-        @ForAll @IntRange(min = -200, max = 200) int priority,
-        @ForAll @IntRange(min = 0, max = 15) int metadata) throws Exception {
+        @ForAll @IntRange(min = 1, max = 5) int scenario, @ForAll ForgeDirection rawSide,
+        @ForAll @IntRange(min = -200, max = 200) int priority, @ForAll @IntRange(min = 0, max = 15) int metadata)
+        throws Exception {
         registerFixtureItems();
         ForgeDirection side = rawSide == ForgeDirection.UNKNOWN ? ForgeDirection.EAST : rawSide;
         InstallWorld world = installWorld();
@@ -384,10 +374,9 @@ public class QuantumTerminalAndBusSwapStatePropertyTest {
     // -------------------------------------------------------------------------
 
     @Property(tries = 200)
-    void busReplacementRollbackRestoresHostAndByteIdenticalContainerNbt(
-        @ForAll ForgeDirection rawSide,
-        @ForAll @IntRange(min = -100, max = 100) int priority,
-        @ForAll @IntRange(min = 0, max = 3) int faultMode) throws Exception {
+    void busReplacementRollbackRestoresHostAndByteIdenticalContainerNbt(@ForAll ForgeDirection rawSide,
+        @ForAll @IntRange(min = -100, max = 100) int priority, @ForAll @IntRange(min = 0, max = 3) int faultMode)
+        throws Exception {
         registerFixtureItems();
         ForgeDirection side = rawSide == ForgeDirection.UNKNOWN ? ForgeDirection.EAST : rawSide;
 
@@ -431,9 +420,7 @@ public class QuantumTerminalAndBusSwapStatePropertyTest {
                 save(original),
                 "rolled-back bus container NBT must be byte-identical to pre-swap NBT");
         } else {
-            assertThrows(
-                IllegalStateException.class,
-                () -> QuantumBusReplacement.replace(original, target, placement));
+            assertThrows(IllegalStateException.class, () -> QuantumBusReplacement.replace(original, target, placement));
             assertEquals(1, restores[0], "throwing bus swap must invoke restore exactly once");
             assertSame(originalContainer, original.getCableBus());
             assertEquals(

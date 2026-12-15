@@ -29,8 +29,7 @@ import net.jqwik.api.constraints.Size;
 class SelfArmingMainThreadQueuePropertyTest {
 
     @Property(tries = 200)
-    void preservesStrictFifoAndZeroLostItemsAcrossBoundedTickDrains(
-        @ForAll @IntRange(min = 1, max = 16) int maxPerTick,
+    void preservesStrictFifoAndZeroLostItemsAcrossBoundedTickDrains(@ForAll @IntRange(min = 1, max = 16) int maxPerTick,
         @ForAll @Size(min = 1, max = 80) List<@IntRange(min = 0, max = 10) Integer> batchSizes) {
 
         Queue<Runnable> pendingTickTasks = new ArrayDeque<>();
@@ -105,8 +104,7 @@ class SelfArmingMainThreadQueuePropertyTest {
     }
 
     @Property(tries = 200)
-    void concurrentProducersNeverLoseItemsOrHangArmed(
-        @ForAll @IntRange(min = 2, max = 4) int producerCount,
+    void concurrentProducersNeverLoseItemsOrHangArmed(@ForAll @IntRange(min = 2, max = 4) int producerCount,
         @ForAll @IntRange(min = 5, max = 40) int itemsPerProducer) throws Exception {
 
         java.util.concurrent.ConcurrentLinkedQueue<Runnable> scheduled = new java.util.concurrent.ConcurrentLinkedQueue<>();
@@ -154,8 +152,7 @@ class SelfArmingMainThreadQueuePropertyTest {
     }
 
     @Property(tries = 200)
-    void triggerReArmsUntilHasMoreClearsAndIdlesAtZeroCost(
-        @ForAll @IntRange(min = 0, max = 40) int initialWork,
+    void triggerReArmsUntilHasMoreClearsAndIdlesAtZeroCost(@ForAll @IntRange(min = 0, max = 40) int initialWork,
         @ForAll @IntRange(min = 1, max = 8) int perTickWork) {
 
         Queue<Runnable> pending = new ArrayDeque<>();
@@ -188,8 +185,7 @@ class SelfArmingMainThreadQueuePropertyTest {
 
     @Property(tries = 200)
     void crossSaveGenerationChangeClearsStaleArmAndPreservesLiveness(
-        @ForAll @IntRange(min = 1, max = 5) int saveSwitches,
-        @ForAll @IntRange(min = 1, max = 12) int itemsPerSave) {
+        @ForAll @IntRange(min = 1, max = 5) int saveSwitches, @ForAll @IntRange(min = 1, max = 12) int itemsPerSave) {
         ServerTickTaskQueue.resetForTest();
         try {
             List<Integer> observed = new ArrayList<>();
@@ -217,7 +213,9 @@ class SelfArmingMainThreadQueuePropertyTest {
                 }
                 assertTrue(queue.isEmpty(), "New generation must drain without wedging");
                 assertFalse(queue.isArmed());
-                assertEquals(expectedThisSave, observed.subList(observed.size() - expectedThisSave.size(), observed.size()));
+                assertEquals(
+                    expectedThisSave,
+                    observed.subList(observed.size() - expectedThisSave.size(), observed.size()));
             }
         } finally {
             ServerTickTaskQueue.resetForTest();
@@ -225,8 +223,7 @@ class SelfArmingMainThreadQueuePropertyTest {
     }
 
     @Property(tries = 200)
-    void triggerCrossSaveGenerationChangeReArmsAfterClearTasks(
-        @ForAll @IntRange(min = 1, max = 5) int saveSwitches,
+    void triggerCrossSaveGenerationChangeReArmsAfterClearTasks(@ForAll @IntRange(min = 1, max = 5) int saveSwitches,
         @ForAll @IntRange(min = 1, max = 10) int workUnits) {
         ServerTickTaskQueue.resetForTest();
         try {

@@ -96,8 +96,8 @@ public class MatrixOrderedAssemblyPropertyTest {
             } else if (member != group.master()) {
                 expectedSleep = true;
             } else {
-                expectedSleep = (stage == OrderedAssemblyGroup.Stage.IDLE
-                    || stage == OrderedAssemblyGroup.Stage.STAGED) && !refunding;
+                expectedSleep = (stage == OrderedAssemblyGroup.Stage.IDLE || stage == OrderedAssemblyGroup.Stage.STAGED)
+                    && !refunding;
             }
             assertEquals(expectedSleep, group.canMemberSleep(member), "sleep gate mismatch for member");
         }
@@ -144,11 +144,23 @@ public class MatrixOrderedAssemblyPropertyTest {
         assertNotNull(group);
         assertTrue(group.isVerified());
         assertTrue(group.editable());
-        assertEquals(itemCount, group.itemMembers().size());
-        assertEquals(actualFluids, group.fluidMembers().size());
+        assertEquals(
+            itemCount,
+            group.itemMembers()
+                .size());
+        assertEquals(
+            actualFluids,
+            group.fluidMembers()
+                .size());
         for (MatrixAssemblyMember member : fixture.members) {
-            assertSame(group, member.matrixPort().group());
-            assertEquals(fixture.expectedMask(member), member.matrixPort().connectionMask());
+            assertSame(
+                group,
+                member.matrixPort()
+                    .group());
+            assertEquals(
+                fixture.expectedMask(member),
+                member.matrixPort()
+                    .connectionMask());
         }
     }
 
@@ -192,9 +204,7 @@ public class MatrixOrderedAssemblyPropertyTest {
         int ax = anchorTile.xCoord, ay = anchorTile.yCoord, az = anchorTile.zCoord;
         int destBaseX = 40, destBaseY = 80, destBaseZ = 40;
         int[] frontVec = new int[3];
-        transform.getWorldOffset(
-            new int[] { sourceFront.offsetX, sourceFront.offsetY, sourceFront.offsetZ },
-            frontVec);
+        transform.getWorldOffset(new int[] { sourceFront.offsetX, sourceFront.offsetY, sourceFront.offsetZ }, frontVec);
         ForgeDirection destFront = directionFor(frontVec[0], frontVec[1], frontVec[2]);
         assertNotNull(destFront);
 
@@ -205,8 +215,12 @@ public class MatrixOrderedAssemblyPropertyTest {
             int[] offset = new int[3];
             transform.getWorldOffset(new int[] { tile.xCoord - ax, tile.yCoord - ay, tile.zCoord - az }, offset);
             boolean isAnchor = member == sourceAnchor;
-            MatrixAssemblyMember placed = fixture
-                .add(member.matrixFluid(), destBaseX + offset[0], destBaseY + offset[1], destBaseZ + offset[2], isAnchor);
+            MatrixAssemblyMember placed = fixture.add(
+                member.matrixFluid(),
+                destBaseX + offset[0],
+                destBaseY + offset[1],
+                destBaseZ + offset[2],
+                isAnchor);
             facingField.set(placed.getBaseMetaTileEntity(), destFront);
             destMembers.add(placed);
             if (isAnchor) destAnchor = placed;
@@ -216,7 +230,10 @@ public class MatrixOrderedAssemblyPropertyTest {
         OrderedAssemblyGroup destination = destAnchor.matrixPort()
             .group();
         assertNotNull(destination);
-        assertEquals(sourceAll.size(), destination.physicalMembers().size());
+        assertEquals(
+            sourceAll.size(),
+            destination.physicalMembers()
+                .size());
 
         MatrixMirrorLink link = new MatrixMirrorLink(address);
         Map<MatrixAssemblyMember, MatrixAssemblyMember> mapping = link.mapping(source, destination, destAnchor);
@@ -225,12 +242,18 @@ public class MatrixOrderedAssemblyPropertyTest {
         assertSame(sourceAnchor, mapping.get(destAnchor), "mirror anchor must map to copied source anchor");
         for (Map.Entry<MatrixAssemblyMember, MatrixAssemblyMember> entry : mapping.entrySet()) {
             assertEquals(
-                entry.getValue().matrixFluid(),
-                entry.getKey().matrixFluid(),
+                entry.getValue()
+                    .matrixFluid(),
+                entry.getKey()
+                    .matrixFluid(),
                 "mirror mapping must preserve item/fluid member type");
         }
-        assertTrue(destAnchor.matrixPort().bindMirror(address));
-        assertTrue(destAnchor.matrixPort().clearMirror());
+        assertTrue(
+            destAnchor.matrixPort()
+                .bindMirror(address));
+        assertTrue(
+            destAnchor.matrixPort()
+                .clearMirror());
     }
 
     @Property(tries = 200)
@@ -274,12 +297,24 @@ public class MatrixOrderedAssemblyPropertyTest {
         // Adding an extra adjacent member while in-flight must neither absorb it nor discard batch/stock.
         MatrixAssemblyMember extra = fixture.add(false, -1, 64, 0);
         OrderedAssemblyGroup.refreshTopology(extra);
-        assertNull(extra.matrixPort().group(), "in-flight group must not absorb an added member");
+        assertNull(
+            extra.matrixPort()
+                .group(),
+            "in-flight group must not absorb an added member");
         assertEquals(initialStage, group.stage());
-        assertEquals(batch.toString(), group.saveLedger().getString("batch"));
-        assertEquals(stackSize, items.get(0).matrixItem().stackSize);
+        assertEquals(
+            batch.toString(),
+            group.saveLedger()
+                .getString("batch"));
+        assertEquals(
+            stackSize,
+            items.get(0)
+                .matrixItem().stackSize);
         if (!fluids.isEmpty()) {
-            assertEquals(fluidAmount, fluids.get(0).matrixFluidStack().amount);
+            assertEquals(
+                fluidAmount,
+                fluids.get(0)
+                    .matrixFluidStack().amount);
         }
 
         // Native stop after GT teardown clears a member's base tile must never rewrite stage or batch.
@@ -288,15 +323,27 @@ public class MatrixOrderedAssemblyPropertyTest {
         MatrixAssemblyMember lastItem = items.get(itemCount - 1);
         fixture.world.tiles.remove(key(itemCount - 1, 64, 0));
         field(MetaTileEntity.class, "mBaseMetaTileEntity").set(lastItem, null);
-        field(MatrixAssemblyPort.class, "patternChange").setBoolean(group.master().matrixPort(), false);
+        field(MatrixAssemblyPort.class, "patternChange").setBoolean(
+            group.master()
+                .matrixPort(),
+            false);
 
         group.onNativeStopped(session, "structure_incomplete");
         assertEquals(initialStage, group.stage());
-        assertEquals(batch.toString(), group.saveLedger().getString("batch"));
-        assertFalse(field(MatrixAssemblyPort.class, "patternChange").getBoolean(group.master().matrixPort()));
+        assertEquals(
+            batch.toString(),
+            group.saveLedger()
+                .getString("batch"));
+        assertFalse(
+            field(MatrixAssemblyPort.class, "patternChange").getBoolean(
+                group.master()
+                    .matrixPort()));
         assertFalse(group.accepting());
         for (int i = 0; i < itemCount - 1; i++) {
-            assertEquals(stackSize, items.get(i).matrixItem().stackSize);
+            assertEquals(
+                stackSize,
+                items.get(i)
+                    .matrixItem().stackSize);
         }
         for (MatrixAssemblyMember member : fluids) {
             assertEquals(fluidAmount, member.matrixFluidStack().amount);
@@ -310,7 +357,16 @@ public class MatrixOrderedAssemblyPropertyTest {
         Fixture fixture = new Fixture();
         int actualFluids = Math.min(fluidCount, itemCount);
         List<MatrixAssemblyMember> items = addColumn(fixture, false, axis, itemCount, 0, 64, 0, -1);
-        List<MatrixAssemblyMember> fluids = addAdjacentFluids(fixture, axis, actualFluids, true, 0, 64, 0, itemCount, 0);
+        List<MatrixAssemblyMember> fluids = addAdjacentFluids(
+            fixture,
+            axis,
+            actualFluids,
+            true,
+            0,
+            64,
+            0,
+            itemCount,
+            0);
         OrderedAssemblyGroup.refreshTopology(items.get(0));
         OrderedAssemblyGroup group = items.get(0)
             .matrixPort()
@@ -323,17 +379,29 @@ public class MatrixOrderedAssemblyPropertyTest {
         IGridConnection firstEdge = graph.external(entryItem);
 
         assertEquals(1, group.externalConnectionCount());
-        assertSame(entryItem, group.itemMembers().get(0));
-        assertSame(enterAtEnd ? fluids.get(actualFluids - 1) : fluids.get(0), group.fluidMembers().get(0));
+        assertSame(
+            entryItem,
+            group.itemMembers()
+                .get(0));
+        assertSame(
+            enterAtEnd ? fluids.get(actualFluids - 1) : fluids.get(0),
+            group.fluidMembers()
+                .get(0));
 
         IGridConnection secondEdge = graph.external(otherEnd);
         assertEquals(2, group.externalConnectionCount());
         assertEquals("multiple_external_connections", group.reason());
-        assertSame(entryItem, group.itemMembers().get(0));
+        assertSame(
+            entryItem,
+            group.itemMembers()
+                .get(0));
 
         graph.remove(firstEdge);
         assertEquals(1, group.externalConnectionCount());
-        assertSame(otherEnd, group.itemMembers().get(0));
+        assertSame(
+            otherEnd,
+            group.itemMembers()
+                .get(0));
 
         graph.remove(secondEdge);
         assertEquals(0, group.externalConnectionCount());

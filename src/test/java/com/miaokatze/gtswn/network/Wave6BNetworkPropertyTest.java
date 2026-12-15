@@ -20,16 +20,17 @@ import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import net.jqwik.api.ForAll;
+import net.jqwik.api.Property;
+import net.jqwik.api.constraints.IntRange;
+import net.jqwik.api.constraints.Size;
+
 import com.miaokatze.gtswn.common.util.ServerTickTaskQueue;
 import com.miaokatze.gtswn.network.telemetry.TelemetryTransport;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import net.jqwik.api.ForAll;
-import net.jqwik.api.Property;
-import net.jqwik.api.constraints.IntRange;
-import net.jqwik.api.constraints.Size;
 
 /**
  * Wave 6B Stream C property-based proofs for single-pass immutable telemetry freezing
@@ -79,10 +80,8 @@ class Wave6BNetworkPropertyTest {
     }
 
     @Property(tries = 200)
-    void frozenTelemetrySerializesOnceAndIsImmutableAcrossMutationsAndEncodes(
-        @ForAll int marker,
-        @ForAll @Size(min = 0, max = 256) List<Byte> rawBytes,
-        @ForAll @IntRange(min = 2, max = 8) int repeatEncodes) {
+    void frozenTelemetrySerializesOnceAndIsImmutableAcrossMutationsAndEncodes(@ForAll int marker,
+        @ForAll @Size(min = 0, max = 256) List<Byte> rawBytes, @ForAll @IntRange(min = 2, max = 8) int repeatEncodes) {
 
         byte[] original = new byte[rawBytes.size()];
         for (int i = 0; i < rawBytes.size(); i++) original[i] = rawBytes.get(i);
@@ -122,10 +121,8 @@ class Wave6BNetworkPropertyTest {
     }
 
     @Property(tries = 200)
-    void coalescingQueuePreservesFifoCoalescingAndBoundedCapacity(
-        @ForAll @IntRange(min = 1, max = 24) int maxPending,
-        @ForAll @IntRange(min = 1, max = 6) int maxPerPlayer,
-        @ForAll @IntRange(min = 1, max = 12) int tickBudget,
+    void coalescingQueuePreservesFifoCoalescingAndBoundedCapacity(@ForAll @IntRange(min = 1, max = 24) int maxPending,
+        @ForAll @IntRange(min = 1, max = 6) int maxPerPlayer, @ForAll @IntRange(min = 1, max = 12) int tickBudget,
         @ForAll @Size(min = 1, max = 60) List<@IntRange(min = 0, max = 15) Integer> opCodes) {
 
         UUID[] players = new UUID[4];
@@ -133,9 +130,13 @@ class Wave6BNetworkPropertyTest {
 
         Queue<Runnable> scheduled = new ArrayDeque<>();
         List<Integer> observed = new ArrayList<>();
-        NetworkPacketQueue.Coalescing<CoalescedItem> queue = NetworkPacketQueue.Coalescing
-            .withBudget(maxPending, maxPerPlayer, tickBudget, item -> item.playerId, item -> observed.add(item.seq),
-                scheduled::add);
+        NetworkPacketQueue.Coalescing<CoalescedItem> queue = NetworkPacketQueue.Coalescing.withBudget(
+            maxPending,
+            maxPerPlayer,
+            tickBudget,
+            item -> item.playerId,
+            item -> observed.add(item.seq),
+            scheduled::add);
 
         // Reference oracle matching LinkedHashMap coalescing + per-player/global caps.
         LinkedHashMap<String, CoalescedItem> oracle = new LinkedHashMap<>();
@@ -173,14 +174,16 @@ class Wave6BNetworkPropertyTest {
                 "Single tick drain must never exceed configured tickBudget");
         }
 
-        assertEquals(expected, observed, "Coalescing queue must match FIFO first-key order and latest-value replacement");
+        assertEquals(
+            expected,
+            observed,
+            "Coalescing queue must match FIFO first-key order and latest-value replacement");
         assertTrue(queue.isEmpty(), "Queue must be empty after draining");
         assertFalse(queue.isArmed(), "Queue must disarm once empty");
     }
 
     @Property(tries = 200)
-    void boundedFifoPreservesStrictFifoAndCapacityCaps(
-        @ForAll @IntRange(min = 1, max = 32) int capacity,
+    void boundedFifoPreservesStrictFifoAndCapacityCaps(@ForAll @IntRange(min = 1, max = 32) int capacity,
         @ForAll @IntRange(min = 1, max = 12) int tickBudget,
         @ForAll @Size(min = 1, max = 64) List<@IntRange(min = 0, max = 1000) Integer> values) {
 
@@ -220,8 +223,7 @@ class Wave6BNetworkPropertyTest {
 
     @Property(tries = 200)
     void consolidatedQueuesSurviveCrossSaveGenerationResetWithoutWedging(
-        @ForAll @IntRange(min = 1, max = 6) int saveSwitches,
-        @ForAll @IntRange(min = 1, max = 8) int itemsPerSave) {
+        @ForAll @IntRange(min = 1, max = 6) int saveSwitches, @ForAll @IntRange(min = 1, max = 8) int itemsPerSave) {
 
         Queue<Runnable> fifoTasks = new ArrayDeque<>();
         List<Integer> fifoObserved = new ArrayList<>();
@@ -234,9 +236,13 @@ class Wave6BNetworkPropertyTest {
 
         Queue<Runnable> coalescingTasks = new ArrayDeque<>();
         List<Integer> coalescingObserved = new ArrayList<>();
-        NetworkPacketQueue.Coalescing<CoalescedItem> coalescing = NetworkPacketQueue.Coalescing
-            .withBudget(64, 16, 16, item -> item.playerId, item -> coalescingObserved.add(item.seq),
-                coalescingTasks::add);
+        NetworkPacketQueue.Coalescing<CoalescedItem> coalescing = NetworkPacketQueue.Coalescing.withBudget(
+            64,
+            16,
+            16,
+            item -> item.playerId,
+            item -> coalescingObserved.add(item.seq),
+            coalescingTasks::add);
 
         Queue<Runnable> mapTasks = new ArrayDeque<>();
         List<Integer> mapObserved = new ArrayList<>();
@@ -283,9 +289,12 @@ class Wave6BNetworkPropertyTest {
             assertFalse(coalescingTasks.isEmpty(), "Coalescing must re-arm after generation reset");
             assertFalse(mapTasks.isEmpty(), "SinglePerPlayerMap must re-arm after generation reset");
 
-            while (!fifoTasks.isEmpty()) fifoTasks.poll().run();
-            while (!coalescingTasks.isEmpty()) coalescingTasks.poll().run();
-            while (!mapTasks.isEmpty()) mapTasks.poll().run();
+            while (!fifoTasks.isEmpty()) fifoTasks.poll()
+                .run();
+            while (!coalescingTasks.isEmpty()) coalescingTasks.poll()
+                .run();
+            while (!mapTasks.isEmpty()) mapTasks.poll()
+                .run();
 
             assertEquals(itemsPerSave, fifoObserved.size(), "All post-reset BoundedFifo items must drain");
             assertEquals(itemsPerSave, coalescingObserved.size(), "All post-reset Coalescing items must drain");

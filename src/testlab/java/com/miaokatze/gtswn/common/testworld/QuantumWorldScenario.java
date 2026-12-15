@@ -142,7 +142,8 @@ final class QuantumWorldScenario implements TestScenario {
         power(controller);
         power(target);
         if (ctx.tick() == 3) {
-            require(ctx,
+            require(
+                ctx,
                 !node.hasAnchor() && !node.isLinked()
                     && node.getOfflineReason() == TileEntityNetworkQuantumNode.OfflineReason.NO_ANCHOR,
                 "Natural blank-node tick remains offline with NO_ANCHOR");
@@ -150,13 +151,14 @@ final class QuantumWorldScenario implements TestScenario {
         if (stage == 0) {
             if (ctx.tick() < 5 || !ItemNetworkQuantumTerminal.isControllerActive((TileController) controller)
                 || !ItemNetworkQuantumTerminal.isControllerActive((TileController) target)) return;
-            require(ctx,
+            require(
+                ctx,
                 ((IGridHost) controller).getGridNode(ForgeDirection.UNKNOWN)
-                    .getPlayerID()
-                    == actorId(player),
+                    .getPlayerID() == actorId(player),
                 "Native AE item placement assigned the actual controller grid owner to the synthetic actor");
             clickController(ctx, false);
-            require(ctx,
+            require(
+                ctx,
                 registry(ctx)
                     .isQuantized(TestWorldFixtures.CONTROLLER_X, TestWorldFixtures.Y, TestWorldFixtures.CONTROLLER_Z),
                 "Real terminal click quantized controller");
@@ -168,25 +170,30 @@ final class QuantumWorldScenario implements TestScenario {
         }
         if (stage == 1) {
             if (!node.isLinked()) return;
-            require(ctx,
+            require(
+                ctx,
                 node.getNativeOwnerID() == actorId(player),
                 "Production node placer owns the actual AE grid node");
-            require(ctx,
+            require(
+                ctx,
                 TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_CONTROLLER_ADD) > 0
                     && TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_CONNECT) > 0,
                 "Production controller and node bridge hooks observed real natural connection");
-            require(ctx,
+            require(
+                ctx,
                 node.getCoreGridNode()
                     .getGrid()
                     == ((IGridHost) controller).getGridNode(ForgeDirection.UNKNOWN)
                         .getGrid(),
                 "Natural quantum bridge joins the actual controller grid");
             if (mode == Mode.INCORPORATION) {
-                require(ctx,
+                require(
+                    ctx,
                     QuantumIncorporationRegistry
                         .isEligible(ctx.world(), incorporated.xCoord, incorporated.yCoord, incorporated.zCoord),
                     "Real AE energy cell is eligible for incorporation");
-                require(ctx,
+                require(
+                    ctx,
                     incorporations(ctx).add(
                         ctx.world(),
                         incorporated.xCoord,
@@ -199,7 +206,8 @@ final class QuantumWorldScenario implements TestScenario {
                 next(ctx, 4);
             } else if (mode == Mode.MIGRATION) {
                 rejectInvalidMigration(ctx);
-                require(ctx,
+                require(
+                    ctx,
                     QuantumNetworkMigration.migrate(
                         player,
                         terminal,
@@ -208,21 +216,25 @@ final class QuantumWorldScenario implements TestScenario {
                         TestWorldFixtures.Y,
                         TestWorldFixtures.CONTROLLER_Z),
                     "Production migration transaction accepted real active target controller");
-                require(ctx,
+                require(
+                    ctx,
                     !registry(ctx).isQuantized(
                         TestWorldFixtures.CONTROLLER_X,
                         TestWorldFixtures.Y,
                         TestWorldFixtures.CONTROLLER_Z),
                     "Migration dequantized source controller");
-                require(ctx,
+                require(
+                    ctx,
                     ItemNetworkQuantumTerminal.getAnchor(terminal)[1] == TestWorldFixtures.TARGET_X,
                     "Migration rebound real held terminal");
                 next(ctx, 6);
             } else if (mode == Mode.SAFETY) {
-                require(ctx,
+                require(
+                    ctx,
                     QuantumTerminalAccess.canChangeNetworkSafety(player, terminal),
                     "Native controller owner can manage safety");
-                require(ctx,
+                require(
+                    ctx,
                     !QuantumTerminalAccess.canChangeNetworkSafety(outsider, terminal.copy()),
                     "Unrelated synthetic actor cannot manage controller safety");
                 assertNoStationDenial(ctx);
@@ -231,7 +243,8 @@ final class QuantumWorldScenario implements TestScenario {
                 next(ctx, 11);
             } else {
                 node = TestWorldFixtures.reloadQuantumNode(ctx.world(), node);
-                require(ctx,
+                require(
+                    ctx,
                     node.hasAnchor() && node.getAnchorX() == TestWorldFixtures.CONTROLLER_X,
                     "Node NBT reload preserves real anchor");
                 next(ctx, 2);
@@ -243,20 +256,23 @@ final class QuantumWorldScenario implements TestScenario {
             bridgeBeforePause = TestFixtureAccess.wirelessBridge(node, NativeSecurityStationSupport.node(controller));
             disconnectsBeforePause = TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT);
             clickController(ctx, true);
-            require(ctx,
+            require(
+                ctx,
                 !registry(ctx).isQuantized(controller.xCoord, controller.yCoord, controller.zCoord),
                 "Real Shift terminal click dequantized controller");
             next(ctx, 3);
         } else if (stage == 3 && ctx.tick() - stageTick >= 50) {
             require(ctx, !node.isLinked(), "Natural node maintenance disconnects dequantized anchor");
             require(ctx, node.hasAnchor(), "Disconnect retains node anchor for recovery");
-            require(ctx,
+            require(
+                ctx,
                 bridgeBeforePause.detached()
                     && registry(ctx).isSuspendedAnchor(canonicalBeforePause, generationBeforePause),
                 "The actual upstream is absent during same-generation suspension, with the expected local edge state");
             long disconnects = TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_NODE_DISCONNECT)
                 - disconnectsBeforePause;
-            require(ctx,
+            require(
+                ctx,
                 disconnects == (bridgeBeforePause.shared ? 0 : 1),
                 "Only a released center leg contributes to the node-disconnect probe during suspension");
             ctx.event(
@@ -267,36 +283,40 @@ final class QuantumWorldScenario implements TestScenario {
             next(ctx, 10);
         } else if (stage == 10 && node.isLinked()) {
             requireResumedBinding(ctx);
-            require(ctx,
+            require(
+                ctx,
                 bridgeBeforePause.recoveredWith(
                     TestFixtureAccess.wirelessBridge(node, NativeSecurityStationSupport.node(controller))),
                 "Natural recovery replaces the upstream and keeps the original shared center leg");
             ctx.pass(
                 "Real terminal quantization, node NBT reconnect, pause and same-generation natural bridge recovery passed");
         } else if (stage == 11 && NativeSecurityStationSupport.ready(controller, station)) {
-            require(ctx,
+            require(
+                ctx,
                 QuantumTerminalAccess.setNetworkSafety(player, terminal, true),
                 "Owner enables safety after the real adjacent station is ready");
             fixtureSafetyRaised = true;
-            require(ctx,
+            require(
+                ctx,
                 QuantumTerminalAccess
                     .isSecurityRequired(ctx.world(), controller.xCoord, controller.yCoord, controller.zCoord),
                 "Controller safety policy is authoritative");
-            require(ctx,
+            require(
+                ctx,
                 !QuantumTerminalAccess.validate(outsider, unpairedOwner.copy()),
                 "Unpaired terminal is rejected by actual server authorization path");
-            require(ctx,
+            require(
+                ctx,
                 !QuantumTerminalAccess.setNetworkSafety(outsider, terminal.copy(), false),
                 "Unauthorized actor cannot disable safety");
-            require(ctx,
+            require(
+                ctx,
                 QuantumTerminalAccess.setNetworkSafety(player, unpairedOwner, false),
                 "Native owner can disable safety even with an unpaired terminal");
             fixtureSafetyRaised = false;
             ctx.pass("Real controller safety authority and unpaired terminal rejection passed");
         } else if (stage == 4 && entry(ctx) != null && entry(ctx).isConnected()) {
-            require(ctx,
-                incorporationIdentity.equals(entry(ctx).identity()),
-                "Real incorporation identity is stable");
+            require(ctx, incorporationIdentity.equals(entry(ctx).identity()), "Real incorporation identity is stable");
             if (Config.quantumSafetyEnabled) {
                 assertNoStationDenial(ctx);
                 incorporationBindingBeforeReject = incorporations(ctx)
@@ -311,7 +331,8 @@ final class QuantumWorldScenario implements TestScenario {
                 next(ctx, 5);
             }
         } else if (stage == 12 && NativeSecurityStationSupport.ready(controller, station)) {
-            require(ctx,
+            require(
+                ctx,
                 QuantumTerminalAccess.setNetworkSafety(player, terminal, true),
                 "Native owner enables local safety with a live adjacent station");
             fixtureSafetyRaised = true;
@@ -319,13 +340,15 @@ final class QuantumWorldScenario implements TestScenario {
                 .copy();
             incorporationRejectsBefore = TestWorldProbes.count(TestWorldProbes.Type.INCORPORATION_REJECT);
             removeFixtureStation(ctx);
-            require(ctx,
+            require(
+                ctx,
                 QuantumTerminalAccess
                     .isNetworkSafetyEnabled(ctx.world(), controller.xCoord, controller.yCoord, controller.zCoord),
                 "Native station removal preserves the enabled local policy");
             next(ctx, 8);
         } else if (stage == 5 && entry(ctx) != null && entry(ctx).isConnected()) {
-            require(ctx,
+            require(
+                ctx,
                 incorporationIdentity.equals(entry(ctx).identity()),
                 "Tile NBT and natural incorporation lifecycle recover the same registration");
             capturePause(ctx);
@@ -335,7 +358,8 @@ final class QuantumWorldScenario implements TestScenario {
             next(ctx, 11);
         } else if (stage == 11 && ctx.tick() - stageTick >= 50) {
             requirePausedBinding(ctx);
-            require(ctx,
+            require(
+                ctx,
                 !node.isLinked() && entry(ctx) != null
                     && !entry(ctx).isConnected()
                     && incorporationIdentity.equals(entry(ctx).identity())
@@ -350,7 +374,8 @@ final class QuantumWorldScenario implements TestScenario {
             next(ctx, 12);
         } else if (stage == 12 && node.isLinked() && entry(ctx) != null && entry(ctx).isConnected()) {
             requireResumedBinding(ctx);
-            require(ctx,
+            require(
+                ctx,
                 incorporationIdentity.equals(entry(ctx).identity()) && player.getUniqueID()
                     .toString()
                     .equals(entry(ctx).owner())
@@ -358,19 +383,23 @@ final class QuantumWorldScenario implements TestScenario {
                         incorporations(ctx)
                             .copyBinding(ctx.world(), incorporated.xCoord, incorporated.yCoord, incorporated.zCoord)),
                 "Same incorporation naturally reconnects after real terminal re-quantization without re-adding it");
-            require(ctx,
+            require(
+                ctx,
                 !incorporations(ctx)
                     .remove(ctx.world(), incorporated.xCoord, incorporated.yCoord, incorporated.zCoord, outsider),
                 "Unrelated actor cannot remove incorporation");
-            require(ctx,
+            require(
+                ctx,
                 incorporations(ctx)
                     .remove(ctx.world(), incorporated.xCoord, incorporated.yCoord, incorporated.zCoord, player),
                 "Owner can remove actual incorporation");
-            require(ctx,
+            require(
+                ctx,
                 !QuantumIncorporationRegistry
                     .isIncorporated(ctx.world(), incorporated.xCoord, incorporated.yCoord, incorporated.zCoord),
                 "Removal clears authoritative registration");
-            require(ctx,
+            require(
+                ctx,
                 TestWorldProbes.count(TestWorldProbes.Type.INCORPORATION_ADD) > 0
                     && TestWorldProbes.count(TestWorldProbes.Type.INCORPORATION_CONNECT) > 0
                     && TestWorldProbes.count(TestWorldProbes.Type.INCORPORATION_REMOVE) > 0,
@@ -383,7 +412,8 @@ final class QuantumWorldScenario implements TestScenario {
                 .require(ctx, node.getAnchorX() == TestWorldFixtures.TARGET_X, "Node NBT persists migrated anchor");
             next(ctx, 7);
         } else if (stage == 7 && node.isLinked()) {
-            require(ctx,
+            require(
+                ctx,
                 TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_MIGRATE) > 0,
                 "Production migration hook observed committed real transaction");
             ctx.pass(
@@ -391,7 +421,8 @@ final class QuantumWorldScenario implements TestScenario {
         } else if (stage == 8 && entry(ctx) != null
             && !entry(ctx).isConnected()
             && TestWorldProbes.count(TestWorldProbes.Type.INCORPORATION_REJECT) > incorporationRejectsBefore) {
-                require(ctx,
+                require(
+                    ctx,
                     incorporationIdentity.equals(entry(ctx).identity()) && player.getUniqueID()
                         .toString()
                         .equals(entry(ctx).owner())
@@ -402,19 +433,23 @@ final class QuantumWorldScenario implements TestScenario {
                                 incorporated.yCoord,
                                 incorporated.zCoord)),
                     "Natural authorization rejection preserves incorporation identity, owner and anchor binding");
-                require(ctx,
+                require(
+                    ctx,
                     terminalBeforeReject.equals(terminal.getTagCompound())
                         && registry(ctx).isQuantized(controller.xCoord, controller.yCoord, controller.zCoord)
-                        && ctx.world().getTileEntity(incorporated.xCoord, incorporated.yCoord, incorporated.zCoord)
+                        && ctx.world()
+                            .getTileEntity(incorporated.xCoord, incorporated.yCoord, incorporated.zCoord)
                             == incorporated,
                     "Rejected unpaired bridge leaves terminal binding, source controller and actual device unchanged");
-                require(ctx,
+                require(
+                    ctx,
                     QuantumTerminalAccess.setNetworkSafety(player, terminal, false),
                     "Native owner restores local policy after actual incorporation authorization rejection");
                 fixtureSafetyRaised = false;
                 next(ctx, 9);
             } else if (stage == 9 && entry(ctx) != null && entry(ctx).isConnected()) {
-                require(ctx,
+                require(
+                    ctx,
                     incorporationIdentity.equals(entry(ctx).identity()),
                     "Natural retry reconnects the same incorporation after authorized policy recovery");
                 incorporated = TestWorldFixtures.reload(ctx.world(), incorporated);
@@ -432,14 +467,17 @@ final class QuantumWorldScenario implements TestScenario {
         long journalSequence = QuantumMigrationJournal.get(ctx.world())
             .currentSequence();
         long rejectedBefore = TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_MIGRATE_REJECT);
-        require(ctx,
+        require(
+            ctx,
             !QuantumNetworkMigration
                 .migrate(player, terminal, ctx.world(), controller.xCoord, controller.yCoord, controller.zCoord),
             "Production migration rejects an already quantized controller as its destination");
-        require(ctx,
+        require(
+            ctx,
             TestWorldProbes.count(TestWorldProbes.Type.QUANTUM_MIGRATE_REJECT) > rejectedBefore,
             "Production migration rejection hook observed the actual invalid destination request");
-        require(ctx,
+        require(
+            ctx,
             binding.equals(terminal.getTagCompound()) && registry(ctx).getRevision() == revision
                 && registry(ctx).isQuantized(controller.xCoord, controller.yCoord, controller.zCoord)
                 && !registry(ctx).isQuantized(target.xCoord, target.yCoord, target.zCoord)
@@ -454,7 +492,8 @@ final class QuantumWorldScenario implements TestScenario {
 
     private void assertNoStationDenial(TestContext ctx) {
         NBTTagCompound before = terminal.writeToNBT(new NBTTagCompound());
-        require(ctx,
+        require(
+            ctx,
             QuantumSecurityFailure.NO_PROVIDER.key()
                 .equals(QuantumTerminalAccess.changeNetworkSafety(player, terminal, true))
                 && before.equals(terminal.writeToNBT(new NBTTagCompound()))
@@ -465,8 +504,10 @@ final class QuantumWorldScenario implements TestScenario {
 
     private void removeFixtureStation(TestContext ctx) {
         if (station == null) return;
-        require(ctx,
-            ctx.world().getTileEntity(station.xCoord, station.yCoord, station.zCoord) == station,
+        require(
+            ctx,
+            ctx.world()
+                .getTileEntity(station.xCoord, station.yCoord, station.zCoord) == station,
             "Only the exact current fixture station can be removed");
         ctx.world()
             .setBlockToAir(station.xCoord, station.yCoord, station.zCoord);
@@ -478,7 +519,8 @@ final class QuantumWorldScenario implements TestScenario {
         player.inventory.currentItem = 0;
         player.inventory.setInventorySlotContents(0, terminal);
         try {
-            require(ctx,
+            require(
+                ctx,
                 player.theItemInWorldManager.activateBlockOrUseItem(
                     player,
                     ctx.world(),
@@ -510,8 +552,10 @@ final class QuantumWorldScenario implements TestScenario {
     }
 
     private void requirePausedBinding(TestContext ctx) {
-        require(ctx,
-            !registry(ctx).isQuantized(controller.xCoord, controller.yCoord, controller.zCoord) && ctx.world().getTileEntity(controller.xCoord, controller.yCoord, controller.zCoord) == controller
+        require(
+            ctx,
+            !registry(ctx).isQuantized(controller.xCoord, controller.yCoord, controller.zCoord) && ctx.world()
+                .getTileEntity(controller.xCoord, controller.yCoord, controller.zCoord) == controller
                 && node.hasAnchor()
                 && generationBeforePause.equals(node.getAnchorGeneration())
                 && node.getNativeOwnerID() == nodeOwnerBeforePause
@@ -522,10 +566,12 @@ final class QuantumWorldScenario implements TestScenario {
     private void requireResumedBinding(TestContext ctx) {
         QuantumControllerRegistry.CanonicalAnchor anchor = registry(ctx)
             .canonicalAnchor(QuantumControllerRegistry.pack(controller.xCoord, controller.yCoord, controller.zCoord));
-        require(ctx,
+        require(
+            ctx,
             anchor != null && anchor.position == canonicalBeforePause
                 && generationBeforePause.equals(anchor.generation)
-                && ctx.world().getTileEntity(controller.xCoord, controller.yCoord, controller.zCoord) == controller
+                && ctx.world()
+                    .getTileEntity(controller.xCoord, controller.yCoord, controller.zCoord) == controller
                 && generationBeforePause.equals(node.getAnchorGeneration())
                 && node.getNativeOwnerID() == nodeOwnerBeforePause
                 && node.getCoreGridNode()
@@ -559,7 +605,8 @@ final class QuantumWorldScenario implements TestScenario {
     public void cleanup(TestContext ctx) {
         if (player == null) return;
         if (fixtureSafetyRaised) {
-            require(ctx,
+            require(
+                ctx,
                 QuantumTerminalAccess.setNetworkSafety(player, terminal, false),
                 "Cleanup restores only this fixture's local safety policy after interrupted negative test");
             fixtureSafetyRaised = false;

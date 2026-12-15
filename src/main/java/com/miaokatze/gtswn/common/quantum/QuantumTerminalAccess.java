@@ -147,7 +147,8 @@ public final class QuantumTerminalAccess {
         }
     }
 
-    private static boolean prepareTerminalAction(EntityPlayer player, ItemStack stack, World world, boolean management) {
+    private static boolean prepareTerminalAction(EntityPlayer player, ItemStack stack, World world,
+        boolean management) {
         if (!isTerminal(stack) || player == null || world == null || world.isRemote) return false;
         synchronize(player, stack);
         return com.miaokatze.gtswn.common.monitoring.QuantumProfileAdapter.profilePermits(player, stack, management);

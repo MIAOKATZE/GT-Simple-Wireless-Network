@@ -203,8 +203,7 @@ public class EUDataSet {
         List<NetworkInfoSample> result = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             Measurement current = at(i);
-            double rate = i == 0 || current.tick <= at(i - 1).tick ? Double.NaN
-                : calculateSlope(at(i - 1), current);
+            double rate = i == 0 || current.tick <= at(i - 1).tick ? Double.NaN : calculateSlope(at(i - 1), current);
             result.add(new NetworkInfoSample(0, current.tick, current.value, rate));
         }
         snapshot = Collections.unmodifiableList(result);

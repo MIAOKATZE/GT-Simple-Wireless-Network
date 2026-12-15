@@ -459,8 +459,7 @@ public class QuantumControllerEventHandler {
             World overworld = server.worldServerForDimension(0);
             if (overworld != null) {
                 long tick = overworld.getTotalWorldTime();
-                if (this.lastCooldownPruneTick < 0L
-                    || tick - this.lastCooldownPruneTick >= BLOCKED_MSG_RETAIN_TICKS) {
+                if (this.lastCooldownPruneTick < 0L || tick - this.lastCooldownPruneTick >= BLOCKED_MSG_RETAIN_TICKS) {
                     this.lastCooldownPruneTick = tick;
                     pruneBlockedMsgCooldowns(tick);
                 }
@@ -553,8 +552,7 @@ public class QuantumControllerEventHandler {
                         mergeY = ny;
                         mergeZ = nz;
                     }
-                } else if (neighbor instanceof TileEnergyAcceptor
-                    || neighbor instanceof TileEnergyCell
+                } else if (neighbor instanceof TileEnergyAcceptor || neighbor instanceof TileEnergyCell
                     || neighbor instanceof TileCreativeEnergyCell
                     || neighbor instanceof TileSecurity) {
                         allowed.add(d);

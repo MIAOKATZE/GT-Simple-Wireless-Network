@@ -113,8 +113,8 @@ public final class PacketDeviceTeleportRequest implements IMessage {
     private static NetworkPacketQueue.PerPlayer<Job> newQueue() {
         return new NetworkPacketQueue.PerPlayer<>(8, job -> job.player, job -> {
             EntityPlayerMP player = job.player;
-            if (!PlayerRequestQueue.isOnline(player) || player.worldObj != job.world || player.dimension != job.dimension)
-                return;
+            if (!PlayerRequestQueue.isOnline(player) || player.worldObj != job.world
+                || player.dimension != job.dimension) return;
             PacketDeviceTeleportRequest message = job.message;
             if (message.action == OPEN_SETTINGS)
                 DeviceTerminalSettingsGuiFactory.open(player, message.terminalId, message.sourceSlot);

@@ -80,7 +80,8 @@ final class QuantumNativeEnderIoFluidScenario implements TestScenario {
         tankBlock = GameRegistry.findBlock("EnderIO", "blockTank");
         interfaceItem = GameRegistry.findItem("ae2fc", "part_fluid_interface");
         cellItem = GameRegistry.findItem("ae2fc", "fluid_storage1");
-        require(ctx,
+        require(
+            ctx,
             conduitItem != null && tankBlock != null && interfaceItem != null && cellItem != null,
             "Native Ender IO tanks and conduits and AE2FC interfaces and fluid cells are registered");
         conduitApi = new ConduitApi();
@@ -113,10 +114,12 @@ final class QuantumNativeEnderIoFluidScenario implements TestScenario {
         IGrid wiredGrid = wired.activeGrid(wiredController);
         if (!center.isLinked() || quantumGrid == null || wiredGrid == null) return;
         if (seededAt < 0) {
-            require(ctx,
+            require(
+                ctx,
                 quantumGrid != wiredGrid,
                 "Both fluid interfaces and their drives are active on separate powered grids");
-            require(ctx,
+            require(
+                ctx,
                 stored(quantumGrid, quantum.fluid) == 0 && stored(wiredGrid, wired.fluid) == 0,
                 "Both ME fluid stores are empty before seeding the Ender IO tanks");
             quantum.seed(ctx);
@@ -158,9 +161,7 @@ final class QuantumNativeEnderIoFluidScenario implements TestScenario {
             .5F,
             .5F,
             .5F);
-        require(ctx,
-            ItemNetworkQuantumTerminal.isBound(terminal),
-            "A real quantum terminal bound the powered anchor");
+        require(ctx, ItemNetworkQuantumTerminal.isBound(terminal), "A real quantum terminal bound the powered anchor");
         center = TestWorldFixtures.placeQuantumNode(ctx.world(), QUANTUM_X, Y, Z);
         ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, center, owner);
 
@@ -176,8 +177,10 @@ final class QuantumNativeEnderIoFluidScenario implements TestScenario {
                 .maybeBlock()
                 .get(),
             0);
-        IPartHost glass = (IPartHost) ctx.world().getTileEntity(WIRED_X, Y, Z);
-        require(ctx,
+        IPartHost glass = (IPartHost) ctx.world()
+            .getTileEntity(WIRED_X, Y, Z);
+        require(
+            ctx,
             glass.addPart(
                 ae.parts()
                     .cableGlass()
@@ -193,22 +196,19 @@ final class QuantumNativeEnderIoFluidScenario implements TestScenario {
         WorldServer world = ctx.world();
         TileEntity tile = world.getTileEntity(x, Y, Z);
         IPartHost host = (IPartHost) tile;
-        require(ctx,
+        require(
+            ctx,
             host.addPart(new ItemStack(interfaceItem), EAST, owner) == EAST,
             label + " lane mounted the native AE2FC fluid interface");
-        TileDrive drive = (TileDrive) placeAe(
-            ctx,
-            x - 1,
-            Z,
-            aeBlocks()
-                .drive());
+        TileDrive drive = (TileDrive) placeAe(ctx, x - 1, Z, aeBlocks().drive());
         drive.setInventorySlotContents(0, new ItemStack(cellItem));
         TestWorldFixtures.place(world, x + 2, Y, Z, tankBlock, 0);
         IFluidHandler tank = (IFluidHandler) world.getTileEntity(x + 2, Y, Z);
 
         owner.setPosition(x + 1.5, Y, Z + 1.5);
         ItemStack stack = new ItemStack(conduitItem, 1, 2);
-        require(ctx,
+        require(
+            ctx,
             conduitItem.onItemUse(stack, owner, world, x + 2, Y, Z, WEST.ordinal(), .5F, .5F, .5F)
                 && stack.stackSize == 0,
             label + " lane placed a native Ender Fluid Conduit");
@@ -324,7 +324,8 @@ final class QuantumNativeEnderIoFluidScenario implements TestScenario {
         }
 
         void seed(TestContext ctx) {
-            require(ctx,
+            require(
+                ctx,
                 tankAmount() == 0 && tank.fill(WEST, fluid.copy(), true) == fluid.amount
                     && tankAmount() == fluid.amount,
                 label + " Ender IO source tank holds exactly " + fluid.amount + " mB");

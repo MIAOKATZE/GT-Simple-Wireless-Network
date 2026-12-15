@@ -3,7 +3,6 @@
 package com.miaokatze.gtswn.common.testworld;
 
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
-
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.clearTrackedTilesStrict;
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.placeAeOwned;
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.placeBoundQuantumCenter;
@@ -148,24 +147,28 @@ final class NativeColdRecoveryScenario implements TestScenario {
         try (NativeColdRecoveryProbe probe = countAuthorizations ? new NativeColdRecoveryProbe(observedTick) : null) {
             for (TileEntityNetworkQuantumNode candidate : blocked.waiting) {
                 attempt(probe, candidate);
-                require(ctx,
+                require(
+                    ctx,
                     candidate.sharedBridgeBranch() == null && candidate.sharedColdPending(),
                     "The previously linked candidate stays pending without merging into the revoked relay");
             }
             if (probe != null) {
                 probe.report(ctx, "revoked", b, 0);
-                require(ctx,
+                require(
+                    ctx,
                     probe.requests == r && probe.candidateChecks >= 1,
                     "Cold candidate authorization was reached");
                 require(ctx, probe.constructions == 0, "Revoked relay made no native candidate connection");
                 if (baseline) {
-                    require(ctx,
+                    require(
+                        ctx,
                         probe.candidateChecks == r && probe.memberChecks == b * r
                             && probe.permissionReads == r + b * r
                             && probe.reserved == 0,
                         "Baseline rechecks all B existing members and reads their original station on each R request");
                 } else {
-                    require(ctx,
+                    require(
+                        ctx,
                         probe.memberChecks == b && probe.permissionReads <= b + r && probe.reserved == 0,
                         "One complete member check covers the revoked relay without spending a native connection slot");
                 }
@@ -183,13 +186,15 @@ final class NativeColdRecoveryScenario implements TestScenario {
                 healthy.assertJoined(ctx, candidate);
                 joined++;
             }
-            require(ctx,
+            require(
+                ctx,
                 serverTick() == observedTick && joined > 0 && joined <= 2,
                 "At least one healthy candidate joins during the same tick within the connection limit");
             ctx.event("native_cold_recovery_progress", "serverTick=" + observedTick + " healthyJoined=" + joined);
             if (probe != null) {
                 probe.report(ctx, "healthy", 1, joined);
-                require(ctx,
+                require(
+                    ctx,
                     probe.constructions == joined && probe.reserved == joined && probe.deferred > 0,
                     "The healthy relay uses native budget slots and its remaining candidate encounters the limit");
             }
@@ -228,30 +233,10 @@ final class NativeColdRecoveryScenario implements TestScenario {
             this.oldCount = oldCount;
             this.waitingCount = waitingCount;
             this.revocable = revocable;
-            anchor = (TileController) place(
-                ctx,
-                ANCHOR,
-                z,
-                aeBlocks()
-                    .controller());
-            place(
-                ctx,
-                ANCHOR + 1,
-                z,
-                aeBlocks()
-                    .energyCellCreative());
-            station = (TileSecurity) place(
-                ctx,
-                FIRST_MEMBER,
-                z + 1,
-                aeBlocks()
-                    .security());
-            place(
-                ctx,
-                FIRST_MEMBER,
-                z + 2,
-                aeBlocks()
-                    .energyCellCreative());
+            anchor = (TileController) place(ctx, ANCHOR, z, aeBlocks().controller());
+            place(ctx, ANCHOR + 1, z, aeBlocks().energyCellCreative());
+            station = (TileSecurity) place(ctx, FIRST_MEMBER, z + 1, aeBlocks().security());
+            place(ctx, FIRST_MEMBER, z + 2, aeBlocks().energyCellCreative());
         }
 
         boolean ready() {
@@ -283,7 +268,8 @@ final class NativeColdRecoveryScenario implements TestScenario {
             for (int i = 0; i < oldCount; i++) {
                 FakePlayer actor = revocable ? actor(ctx, "existing-" + i) : owner;
                 ItemStack card = revocable ? NativeSecurityStationSupport.allPermissionsCard(actor) : null;
-                if (card != null) require(ctx,
+                if (card != null) require(
+                    ctx,
                     NativeSecurityStationSupport.insertCard(ctx, station, owner, card) == null,
                     "Real station accepts its existing member card");
                 TileEntityNetworkQuantumNode center = placeCenter(ctx, FIRST_MEMBER + SPACING * i, z, actor, terminal);
@@ -314,7 +300,8 @@ final class NativeColdRecoveryScenario implements TestScenario {
             for (TileEntityNetworkQuantumNode candidate : waiting) {
                 long receipt = candidate.sharedColdReceipt();
                 candidate.sharedBridgeWithdraw(QuantumSecurityFailure.NONE);
-                require(ctx,
+                require(
+                    ctx,
                     candidate.sharedBridgeBranch() == null && candidate.sharedColdReceipt() == receipt,
                     "Withdraw a candidate while preserving its authentic native receipt");
             }
@@ -325,7 +312,8 @@ final class NativeColdRecoveryScenario implements TestScenario {
             for (TileEntityNetworkQuantumNode center : existing) branches.put(center, center.sharedBridgeBranch());
             // Public terminal pause also notifies every loaded owner. Mark this fixture anchor dormant
             // and remove the exact native uplink so the old branches remain where they were.
-            require(ctx,
+            require(
+                ctx,
                 QuantumControllerRegistry.get(ctx.world())
                     .suspendStructure(QuantumControllerRegistry.pack(ANCHOR, Y, z)),
                 "Anchor remains in the world with its saved generation and is marked dormant");
@@ -335,13 +323,15 @@ final class NativeColdRecoveryScenario implements TestScenario {
         }
 
         void assertCut(TestContext ctx) {
-            require(ctx,
+            require(
+                ctx,
                 QuantumSharedBridgeHub.uplinkFor(relay) == null && NativeSecurityStationSupport.node(station)
                     .getGrid() == relay.getGrid(),
                 "Native station remains on the separate relay grid without an uplink");
             for (TileEntityNetworkQuantumNode center : existing) {
                 Branch previous = branches.get(center);
-                require(ctx,
+                require(
+                    ctx,
                     previous != null && previous == center.sharedBridgeBranch()
                         && previous.live()
                         && QuantumSharedBridgeHub.relayFor(center.getCoreGridNode()) == relay,
@@ -356,17 +346,20 @@ final class NativeColdRecoveryScenario implements TestScenario {
             TileEntityNetworkQuantumNode last = null;
             for (Object member : actual.keySet()) last = (TileEntityNetworkQuantumNode) member;
             removedCard = cards.get(last);
-            require(ctx,
+            require(
+                ctx,
                 removedCard != null
                     && NativeSecurityStationSupport.extractCard(ctx, station, owner, removedCard) != null,
                 "Remove the last actual old member's real card");
             HashMap<Integer, EnumSet<SecurityPermissions>> grants = new HashMap<>();
             station.readPermissions(grants);
-            require(ctx,
+            require(
+                ctx,
                 !grants.getOrDefault(last.getNativeOwnerID(), EnumSet.noneOf(SecurityPermissions.class))
                     .contains(SecurityPermissions.BUILD),
                 "The exact station's live BUILD permission is explicitly revoked for the last member");
-            for (TileEntityNetworkQuantumNode candidate : waiting) require(ctx,
+            for (TileEntityNetworkQuantumNode candidate : waiting) require(
+                ctx,
                 candidate.sharedColdReceipt() != 0 && QuantumSharedColdAdmission.dormantAnchor(candidate) != null
                     && grants.get(candidate.getNativeOwnerID())
                         .contains(SecurityPermissions.BUILD),
@@ -375,7 +368,8 @@ final class NativeColdRecoveryScenario implements TestScenario {
         }
 
         void restoreCard(TestContext ctx) {
-            require(ctx,
+            require(
+                ctx,
                 NativeSecurityStationSupport.insertCard(ctx, station, owner, removedCard) == null,
                 "Restore the exact revoked biometric card to the same security station");
         }
@@ -384,7 +378,8 @@ final class NativeColdRecoveryScenario implements TestScenario {
             Branch branch = candidate.sharedBridgeBranch();
             IGridNode center = candidate.getCoreGridNode();
             IGridConnection edge = branch.edge();
-            require(ctx,
+            require(
+                ctx,
                 branch.live() && QuantumSharedBridgeHub.relayFor(center) == relay
                     && center.getConnections()
                         .contains(edge)

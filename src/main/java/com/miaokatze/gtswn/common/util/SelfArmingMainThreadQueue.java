@@ -11,7 +11,8 @@ import java.util.function.Consumer;
 /**
  * Lock-free self-arming main-thread queue backed by {@link ServerTickTaskQueue#enqueueEnd(Runnable)}.
  *
- * <p>On idle ticks, nothing is registered in {@code ServerTickTaskQueue}'s hook array so idle cost is O(1).
+ * <p>
+ * On idle ticks, nothing is registered in {@code ServerTickTaskQueue}'s hook array so idle cost is O(1).
  * Arming tracks {@link ServerTickTaskQueue#currentGeneration()} so a server-stop {@code clearTasks()} that
  * discards a pending drain runnable can never leave the queue permanently wedged across save switches.
  */

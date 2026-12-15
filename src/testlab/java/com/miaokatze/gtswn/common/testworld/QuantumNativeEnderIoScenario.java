@@ -112,7 +112,8 @@ final class QuantumNativeEnderIoScenario implements TestScenario {
         if (seededAt < 0) {
             if (!center.isLinked() || !quantum.activeOn(anchor) || !wired.activeOn(wiredController)) return;
             if (observingSince < 0) {
-                require(ctx,
+                require(
+                    ctx,
                     quantum.part.getGridNode()
                         .getGrid()
                         != wired.part.getGridNode()
@@ -166,7 +167,8 @@ final class QuantumNativeEnderIoScenario implements TestScenario {
                 + quantum.quantity
                 + ", connected="
                 + quantumConnected);
-        require(ctx,
+        require(
+            ctx,
             amount(quantumItems, wired.marker) == 0 && amount(wiredItems, quantum.marker) == 0,
             "Neither physical ME cell received the other conduit lane's marker");
         ctx.pass("Native Ender IO moved 11 emeralds through the quantum ME interface and 13 diamonds through glass");
@@ -187,7 +189,8 @@ final class QuantumNativeEnderIoScenario implements TestScenario {
             .5F,
             .5F,
             .5F);
-        require(ctx,
+        require(
+            ctx,
             ItemNetworkQuantumTerminal.isBound(terminal),
             "A real quantum terminal bound the independent powered anchor");
         center = TestWorldFixtures.placeQuantumNode(ctx.world(), QUANTUM_X, Y, Z);
@@ -205,14 +208,16 @@ final class QuantumNativeEnderIoScenario implements TestScenario {
                 .maybeBlock()
                 .get(),
             0);
-        TileCableBus host = (TileCableBus) ctx.world().getTileEntity(WIRED_X, Y, Z);
+        TileCableBus host = (TileCableBus) ctx.world()
+            .getTileEntity(WIRED_X, Y, Z);
         host.addPart(
             definitions.parts()
                 .cableGlass()
                 .stack(AEColor.Transparent, 1),
             ForgeDirection.UNKNOWN,
             owner);
-        require(ctx,
+        require(
+            ctx,
             host.getPart(ForgeDirection.UNKNOWN) instanceof PartCable,
             "The reference fixture has a real ordinary AE glass cable center");
 
@@ -229,7 +234,8 @@ final class QuantumNativeEnderIoScenario implements TestScenario {
             .iface()
             .maybeStack(1)
             .get();
-        require(ctx,
+        require(
+            ctx,
             host.addPart(partStack, INTERFACE_FACE, owner) == INTERFACE_FACE,
             "Mounted a native ME interface on the east face at x=" + x);
         PartInterface part = (PartInterface) host.getPart(INTERFACE_FACE);
@@ -250,7 +256,8 @@ final class QuantumNativeEnderIoScenario implements TestScenario {
         TileEntityChest chest = (TileEntityChest) world.getTileEntity(x + 2, Y, Z);
         owner.setPosition(x + 1.5, Y, Z + 1.5);
         var stack = new ItemStack(conduitItem);
-        require(ctx,
+        require(
+            ctx,
             conduitItem.onItemUse(stack, owner, world, x + 2, Y, Z, CONDUIT_OUTPUT.ordinal(), .5F, .5F, .5F)
                 && stack.stackSize == 0,
             "Native Ender IO placement consumed one item conduit at x=" + (x + 1));
@@ -258,18 +265,12 @@ final class QuantumNativeEnderIoScenario implements TestScenario {
         Object conduit = conduitApi.itemConduit(world.getTileEntity(x + 1, Y, Z));
         require(ctx, conduit != null, "The native bundle contains its item conduit at x=" + (x + 1));
         conduitApi.configure(conduit);
-        return new Lane(
-            x,
-            part,
-            drive,
-            chest,
-            conduit,
-            aeStack(new ItemStack(item)),
-            quantity);
+        return new Lane(x, part, drive, chest, conduit, aeStack(new ItemStack(item)), quantity);
     }
 
     private Endpoint inspectInterface(TestContext ctx, Lane lane) throws ReflectiveOperationException {
-        TileEntity host = ctx.world().getTileEntity(lane.x, Y, Z);
+        TileEntity host = ctx.world()
+            .getTileEntity(lane.x, Y, Z);
         return conduitApi.inspect(lane.conduit, CONDUIT_OUTPUT, host);
     }
 
@@ -408,8 +409,7 @@ final class QuantumNativeEnderIoScenario implements TestScenario {
                 throw new IllegalStateException("Physical ME cell unavailable at x=" + drive.xCoord);
             }
             return ((ICellInventoryHandler<IAEItemStack>) cell).getCellInv()
-                .getAvailableItems(
-                    aeItemList());
+                .getAvailableItems(aeItemList());
         }
     }
 

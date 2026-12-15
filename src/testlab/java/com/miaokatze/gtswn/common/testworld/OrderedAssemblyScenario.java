@@ -3,12 +3,10 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
-import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
-
 import static appeng.util.item.AEFluidStackType.FLUID_STACK_TYPE;
 import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
+import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -68,7 +66,6 @@ import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
 import appeng.parts.reporting.PartInterfaceTerminal;
 import appeng.tile.storage.TileDrive;
-import appeng.util.Platform;
 import appeng.util.inv.MEInventoryCrafting;
 import appeng.util.item.AEFluidStack;
 import appeng.util.item.AEItemStack;
@@ -164,7 +161,8 @@ final class OrderedAssemblyScenario implements TestScenario {
         controllerTile.disableWorking();
         controller.setVoidingMode(VoidingMode.VOID_NONE);
         session = NativeAssemblyAdapter.session(controller);
-        require(ctx,
+        require(
+            ctx,
             NativeAssemblyHooks.ready() && session != null,
             "All three required ordered-assembly Mixins are applied to the actual runtime controller");
         ctx.event(
@@ -178,12 +176,14 @@ final class OrderedAssemblyScenario implements TestScenario {
         buildLine(ctx);
         pureFluidColumn(ctx);
         checkStructure(ctx);
-        require(ctx,
+        require(
+            ctx,
             controller.mMachine && controller.mInputBusses.size() == INPUTS,
             "The actual " + INPUTS + "-slice native structure is formed with matching item inputs");
         group = master().matrixPort()
             .group();
-        require(ctx,
+        require(
+            ctx,
             group != null && group.itemMembers()
                 .size() == INPUTS
                 && group.fluidMembers()
@@ -239,7 +239,8 @@ final class OrderedAssemblyScenario implements TestScenario {
                 + nativeBegin
                 + "; blocked="
                 + session.blockedReason());
-        require(ctx,
+        require(
+            ctx,
             !group.accepting() && !group.editable()
                 && "item_column".equals(group.reason())
                 && ownersBound
@@ -253,12 +254,14 @@ final class OrderedAssemblyScenario implements TestScenario {
         checkStructure(ctx);
         group = master().matrixPort()
             .group();
-        require(ctx,
+        require(
+            ctx,
             group != null && group.editable() && group.session() == session,
             "Removing the real branch restores the current members' configurable native binding");
         long epoch = group.epoch();
         checkStructure(ctx);
-        require(ctx,
+        require(
+            ctx,
             master().matrixPort()
                 .group() == group && group.epoch() == epoch,
             "Identical native structure rechecks retain the current group and topology epoch");
@@ -274,18 +277,21 @@ final class OrderedAssemblyScenario implements TestScenario {
         buildAe(ctx);
         // Remove a real casing without changing the physical input column or its pattern identity.
         int[] casing = position(2, 0, 1);
-        require(ctx,
+        require(
+            ctx,
             !ctx.world()
                 .isAirBlock(casing[0], casing[1], casing[2]),
             "The selected AL casing really exists");
         ctx.world()
             .setBlockToAir(casing[0], casing[1], casing[2]);
-        require(ctx,
+        require(
+            ctx,
             ctx.world()
                 .isAirBlock(casing[0], casing[1], casing[2]),
             "The real AL casing was removed");
         checkStructure(ctx);
-        require(ctx,
+        require(
+            ctx,
             !controller.mMachine && group.editable() && !group.accepting(),
             "A legal bare input column remains configurable while the actual AL is unformed");
         controllerTile.enableWorking();
@@ -321,7 +327,8 @@ final class OrderedAssemblyScenario implements TestScenario {
                             .isActive() + "; reason=" + group.reason());
                     return;
                 }
-                require(ctx,
+                require(
+                    ctx,
                     proxy.getCrafting()
                         .getCpus()
                         .size() == 1,
@@ -344,7 +351,8 @@ final class OrderedAssemblyScenario implements TestScenario {
                 break;
             case 16:
                 if (ctx.tick() - stageTick < 40 || !published(ctx)) return;
-                require(ctx,
+                require(
+                    ctx,
                     !controller.mMachine && controller.getStackInSlot(1) == null
                         && group.accepting()
                         && !session.beginCheck(),
@@ -360,7 +368,8 @@ final class OrderedAssemblyScenario implements TestScenario {
                 link = proxy.getCrafting()
                     .submitJob(job, null, cpu, false, source);
                 require(ctx, link != null, "An actual AE CPU accepts the standalone crafting job");
-                require(ctx,
+                require(
+                    ctx,
                     cpu.isBusy() && cpu.getUsedStorage() > 0,
                     "The selected real CPU holds the newly submitted job");
                 ctx.event(
@@ -372,7 +381,8 @@ final class OrderedAssemblyScenario implements TestScenario {
             case 3:
                 if (group.stage() != OrderedAssemblyGroup.Stage.STAGED || !allCopiesStaged()) return;
                 stagedStock = stock();
-                require(ctx,
+                require(
+                    ctx,
                     !controller.mMachine && controller.getStackInSlot(1) == null,
                     "All sixteen real CPU packages arrived before machine formation and without research");
                 assertStaged(ctx);
@@ -384,26 +394,31 @@ final class OrderedAssemblyScenario implements TestScenario {
                         retry.getAEStackInSlot(0)
                             .getStackSize() + 1);
                 String before = tableSnapshot(retry);
-                require(ctx,
+                require(
+                    ctx,
                     !master().matrixPort()
                         .busy(),
                     "The medium remains available for the active pattern while sixteen real copies are cached");
-                require(ctx,
+                require(
+                    ctx,
                     !master().matrixPort()
                         .pushPattern(layout.details(), retry),
                     "An inconsistent whole delivery is rejected without injecting synthetic probe materials");
-                require(ctx,
+                require(
+                    ctx,
                     before.equals(tableSnapshot(retry)) && stagedStock.equals(stock()),
                     "Whole-package rejection preserves the caller table and all sixteen physical owner quantities");
                 ctx.event("cpu_delivery", "batch=1; stock=" + stagedStock + "; ledger=" + group.saveLedger());
                 block(ctx, 2, 0, 1, GregTechAPI.sBlockCasings2, 9);
                 checkStructure(ctx);
                 require(ctx, controller.mMachine, "Restoring the real casing forms the downstream AL");
-                require(ctx,
+                require(
+                    ctx,
                     controller.mInputBusses.equals(consumerGroup.itemMembers())
                         && controller.mInputHatches.equals(consumerGroup.fluidMembers()),
                     "After actual formation the native input lists follow the reversed ME-origin allocation");
-                require(ctx,
+                require(
+                    ctx,
                     controller.getStackInSlot(1) == null && controller.mDataAccessHatches.size() == 1
                         && controller.mDataAccessHatches.get(0) == researchHatch
                         && researchHatch.getClass() == MTEHatchDataAccess.class,
@@ -415,7 +430,8 @@ final class OrderedAssemblyScenario implements TestScenario {
                 break;
             case 4:
                 if (ctx.tick() - stageTick < 30) return;
-                require(ctx,
+                require(
+                    ctx,
                     group.stage() == OrderedAssemblyGroup.Stage.STAGED && controller.mMaxProgresstime == 0
                         && stagedStock.equals(stock())
                         && researchHatch.getAssemblyLineRecipes()
@@ -431,7 +447,8 @@ final class OrderedAssemblyScenario implements TestScenario {
                 break;
             case 5:
                 if (ctx.tick() - stageTick < 30) return;
-                require(ctx,
+                require(
+                    ctx,
                     group.stage() == OrderedAssemblyGroup.Stage.STAGED && controller.mMaxProgresstime == 0
                         && stagedStock.equals(stock())
                         && session.runSequence() == firstRun
@@ -455,10 +472,12 @@ final class OrderedAssemblyScenario implements TestScenario {
             case 7:
                 assertRemainingPositions();
                 if (controller.mMaxProgresstime != 0 || outputAmount() != recipe.mOutput.stackSize * COPIES) return;
-                require(ctx,
+                require(
+                    ctx,
                     "LOCAL_FINISHED".equals(session.lastNativeEvent()),
                     "Native lifecycle records completion alongside physical output in its real bus");
-                require(ctx,
+                require(
+                    ctx,
                     progressObserved && powerObserved && maxProgress > 0,
                     "Natural native ticks advanced real progress with negative recipe EU/t");
                 ctx.event(
@@ -480,10 +499,12 @@ final class OrderedAssemblyScenario implements TestScenario {
             case 8:
                 long expected = (long) COPIES * recipe.mOutput.stackSize;
                 if (cpu.isBusy() || cpu.getUsedStorage() != 0 || itemAmount(recipe.mOutput) != expected) return;
-                require(ctx,
+                require(
+                    ctx,
                     !link.isCanceled() && outputAmount() == 0,
                     "Actual CPU completion coincides with exact crafted output in AE storage and an empty native bus");
-                require(ctx,
+                require(
+                    ctx,
                     firstLink.equals(link.getCraftingID()),
                     "The first authorized CPU job completes without resubmission after staged research recovery");
                 ctx.event(
@@ -502,15 +523,18 @@ final class OrderedAssemblyScenario implements TestScenario {
                         + "; actualStored="
                         + itemAmount(recipe.mOutput));
                 if (!group.accepting()) return;
-                require(ctx,
+                require(
+                    ctx,
                     group.editable(),
                     "The drained group unlocks independently of downstream completion history");
-                for (ItemStack input : recipe.mInputs) require(ctx,
+                for (ItemStack input : recipe.mInputs) require(
+                    ctx,
                     itemAmount(input) == 0,
                     "Sixteen native runs consumed the exact seeded material stock: " + stack(input));
                 for (FluidStack input : recipe.mFluidInputs)
                     require(ctx, fluidAmount(input) == 0, "Sixteen native runs consumed the exact seeded fluid stock");
-                require(ctx,
+                require(
+                    ctx,
                     session.runSequence() == firstRun + COPIES,
                     "Exactly sixteen native single-copy consumption sequences completed from the one real CPU job");
                 assertRemainingPositions();
@@ -520,7 +544,8 @@ final class OrderedAssemblyScenario implements TestScenario {
                 break;
             case 18:
                 if (group.externalConnectionCount() != 2 || ctx.tick() - stageTick < 40) return;
-                require(ctx,
+                require(
+                    ctx,
                     !group.accepting() && !consumerGroup.permitsMachineWork()
                         && !published(ctx)
                         && "multiple_external_connections".equals(group.reason())
@@ -548,7 +573,8 @@ final class OrderedAssemblyScenario implements TestScenario {
                 break;
             case 21:
                 if (ctx.tick() - stageTick < 40) return;
-                require(ctx,
+                require(
+                    ctx,
                     group.externalConnectionCount() == 2 && !consumerGroup.permitsMachineWork()
                         && controller.mProgresstime > pausedProgress
                         && session.runSequence() == pausedSequence
@@ -561,7 +587,8 @@ final class OrderedAssemblyScenario implements TestScenario {
                 break;
             case 22:
                 if (group.externalConnectionCount() != 1 || !published(ctx)) return;
-                require(ctx,
+                require(
+                    ctx,
                     consumerGroup.permitsMachineWork(),
                     "The original unique ME entry restores the same remote consumer");
                 transition(ctx, 7, "Observe all sixteen original native runs and exact per-position consumption");
@@ -632,7 +659,8 @@ final class OrderedAssemblyScenario implements TestScenario {
         checkStructure(ctx);
         consumerGroup = mirror.matrixPort()
             .group();
-        require(ctx,
+        require(
+            ctx,
             controller.mMachine && consumerGroup != null && consumerGroup.isMirror(),
             "Replacing one middle item position preserves the actual native AL structure and creates a mirror group");
         MatrixAssemblyMember sourceAnchor = null;
@@ -651,28 +679,33 @@ final class OrderedAssemblyScenario implements TestScenario {
         for (int i = 0; i < FLUIDS - 1; i++) sourceFluid(ctx, i);
         OrderedAssemblyGroup.refreshTopology(sourceAnchor);
         IDataCopyable copyableSource = (IDataCopyable) sourceAnchor;
-        require(ctx,
+        require(
+            ctx,
             !((IDataCopyable) mirror).pasteCopiedData(owner, copyableSource.getCopiedData(owner)),
             "The native data-stick copy contract rejects a source with a missing typed fluid position");
         sourceFluid(ctx, FLUIDS - 1);
         OrderedAssemblyGroup.refreshTopology(sourceAnchor);
         NBTTagCompound copied = copyableSource.getCopiedData(owner);
-        require(ctx,
+        require(
+            ctx,
             copied != null && ((IDataCopyable) mirror).pasteCopiedData(owner, copied),
             "The native data-stick copy contract binds the full matching source to the middle mirror position");
         group = sourceAnchor.matrixPort()
             .group();
-        require(ctx,
+        require(
+            ctx,
             group.session() == null && group.diagnosticControllerPosition() == null
                 && group.itemMembers()
                     .size() == INPUTS
                 && group.fluidMembers()
                     .size() == FLUIDS,
             "The only material owner is a standalone source with no native controller");
-        for (MatrixAssemblyMember member : consumerGroup.itemMembers()) require(ctx,
+        for (MatrixAssemblyMember member : consumerGroup.itemMembers()) require(
+            ctx,
             ((IGridProxyable) member).getGridNode(ForgeDirection.DOWN) == null && member.matrixItem() == null,
             "Every destination member has no ME node and no local consumable inventory");
-        for (MatrixAssemblyMember member : consumerGroup.fluidMembers()) require(ctx,
+        for (MatrixAssemblyMember member : consumerGroup.fluidMembers()) require(
+            ctx,
             ((IGridProxyable) member).getGridNode(ForgeDirection.DOWN) == null && member.matrixFluidStack() == null,
             "Every destination fluid member has no ME node and no locally copied fluid");
         ctx.event(
@@ -728,7 +761,8 @@ final class OrderedAssemblyScenario implements TestScenario {
         BaseMetaTileEntity fluid = (BaseMetaTileEntity) group.fluidMembers()
             .get(0)
             .getBaseMetaTileEntity();
-        require(ctx,
+        require(
+            ctx,
             machine.addInputBusToMachineList(item, 16) && machine.addInputHatchToMachineList(fluid, 16)
                 && machine.mInputBusses.contains(item.getMetaTileEntity())
                 && machine.mInputHatches.contains(fluid.getMetaTileEntity()),
@@ -746,7 +780,8 @@ final class OrderedAssemblyScenario implements TestScenario {
         OrderedAssemblyGroup.refreshTopology(member);
         OrderedAssemblyGroup fluidGroup = member.matrixPort()
             .group();
-        require(ctx,
+        require(
+            ctx,
             fluidGroup != null && fluidGroup.itemMembers()
                 .isEmpty()
                 && fluidGroup.fluidMembers()
@@ -772,11 +807,15 @@ final class OrderedAssemblyScenario implements TestScenario {
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("Missing matrix assembly recipe for " + matrix));
             ItemStack research = ItemList.Tool_DataStick.get(1);
-            require(ctx,
+            require(
+                ctx,
                 AssemblyLineUtils.setAssemblyLineRecipeOnDataStick(research, registered),
                 "GT writes registered research to a normal Data Stick for " + matrix);
             ItemStack restored = roundTripStack(research);
-            require(ctx, AssemblyLineUtils.findALRecipeFromDataStick(restored).contains(registered),
+            require(
+                ctx,
+                AssemblyLineUtils.findALRecipeFromDataStick(restored)
+                    .contains(registered),
                 "GT finds the registered recipe after a normal Data Stick NBT round trip for " + matrix);
         }
     }
@@ -830,7 +869,8 @@ final class OrderedAssemblyScenario implements TestScenario {
             stick = data;
             break;
         }
-        require(ctx,
+        require(
+            ctx,
             recipe != null,
             "The actual registered " + INPUTS + "-position, " + FLUIDS + "-fluid matrix item-bus recipe is selected");
         ctx.event(
@@ -864,13 +904,16 @@ final class OrderedAssemblyScenario implements TestScenario {
             .key();
         ItemStack standard = aeStack(aeItems().encodedPattern());
         NBTTagList standardInputs = new NBTTagList(), standardOutputs = new NBTTagList();
-        for (IAEItemStack input : ultimate.details().getInputs()) standardInputs.appendTag(snapshotAe(input));
-        for (IAEItemStack output : ultimate.details().getOutputs()) standardOutputs.appendTag(snapshotAe(output));
+        for (IAEItemStack input : ultimate.details()
+            .getInputs()) standardInputs.appendTag(snapshotAe(input));
+        for (IAEItemStack output : ultimate.details()
+            .getOutputs()) standardOutputs.appendTag(snapshotAe(output));
         NBTTagCompound standardTag = tagOf(standard);
         standardTag.setTag("in", standardInputs);
         standardTag.setTag("out", standardOutputs);
         OrderedPatternLayout standardLayout = OrderedPatternLayout.decode(standard, ctx.world());
-        require(ctx,
+        require(
+            ctx,
             AssemblyRecipeMatch.bind(standardLayout, authorized)
                 .key()
                 .equals(expected)
@@ -894,18 +937,21 @@ final class OrderedAssemblyScenario implements TestScenario {
                 break;
             }
         }
-        require(ctx,
+        require(
+            ctx,
             selected != null && selected.mInputs[1].stackSize == 3
                 && ItemStack.areItemStacksEqual(selected.mInputs[1], selected.mInputs[2]),
             "The installed T4 heavy-duty alloy recipe has four item positions with two independent identical ice plates");
         ItemStack research = ItemList.Tool_DataStick.get(1);
-        require(ctx,
+        require(
+            ctx,
             AssemblyLineUtils.setAssemblyLineRecipeOnDataStick(research, selected),
             "A real GT research stick identifies the installed T4 heavy-duty alloy recipe");
         OrderedPatternLayout ultimate = OrderedPatternLayout
             .decode(encode(selected.mInputs, selected.mFluidInputs, selected.mOutput, true), ctx.world());
         OrderedPatternLayout standard = verifyPatternEncodings(ctx, ultimate, research);
-        require(ctx,
+        require(
+            ctx,
             standard.items()
                 .size() == 4
                 && standard.fluids()
@@ -939,12 +985,14 @@ final class OrderedAssemblyScenario implements TestScenario {
             .registries()
             .interfaceTerminal()
             .getSupportedClasses();
-        require(ctx,
+        require(
+            ctx,
             supported.contains(MatrixItemInputBus.class) && supported.contains(MatrixFluidInputHatch.class),
             "The official interface-terminal registry contains both real matrix MTE classes");
         if (owner.playerNetServerHandler.netManager.channel() == null)
             actorChannel = new EmbeddedChannel(owner.playerNetServerHandler.netManager);
-        require(ctx,
+        require(
+            ctx,
             owner.playerNetServerHandler.netManager.channel()
                 .attr(NetworkDispatcher.FML_DISPATCHER)
                 .get() == null,
@@ -954,7 +1002,8 @@ final class OrderedAssemblyScenario implements TestScenario {
             "nativeNetworkManager=true; socket=false; loggedInDispatcher=false; outboundAck=emptyTargets");
         interfaceContainer = new ContainerInterfaceTerminal(owner.inventory, interfacePart);
         Object packet = terminalField(interfaceContainer, "dirty");
-        require(ctx,
+        require(
+            ctx,
             packet instanceof PacketInterfaceTerminalUpdate,
             "The real interface-terminal constructor obtains a native updateList packet");
         Map<?, ?> tracked = (Map<?, ?>) terminalField(interfaceContainer, "tracked");
@@ -1005,7 +1054,8 @@ final class OrderedAssemblyScenario implements TestScenario {
                     + "; invNbt="
                     + inventory);
         }
-        require(ctx,
+        require(
+            ctx,
             count == INPUTS + FLUIDS && visible == 1 && masterTracker != null && correct,
             "Native tracked maps expose only the standalone source, one default-visible master and its hidden 40x9 members");
         ctx.event(
@@ -1019,19 +1069,23 @@ final class OrderedAssemblyScenario implements TestScenario {
                 + "; defaultVisible="
                 + visible);
         Object unchanged = invokeNoArg(interfaceContainer, ContainerInterfaceTerminal.class, "updateList");
-        require(ctx, unchanged == null || unchanged instanceof PacketInterfaceTerminalUpdate,
+        require(
+            ctx,
+            unchanged == null || unchanged instanceof PacketInterfaceTerminalUpdate,
             "The native incremental updateList is observed without replacing its real tracking maps");
     }
 
     private void installPattern(TestContext ctx) throws Exception {
         ctx.event("installed_pattern_nbt", stack(pattern));
-        require(ctx,
+        require(
+            ctx,
             owner.inventory.getItemStack() == null,
             "The synthetic actor starts the native terminal action with an empty cursor");
         int commands = terminalCommands();
         owner.inventory.setItemStack(pattern.copy());
         interfaceContainer.doAction(owner, InventoryAction.PICKUP_OR_SET_DOWN, 0, masterTrackerId);
-        require(ctx,
+        require(
+            ctx,
             ItemStack.areItemStacksEqual(
                 pattern,
                 master().matrixPort()
@@ -1039,7 +1093,8 @@ final class OrderedAssemblyScenario implements TestScenario {
                     .getStackInSlot(0)),
             "Native interface-terminal doAction installs the unchanged processing pattern in the actual master bank");
         NBTTagList inventory = (NBTTagList) terminalField(masterTracker, "invNbt");
-        require(ctx,
+        require(
+            ctx,
             owner.inventory.getItemStack() == null
                 && inventory.tagCount() == com.miaokatze.gtswn.common.assembly.MatrixPatternInventory.SIZE
                 && ItemStack.areItemStacksEqual(pattern, ItemStack.loadItemStackFromNBT(inventory.getCompoundTagAt(0)))
@@ -1061,7 +1116,8 @@ final class OrderedAssemblyScenario implements TestScenario {
                     master().matrixPort()
                         .patterns()
                         .getStackInSlot(0)));
-        require(ctx,
+        require(
+            ctx,
             ((MTEHatchInputBus) master()).getSizeInventory() == 1
                 && ((MTEHatchInputBus) master()).mInventory.length == 1
                 && ((MTEHatchInputBus) master()).getRealInventory().length == 0,
@@ -1079,7 +1135,9 @@ final class OrderedAssemblyScenario implements TestScenario {
                 + input.amount());
     }
 
-    private static Object terminalField(Object instance, String name) throws Exception { return readField(instance, name); }
+    private static Object terminalField(Object instance, String name) throws Exception {
+        return readField(instance, name);
+    }
 
     private int terminalCommands() throws Exception {
         return ((List<?>) terminalField(terminalField(interfaceContainer, "dirty"), "commands")).size();
@@ -1087,14 +1145,25 @@ final class OrderedAssemblyScenario implements TestScenario {
 
     private void assertLockedInterface(TestContext ctx) throws Exception {
         NBTTagList playerBefore = snapshot(owner.inventory);
-        ItemStack installed = master().matrixPort().patterns().getStackInSlot(0).copy();
-        require(ctx, ((IInterfaceViewable) master()).getPatterns().getSizeInventory() == 0,
+        ItemStack installed = master().matrixPort()
+            .patterns()
+            .getStackInSlot(0)
+            .copy();
+        require(
+            ctx,
+            ((IInterfaceViewable) master()).getPatterns()
+                .getSizeInventory() == 0,
             "The actual interface inventory closes player transfers while a batch is staged");
         interfaceContainer.doAction(owner, InventoryAction.PICKUP_OR_SET_DOWN, 0, masterTrackerId);
         interfaceContainer.doAction(owner, InventoryAction.SHIFT_CLICK, 0, masterTrackerId);
-        require(ctx,
+        require(
+            ctx,
             owner.inventory.getItemStack() == null && playerBefore.equals(snapshot(owner.inventory))
-                && ItemStack.areItemStacksEqual(installed, master().matrixPort().patterns().getStackInSlot(0)),
+                && ItemStack.areItemStacksEqual(
+                    installed,
+                    master().matrixPort()
+                        .patterns()
+                        .getStackInSlot(0)),
             "Native terminal pickup and shift-click cannot copy or extract a locked processing pattern");
         ctx.event(
             "interface_locked_actions",
@@ -1132,7 +1201,8 @@ final class OrderedAssemblyScenario implements TestScenario {
                     .size()
                 + "; monitorIsCraftable="
                 + (listed != null && listed.isCraftable())
-                + "; monitorEntry=" + (listed == null ? "absent" : snapshotAe(listed)));
+                + "; monitorEntry="
+                + (listed == null ? "absent" : snapshotAe(listed)));
         ctx.event("pattern_publication_diagnostics", "phase=" + phase + "; " + publicationDiagnostics());
     }
 
@@ -1195,7 +1265,8 @@ final class OrderedAssemblyScenario implements TestScenario {
             recipe.mOutput,
             true);
         OrderedPatternLayout decoded = OrderedPatternLayout.decode(specimen, ctx.world());
-        require(ctx,
+        require(
+            ctx,
             decoded.items()
                 .size() == 2
                 && decoded.items()
@@ -1241,44 +1312,14 @@ final class OrderedAssemblyScenario implements TestScenario {
         int ax = bus[0], ay = bus[1] - 1, az = bus[2];
         int stepX = sourcePosition(INPUTS - 2, 2, 1)[0] - ax;
         // Native adjacent blocks carry the network; no fake grid, direct medium call or inventory mirror is used.
-        aeController = ae(
-            ctx,
-            ax - stepX,
-            ay,
-            az,
-            aeStack(aeBlocks().controller()));
-        ae(
-            ctx,
-            ax - stepX,
-            ay - 1,
-            az,
-            aeStack(aeBlocks().energyCellCreative()));
-        drive = (TileDrive) ae(
-            ctx,
-            ax,
-            ay,
-            az,
-            aeStack(aeBlocks().drive()));
-        ae(
-            ctx,
-            outputTile.xCoord,
-            outputTile.yCoord - 1,
-            outputTile.zCoord,
-            aeStack(aeBlocks().iface()));
+        aeController = ae(ctx, ax - stepX, ay, az, aeStack(aeBlocks().controller()));
+        ae(ctx, ax - stepX, ay - 1, az, aeStack(aeBlocks().energyCellCreative()));
+        drive = (TileDrive) ae(ctx, ax, ay, az, aeStack(aeBlocks().drive()));
+        ae(ctx, outputTile.xCoord, outputTile.yCoord - 1, outputTile.zCoord, aeStack(aeBlocks().iface()));
         // The output interface rejoins the supply network outside the destination column; no input member connects.
         int outputY = outputTile.yCoord - 1;
-        for (int y = outputY; y < ay - 1; y++) ae(
-            ctx,
-            ax - stepX,
-            y,
-            az,
-            aeStack(aeBlocks().iface()));
-        ae(
-            ctx,
-            ax,
-            outputY,
-            az,
-            aeStack(aeBlocks().iface()));
+        for (int y = outputY; y < ay - 1; y++) ae(ctx, ax - stepX, y, az, aeStack(aeBlocks().iface()));
+        ae(ctx, ax, outputY, az, aeStack(aeBlocks().iface()));
         for (int dx = -3; dx <= -2; dx++) for (int dy = -1; dy <= 0; dy++) for (int dz = 0; dz < 2; dz++) ae(
             ctx,
             ax + stepX * dx,
@@ -1287,34 +1328,28 @@ final class OrderedAssemblyScenario implements TestScenario {
             dx == -2 && dy == 0 && dz == 0 ? aeStack(aeBlocks().craftingStorage64k())
                 : aeStack(aeBlocks().craftingUnit()));
         drive.getInternalInventory()
-            .setInventorySlotContents(
-                0,
-                aeStack(aeItems().cell64k()));
+            .setInventorySlotContents(0, aeStack(aeItems().cell64k()));
         Item fluidCell = (Item) Class.forName("com.glodblock.github.loader.ItemAndBlockHolder")
             .getField("CELL1K")
             .get(null);
         // AE2FC basic cells each hold one fluid type; allocate one cell per real recipe fluid.
         for (int i = 0; i < recipe.mFluidInputs.length; i++) drive.getInternalInventory()
             .setInventorySlotContents(i + 1, new ItemStack(fluidCell));
-        TestWorldFixtures.place(
-            ctx.world(),
-            ax,
-            ay - 1,
-            az,
-            aeBlock(aeBlocks().multiPart()),
-            0);
-        IPartHost terminalHost = (IPartHost) ctx.world().getTileEntity(ax, ay - 1, az);
-        require(ctx,
+        TestWorldFixtures.place(ctx.world(), ax, ay - 1, az, aeBlock(aeBlocks().multiPart()), 0);
+        IPartHost terminalHost = (IPartHost) ctx.world()
+            .getTileEntity(ax, ay - 1, az);
+        require(
+            ctx,
             terminalHost.addPart(
-                aeParts().cableGlass().stack(AEColor.Transparent, 1),
+                aeParts().cableGlass()
+                    .stack(AEColor.Transparent, 1),
                 ForgeDirection.UNKNOWN,
                 owner) == ForgeDirection.UNKNOWN,
             "A real cable-bus center joins the terminal to the physical AE fixture");
-        require(ctx,
-            terminalHost.addPart(
-                aeStack(aeParts().interfaceTerminal()),
-                ForgeDirection.SOUTH,
-                owner) == ForgeDirection.SOUTH,
+        require(
+            ctx,
+            terminalHost.addPart(aeStack(aeParts().interfaceTerminal()), ForgeDirection.SOUTH, owner)
+                == ForgeDirection.SOUTH,
             "A real PartInterfaceTerminal is installed in the native cable-bus host");
         interfacePart = (PartInterfaceTerminal) terminalHost.getPart(ForgeDirection.SOUTH);
         for (MatrixAssemblyMember member : group.itemMembers()) member.matrixPort()
@@ -1333,7 +1368,8 @@ final class OrderedAssemblyScenario implements TestScenario {
         for (ItemStack input : recipe.mInputs) {
             ItemStack seeded = input.copy();
             seeded.stackSize *= COPIES;
-            require(ctx,
+            require(
+                ctx,
                 proxy.getStorage()
                     .getItemInventory()
                     .injectItems(AEItemStack.create(seeded), Actionable.MODULATE, source) == null,
@@ -1342,7 +1378,8 @@ final class OrderedAssemblyScenario implements TestScenario {
         for (FluidStack required : recipe.mFluidInputs) {
             FluidStack fluid = required.copy();
             fluid.amount *= COPIES;
-            require(ctx,
+            require(
+                ctx,
                 proxy.getStorage()
                     .getFluidInventory()
                     .injectItems(AEFluidStack.create(fluid), Actionable.MODULATE, source) == null,
@@ -1373,7 +1410,8 @@ final class OrderedAssemblyScenario implements TestScenario {
     }
 
     private void assertStaged(TestContext ctx) throws Exception {
-        require(ctx,
+        require(
+            ctx,
             group.stage() == OrderedAssemblyGroup.Stage.STAGED && controller.mMaxProgresstime == 0,
             "Real CPU acceptance stages materials without announcing native start");
         // Bounded read-only inspection uses the existing native access scope, then restores it immediately.
@@ -1387,7 +1425,8 @@ final class OrderedAssemblyScenario implements TestScenario {
                 MTEHatchInputBus member = (MTEHatchInputBus) consumerGroup.itemMembers()
                     .get(i);
                 ItemStack actual = owner.mInventory[0];
-                require(ctx,
+                require(
+                    ctx,
                     actual != null && actual.isItemEqual(recipe.mInputs[i])
                         && ItemStack.areItemStackTagsEqual(actual, recipe.mInputs[i])
                         && actual.stackSize == recipe.mInputs[i].stackSize * COPIES
@@ -1404,23 +1443,27 @@ final class OrderedAssemblyScenario implements TestScenario {
             FluidStack actual = group.fluidMembers()
                 .get(i)
                 .matrixFluidStack();
-            require(ctx,
+            require(
+                ctx,
                 actual != null && actual.isFluidEqual(recipe.mFluidInputs[i])
                     && actual.amount == recipe.mFluidInputs[i].amount * COPIES,
                 "Physical fluid position " + i + " stores exactly " + recipe.mFluidInputs[i].amount * COPIES + " mB");
         }
-        require(ctx,
+        require(
+            ctx,
             Arrays.equals(group.diagnosticMemberPosition(false, 0), sourcePosition(INPUTS - 1, 2, 1))
                 && Arrays.equals(group.diagnosticMemberPosition(false, INPUTS - 1), sourcePosition(0, 2, 1)),
             "Before formation the reversed ME entry determines the independent source allocation and diagnostics");
     }
 
     private void assertRunning(TestContext ctx, long sequence) {
-        require(ctx,
+        require(
+            ctx,
             session.runSequence() == sequence && group.stage() == OrderedAssemblyGroup.Stage.STAGED,
             "Native consumption leaves the remaining storage batch staged independently of machine progress");
         assertRemainingPositions();
-        require(ctx,
+        require(
+            ctx,
             controller.mMaxProgresstime > 0 && controller.lEUt < 0,
             "The original AL wrote real progress and negative EU/t only after native authorization");
         ctx.event(
@@ -1471,12 +1514,7 @@ final class OrderedAssemblyScenario implements TestScenario {
 
     private void extraConnection(TestContext ctx, boolean connect) {
         int[] input = sourcePosition(0, 2, 1);
-        if (connect) ae(
-            ctx,
-            input[0],
-            input[1] - 1,
-            input[2],
-            aeStack(aeBlocks().iface()));
+        if (connect) ae(ctx, input[0], input[1] - 1, input[2], aeStack(aeBlocks().iface()));
         else ctx.world()
             .setBlockToAir(input[0], input[1] - 1, input[2]);
     }
@@ -1608,7 +1646,9 @@ final class OrderedAssemblyScenario implements TestScenario {
         return result.toString();
     }
 
-    private static String stack(ItemStack item) { return item == null ? "empty" : snapshot(item).toString(); }
+    private static String stack(ItemStack item) {
+        return item == null ? "empty" : snapshot(item).toString();
+    }
 
     private void transition(TestContext ctx, int next, String message) {
         stage = next;

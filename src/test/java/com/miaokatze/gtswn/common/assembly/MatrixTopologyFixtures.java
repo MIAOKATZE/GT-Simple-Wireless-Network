@@ -275,9 +275,7 @@ final class MatrixTopologyFixtures {
         return (ICraftingProviderHelper) Proxy.newProxyInstance(
             ICraftingProviderHelper.class.getClassLoader(),
             new Class<?>[] { ICraftingProviderHelper.class },
-            (proxy, method, args) -> {
-                throw new AssertionError(message);
-            });
+            (proxy, method, args) -> { throw new AssertionError(message); });
     }
 
     static final class FixtureDataHatch extends MTEHatchDataAccess {

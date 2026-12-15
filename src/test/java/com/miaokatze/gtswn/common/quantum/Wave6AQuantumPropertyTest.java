@@ -37,8 +37,8 @@ class Wave6AQuantumPropertyTest {
     @Property(tries = 200)
     @SuppressWarnings("unchecked")
     void decrementGenerationCountPrunesWhenRemainingZeroOrNegative(
-        @ForAll @IntRange(min = 1, max = 10) int initialCount,
-        @ForAll @IntRange(min = 1, max = 15) int delta) throws Exception {
+        @ForAll @IntRange(min = 1, max = 10) int initialCount, @ForAll @IntRange(min = 1, max = 15) int delta)
+        throws Exception {
         QuantumControllerRegistry registry = new QuantumControllerRegistry(QuantumControllerRegistry.DATA_NAME);
         String gen = "gen-" + initialCount + "-" + delta;
 
@@ -54,7 +54,8 @@ class Wave6AQuantumPropertyTest {
         suspendedField.setAccessible(true);
         Set<String> suspended = (Set<String>) suspendedField.get(registry);
 
-        Class<?> anchorClass = Class.forName("com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry$CanonicalAnchor");
+        Class<?> anchorClass = Class
+            .forName("com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry$CanonicalAnchor");
         Constructor<?> anchorCtor = anchorClass.getDeclaredConstructor(long.class, String.class);
         anchorCtor.setAccessible(true);
 
@@ -62,7 +63,8 @@ class Wave6AQuantumPropertyTest {
         anchors.put(gen, anchorCtor.newInstance(QuantumControllerRegistry.pack(0, 64, 0), gen));
         suspended.add(gen);
 
-        Method decrement = QuantumControllerRegistry.class.getDeclaredMethod("decrementGenerationCount", String.class, int.class);
+        Method decrement = QuantumControllerRegistry.class
+            .getDeclaredMethod("decrementGenerationCount", String.class, int.class);
         decrement.setAccessible(true);
         decrement.invoke(registry, gen, delta);
 
@@ -71,14 +73,16 @@ class Wave6AQuantumPropertyTest {
             assertFalse(anchors.containsKey(gen), "canonicalAnchors must prune <= 0 entries");
             assertFalse(suspended.contains(gen), "suspendedGenerations must prune <= 0 entries");
         } else {
-            assertEquals(initialCount - delta, counts.get(gen).intValue());
+            assertEquals(
+                initialCount - delta,
+                counts.get(gen)
+                    .intValue());
             assertTrue(anchors.containsKey(gen));
         }
     }
 
     @Property(tries = 200)
-    void localChunkLoadWakesOnlyDisconnectedEntriesInMatchingChunk(
-        @ForAll @IntRange(min = -20, max = 20) int chunkX,
+    void localChunkLoadWakesOnlyDisconnectedEntriesInMatchingChunk(@ForAll @IntRange(min = -20, max = 20) int chunkX,
         @ForAll @IntRange(min = -20, max = 20) int chunkZ,
         @ForAll @LongRange(min = 100L, max = 1000L) long scheduledTick) throws Exception {
         QuantumIncorporationRegistry reg = new QuantumIncorporationRegistry("test_incorp_local");
@@ -112,11 +116,9 @@ class Wave6AQuantumPropertyTest {
     }
 
     @Property(tries = 200)
-    void anchorChunkLoadWakesDisconnectedEntriesAndSkipsConnected(
-        @ForAll @IntRange(min = -10, max = 10) int dim,
+    void anchorChunkLoadWakesDisconnectedEntriesAndSkipsConnected(@ForAll @IntRange(min = -10, max = 10) int dim,
         @ForAll @IntRange(min = -20, max = 20) int anchorChunkX,
-        @ForAll @IntRange(min = -20, max = 20) int anchorChunkZ,
-        @ForAll boolean alreadyConnected) throws Exception {
+        @ForAll @IntRange(min = -20, max = 20) int anchorChunkZ, @ForAll boolean alreadyConnected) throws Exception {
         QuantumIncorporationRegistry reg = new QuantumIncorporationRegistry("test_incorp_anchor");
 
         QuantumIncorporationRegistry.Entry entry = new QuantumIncorporationRegistry.Entry();
@@ -129,10 +131,8 @@ class Wave6AQuantumPropertyTest {
         reg.scheduleForTest(entry, 500L);
 
         if (alreadyConnected) {
-            IGrid grid = (IGrid) Proxy.newProxyInstance(
-                IGrid.class.getClassLoader(),
-                new Class<?>[] { IGrid.class },
-                (p, m, a) -> null);
+            IGrid grid = (IGrid) Proxy
+                .newProxyInstance(IGrid.class.getClassLoader(), new Class<?>[] { IGrid.class }, (p, m, a) -> null);
             IGridConnection conn = (IGridConnection) Proxy.newProxyInstance(
                 IGridConnection.class.getClassLoader(),
                 new Class<?>[] { IGridConnection.class },
@@ -170,19 +170,16 @@ class Wave6AQuantumPropertyTest {
 
     @Property(tries = 200)
     @SuppressWarnings("unchecked")
-    void onWorldUnloadEvictsOnlyMatchingDimensionFromFullCache(
-        @ForAll @IntRange(min = -5, max = 5) int unloadedDim,
+    void onWorldUnloadEvictsOnlyMatchingDimensionFromFullCache(@ForAll @IntRange(min = -5, max = 5) int unloadedDim,
         @ForAll @IntRange(min = 1, max = 5) int deltaDim) throws Exception {
         int keptDim = unloadedDim + deltaDim;
         QuantumNetworkData.clearCache();
         try {
-            IGrid grid = (IGrid) Proxy.newProxyInstance(
-                IGrid.class.getClassLoader(),
-                new Class<?>[] { IGrid.class },
-                (p, m, a) -> null);
+            IGrid grid = (IGrid) Proxy
+                .newProxyInstance(IGrid.class.getClassLoader(), new Class<?>[] { IGrid.class }, (p, m, a) -> null);
             Class<?> entryClass = Class.forName("com.miaokatze.gtswn.common.quantum.QuantumNetworkData$FullCacheEntry");
-            Constructor<?> ctor = entryClass.getDeclaredConstructor(
-                IGrid.class, long.class, long.class, long.class, QuantumNetworkData.class);
+            Constructor<?> ctor = entryClass
+                .getDeclaredConstructor(IGrid.class, long.class, long.class, long.class, QuantumNetworkData.class);
             ctor.setAccessible(true);
 
             Field cacheField = QuantumNetworkData.class.getDeclaredField("FULL_CACHE");
@@ -205,7 +202,8 @@ class Wave6AQuantumPropertyTest {
     }
 
     private static void setField(Object target, String name, Object value) throws Exception {
-        Field f = target.getClass().getDeclaredField(name);
+        Field f = target.getClass()
+            .getDeclaredField(name);
         f.setAccessible(true);
         f.set(target, value);
     }
@@ -217,21 +215,27 @@ class Wave6AQuantumPropertyTest {
             new Class<?>[] { IReadOnlyCollection.class },
             (p, m, a) -> {
                 switch (m.getName()) {
-                    case "size": return conns.size();
-                    case "isEmpty": return conns.isEmpty();
-                    case "iterator": return conns.iterator();
-                    case "contains": return conns.contains(a[0]);
-                    default: return null;
+                    case "size":
+                        return conns.size();
+                    case "isEmpty":
+                        return conns.isEmpty();
+                    case "iterator":
+                        return conns.iterator();
+                    case "contains":
+                        return conns.contains(a[0]);
+                    default:
+                        return null;
                 }
             });
-        return (IGridNode) Proxy.newProxyInstance(
-            IGridNode.class.getClassLoader(),
-            new Class<?>[] { IGridNode.class },
-            (p, m, a) -> {
+        return (IGridNode) Proxy
+            .newProxyInstance(IGridNode.class.getClassLoader(), new Class<?>[] { IGridNode.class }, (p, m, a) -> {
                 switch (m.getName()) {
-                    case "getGrid": return grid;
-                    case "getConnections": return ro;
-                    default: return null;
+                    case "getGrid":
+                        return grid;
+                    case "getConnections":
+                        return ro;
+                    default:
+                        return null;
                 }
             });
     }

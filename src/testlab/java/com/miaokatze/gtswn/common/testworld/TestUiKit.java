@@ -77,7 +77,9 @@ public final class TestUiKit {
             .register(new TestUiKit());
     }
 
-    private static NBTTagCompound persistent(EntityPlayer player) { return persistedTag(player); }
+    private static NBTTagCompound persistent(EntityPlayer player) {
+        return persistedTag(player);
+    }
 
     public static boolean hasBackup(EntityPlayer player) {
         return player != null && player.getEntityData()
@@ -271,8 +273,7 @@ public final class TestUiKit {
         NBTTagList remaining = new NBTTagList();
         for (int index = 0; index < recovery.tagCount(); index++) {
             ItemStack stack = ItemStack.loadItemStackFromNBT(recovery.getCompoundTagAt(index));
-            if (stack != null && !player.inventory.addItemStackToInventory(stack))
-                remaining.appendTag(snapshot(stack));
+            if (stack != null && !player.inventory.addItemStackToInventory(stack)) remaining.appendTag(snapshot(stack));
         }
         if (remaining.tagCount() == 0) persistent.removeTag(OVERFLOW);
         else persistent.setTag(OVERFLOW, remaining);

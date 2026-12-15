@@ -240,9 +240,8 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
     public long tickScheduled(long panelTick, long overworldTick) {
         if (worldObj == null || worldObj.isRemote || isInvalid()) return Long.MAX_VALUE;
         initProxyIfNeeded();
-        if (!structure.isInitialized()
-            && (nextStructureDueTick == Long.MIN_VALUE || panelTick >= nextStructureDueTick
-                || panelTick < nextStructureDueTick - 20L)) {
+        if (!structure.isInitialized() && (nextStructureDueTick == Long.MIN_VALUE || panelTick >= nextStructureDueTick
+            || panelTick < nextStructureDueTick - 20L)) {
             structure.rebuild();
             nextStructureDueTick = structure.isInitialized() ? Long.MAX_VALUE : panelTick + 20L;
         }
@@ -1004,7 +1003,8 @@ public class TileEntityNetworkInfoPanel extends TileEntity implements IGridProxy
         if (tag.hasKey("screen")) {
             structure.setScreen(NetworkScreen.fromNBT(tag.getCompoundTag("screen")));
         }
-        // Only read legacy EU cached sync fields if present in older chunk NBT; skip redundant store/screen/controller reads.
+        // Only read legacy EU cached sync fields if present in older chunk NBT; skip redundant store/screen/controller
+        // reads.
         bridge.readSync(tag);
         // === AE 标签页字段读取（E5 迁入 AEMonitorController.readTabState）===
         controller.readTabState(tag);

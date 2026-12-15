@@ -11,7 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Method;
 import java.math.BigInteger;
-import java.util.List;
 
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
@@ -65,7 +64,8 @@ public class PortableMonitorReadoutAndHistoryPropertyTest {
                 Double.NEGATIVE_INFINITY,
                 Double.MAX_VALUE,
                 -Double.MAX_VALUE),
-            Arbitraries.doubles().between(-1e15, 1e15));
+            Arbitraries.doubles()
+                .between(-1e15, 1e15));
         return point.list()
             .ofMinSize(0)
             .ofMaxSize(24)
@@ -80,7 +80,8 @@ public class PortableMonitorReadoutAndHistoryPropertyTest {
     Arbitrary<Double> finiteBounds() {
         return Arbitraries.oneOf(
             Arbitraries.of(-1e15, -1000.0, -1.0, 0.0, 1.0, 1000.0, 1e15),
-            Arbitraries.doubles().between(-1e12, 1e12));
+            Arbitraries.doubles()
+                .between(-1e12, 1e12));
     }
 
     @Provide
@@ -115,8 +116,13 @@ public class PortableMonitorReadoutAndHistoryPropertyTest {
                 BigInteger.TEN.pow(18),
                 BigInteger.TEN.pow(50),
                 BigInteger.TEN.pow(350),
-                BigInteger.TEN.pow(350).negate()),
-            Arbitraries.bigIntegers().between(BigInteger.TEN.pow(40).negate(), BigInteger.TEN.pow(40)));
+                BigInteger.TEN.pow(350)
+                    .negate()),
+            Arbitraries.bigIntegers()
+                .between(
+                    BigInteger.TEN.pow(40)
+                        .negate(),
+                    BigInteger.TEN.pow(40)));
     }
 
     @Provide
@@ -155,9 +161,8 @@ public class PortableMonitorReadoutAndHistoryPropertyTest {
     }
 
     @Property(tries = 200)
-    void portableMonitorHistoryHalfBoundedOverridesNeverInvertOrDivideByZero(
-        @ForAll("doubleSeries") double[] values, @ForAll("finiteBounds") double overrideBound,
-        @ForAll boolean overrideLower) throws Exception {
+    void portableMonitorHistoryHalfBoundedOverridesNeverInvertOrDivideByZero(@ForAll("doubleSeries") double[] values,
+        @ForAll("finiteBounds") double overrideBound, @ForAll boolean overrideLower) throws Exception {
         Double lower = overrideLower ? overrideBound : null;
         Double upper = overrideLower ? null : overrideBound;
         AxisSpec spec = invokeAxis(values, lower, upper);
@@ -181,9 +186,8 @@ public class PortableMonitorReadoutAndHistoryPropertyTest {
     }
 
     @Property(tries = 200)
-    void portableMonitorHistoryBothBoundedOverridesNeverInvertOrCollapse(
-        @ForAll("doubleSeries") double[] values, @ForAll("finiteBounds") double lower,
-        @ForAll("finiteBounds") double upper) throws Exception {
+    void portableMonitorHistoryBothBoundedOverridesNeverInvertOrCollapse(@ForAll("doubleSeries") double[] values,
+        @ForAll("finiteBounds") double lower, @ForAll("finiteBounds") double upper) throws Exception {
         AxisSpec spec = invokeAxis(values, lower, upper);
         boolean hasFinite = false;
         for (double v : values) {
@@ -205,8 +209,8 @@ public class PortableMonitorReadoutAndHistoryPropertyTest {
     }
 
     @Property(tries = 200)
-    void portableMonitorHistoryInvertedOrEqualFiniteBoundsNormalizeSafely(
-        @ForAll("finiteBounds") double boundA, @ForAll("finiteBounds") double boundB) throws Exception {
+    void portableMonitorHistoryInvertedOrEqualFiniteBoundsNormalizeSafely(@ForAll("finiteBounds") double boundA,
+        @ForAll("finiteBounds") double boundB) throws Exception {
         double high = Math.max(boundA, boundB);
         double low = Math.min(boundA, boundB);
         double[] series = new double[] { 0.0, 10.0 };
@@ -226,10 +230,9 @@ public class PortableMonitorReadoutAndHistoryPropertyTest {
     }
 
     @Property(tries = 200)
-    void energyReadoutFormatNumericIsDeterministicAndPreservesSignAndFallback(
-        @ForAll("extremeLongs") long value, @ForAll boolean plusPrefix, @ForAll boolean withCommas,
-        @ForAll("metricSuffixes") String suffix, @ForAll @IntRange(min = 1, max = 300) int width,
-        @ForAll @IntRange(min = 1, max = 80) int height) {
+    void energyReadoutFormatNumericIsDeterministicAndPreservesSignAndFallback(@ForAll("extremeLongs") long value,
+        @ForAll boolean plusPrefix, @ForAll boolean withCommas, @ForAll("metricSuffixes") String suffix,
+        @ForAll @IntRange(min = 1, max = 300) int width, @ForAll @IntRange(min = 1, max = 80) int height) {
         assertEquals("", EnergyReadoutFormat.numeric("", "EU", width, height));
         assertEquals("OFFLINE", EnergyReadoutFormat.numeric("OFFLINE", "EU", width, height));
 

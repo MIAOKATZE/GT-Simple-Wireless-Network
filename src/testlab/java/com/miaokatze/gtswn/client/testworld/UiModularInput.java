@@ -3,8 +3,6 @@
 
 package com.miaokatze.gtswn.client.testworld;
 
-import com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps;
-
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -27,6 +25,7 @@ import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.PageButton;
 import com.cleanroommc.modularui.widgets.menu.Menu;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
+import com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.ModContainer;

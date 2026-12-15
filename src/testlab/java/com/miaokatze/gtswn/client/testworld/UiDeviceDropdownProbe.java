@@ -3,10 +3,6 @@
 
 package com.miaokatze.gtswn.client.testworld;
 
-import com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps;
-
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +16,7 @@ import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.menu.AbstractMenuButton;
 import com.cleanroommc.modularui.widgets.menu.DropdownWidget;
 import com.cleanroommc.modularui.widgets.menu.Menu;
+import com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps;
 
 /** Resolves and proves only three observed production device dropdown controls. */
 final class UiDeviceDropdownProbe {
@@ -62,7 +59,9 @@ final class UiDeviceDropdownProbe {
             Object before = source.getValue()
                 .getValue();
             Menu<?> menu = (Menu<?>) TestWorldScenarioOps.invokeNoArg(source, AbstractMenuButton.class, "getMenu");
-            if (menu == null || menu.getMenuSource() != source || menu.getChildren().size() != 1)
+            if (menu == null || menu.getMenuSource() != source
+                || menu.getChildren()
+                    .size() != 1)
                 throw new IllegalStateException("Observed native menu does not belong to exact named dropdown");
             List<?> values = (List<?>) TestWorldScenarioOps.readField(source, DropdownWidget.class, "values");
             int code = contrasting ? values.stream()

@@ -24,8 +24,7 @@ import com.miaokatze.gtswn.common.charging.MonitorChargingHandler;
 class MonitorSchedulersPropertyTest {
 
     @Property(tries = 200)
-    void deviceFlowMonitorMinExpiryMatchesFullMapSweepOracle(
-        @ForAll @IntRange(min = 2, max = 10) int machineCount,
+    void deviceFlowMonitorMinExpiryMatchesFullMapSweepOracle(@ForAll @IntRange(min = 2, max = 10) int machineCount,
         @ForAll @Size(min = 25, max = 120) List<@IntRange(min = 0, max = 120) Integer> ttlEvents) {
 
         DeviceFlowMonitor.clear();
@@ -73,8 +72,7 @@ class MonitorSchedulersPropertyTest {
 
     @Property(tries = 200)
     void monitorChargingIdleSleepNeverMissesSpecialIntervalOrQuietTransition(
-        @ForAll @IntRange(min = 0, max = 5000) int startTick,
-        @ForAll @IntRange(min = 20, max = 420) int duration) {
+        @ForAll @IntRange(min = 0, max = 5000) int startTick, @ForAll @IntRange(min = 20, max = 420) int duration) {
 
         int sleepUntil = Integer.MIN_VALUE;
         for (int t = startTick; t < startTick + duration; t++) {
@@ -94,9 +92,7 @@ class MonitorSchedulersPropertyTest {
 
     @Property(tries = 200)
     void monitorChargingStaysAwakeWheneverChargingRefillingOrQuietTransitioning(
-        @ForAll @IntRange(min = 0, max = 100_000) int tick,
-        @ForAll boolean anyCharged,
-        @ForAll boolean anyRefilled,
+        @ForAll @IntRange(min = 0, max = 100_000) int tick, @ForAll boolean anyCharged, @ForAll boolean anyRefilled,
         @ForAll boolean anyQuietTransition) {
 
         int sleepUntil = MonitorChargingHandler.nextSleepUntilTick(tick, anyCharged, anyRefilled, anyQuietTransition);
@@ -110,8 +106,7 @@ class MonitorSchedulersPropertyTest {
     }
 
     @Property(tries = 200)
-    void monitorChargingWithoutBatteryMatchesTwentyTickPolling(
-        @ForAll @IntRange(min = 0, max = 100_000) int tick,
+    void monitorChargingWithoutBatteryMatchesTwentyTickPolling(@ForAll @IntRange(min = 0, max = 100_000) int tick,
         @ForAll @IntRange(min = 0, max = 100_000) int sleepUntil) {
 
         assertEquals(

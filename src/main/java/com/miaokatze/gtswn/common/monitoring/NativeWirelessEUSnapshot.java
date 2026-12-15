@@ -57,7 +57,8 @@ public final class NativeWirelessEUSnapshot {
         if (TICK_ACCOUNTS.containsKey(owner)) return TICK_ACCOUNTS.get(owner);
         if (TICK_ACCOUNTS.size() >= Cache.MAX_ACCOUNTS) return null;
         UUID resolved = NetworkInfoDataStore.resolveAccount(owner);
-        if (resolved == null || (!resolved.equals(owner) && !resolved.equals(NetworkInfoDataStore.resolveAccount(resolved)))) {
+        if (resolved == null
+            || (!resolved.equals(owner) && !resolved.equals(NetworkInfoDataStore.resolveAccount(resolved)))) {
             TICK_ACCOUNTS.put(owner, null);
             return null;
         }
@@ -76,13 +77,8 @@ public final class NativeWirelessEUSnapshot {
             if (resolved == null) return null;
             return CACHE.read(root, now, owner, id -> resolved, WirelessNetworkManager::getUserEU, true);
         }
-        return CACHE.read(
-            root,
-            now,
-            owner,
-            NetworkInfoDataStore::resolveAccount,
-            WirelessNetworkManager::getUserEU,
-            false);
+        return CACHE
+            .read(root, now, owner, NetworkInfoDataStore::resolveAccount, WirelessNetworkManager::getUserEU, false);
     }
 
     public static BigInteger balance(World world, UUID owner) {

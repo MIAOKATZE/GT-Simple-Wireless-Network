@@ -5,7 +5,6 @@ package com.miaokatze.gtswn.common.testworld;
 
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
 
-import java.lang.reflect.Field;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -108,53 +107,41 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
             ctx.skip("Global quantum safety disabled; profile scope case does not change Config");
             return;
         }
-        require(ctx,
+        require(
+            ctx,
             MinecraftServer.getServer()
                 .getConfigurationManager().playerEntityList.isEmpty(),
             "Synthetic callback fixture requires an otherwise empty test server");
-        require(ctx,
+        require(
+            ctx,
             ctx.world()
                 .isAirBlock(X, Y, Z)
-                && ctx.world().getTileEntity(X, Y, Z) == null
+                && ctx.world()
+                    .getTileEntity(X, Y, Z) == null
                 && ctx.world()
                     .isAirBlock(X + 1, Y, Z)
-                && ctx.world().getTileEntity(X + 1, Y, Z) == null
+                && ctx.world()
+                    .getTileEntity(X + 1, Y, Z) == null
                 && ctx.world()
                     .isAirBlock(TARGET_X, Y, Z)
-                && ctx.world().getTileEntity(TARGET_X, Y, Z) == null,
+                && ctx.world()
+                    .getTileEntity(TARGET_X, Y, Z) == null,
             "All three native fixture positions are empty before any placement flag or world mutation");
         owner = NativeSecurityStationSupport.actor(ctx, "owner");
         member = NativeSecurityStationSupport.actor(ctx, "member");
         NativeSecurityMatrix.assertOrdinaryActors(ctx, "profile scope", owner, member);
-        require(ctx,
+        require(
+            ctx,
             !owner.capabilities.isCreativeMode && !member.capabilities.isCreativeMode,
             "Both business actors use survival permissions and physical consumables");
         owner.setPosition(TARGET_X + .5, Y, Z + 2.5);
         member.setPosition(TARGET_X + .5, Y, Z + 2.5);
         controllerPlaced = true;
-        controller = TestWorldFixtures.aeOwnedBlock(
-            ctx.world(),
-            X,
-            Y,
-            Z,
-            aeStack(aeBlocks().controller()),
-            owner);
+        controller = TestWorldFixtures.aeOwnedBlock(ctx.world(), X, Y, Z, aeStack(aeBlocks().controller()), owner);
         stationPlaced = true;
-        station = TestWorldFixtures.aeOwnedBlock(
-            ctx.world(),
-            X + 1,
-            Y,
-            Z,
-            aeStack(aeBlocks().security()),
-            owner);
+        station = TestWorldFixtures.aeOwnedBlock(ctx.world(), X + 1, Y, Z, aeStack(aeBlocks().security()), owner);
         targetPlaced = true;
-        target = TestWorldFixtures.aeOwnedBlock(
-            ctx.world(),
-            TARGET_X,
-            Y,
-            Z,
-            aeStack(aeBlocks().iface()),
-            owner);
+        target = TestWorldFixtures.aeOwnedBlock(ctx.world(), TARGET_X, Y, Z, aeStack(aeBlocks().iface()), owner);
         terminal = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
         owner.inventory.setInventorySlotContents(0, terminal);
         owner.inventory.setInventorySlotContents(1, GTSWNItemList.Quantum_Incorporation_Anchor.get(2));
@@ -174,16 +161,18 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
         switch (stage) {
             case 0:
                 if (!NativeSecurityStationSupport.ready(controller, station)) return;
-                require(ctx,
+                require(
+                    ctx,
                     NativeSecurityStationSupport.node(controller)
                         .getPlayerID() == ((ISecurityProvider) station).getOwner(),
                     "Real controller and station have the same native owner A");
-                require(ctx,
+                require(
+                    ctx,
                     NativeSecurityStationSupport.node(controller)
-                        .getPlayerID()
-                        != actorId(member),
+                        .getPlayerID() != actorId(member),
                     "Member B is a distinct native AE actor");
-                require(ctx,
+                require(
+                    ctx,
                     NativeSecurityStationSupport
                         .insertCard(ctx, station, owner, NativeSecurityStationSupport.allPermissionsCard(member))
                         == null,
@@ -191,12 +180,14 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
                 owner.setSneaking(false);
                 ((ItemNetworkQuantumTerminal) terminal.getItem())
                     .onItemUseFirst(terminal, owner, ctx.world(), X, Y, Z, 1, .5f, .5f, .5f);
-                require(ctx,
+                require(
+                    ctx,
                     ItemNetworkQuantumTerminal.isBound(terminal),
                     "A binds the terminal by the production controller click");
                 terminal = encode(ctx, terminal);
                 owner.inventory.setInventorySlotContents(0, terminal);
-                require(ctx,
+                require(
+                    ctx,
                     QuantumTerminalAccess.setNetworkSafety(owner, terminal, true),
                     "A enables real network safety");
                 next(ctx, 1);
@@ -208,7 +199,8 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
                     "B " + permission + "=true; actual station card and current security grid");
                 ItemStack ordinary = terminal.copy();
                 member.inventory.setInventorySlotContents(0, ordinary);
-                require(ctx,
+                require(
+                    ctx,
                     !MonitoringProfiles.hasProfileReference(ordinary)
                         && QuantumTerminalAccess.validate(member, ordinary)
                         && QuantumTerminalAccess.canManage(member, ordinary)
@@ -218,7 +210,8 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
                 requireRead(ctx, member, memberTerminal);
                 deniedBaseline = resources(ctx);
                 denyOwnerActions(ctx);
-                require(ctx,
+                require(
+                    ctx,
                     deniedBaseline.equals(resources(ctx)),
                     "Same-callback profile and safety denials leave typed profile, inventory, supplies and registry unchanged");
                 deniedBaseline = resources(ctx, true);
@@ -227,14 +220,17 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
                 return;
             case 2:
                 if (!hasMessage(member, "gtswn.chat.quantum.profile_readonly")) return;
-                require(ctx,
+                require(
+                    ctx,
                     allPermissions() && QuantumTerminalAccess.validate(member, memberTerminal)
                         && !QuantumProfileAdapter.profilePermits(member, memberTerminal, true),
                     "Denied incorporation retains live native all-permission and valid read-only terminal prerequisites");
-                require(ctx,
+                require(
+                    ctx,
                     deniedBaseline.equals(resources(ctx, true)),
                     "Natural production incorporation rejection changes no typed profile, supply, inventory or incorporation registration");
-                require(ctx,
+                require(
+                    ctx,
                     !QuantumIncorporationRegistry.isIncorporated(ctx.world(), TARGET_X, Y, Z),
                     "Read-only B did not incorporate the target");
                 ctx.event(
@@ -244,7 +240,8 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
                 profiles.rename(owner.getUniqueID(), profile.id, "A-owned-profile");
                 rememberProfileState();
                 require(ctx, "A-owned-profile".equals(profile.name()), "A succeeds at the same profile rename");
-                require(ctx,
+                require(
+                    ctx,
                     QuantumTerminalAccess.setNetworkSafety(owner, terminal, false)
                         && QuantumTerminalAccess.setNetworkSafety(owner, terminal, true),
                     "A succeeds at the same safety modification and restores safety ON");
@@ -254,7 +251,8 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
             case 3:
                 if (!hasMessage(owner, "gtswn.chat.quantum.incorporation_added")) return;
                 requireAdded(ctx, owner);
-                require(ctx,
+                require(
+                    ctx,
                     owner.inventory.getStackInSlot(1).stackSize == 1,
                     "A's positive incorporation consumes exactly one physical anchor");
                 ctx.event(
@@ -265,17 +263,20 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
                 return;
             case 4:
                 if (!hasMessage(owner, "gtswn.chat.quantum.incorporation_removed")) return;
-                require(ctx,
+                require(
+                    ctx,
                     !QuantumIncorporationRegistry.isIncorporated(ctx.world(), TARGET_X, Y, Z),
                     "A removes its own positive-control incorporation through the production packet callback");
                 closeSession();
                 profiles.transfer(owner.getUniqueID(), profile.id, member.getUniqueID());
                 rememberProfileState();
-                require(ctx,
+                require(
+                    ctx,
                     !QuantumTerminalAccess.validate(owner, terminal) && "gtswn.chat.quantum.profile_not_shared"
                         .equals(QuantumProfileAdapter.profileDenialKey(owner, terminal, false)),
                     "Public transfer clears A's former profile ownership/read ACL instead of retaining a misleading readonly grant");
-                require(ctx,
+                require(
+                    ctx,
                     profile.owner()
                         .equals(member.getUniqueID())
                         && profile.readers()
@@ -285,7 +286,8 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
                 profiles.rename(member.getUniqueID(), profile.id, "B-owned-profile");
                 rememberProfileState();
                 require(ctx, "B-owned-profile".equals(profile.name()), "B now succeeds at its formerly denied rename");
-                require(ctx,
+                require(
+                    ctx,
                     QuantumTerminalAccess.setNetworkSafety(member, memberTerminal, false)
                         && QuantumTerminalAccess.setNetworkSafety(member, memberTerminal, true),
                     "B now succeeds at its formerly denied safety modification and restores safety ON");
@@ -296,7 +298,8 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
             case 5:
                 if (!hasMessage(member, "gtswn.chat.quantum.incorporation_added")) return;
                 requireAdded(ctx, member);
-                require(ctx,
+                require(
+                    ctx,
                     member.inventory.getStackInSlot(1).stackSize == 1,
                     "After real ownership transfer B's production incorporation consumes exactly one physical anchor");
                 next(ctx, 6);
@@ -305,7 +308,8 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
                 QuantumIncorporationRegistry.Entry entry = QuantumIncorporationRegistry.get(ctx.world())
                     .find(ctx.world(), TARGET_X, Y, Z);
                 if (entry == null || !entry.isConnected()) return;
-                require(ctx,
+                require(
+                    ctx,
                     NativeSecurityStationSupport.node(target)
                         .getGrid()
                         == NativeSecurityStationSupport.node(controller)
@@ -335,12 +339,14 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
         profile = profiles.importHeld(owner);
         fixedSources = profiles.sourceRevision(profile.id);
         rememberProfileState();
-        require(ctx,
+        require(
+            ctx,
             !previousIds.contains(profile.id) && !previousProtected.contains(profile.id)
                 && !previousLegacy.contains(profile.legacyId)
                 && !previousData.contains(profile.id),
             "Production import generates a fresh profile ID/lineage with no prior profile or TerminalData to overwrite");
-        require(ctx,
+        require(
+            ctx,
             profile.owner()
                 .equals(owner.getUniqueID())
                 && profile.sources()
@@ -350,7 +356,8 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
         profiles.share(owner.getUniqueID(), profile.id, member.getUniqueID());
         rememberProfileState();
         terminal = encode(ctx, terminal);
-        require(ctx,
+        require(
+            ctx,
             profile.id.equals(MonitoringProfiles.readProfileReference(terminal))
                 && fixedSources.equals(profiles.sourceRevision(profile.id)),
             "Real native security encoding preserves the production profile reference and fixed source boundary");
@@ -366,10 +373,12 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
         } catch (IllegalArgumentException denied) {
             ownerDenied = "Only the profile owner may do this".equals(denied.getMessage());
         }
-        require(ctx,
+        require(
+            ctx,
             ownerDenied && !profiles.canModify(member.getUniqueID(), profile.id),
             "Production profile rename rejects read-only B specifically with the owner-only error");
-        require(ctx,
+        require(
+            ctx,
             !QuantumTerminalAccess.setNetworkSafety(member, memberTerminal, false)
                 && QuantumTerminalAccess.isNetworkSafetyEnabled(ctx.world(), X, Y, Z),
             "Read-only profile independently blocks B's safety change despite real native SECURITY");
@@ -377,7 +386,8 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
         ((ItemNetworkQuantumTerminal) memberTerminal.getItem())
             .onItemUseFirst(memberTerminal, member, ctx.world(), X, Y, Z, 1, .5f, .5f, .5f);
         for (String message : member.messages()) ctx.event("profile-controller-message", message);
-        require(ctx,
+        require(
+            ctx,
             hasMessage(member, "gtswn.chat.quantum.profile_readonly")
                 && !hasMessage(member, "gtswn.chat.quantum.no_permission"),
             "Production controller click identifies B's read-only profile rather than reporting missing network permission");
@@ -385,7 +395,8 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
 
     private void requireRead(TestContext ctx, NativeSecurityStationSupport.RecordingActor actor, ItemStack held) {
         QuantumNetworkData data = QuantumNetworkData.assemble(actor, held);
-        require(ctx,
+        require(
+            ctx,
             allPermissions() && QuantumTerminalAccess.validate(actor, held)
                 && QuantumProfileAdapter.profilePermits(actor, held, false)
                 && data != null
@@ -429,7 +440,8 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
     private void requireAdded(TestContext ctx, NativeSecurityStationSupport.RecordingActor actor) {
         QuantumIncorporationRegistry.Entry entry = QuantumIncorporationRegistry.get(ctx.world())
             .find(ctx.world(), TARGET_X, Y, Z);
-        require(ctx,
+        require(
+            ctx,
             entry != null && entry.owner()
                 .equals(
                     actor.getUniqueID()
@@ -461,7 +473,8 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
         NBTTagList entries = snapshot(profiles).getTagList("profiles", 10);
         for (int i = 0; i < entries.tagCount(); i++) {
             NBTTagCompound candidate = entries.getCompoundTagAt(i);
-            if (profile.id.toString().equals(candidate.getString("id"))) profileState = (NBTTagCompound) candidate.copy();
+            if (profile.id.toString()
+                .equals(candidate.getString("id"))) profileState = (NBTTagCompound) candidate.copy();
         }
         if (acrossTicks) {
             profileState.removeTag("sampleTime");
@@ -476,7 +489,10 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
             inventory.setTag("slots", snapshot(actor.inventory));
             inventory.setInteger("selected", actor.inventory.currentItem);
             inventory.setInteger("anchors", TerminalSupplyStore.count(actor, TerminalSupplyStore.Kind.ANCHOR));
-            state.setTag(actor.getUniqueID().toString(), inventory);
+            state.setTag(
+                actor.getUniqueID()
+                    .toString(),
+                inventory);
         }
         return (NBTTagCompound) state.copy();
     }
@@ -532,7 +548,8 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
     /** Reflection is confined to exact deletion of this real import; never creates a source or changes authority. */
     private void removeIntroducedProfile(TestContext ctx) {
         if (profile == null) return;
-        require(ctx,
+        require(
+            ctx,
             profiles.profileForTerminal(profile.id) == profile && profile.owner()
                 .equals(expectedOwner)
                 && profile.name()
@@ -549,7 +566,8 @@ final class NativeQuantumProfileScopeScenario implements TestScenario {
         migrationMap().remove(profile.legacyId);
         protectedIds().remove(profile.id);
         profiles.markDirty();
-        require(ctx,
+        require(
+            ctx,
             profiles.profileForTerminal(profile.id) == null && !migrationMap().containsKey(profile.legacyId)
                 && !protectedIds().contains(profile.id),
             "Only this run's random imported profile and lineage were removed");

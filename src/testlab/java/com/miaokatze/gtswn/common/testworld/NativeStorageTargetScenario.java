@@ -3,14 +3,12 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
+import static com.miaokatze.gtswn.common.testworld.NativeSecurityStationSupport.node;
+import static com.miaokatze.gtswn.common.testworld.TestWorldFixtures.require;
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
-
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.grid;
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.itemCell;
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.monitor;
-
-import static com.miaokatze.gtswn.common.testworld.NativeSecurityStationSupport.node;
-import static com.miaokatze.gtswn.common.testworld.TestWorldFixtures.require;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -107,11 +105,13 @@ final class NativeStorageTargetScenario implements TestScenario {
         WorldServer world = ctx.world();
         TestWorldFixtures.requireTestWorld(world);
         for (int x : new int[] { ANCHOR_X - 1, ANCHOR_X, TARGET_X - 1, TARGET_X, BUS_X, BUS_X + 1, BUS_X + 2 }) {
-            require(ctx,
+            require(
+                ctx,
                 world.isAirBlock(x, Y, Z) && world.getTileEntity(x, Y, Z) == null,
                 "Storage target fixture coordinate is empty at x=" + x);
         }
-        require(ctx,
+        require(
+            ctx,
             !QuantumControllerRegistry.get(world)
                 .isQuantized(ANCHOR_X, Y, Z),
             "The fixture anchor position has no prior quantum owner");
@@ -120,22 +120,10 @@ final class NativeStorageTargetScenario implements TestScenario {
         var ae = AEApi.instance()
             .definitions();
         var blocks = ae.blocks();
-        place(
-            ctx,
-            ANCHOR_X - 1,
-            aeStack(blocks.energyCellCreative()));
-        anchor = place(
-            ctx,
-            ANCHOR_X,
-            aeStack(blocks.controller()));
-        place(
-            ctx,
-            BUS_X + 2,
-            aeStack(blocks.energyCellCreative()));
-        observer = place(
-            ctx,
-            BUS_X + 1,
-            aeStack(blocks.controller()));
+        place(ctx, ANCHOR_X - 1, aeStack(blocks.energyCellCreative()));
+        anchor = place(ctx, ANCHOR_X, aeStack(blocks.controller()));
+        place(ctx, BUS_X + 2, aeStack(blocks.energyCellCreative()));
+        observer = place(ctx, BUS_X + 1, aeStack(blocks.controller()));
         marker = aeStack(new ItemStack(Items.emerald));
         advance(ctx, Phase.BIND);
     }
@@ -170,11 +158,13 @@ final class NativeStorageTargetScenario implements TestScenario {
                 }
                 return;
             }
-            require(ctx,
+            require(
+                ctx,
                 sourceGrid != observerGrid && !((IInterfaceHost) target).getInterfaceDuality()
                     .hasConfig(),
                 "The target interface is unconfigured and on a grid separate from the observing controller");
-            require(ctx,
+            require(
+                ctx,
                 items(sourceGrid).injectItems(
                     marker.copy()
                         .setStackSize(STOCK),
@@ -197,11 +187,7 @@ final class NativeStorageTargetScenario implements TestScenario {
                 ForgeDirection.UNKNOWN,
                 parts.cableGlass()
                     .stack(AEColor.Transparent, 1));
-            bus = install(
-                ctx,
-                busHost,
-                BUS_SIDE,
-                aeStack(parts.storageBus()));
+            bus = install(ctx, busHost, BUS_SIDE, aeStack(parts.storageBus()));
             require(ctx, bus instanceof PartStorageBus, "The ordinary glass host has a native item storage bus");
             advance(ctx, Phase.INITIAL);
             return;
@@ -210,11 +196,13 @@ final class NativeStorageTargetScenario implements TestScenario {
         // Allow the native part connection and ME monitor notifications to settle after each operation.
         if (ctx.tick() - phaseTick < (phase == Phase.INITIAL ? 120 : 20)) return;
         boolean removed = phase == Phase.INTERFACE_REMOVED;
-        require(ctx,
+        require(
+            ctx,
             sourceGrid != null && observerGrid != null
                 && sourceGrid != observerGrid
                 && center.isLinked()
-                && ctx.world().getTileEntity(TARGET_X, Y, Z) == targetHost.getTile()
+                && ctx.world()
+                    .getTileEntity(TARGET_X, Y, Z) == targetHost.getTile()
                 && (removed ? targetHost.getPart(TARGET_SIDE) == null
                     : targetHost.getPart(TARGET_SIDE) == target && activeGrid(target.getGridNode()) == sourceGrid)
                 && activeGrid(node(drive)) == sourceGrid
@@ -233,7 +221,8 @@ final class NativeStorageTargetScenario implements TestScenario {
 
         if (phase == Phase.INITIAL) {
             var source = new MachineSource((IActionHost) bus);
-            require(ctx,
+            require(
+                ctx,
                 ((ITileStorageMonitorable) target).getMonitorable(TARGET_SIDE, source) == target,
                 "The native interface grants the storage-bus machine source access to its grid");
             var handler = AEApi.instance()
@@ -249,25 +238,29 @@ final class NativeStorageTargetScenario implements TestScenario {
                     + (handler == null ? "none"
                         : handler.getClass()
                             .getName()));
-            require(ctx,
+            require(
+                ctx,
                 handler instanceof AEExternalHandler,
                 "AE resolves the quantum tile's side interface through its native external storage handler");
         }
 
-        require(ctx,
+        require(
+            ctx,
             seen == expectedVisible && physical == expectedPhysical,
             "Expected " + expectedVisible + " visible and " + expectedPhysical + " physical emeralds");
         PlayerSource player = new PlayerSource(actor, null);
         switch (phase) {
             case INITIAL -> {
                 extracted = observingItems.extractItems(marker.copy(), Actionable.MODULATE, player);
-                require(ctx,
+                require(
+                    ctx,
                     extracted != null && extracted.isSameType(marker) && extracted.getStackSize() == 1,
                     "The observing grid extracted one emerald through the native storage bus");
                 advance(ctx, Phase.EXTRACTED);
             }
             case EXTRACTED -> {
-                require(ctx,
+                require(
+                    ctx,
                     observingItems.injectItems(extracted, Actionable.MODULATE, player) == null,
                     "The observing grid returned the emerald through the same bus");
                 advance(ctx, Phase.RETURNED);
@@ -277,7 +270,8 @@ final class NativeStorageTargetScenario implements TestScenario {
                 advance(ctx, Phase.INTERFACE_REMOVED);
             }
             case INTERFACE_REMOVED -> {
-                require(ctx,
+                require(
+                    ctx,
                     observingItems.extractItems(marker.copy(), Actionable.SIMULATE, player) == null,
                     "The external storage bus cannot extract after removal from the unchanged target tile");
                 IPart previous = target;
@@ -307,11 +301,13 @@ final class NativeStorageTargetScenario implements TestScenario {
             .5F);
         require(ctx, ItemNetworkQuantumTerminal.isBound(terminal), "The quantum terminal bound the powered anchor");
         center = TestWorldFixtures.placeQuantumNode(ctx.world(), TARGET_X, Y, Z);
-        TileEntity tile = ctx.world().getTileEntity(TARGET_X, Y, Z);
+        TileEntity tile = ctx.world()
+            .getTileEntity(TARGET_X, Y, Z);
         fixtures.add(tile);
         targetHost = (IPartHost) tile;
         ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, center, actor);
-        require(ctx,
+        require(
+            ctx,
             center.hasAnchor() && center.getAnchorX() == ANCHOR_X && center.getAnchorZ() == Z,
             "The quantum center received its anchor binding");
         installTargetInterface(ctx);
@@ -334,11 +330,7 @@ final class NativeStorageTargetScenario implements TestScenario {
     }
 
     private void installTargetInterface(TestContext ctx) {
-        target = install(
-            ctx,
-            targetHost,
-            TARGET_SIDE,
-            aeStack(aeParts().iface()));
+        target = install(ctx, targetHost, TARGET_SIDE, aeStack(aeParts().iface()));
         require(ctx, target instanceof PartInterface, "The quantum host has a native side ME interface");
     }
 
@@ -352,7 +344,8 @@ final class NativeStorageTargetScenario implements TestScenario {
     private IPart install(TestContext ctx, IPartHost host, ForgeDirection side, ItemStack stack) {
         int x = host.getTile().xCoord;
         equip(x, stack);
-        require(ctx,
+        require(
+            ctx,
             PartPlacement.tryPlace(stack, actor, ctx.world(), x, Y, Z, side, host) && stack.stackSize == 0
                 && actor.getHeldItem() == null,
             "AE installed and consumed the part at x=" + x + ", side=" + side);

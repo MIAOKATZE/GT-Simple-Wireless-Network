@@ -154,12 +154,18 @@ final class QuantumNativeReloadScenario implements TestScenario {
         if (verify) {
             chest = tileAt(ctx.world(), X + 4, Y, Z + 2, TileEntityChest.class);
             terminal = chest == null ? null : chest.getStackInSlot(0);
-            require(ctx, terminal != null && terminal.hasTagCompound() && terminal.getTagCompound().hasKey(MARKER),
+            require(
+                ctx,
+                terminal != null && terminal.hasTagCompound()
+                    && terminal.getTagCompound()
+                        .hasKey(MARKER),
                 "Persisted fixture receipt exists");
-            NBTTagCompound saved = terminal.getTagCompound().getCompoundTag(MARKER);
+            NBTTagCompound saved = terminal.getTagCompound()
+                .getCompoundTag(MARKER);
             TestWorldFixtures
                 .require(ctx, !PROCESS.equals(saved.getString("process")), "Verification runs in a distinct JVM");
-            require(ctx,
+            require(
+                ctx,
                 saved.getString("owner")
                     .equals(
                         owner.getUniqueID()
@@ -178,35 +184,40 @@ final class QuantumNativeReloadScenario implements TestScenario {
                     + saved.getString("run")
                     + "; fixture loaded directly from region files; no NBT replay");
             terminal = chest.getStackInSlot(0);
-            controller = ctx.world().getTileEntity(AX, Y, AZ);
-            station = ctx.world().getTileEntity(AX + 1, Y, AZ);
+            controller = ctx.world()
+                .getTileEntity(AX, Y, AZ);
+            station = ctx.world()
+                .getTileEntity(AX + 1, Y, AZ);
             node = quantumCenterAt(ctx.world(), X, Y, Z);
-            direct = ctx.world().getTileEntity(X - 1, Y, Z);
-            cable = ctx.world().getTileEntity(X + 1, Y, Z);
-            downstream = ctx.world().getTileEntity(X + 2, Y, Z);
+            direct = ctx.world()
+                .getTileEntity(X - 1, Y, Z);
+            cable = ctx.world()
+                .getTileEntity(X + 1, Y, Z);
+            downstream = ctx.world()
+                .getTileEntity(X + 2, Y, Z);
             panel = tileAt(ctx.world(), X, Y, Z - 1, TileEntityNetworkInfoPanel.class);
-            require(ctx, node != null && direct != null && cable instanceof TileCableBus && downstream != null && panel != null && terminal != null,
+            require(
+                ctx,
+                node != null && direct != null
+                    && cable instanceof TileCableBus
+                    && downstream != null
+                    && panel != null
+                    && terminal != null,
                 "All physical endpoints and original terminal survived disk load");
-            require(ctx,
+            require(
+                ctx,
                 saved.getLong("key") == ((ISecurityProvider) station).getSecurityKey(),
                 "Native security key survived JVM restart");
-            require(ctx,
+            require(
+                ctx,
                 saved.getString("generation")
                     .equals(node.getAnchorGeneration()),
                 "Logical anchor generation survived JVM restart");
             stage = 2;
             return;
         }
-        controller = place(
-            ctx,
-            AX,
-            AZ,
-            aeStack(aeBlocks().controller()));
-        station = place(
-            ctx,
-            AX + 1,
-            AZ,
-            aeStack(aeBlocks().security()));
+        controller = place(ctx, AX, AZ, aeStack(aeBlocks().controller()));
+        station = place(ctx, AX + 1, AZ, aeStack(aeBlocks().security()));
         TestWorldFixtures.place(ctx.world(), X + 4, Y, Z + 2, Blocks.chest, 2);
         chest = requireTile(ctx.world(), X + 4, Y, Z + 2, TileEntityChest.class, "Reload receipt chest");
         ctx.event(
@@ -227,14 +238,16 @@ final class QuantumNativeReloadScenario implements TestScenario {
         }
         if (stage == 0) {
             if (!NativeSecurityStationSupport.ready(controller, station)) return;
-            require(ctx,
+            require(
+                ctx,
                 NativeSecurityStationSupport
                     .insertCard(ctx, station, owner, NativeSecurityStationSupport.allPermissionsCard(member)) == null,
                 "Actual native all-grants card installed for non-OP member");
             terminal = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
             click(ctx, owner, terminal, AX, Y, AZ);
             terminal = NativeSecurityStationSupport.encodeAt(ctx, terminal, station, owner, key -> {});
-            require(ctx,
+            require(
+                ctx,
                 QuantumTerminalAccess.setNetworkSafety(owner, terminal, true),
                 "Production owner enables protected network");
             stage = 1;
@@ -248,24 +261,25 @@ final class QuantumNativeReloadScenario implements TestScenario {
                 if (!security.hasPermission(member, permission)) return;
             node = TestWorldFixtures.placeQuantumNode(ctx.world(), X, Y, Z);
             ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, node, member);
-            direct = place(
-                ctx,
-                X - 1,
-                Z,
-                aeStack(aeBlocks().iface()));
+            direct = place(ctx, X - 1, Z, aeStack(aeBlocks().iface()));
             TestWorldFixtures.place(ctx.world(), X + 1, Y - 1, Z, Blocks.stone, 0);
-            ItemStack wire = aeParts().cableGlass().stack(AEColor.Transparent, 1);
+            ItemStack wire = aeParts().cableGlass()
+                .stack(AEColor.Transparent, 1);
             owner.inventory.setInventorySlotContents(0, wire);
             owner.theItemInWorldManager
                 .activateBlockOrUseItem(owner, ctx.world(), wire, X + 1, Y - 1, Z, 1, .5f, .5f, .5f);
-            cable = ctx.world().getTileEntity(X + 1, Y, Z);
-            require(ctx, wire.stackSize == 0 && cable instanceof TileCableBus,
+            cable = ctx.world()
+                .getTileEntity(X + 1, Y, Z);
+            require(
+                ctx,
+                wire.stackSize == 0 && cable instanceof TileCableBus,
                 "Native item placement consumes cable and creates real cable bus");
             downstream = place(ctx, X + 2, Z, aeStack(aeBlocks().iface()));
             TestWorldFixtures.place(ctx.world(), X, Y, Z - 1, BlockRegistrar.networkInfoPanel, 3);
             panel = requireTile(ctx.world(), X, Y, Z - 1, TileEntityNetworkInfoPanel.class, "Reload panel fixture");
             panel.bindOwner(owner.getUniqueID(), "native reload fixture");
-            panel.getProxy().setOwner(owner);
+            panel.getProxy()
+                .setOwner(owner);
             stage = 2;
             return;
         }
@@ -275,7 +289,8 @@ final class QuantumNativeReloadScenario implements TestScenario {
             return;
         }
         if (ctx.tick() < 100) return;
-        if (verify) require(ctx,
+        if (verify) require(
+            ctx,
             timing.has("bound_host_ready") && timing.has("anchor_proxy_ready")
                 && timing.has("provider_grants_build")
                 && timing.has("ae_security_cache_ready")
@@ -283,16 +298,15 @@ final class QuantumNativeReloadScenario implements TestScenario {
                 && timing.has("attachment_active"),
             "Cross-JVM sample contains the native host, authority prerequisites, exact bridge and active attachment");
         NativeSecurityMatrix.assertOrdinaryActors(ctx, "completed", owner, member);
-        require(ctx,
-            node.getNativeOwnerID() == actorId(member),
-            "Persisted native node owner is the ordinary member");
+        require(ctx, node.getNativeOwnerID() == actorId(member), "Persisted native node owner is the ordinary member");
         ISecurityGrid security = NativeSecurityStationSupport.node(controller)
             .getGrid()
             .getCache(ISecurityGrid.class);
         for (SecurityPermissions permission : SecurityPermissions.values()) TestWorldFixtures
             .require(ctx, security.hasPermission(member, permission), "Native permission retained: " + permission);
         QuantumNetworkData full = QuantumNetworkData.assemble(member, terminal);
-        require(ctx,
+        require(
+            ctx,
             full != null && full.online && !full.managementOnly && full.networkSafetyEnabled,
             "Original persisted terminal delivers full production business data with safety ON");
         ctx.event("reciprocal_edges", facts());

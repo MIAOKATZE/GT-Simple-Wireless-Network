@@ -3,10 +3,7 @@
 
 package com.miaokatze.gtswn.client.testworld;
 
-import com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps;
-
 import java.io.File;
-import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -47,6 +44,7 @@ import com.miaokatze.gtswn.common.items.WirelessEnergyTap;
 import com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch;
 import com.miaokatze.gtswn.common.storage.WirelessStorageSettings;
 import com.miaokatze.gtswn.common.testworld.TestLabIdentity;
+import com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
 
 import cpw.mods.fml.client.FMLClientHandler;

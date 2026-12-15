@@ -210,7 +210,13 @@ public class QuantumNodeHighlightRenderer {
         GL11.glDepthMask(true);
 
         // === 2. 线框（12 条边：底面 4 + 顶面 4 + 立柱 4，同 WirelessTapHighlightRenderer 画法） ===
-        drawWireframeBox(tess, box, (int) (red * 255F), (int) (green * 255F), (int) (blue * 255F), (int) (LINE_ALPHA * 255F));
+        drawWireframeBox(
+            tess,
+            box,
+            (int) (red * 255F),
+            (int) (green * 255F),
+            (int) (blue * 255F),
+            (int) (LINE_ALPHA * 255F));
 
         // === 3. 恢复 OpenGL 状态 ===
         GL20.glUseProgram(program); // 恢复 shader

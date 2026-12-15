@@ -503,11 +503,7 @@ public final class EngineeringModeController implements WorldCameras.Source, Cam
                 .aabb(interval.ray(), entry.x, entry.y, entry.z, entry.x + 1, entry.y + 1, entry.z + 1, min, nearest);
             if (Double.isFinite(distance)) {
                 nearest = distance;
-                result = new Target(
-                    entry.x,
-                    entry.y,
-                    entry.z,
-                    DeviceTerminalNames.plainName(entry));
+                result = new Target(entry.x, entry.y, entry.z, DeviceTerminalNames.plainName(entry));
             }
         }
         EngineeringSnapshot snapshot = EngineeringDashboardCache.snapshot();

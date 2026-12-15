@@ -6,11 +6,8 @@ package com.miaokatze.gtswn.client.render;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -322,9 +319,11 @@ public class RenderNetworkInfoPanel extends TileEntitySpecialRenderer {
                             0x777777);
                     } else {
                         // 复用同一 AE Y 轴字段同时约束存量和变化率（简化实现，后续可按需分离）
-                        double[] amountRange = showAmount ? rawRange(amounts, panel.getAEAxisMin(), panel.getAEAxisMax())
+                        double[] amountRange = showAmount
+                            ? rawRange(amounts, panel.getAEAxisMin(), panel.getAEAxisMax())
                             : null;
-                        double[] rateRange = showRate ? rawRange(rates, panel.getAEAxisMin(), panel.getAEAxisMax()) : null;
+                        double[] rateRange = showRate ? rawRange(rates, panel.getAEAxisMin(), panel.getAEAxisMax())
+                            : null;
                         drawAEAcademicAxes(
                             panel,
                             font,
@@ -998,7 +997,8 @@ public class RenderNetworkInfoPanel extends TileEntitySpecialRenderer {
         NetworkChartStyle style = panel.getChartStyle();
         double[] energyRange = energyValues == null ? null
             : rawRange(energyValues, panel.getEnergyAxisMin(), panel.getEnergyAxisMax());
-        double[] eutRange = eutValues == null ? null : rawRange(eutValues, panel.getEutAxisMin(), panel.getEutAxisMax());
+        double[] eutRange = eutValues == null ? null
+            : rawRange(eutValues, panel.getEutAxisMin(), panel.getEutAxisMax());
         boolean energyBars = style != NetworkChartStyle.LINE;
         boolean eutBars = style == NetworkChartStyle.BAR;
         if (energyBars) energyRange = NetworkChartMath.includeZero(energyRange);

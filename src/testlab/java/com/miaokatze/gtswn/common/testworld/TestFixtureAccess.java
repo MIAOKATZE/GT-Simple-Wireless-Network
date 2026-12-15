@@ -3,7 +3,6 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
-import java.lang.reflect.Field;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -100,7 +99,8 @@ final class TestFixtureAccess {
 
     private static void serialize(TerminalData data, String method, NBTTagCompound nbt) {
         try {
-            TestWorldScenarioOps.declaredMethod(TerminalData.class, method, NBTTagCompound.class).invoke(data, nbt);
+            TestWorldScenarioOps.declaredMethod(TerminalData.class, method, NBTTagCompound.class)
+                .invoke(data, nbt);
         } catch (ReflectiveOperationException failure) {
             throw new IllegalStateException("Unsupported terminal fixture serialization: " + method, failure);
         }

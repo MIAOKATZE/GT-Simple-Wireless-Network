@@ -305,11 +305,11 @@ public class CommandGTSWN extends CommandBase {
             UUID playerUUID = player.getUniqueID();
             boolean removed = store.remove(playerUUID.toString());
             if (removed) {
-                sender.addChatMessage(
-                    new ChatComponentTranslation("gtswn.command.cleanup.removed", target, playerUUID));
+                sender
+                    .addChatMessage(new ChatComponentTranslation("gtswn.command.cleanup.removed", target, playerUUID));
             } else {
-                sender.addChatMessage(
-                    new ChatComponentTranslation("gtswn.command.cleanup.no_data", target, playerUUID));
+                sender
+                    .addChatMessage(new ChatComponentTranslation("gtswn.command.cleanup.no_data", target, playerUUID));
             }
         }
     }

@@ -46,10 +46,8 @@ class Wave6BQuantumPropertyTest {
 
     @Property(tries = 200)
     void splitChunkTwoBlockControllerTransitions320To192To320OnUnloadAndReload(
-        @ForAll @IntRange(min = -50, max = 50) int chunkX,
-        @ForAll @IntRange(min = -50, max = 50) int chunkZ,
-        @ForAll @IntRange(min = 10, max = 240) int y,
-        @ForAll @IntRange(min = 0, max = 15) int localZ) {
+        @ForAll @IntRange(min = -50, max = 50) int chunkX, @ForAll @IntRange(min = -50, max = 50) int chunkZ,
+        @ForAll @IntRange(min = 10, max = 240) int y, @ForAll @IntRange(min = 0, max = 15) int localZ) {
         int ax = (chunkX << 4) + 15;
         int az = (chunkZ << 4) + localZ;
         int bx = ((chunkX + 1) << 4);
@@ -81,10 +79,8 @@ class Wave6BQuantumPropertyTest {
 
     @Property(tries = 200)
     void splitChunkPolyominoOnlineCapacityMatchesExposedFacesOfLoadedConnectedComponent(
-        @ForAll @LongRange(min = 1L, max = 100_000L) long seed,
-        @ForAll @IntRange(min = 1, max = 16) int size,
-        @ForAll @IntRange(min = -10, max = 10) int baseChunkX,
-        @ForAll @IntRange(min = -10, max = 10) int baseChunkZ) {
+        @ForAll @LongRange(min = 1L, max = 100_000L) long seed, @ForAll @IntRange(min = 1, max = 16) int size,
+        @ForAll @IntRange(min = -10, max = 10) int baseChunkX, @ForAll @IntRange(min = -10, max = 10) int baseChunkZ) {
         Random rng = new Random(seed);
         int startX = (baseChunkX << 4) + 15;
         int startY = 64;
@@ -113,27 +109,24 @@ class Wave6BQuantumPropertyTest {
         Set<Long> loadedChunks = new HashSet<>();
         loadedChunks.add(anchorChunk);
         for (long pos : registered) {
-            long ck = QuantumControllerRegistry.packChunkKey(
-                QuantumControllerRegistry.unpackX(pos) >> 4,
-                QuantumControllerRegistry.unpackZ(pos) >> 4);
+            long ck = QuantumControllerRegistry
+                .packChunkKey(QuantumControllerRegistry.unpackX(pos) >> 4, QuantumControllerRegistry.unpackZ(pos) >> 4);
             if (ck != anchorChunk && rng.nextBoolean()) {
                 loadedChunks.add(ck);
             }
         }
 
         Set<Long> online = QuantumNetworkStatsCache.onlineConnectedComponent(anchor, registered, pos -> {
-            long ck = QuantumControllerRegistry.packChunkKey(
-                QuantumControllerRegistry.unpackX(pos) >> 4,
-                QuantumControllerRegistry.unpackZ(pos) >> 4);
+            long ck = QuantumControllerRegistry
+                .packChunkKey(QuantumControllerRegistry.unpackX(pos) >> 4, QuantumControllerRegistry.unpackZ(pos) >> 4);
             return registered.contains(pos) && loadedChunks.contains(ck);
         });
 
         assertTrue(online.contains(anchor), "Anchor must always be present when its chunk is loaded");
         assertTrue(registered.containsAll(online), "Online component must be a subset of registered structure");
         for (long pos : online) {
-            long ck = QuantumControllerRegistry.packChunkKey(
-                QuantumControllerRegistry.unpackX(pos) >> 4,
-                QuantumControllerRegistry.unpackZ(pos) >> 4);
+            long ck = QuantumControllerRegistry
+                .packChunkKey(QuantumControllerRegistry.unpackX(pos) >> 4, QuantumControllerRegistry.unpackZ(pos) >> 4);
             assertTrue(loadedChunks.contains(ck), "Online component must never include unloaded chunks");
         }
 
@@ -155,10 +148,8 @@ class Wave6BQuantumPropertyTest {
     @Property(tries = 200)
     @SuppressWarnings("unchecked")
     void sameBucketChannelsChangedTriggersAndCancelsOverloadRegardlessOfBackoff(
-        @ForAll @LongRange(min = 1L, max = 5000L) long bucket,
-        @ForAll @IntRange(min = 0, max = 45) int delta1,
-        @ForAll @IntRange(min = 1, max = 45) int gap,
-        @ForAll @IntRange(min = 20, max = 400) int priorBackoff,
+        @ForAll @LongRange(min = 1L, max = 5000L) long bucket, @ForAll @IntRange(min = 0, max = 45) int delta1,
+        @ForAll @IntRange(min = 1, max = 45) int gap, @ForAll @IntRange(min = 20, max = 400) int priorBackoff,
         @ForAll @IntRange(min = -5, max = 5) int dim) throws Exception {
         long bucketStart = bucket * 100L;
         long triggerTick = bucketStart + delta1;
@@ -169,10 +160,8 @@ class Wave6BQuantumPropertyTest {
         QuantumNodePart.clearPendingChannelRechecks();
         try {
             AnchorKey key = new AnchorKey(dim, 16, 64, 32);
-            IGrid grid = (IGrid) Proxy.newProxyInstance(
-                IGrid.class.getClassLoader(),
-                new Class<?>[] { IGrid.class },
-                (p, m, a) -> null);
+            IGrid grid = (IGrid) Proxy
+                .newProxyInstance(IGrid.class.getClassLoader(), new Class<?>[] { IGrid.class }, (p, m, a) -> null);
 
             // Seed stats cache in the same 100-tick bucket with a healthy snapshot
             putCacheEntry(key, grid, bucket, 1L, bucketStart, 192, 100);
@@ -223,8 +212,8 @@ class Wave6BQuantumPropertyTest {
     @Property(tries = 200)
     @SuppressWarnings("unchecked")
     void chunkKeyIndexMatchesFullDimensionScanAcrossRegisterUnregisterAndClear(
-        @ForAll @LongRange(min = 1L, max = 100_000L) long seed,
-        @ForAll @IntRange(min = 10, max = 80) int ops) throws Exception {
+        @ForAll @LongRange(min = 1L, max = 100_000L) long seed, @ForAll @IntRange(min = 10, max = 80) int ops)
+        throws Exception {
         Random rng = new Random(seed);
         QuantumControllerRegistry registry = new QuantumControllerRegistry(QuantumControllerRegistry.DATA_NAME);
         Field controllersField = QuantumControllerRegistry.class.getDeclaredField("controllers");
@@ -317,8 +306,7 @@ class Wave6BQuantumPropertyTest {
             0,
             Collections.singleton(QuantumControllerRegistry.pack(key.getX(), key.getY(), key.getZ())));
 
-        Class<?> entryClass = Class
-            .forName("com.miaokatze.gtswn.common.quantum.QuantumNetworkStatsCache$CacheEntry");
+        Class<?> entryClass = Class.forName("com.miaokatze.gtswn.common.quantum.QuantumNetworkStatsCache$CacheEntry");
         Constructor<?> entryCtor = entryClass
             .getDeclaredConstructor(IGrid.class, long.class, long.class, QuantumNetworkStatsCache.Snapshot.class);
         entryCtor.setAccessible(true);
@@ -356,6 +344,9 @@ class Wave6BQuantumPropertyTest {
                 // Walk superclass
             }
         }
-        throw new NoSuchFieldException(target.getClass().getName() + "." + name);
+        throw new NoSuchFieldException(
+            target.getClass()
+                .getName() + "."
+                + name);
     }
 }

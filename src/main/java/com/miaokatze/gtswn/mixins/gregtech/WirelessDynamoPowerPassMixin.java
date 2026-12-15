@@ -106,8 +106,8 @@ public abstract class WirelessDynamoPowerPassMixin implements WirelessDynamoCont
             target = "Lgregtech/api/metatileentity/implementations/MTEHatchDynamo;maxEUStore()J"),
         require = 2,
         allow = 2)
-    private long gtswn$ordinaryPacketRoom(MTEHatchDynamo hatch,
-        @Local(argsOnly = true, ordinal = 0) long packetVoltage, @Share("wirelessOutput") LocalBooleanRef hasWireless) {
+    private long gtswn$ordinaryPacketRoom(MTEHatchDynamo hatch, @Local(argsOnly = true, ordinal = 0) long packetVoltage,
+        @Share("wirelessOutput") LocalBooleanRef hasWireless) {
         long capacity = hatch.maxEUStore();
         return hatch instanceof WirelessLinkDynamoHatch link
             ? gtswn$effectivePacketCapacity(link, capacity, packetVoltage, hasWireless)

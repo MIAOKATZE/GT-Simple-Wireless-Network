@@ -88,8 +88,7 @@ public class RestoreNativeChecksInventoryTest {
     public void nativeLazyGetterReentersStandaloneAclAndDoesNotPoisonBatchInventory() throws Exception {
         try (MaintenanceFixture fixture = new MaintenanceFixture(true, 4, 6, true)) {
             Grid separate = new Grid(true, true);
-            Controller protectedController = QuantumSecurityTestFixtures
-                .controller(fixture.world, 128, separate);
+            Controller protectedController = QuantumSecurityTestFixtures.controller(fixture.world, 128, separate);
             Provider guarded = new Provider();
             separate.add(guarded.host);
             enable(fixture, 128, true);

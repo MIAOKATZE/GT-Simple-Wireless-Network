@@ -3,7 +3,6 @@
 
 package com.miaokatze.gtswn.common.testworld;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -192,7 +191,9 @@ final class DevicePagedClientScenario implements TestScenario {
         return field(target, target.getClass(), name);
     }
 
-    private static Object field(Object target, Class<?> type, String name) throws Exception { return TestWorldScenarioOps.readField(target, type, name); }
+    private static Object field(Object target, Class<?> type, String name) throws Exception {
+        return TestWorldScenarioOps.readField(target, type, name);
+    }
 
     public void cleanup(TestContext ctx) {
         active = null;

@@ -70,16 +70,8 @@ final class QuantumNativeFiberScenario implements TestScenario {
     public void start(TestContext ctx) {
         stage = 0;
         owner = NativeSecurityStationSupport.actor(ctx, "owner");
-        controller = (TileController) place(
-            ctx,
-            AX,
-            AZ,
-            aeStack(aeBlocks().controller()));
-        place(
-            ctx,
-            AX - 1,
-            AZ,
-            aeStack(aeBlocks().energyCellCreative()));
+        controller = (TileController) place(ctx, AX, AZ, aeStack(aeBlocks().controller()));
+        place(ctx, AX - 1, AZ, aeStack(aeBlocks().energyCellCreative()));
         item = aeStack(new ItemStack(Items.emerald, 7));
         fluid = AEApi.instance()
             .storage()
@@ -102,22 +94,21 @@ final class QuantumNativeFiberScenario implements TestScenario {
             IStorageGrid storage = center.getGrid()
                 .getCache(IStorageGrid.class);
             PlayerSource source = new PlayerSource(owner, local);
-            require(ctx,
+            require(
+                ctx,
                 storage.getItemInventory()
                     .injectItems(item.copy(), Actionable.MODULATE, source) == null,
                 "Local ME drive accepted the item marker");
-            require(ctx,
+            require(
+                ctx,
                 storage.getFluidInventory()
                     .injectItems(fluid.copy(), Actionable.MODULATE, source) == null,
                 "Local ME drive accepted the fluid marker");
-            require(ctx,
+            require(
+                ctx,
                 hasMarkers(center.getGrid()),
                 "Local native item and fluid monitor both expose their exact markers");
-            external = (TileDrive) place(
-                ctx,
-                X + 1,
-                Z,
-                aeStack(aeBlocks().drive()));
+            external = (TileDrive) place(ctx, X + 1, Z, aeStack(aeBlocks().drive()));
             stage = 2;
             return;
         }
@@ -125,7 +116,8 @@ final class QuantumNativeFiberScenario implements TestScenario {
         if (farDrive == null || farDrive.getGrid() == null) return;
         if (stage == 4) {
             if (!hasEdge(center, farDrive) || !farDrive.isActive()) return;
-            require(ctx,
+            require(
+                ctx,
                 center.getGrid() == farDrive.getGrid() && hasMarkers(farDrive.getGrid()),
                 "Removing fiber exposes the bare cable face and restores normal item/fluid access");
             ctx.pass("Native fiber passes measured AE power but never merges the two grids; direct cable does");
@@ -134,24 +126,25 @@ final class QuantumNativeFiberScenario implements TestScenario {
         IGridNode inside = fiber.getGridNode();
         IGridNode outside = fiber.getExternalFacingNode();
         if (!hasEdge(outside, farDrive) || !farDrive.isActive()) return;
-        require(ctx,
+        require(
+            ctx,
             center.getGrid() != farDrive.getGrid() && inside.getGrid() == center.getGrid()
                 && outside.getGrid() == farDrive.getGrid()
                 && !hasEdge(center, farDrive)
                 && !hasEdge(inside, outside),
             "Fiber's two native nodes remain in distinct grids with no bypass connection");
-        require(ctx,
+        require(
+            ctx,
             inside.hasFlag(GridFlags.CANNOT_CARRY) && outside.hasFlag(GridFlags.CANNOT_CARRY),
             "Both fiber endpoints disallow carrying channels while the far drive runs on its own grid");
-        require(ctx,
+        require(
+            ctx,
             itemAmount(farDrive.getGrid()) == 0 && fluidAmount(farDrive.getGrid()) == 0,
             "Far native item and fluid monitors cannot see the source markers");
         IEnergyGrid farEnergy = farDrive.getGrid()
             .getCache(IEnergyGrid.class);
         double measured = farEnergy.extractAEPower(8, Actionable.MODULATE, PowerMultiplier.ONE);
-        require(ctx,
-            measured >= 7.999,
-            "Far grid consumed " + measured + " AE using only the source behind the fiber");
+        require(ctx, measured >= 7.999, "Far grid consumed " + measured + " AE using only the source behind the fiber");
         if (stage == 2) {
             external = (TileDrive) TestWorldFixtures.reload(ctx.world(), external);
             stage = 3;
@@ -170,23 +163,19 @@ final class QuantumNativeFiberScenario implements TestScenario {
         TestWorldFixtures
             .require(ctx, ItemNetworkQuantumTerminal.isBound(terminal), "Real terminal bound the powered anchor");
         node = TestWorldFixtures.placeQuantumNode(ctx.world(), X, Y, Z);
-        host = (TileCableBus) ctx.world().getTileEntity(X, Y, Z);
+        host = (TileCableBus) ctx.world()
+            .getTileEntity(X, Y, Z);
         ItemNetworkQuantumTerminal.applyAnchorToNode(terminal, node, owner);
         ItemStack stack = aeStack(aeParts().quartzFiber());
-        require(ctx,
+        require(
+            ctx,
             host.addPart(stack, FIBER_FACE, owner) == FIBER_FACE && host.getPart(FIBER_FACE) instanceof PartQuartzFiber,
             "A real native fiber mounts on the quantum host");
         fiber = (PartQuartzFiber) host.getPart(FIBER_FACE);
-        local = (TileDrive) place(
-            ctx,
-            X - 1,
-            Z,
-            aeStack(aeBlocks().drive()));
+        local = (TileDrive) place(ctx, X - 1, Z, aeStack(aeBlocks().drive()));
         Item fluidCell = GameRegistry.findItem("ae2fc", "fluid_storage1");
         require(ctx, fluidCell != null, "The registered GTNH fluid storage cell is available");
-        local.setInventorySlotContents(
-            0,
-            aeStack(aeItems().cell1k()));
+        local.setInventorySlotContents(0, aeStack(aeItems().cell1k()));
         local.setInventorySlotContents(1, new ItemStack(fluidCell));
     }
 

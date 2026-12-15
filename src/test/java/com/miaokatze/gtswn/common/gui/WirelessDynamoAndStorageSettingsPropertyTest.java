@@ -71,7 +71,8 @@ public class WirelessDynamoAndStorageSettingsPropertyTest {
         minecraftHomeField.setAccessible(true);
         previousMinecraftHome = minecraftHomeField.get(null);
         if (previousMinecraftHome == null) {
-            tempMinecraftHome = Files.createTempDirectory("gtswn-prop-mc-home").toFile();
+            tempMinecraftHome = Files.createTempDirectory("gtswn-prop-mc-home")
+                .toFile();
             minecraftHomeField.set(null, tempMinecraftHome);
         }
         Field feather = Items.class.getDeclaredField("feather");
@@ -125,12 +126,14 @@ public class WirelessDynamoAndStorageSettingsPropertyTest {
 
         @Override
         public double getAEMaxPower(ItemStack is) {
-            return is.hasTagCompound() ? is.getTagCompound().getDouble("testMax") : 0;
+            return is.hasTagCompound() ? is.getTagCompound()
+                .getDouble("testMax") : 0;
         }
 
         @Override
         public double getAECurrentPower(ItemStack is) {
-            return is.hasTagCompound() ? is.getTagCompound().getDouble("testCurrent") : 0;
+            return is.hasTagCompound() ? is.getTagCompound()
+                .getDouble("testCurrent") : 0;
         }
 
         @Override
@@ -161,31 +164,64 @@ public class WirelessDynamoAndStorageSettingsPropertyTest {
     Arbitrary<Integer> positiveAmps() {
         return Arbitraries.oneOf(
             Arbitraries.of(1, 2, 3, 16, 64, 1024, 1243, 1244, 1_000_000, Integer.MAX_VALUE - 1, Integer.MAX_VALUE),
-            Arbitraries.integers().between(1, Integer.MAX_VALUE));
+            Arbitraries.integers()
+                .between(1, Integer.MAX_VALUE));
     }
 
     @Provide
     Arbitrary<Double> sliderPositions() {
         return Arbitraries.oneOf(
-            Arbitraries.of(-1.0, -0.0, 0.0, 1e-9, 0.25, 0.5, 0.75, 1.0 - 1e-9, 1.0, 1.5, Double.POSITIVE_INFINITY,
+            Arbitraries.of(
+                -1.0,
+                -0.0,
+                0.0,
+                1e-9,
+                0.25,
+                0.5,
+                0.75,
+                1.0 - 1e-9,
+                1.0,
+                1.5,
+                Double.POSITIVE_INFINITY,
                 Double.NEGATIVE_INFINITY),
-            Arbitraries.doubles().between(-2.0, 2.0));
+            Arbitraries.doubles()
+                .between(-2.0, 2.0));
     }
 
     @Provide
     Arbitrary<Double> conversionRates() {
         return Arbitraries.oneOf(
-            Arbitraries.of(Double.NaN, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, -1.0, -0.001, 0.0, 0.5, 2.0,
-                4.0, 1000.0),
-            Arbitraries.doubles().between(-100.0, 1000.0));
+            Arbitraries.of(
+                Double.NaN,
+                Double.NEGATIVE_INFINITY,
+                Double.POSITIVE_INFINITY,
+                -1.0,
+                -0.001,
+                0.0,
+                0.5,
+                2.0,
+                4.0,
+                1000.0),
+            Arbitraries.doubles()
+                .between(-100.0, 1000.0));
     }
 
     @Provide
     Arbitrary<Double> aePowerValues() {
         return Arbitraries.oneOf(
-            Arbitraries.of(Double.NaN, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, -10.0, 0.0, 1.0, 500.5,
-                200_000.0, 1_600_000.0, 10_000_000.0),
-            Arbitraries.doubles().between(-100.0, 2_000_000.0));
+            Arbitraries.of(
+                Double.NaN,
+                Double.NEGATIVE_INFINITY,
+                Double.POSITIVE_INFINITY,
+                -10.0,
+                0.0,
+                1.0,
+                500.5,
+                200_000.0,
+                1_600_000.0,
+                10_000_000.0),
+            Arbitraries.doubles()
+                .between(-100.0, 2_000_000.0));
     }
 
     @Property(tries = 200)
@@ -240,8 +276,7 @@ public class WirelessDynamoAndStorageSettingsPropertyTest {
         @ForAll("positiveAmps") int serverAmps,
         @ForAll @IntRange(min = VoltageIndex.ULV, max = VoltageIndex.MAX) int editTierVal,
         @ForAll("positiveAmps") int editAmpsVal, @ForAll boolean editTierField,
-        @ForAll @IntRange(min = -10, max = -1) int invalidTier,
-        @ForAll @IntRange(min = -10, max = 0) int invalidAmps) {
+        @ForAll @IntRange(min = -10, max = -1) int invalidTier, @ForAll @IntRange(min = -10, max = 0) int invalidAmps) {
         long initial = DynamoSettingsDraft.pack(initialTier, initialAmps);
         DynamoSettingsDraft draft = new DynamoSettingsDraft(initial);
         assertFalse(draft.ready());
@@ -356,8 +391,14 @@ public class WirelessDynamoAndStorageSettingsPropertyTest {
             double clamped = Math.min(aeMax, aeStored);
             if (Double.isFinite(clamped) && clamped > 0) {
                 assertNotNull(out.getTagCompound(), "positive finite AE charge must be preserved in output NBT");
-                assertEquals(clamped, out.getTagCompound().getDouble("internalCurrentPower"));
-                assertEquals((double) aeMax, out.getTagCompound().getDouble("internalMaxPower"));
+                assertEquals(
+                    clamped,
+                    out.getTagCompound()
+                        .getDouble("internalCurrentPower"));
+                assertEquals(
+                    (double) aeMax,
+                    out.getTagCompound()
+                        .getDouble("internalMaxPower"));
             } else {
                 assertNull(out.getTagCompound(), "non-positive or non-finite AE charge must not write charge NBT");
             }

@@ -22,8 +22,7 @@ import net.minecraft.nbt.NBTTagList;
 class AEMonitorDataSetRollbackPropertyTest {
 
     @Property(tries = 200)
-    void clockRollbackFifoEvictionCapsArchivesAndRetainsNewest(
-        @ForAll @IntRange(min = 1, max = 200) int rollbackCount,
+    void clockRollbackFifoEvictionCapsArchivesAndRetainsNewest(@ForAll @IntRange(min = 1, max = 200) int rollbackCount,
         @ForAll @LongRange(min = 100L, max = 10_000L) long baseTick) throws Exception {
         AEMonitorDataSet dataSet = new AEMonitorDataSet();
         long tick = baseTick;
@@ -43,16 +42,17 @@ class AEMonitorDataSetRollbackPropertyTest {
         int expectedSize = Math.min(rollbackCount, AEMonitorDataSet.MAX_CLOCK_ARCHIVES);
         assertEquals(expectedSize, archives.tagCount(), "clockArchives must cap at MAX_CLOCK_ARCHIVES via FIFO");
         if (expectedSize > 0) {
-            long firstResume = archives.getCompoundTagAt(0).getLong("resumeTick");
-            long lastResume = archives.getCompoundTagAt(expectedSize - 1).getLong("resumeTick");
+            long firstResume = archives.getCompoundTagAt(0)
+                .getLong("resumeTick");
+            long lastResume = archives.getCompoundTagAt(expectedSize - 1)
+                .getLong("resumeTick");
             assertTrue(lastResume >= firstResume, "FIFO eviction must retain newest rollback archives");
         }
     }
 
     @Property(tries = 200)
     void projectionSampleTickRejectsFutureSamplesAndReturnsMinimumFreshTick(
-        @ForAll @LongRange(min = 10L, max = 5000L) long tickA,
-        @ForAll @LongRange(min = 10L, max = 5000L) long tickB,
+        @ForAll @LongRange(min = 10L, max = 5000L) long tickA, @ForAll @LongRange(min = 10L, max = 5000L) long tickB,
         @ForAll @LongRange(min = 1L, max = 6000L) long now) {
         AEMonitorDataSet dataSet = new AEMonitorDataSet();
         long first = Math.min(tickA, tickB);

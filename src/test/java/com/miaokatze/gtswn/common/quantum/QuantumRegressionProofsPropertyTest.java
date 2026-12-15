@@ -29,12 +29,9 @@ import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 class QuantumRegressionProofsPropertyTest {
 
     @Property(tries = 200)
-    void nativeSecurityChangeWakesBackedOffNodeAndResetsBackoff(
-        @ForAll @IntRange(min = -10, max = 100) int dim,
-        @ForAll @IntRange(min = -500, max = 500) int ax,
-        @ForAll @IntRange(min = 1, max = 250) int ay,
-        @ForAll @IntRange(min = -500, max = 500) int az,
-        @ForAll @IntRange(min = 40, max = 400) int priorBackoff,
+    void nativeSecurityChangeWakesBackedOffNodeAndResetsBackoff(@ForAll @IntRange(min = -10, max = 100) int dim,
+        @ForAll @IntRange(min = -500, max = 500) int ax, @ForAll @IntRange(min = 1, max = 250) int ay,
+        @ForAll @IntRange(min = -500, max = 500) int az, @ForAll @IntRange(min = 40, max = 400) int priorBackoff,
         @ForAll @IntRange(min = 100, max = 100_000) long priorTick) throws Exception {
 
         TileEntityNetworkQuantumNode node = new TileEntityNetworkQuantumNode();
@@ -66,8 +63,7 @@ class QuantumRegressionProofsPropertyTest {
     }
 
     @Property(tries = 200)
-    void unanchoredOrInvalidNodeIgnoresSecurityWake(
-        @ForAll boolean invalid,
+    void unanchoredOrInvalidNodeIgnoresSecurityWake(@ForAll boolean invalid,
         @ForAll @IntRange(min = 40, max = 400) int priorBackoff,
         @ForAll @IntRange(min = 100, max = 100_000) long priorTick) throws Exception {
 
@@ -89,12 +85,9 @@ class QuantumRegressionProofsPropertyTest {
     }
 
     @Property(tries = 200)
-    void legacyRegistryAliasAdoptionConvergesToSingleCanonicalAnchor(
-        @ForAll @IntRange(min = -5, max = 50) int dim,
-        @ForAll @IntRange(min = -1000, max = 1000) int baseX,
-        @ForAll @IntRange(min = 10, max = 200) int baseY,
-        @ForAll @IntRange(min = -1000, max = 1000) int baseZ,
-        @ForAll @IntRange(min = 2, max = 5) int length) {
+    void legacyRegistryAliasAdoptionConvergesToSingleCanonicalAnchor(@ForAll @IntRange(min = -5, max = 50) int dim,
+        @ForAll @IntRange(min = -1000, max = 1000) int baseX, @ForAll @IntRange(min = 10, max = 200) int baseY,
+        @ForAll @IntRange(min = -1000, max = 1000) int baseZ, @ForAll @IntRange(min = 2, max = 5) int length) {
 
         int[] coords = new int[length * 4];
         for (int i = 0; i < length; i++) {
@@ -118,7 +111,10 @@ class QuantumRegressionProofsPropertyTest {
             QuantumControllerRegistry.CanonicalAnchor resolved = registry
                 .resolveAnchor(QuantumControllerRegistry.pack(baseX + i, baseY, baseZ), "");
             assertNotNull(resolved);
-            assertEquals(first.position, resolved.position, "All legacy members must adopt the same canonical position");
+            assertEquals(
+                first.position,
+                resolved.position,
+                "All legacy members must adopt the same canonical position");
             assertEquals(first.generation, resolved.generation, "All legacy members must share the same generation");
         }
 
@@ -137,12 +133,9 @@ class QuantumRegressionProofsPropertyTest {
     }
 
     @Property(tries = 200)
-    void legacyAliasAdoptionFollowsMultiStepMigrationChains(
-        @ForAll @IntRange(min = 0, max = 10) int dim,
-        @ForAll @IntRange(min = -500, max = 500) int startX,
-        @ForAll @IntRange(min = 10, max = 200) int y,
-        @ForAll @IntRange(min = -500, max = 500) int startZ,
-        @ForAll @IntRange(min = 1, max = 4) int hops) {
+    void legacyAliasAdoptionFollowsMultiStepMigrationChains(@ForAll @IntRange(min = 0, max = 10) int dim,
+        @ForAll @IntRange(min = -500, max = 500) int startX, @ForAll @IntRange(min = 10, max = 200) int y,
+        @ForAll @IntRange(min = -500, max = 500) int startZ, @ForAll @IntRange(min = 1, max = 4) int hops) {
 
         QuantumMigrationJournal journal = new QuantumMigrationJournal("migration_test");
         AnchorKey current = new AnchorKey(dim, startX, y, startZ);
@@ -170,8 +163,7 @@ class QuantumRegressionProofsPropertyTest {
     }
 
     @Property(tries = 200)
-    void incorporationChunkLoadInstantlyWakesOnlyMatchingAnchorChunk(
-        @ForAll @IntRange(min = -2, max = 5) int targetDim,
+    void incorporationChunkLoadInstantlyWakesOnlyMatchingAnchorChunk(@ForAll @IntRange(min = -2, max = 5) int targetDim,
         @ForAll @IntRange(min = -20, max = 20) int targetChunkX,
         @ForAll @IntRange(min = -20, max = 20) int targetChunkZ,
         @ForAll @Size(min = 1, max = 8) List<@IntRange(min = 20, max = 200) Integer> delays) throws Exception {
@@ -225,10 +217,8 @@ class QuantumRegressionProofsPropertyTest {
     }
 
     @Property(tries = 200)
-    void incorporationChunkLoadRespectsDimensionIsolation(
-        @ForAll @IntRange(min = -10, max = 10) int dimA,
-        @ForAll @IntRange(min = -20, max = 20) int chunkX,
-        @ForAll @IntRange(min = -20, max = 20) int chunkZ,
+    void incorporationChunkLoadRespectsDimensionIsolation(@ForAll @IntRange(min = -10, max = 10) int dimA,
+        @ForAll @IntRange(min = -20, max = 20) int chunkX, @ForAll @IntRange(min = -20, max = 20) int chunkZ,
         @ForAll @IntRange(min = 50, max = 200) int delay) throws Exception {
 
         int dimB = dimA + 1;

@@ -3,10 +3,7 @@
 
 package com.miaokatze.gtswn.common.util;
 
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
-import net.minecraft.network.play.server.S2FPacketSetSlot;
 import net.minecraft.tileentity.TileEntity;
 
 import gregtech.api.GregTechAPI;

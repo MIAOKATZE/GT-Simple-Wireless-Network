@@ -74,12 +74,7 @@ public class SavedDataUtilPropertyTest {
     private static final class StubWorld extends World {
 
         StubWorld() {
-            super(
-                null,
-                null,
-                (net.minecraft.world.WorldProvider) null,
-                (net.minecraft.world.WorldSettings) null,
-                null);
+            super(null, null, (net.minecraft.world.WorldProvider) null, (net.minecraft.world.WorldSettings) null, null);
         }
 
         @Override

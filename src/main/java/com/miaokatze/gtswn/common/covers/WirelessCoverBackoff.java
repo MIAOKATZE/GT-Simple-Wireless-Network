@@ -6,12 +6,14 @@ package com.miaokatze.gtswn.common.covers;
 /**
  * Pure-Java adaptive backoff and world-clock deadline math for wireless covers.
  *
- * <p>GT5u {@code CoverableTileEntity.tickCoverAtSide} evaluates {@code cover.getTickRate()} on every
+ * <p>
+ * GT5u {@code CoverableTileEntity.tickCoverAtSide} evaluates {@code cover.getTickRate()} on every
  * server tick and runs {@code doCoverThings} whenever {@code tickRate > 0 && tickCounter % tickRate == 0}.
  * Returning {@code 0} when unconfigured skips cover ticks completely while remaining immediately
  * wakeable as soon as {@code configure(...)} sets {@code configured = true}.
  *
- * <p>When configured and idle, stepping {@code 1 -> 2 -> 4 -> 10 -> 20} and capping the returned
+ * <p>
+ * When configured and idle, stepping {@code 1 -> 2 -> 4 -> 10 -> 20} and capping the returned
  * tick rate to {@code <= remainingTicksUntilSync} guarantees the cover fires on or before
  * {@code nextSyncWorldTick} because every contiguous interval of length {@code k} contains a multiple
  * of {@code k}.
@@ -41,7 +43,8 @@ public final class WirelessCoverBackoff {
      * @param configured        whether the cover is configured and active
      * @param backoffStep       current adaptive backoff step (1, 2, 4, 10, or 20)
      * @param nowWorldTick      current {@code world.getTotalWorldTime()}, or {@link Long#MIN_VALUE} if unavailable
-     * @param nextSyncWorldTick scheduled world tick for the next refill/upload sync, or {@link Long#MIN_VALUE} if not yet initialized
+     * @param nextSyncWorldTick scheduled world tick for the next refill/upload sync, or {@link Long#MIN_VALUE} if not
+     *                          yet initialized
      * @return {@code 0} when unconfigured; otherwise a positive tick rate in {@code [1, 20]} capped so the next
      *         {@code tickCounter % rate == 0} hit cannot overshoot {@code nextSyncWorldTick}
      */

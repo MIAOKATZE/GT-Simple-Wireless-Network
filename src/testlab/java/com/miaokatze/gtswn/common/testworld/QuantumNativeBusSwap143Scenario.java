@@ -98,13 +98,8 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
         actor = NativeSecurityStationSupport.actor(ctx, "owner");
         actor.theItemInWorldManager.setGameType(WorldSettings.GameType.SURVIVAL);
         NativeSecurityMatrix.assertOrdinaryActors(ctx, "issue #143", actor);
-        controller = (TileController) TestWorldFixtures.aeOwnedBlock(
-            world,
-            CONTROLLER_X,
-            Y,
-            Z,
-            aeStack(aeBlocks().controller()),
-            actor);
+        controller = (TileController) TestWorldFixtures
+            .aeOwnedBlock(world, CONTROLLER_X, Y, Z, aeStack(aeBlocks().controller()), actor);
         fiberFirst = prepareBus(ctx, FIBER_FIRST_X, true);
         coreFirst = prepareBus(ctx, CORE_FIRST_X, false);
         occupied = prepareBus(ctx, OCCUPIED_X, false);
@@ -113,7 +108,8 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
             occupied.bus,
             OCCUPIED_X,
             ForgeDirection.UNKNOWN,
-            aeParts().cableGlass().stack(AEColor.Transparent, 1));
+            aeParts().cableGlass()
+                .stack(AEColor.Transparent, 1));
         TestWorldFixtures.place(world, SUPPORT_X, Y, Z, Blocks.stone, 0);
         TestWorldFixtures.place(world, CORE_FIRST_X, Y, Z - 1, Blocks.stone, 0);
         protection = new LandProtection(actor);
@@ -139,10 +135,12 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
         if (stage == 1) {
             IPart ordinaryCenter = occupied.bus.getPart(ForgeDirection.UNKNOWN);
             useTerminal(ctx, OCCUPIED_X, Z, false);
-            require(ctx,
+            require(
+                ctx,
                 occupied.bus.getPart(ForgeDirection.UNKNOWN) == ordinaryCenter,
                 "An occupied center remains the same part");
-            require(ctx,
+            require(
+                ctx,
                 ctx.world()
                     .isAirBlock(OCCUPIED_X, Y, Z + 1),
                 "Occupied bus did not create a second host");
@@ -151,7 +149,8 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
             protection.denyPlacement = true;
             useTerminal(ctx, FIBER_FIRST_X, Z, false);
             expectMessage(ctx, "gtswn.chat.quantum.no_permission");
-            require(ctx,
+            require(
+                ctx,
                 fiberFirst.bus.getPart(ForgeDirection.UNKNOWN) == null,
                 "Denied in-place install left the center empty");
             assertPartsAndInventory(ctx, fiberFirst);
@@ -161,7 +160,8 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
             protection.denyPlacement = false;
 
             assertBindingRollback(ctx, FIBER_FIRST_X);
-            require(ctx,
+            require(
+                ctx,
                 fiberFirst.bus.getPart(ForgeDirection.UNKNOWN) == null,
                 "Rollback removed the tentative center");
             assertPartsAndInventory(ctx, fiberFirst);
@@ -185,12 +185,16 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
 
             useTerminal(ctx, SUPPORT_X, Z, false);
             expectMessage(ctx, "gtswn.chat.quantum.node_placed");
-            require(ctx,
-                ctx.world().getTileEntity(SUPPORT_X, Y, NEW_HOST_Z) instanceof TileCableBus,
+            require(
+                ctx,
+                ctx.world()
+                    .getTileEntity(SUPPORT_X, Y, NEW_HOST_Z) instanceof TileCableBus,
                 "Terminal creates a native host at the clicked face offset");
-            require(ctx,
+            require(
+                ctx,
                 QuantumNodePart.centerOf(
-                    ctx.world().getTileEntity(SUPPORT_X, Y, NEW_HOST_Z))
+                    ctx.world()
+                        .getTileEntity(SUPPORT_X, Y, NEW_HOST_Z))
                     != null,
                 "New host contains a real quantum center");
             stage = 2;
@@ -221,24 +225,12 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
         WorldServer world = ctx.world();
         ItemStack multipart = aeStack(aeBlocks().multiPart());
         TileCableBus bus = (TileCableBus) TestWorldFixtures.aeOwnedBlock(world, x, Y, Z, multipart, actor);
-        addPart(
-            ctx,
-            bus,
-            x,
-            CLICK_FACE,
-            aeStack(aeParts().storageBus()));
+        addPart(ctx, bus, x, CLICK_FACE, aeStack(aeParts().storageBus()));
         IPart storage = bus.getPart(CLICK_FACE);
         ((IPriorityHost) storage).setPriority(702);
         ((IUpgradeableHost) storage).getInventoryByName("upgrades")
-            .setInventorySlotContents(
-                0,
-                aeStack(aeMaterials().cardCapacity()));
-        addPart(
-            ctx,
-            bus,
-            x,
-            ForgeDirection.NORTH,
-            aeStack(aeParts().iface()));
+            .setInventorySlotContents(0, aeStack(aeMaterials().cardCapacity()));
+        addPart(ctx, bus, x, ForgeDirection.NORTH, aeStack(aeParts().iface()));
         ISegmentedInventory iface = (ISegmentedInventory) bus.getPart(ForgeDirection.NORTH);
         iface.getInventoryByName("config")
             .setInventorySlotContents(0, marker());
@@ -254,13 +246,9 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
     }
 
     private void addFiber(TestContext ctx, TileCableBus bus, int x) {
-        addPart(
+        addPart(ctx, bus, x, ForgeDirection.UP, aeStack(aeParts().quartzFiber()));
+        require(
             ctx,
-            bus,
-            x,
-            ForgeDirection.UP,
-            aeStack(aeParts().quartzFiber()));
-        require(ctx,
             bus.getPart(ForgeDirection.UP) instanceof PartQuartzFiber,
             "Original host has real AE2 Quartz Fiber");
     }
@@ -271,7 +259,8 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
         ItemStack previous = actor.getHeldItem();
         actor.inventory.setInventorySlotContents(slot, stack);
         try {
-            require(ctx,
+            require(
+                ctx,
                 PartPlacement.tryPlace(stack, actor, ctx.world(), x, Y, Z, side, bus) && stack.stackSize == 0
                     && actor.getHeldItem() == null
                     && bus.getPart(side) instanceof AEBasePart,
@@ -287,7 +276,8 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
         actor.inventory.setInventorySlotContents(0, terminal);
         actor.clearMessages();
         // This enters the normal Forge right-click and onItemUseFirst path, not the swap helper directly.
-        require(ctx,
+        require(
+            ctx,
             actor.theItemInWorldManager
                 .activateBlockOrUseItem(actor, ctx.world(), terminal, x, Y, z, CLICK_FACE.ordinal(), .5f, .5f, 1f),
             "Forge consumed the terminal interaction at x=" + x + ", z=" + z);
@@ -314,7 +304,8 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
     private void expectMessage(TestContext ctx, String key, Object... args) {
         String expected = StatCollector.translateToLocalFormatted(key, args);
         ctx.event("swap_feedback", key + ": " + actor.messages());
-        require(ctx,
+        require(
+            ctx,
             actor.messages()
                 .stream()
                 .anyMatch(message -> message.endsWith(" | " + expected)),
@@ -324,7 +315,8 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
     private void assertInstalled(TestContext ctx, HostFixture fixture) {
         QuantumNodePart center = QuantumNodePart.centerOf(fixture.bus);
         TileEntityNetworkQuantumNode node = center == null ? null : center.quantumNode();
-        require(ctx,
+        require(
+            ctx,
             node != null && node.hasAnchor()
                 && node.getAnchorX() == CONTROLLER_X
                 && node.getAnchorY() == Y
@@ -337,7 +329,8 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
             IGridNode local = center.getGridNode();
             IGridNode inner = fiber.getGridNode();
             IGridNode outer = fiber.getExternalFacingNode();
-            require(ctx,
+            require(
+                ctx,
                 local != null && inner != null
                     && outer != null
                     && local.getGrid() == inner.getGrid()
@@ -349,7 +342,8 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
 
     private void assertPartsAndInventory(TestContext ctx, HostFixture fixture) {
         WorldServer world = ctx.world();
-        require(ctx,
+        require(
+            ctx,
             world.getBlock(fixture.x, Y, Z) == fixture.block && world.getBlockMetadata(fixture.x, Y, Z) == fixture.meta
                 && world.getTileEntity(fixture.x, Y, Z) == fixture.bus
                 && !fixture.bus.isInvalid()
@@ -358,7 +352,8 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
             "Native block, tile and container kept their identity");
         for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
             IPart part = fixture.parts[side.ordinal()];
-            require(ctx,
+            require(
+                ctx,
                 fixture.container.getPart(side) == part
                     && (part == null || ((AEBasePart) part).getTile() == fixture.bus),
                 "Original part and host preserved at " + side);
@@ -366,16 +361,19 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
         IPart storage = fixture.parts[CLICK_FACE.ordinal()];
         ISegmentedInventory iface = (ISegmentedInventory) fixture.parts[ForgeDirection.NORTH.ordinal()];
         require(ctx, ((IPriorityHost) storage).getPriority() == 702, "Storage bus retained its priority");
-        require(ctx,
+        require(
+            ctx,
             ((IUpgradeableHost) storage).getInstalledUpgrades(Upgrades.CAPACITY) == 1,
             "Storage bus retained its capacity upgrade");
-        require(ctx,
+        require(
+            ctx,
             ItemStack.areItemStacksEqual(
                 marker(),
                 iface.getInventoryByName("config")
                     .getStackInSlot(0)),
             "ME interface kept its configured stock");
-        require(ctx,
+        require(
+            ctx,
             ItemStack.areItemStacksEqual(
                 marker(),
                 iface.getInventoryByName("storage")
@@ -386,16 +384,19 @@ final class QuantumNativeBusSwap143Scenario implements TestScenario {
     }
 
     private void assertHeldTerminal(TestContext ctx) {
-        require(ctx,
+        require(
+            ctx,
             actor.getHeldItem() == terminal && ItemStack.areItemStacksEqual(terminal, heldBeforeSwap),
             "Held terminal, count and NBT are unchanged");
     }
 
     private static void requireVacant(TestContext ctx, int x, int y, int z) {
-        require(ctx,
+        require(
+            ctx,
             ctx.world()
                 .isAirBlock(x, y, z)
-                && ctx.world().getTileEntity(x, y, z) == null,
+                && ctx.world()
+                    .getTileEntity(x, y, z) == null,
             "Vacant issue #143 fixture space required at " + x + "," + y + "," + z);
     }
 

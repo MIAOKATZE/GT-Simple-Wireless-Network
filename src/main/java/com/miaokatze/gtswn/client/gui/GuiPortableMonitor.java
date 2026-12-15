@@ -369,7 +369,8 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
                 + (fluid ? "mB" : tr("readout.items"))
             : tr("readout.sampling");
         strip.child(
-            GtswnV9.label("portable.ae.material", () -> PortableMonitorClientCache.displayName(row), 5, 0, start - 9, 11)
+            GtswnV9
+                .label("portable.ae.material", () -> PortableMonitorClientCache.displayName(row), 5, 0, start - 9, 11)
                 .tooltip(t -> t.addLine(IKey.str(PortableMonitorClientCache.displayName(row)))));
         strip.child(
             GtswnV9.label("portable.ae.stock", () -> stock, 5, 11, start - 9, 11)
@@ -539,12 +540,11 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
                 boolean pinned = count == 2
                     ? PortableMonitorClientCache.stockPinned(snapshot.terminalId, current, entry, field == 1)
                     : PortableMonitorClientCache.pinned(snapshot.terminalId, current, entry);
-                String label = (pinned ? "\u2611 " : "\u2610 ")
-                    + (count == 2
-                        ? tr("pin.stock." + (field == 0 ? "instant" : "average")) + " | "
-                            + PortableMonitorClientCache.displayName(entry)
-                        : entry.kind == 3 ? PortableMonitorClientCache.displayName(entry)
-                            : PortableMonitorClientCache.viewerRowText(entry, current.displayMode));
+                String label = (pinned ? "\u2611 " : "\u2610 ") + (count == 2
+                    ? tr("pin.stock." + (field == 0 ? "instant" : "average")) + " | "
+                        + PortableMonitorClientCache.displayName(entry)
+                    : entry.kind == 3 ? PortableMonitorClientCache.displayName(entry)
+                        : PortableMonitorClientCache.viewerRowText(entry, current.displayMode));
                 ButtonWidget<?> button = GtswnMuiWidgets.v9Button(
                     "portable.pin." + id,
                     fontRendererObj.trimStringToWidth(label, fieldWidth - 8),

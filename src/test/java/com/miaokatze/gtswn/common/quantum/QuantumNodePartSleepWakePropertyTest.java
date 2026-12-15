@@ -151,11 +151,12 @@ public class QuantumNodePartSleepWakePropertyTest {
 
             if (woke) sleeping = false;
 
-            boolean needsMaintenance = hasAnchor
-                && !(linked && quantized && security == QuantumSecurityFailure.NONE && !overloaded
-                    && !firstColdPending
-                    && !deferredBridge
-                    && !deferredColdProof);
+            boolean needsMaintenance = hasAnchor && !(linked && quantized
+                && security == QuantumSecurityFailure.NONE
+                && !overloaded
+                && !firstColdPending
+                && !deferredBridge
+                && !deferredColdProof);
             assertFalse(
                 sleeping && needsMaintenance,
                 "Lost wakeup: part remained asleep while needing maintenance after " + e);

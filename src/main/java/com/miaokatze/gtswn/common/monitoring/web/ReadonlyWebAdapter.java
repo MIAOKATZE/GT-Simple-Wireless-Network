@@ -307,8 +307,10 @@ public final class ReadonlyWebAdapter implements HttpHandler {
         String value = values.get(0);
         if (!value.startsWith("Bearer ")) return false;
         String token = value.substring(7);
-        if (token.length() < 32 || token.length() > 256 || !TOKEN_PATTERN.matcher(token)
-            .matches()) return false;
+        if (token.length() < 32 || token.length() > 256
+            || !TOKEN_PATTERN.matcher(token)
+                .matches())
+            return false;
         return MessageDigest.isEqual(tokenHash, digest(token.getBytes(StandardCharsets.UTF_8)));
     }
 
