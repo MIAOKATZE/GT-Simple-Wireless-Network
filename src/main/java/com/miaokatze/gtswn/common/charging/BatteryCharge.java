@@ -20,7 +20,7 @@ final class BatteryCharge {
     static BigDecimal capacity(NBTTagCompound data) {
         BigDecimal exact = read(data, "CapacityExact");
         if (exact != null) return exact;
-        // Older monitors rounded GT's long capacity through the IC2 double facade.
+        // A damaged exact value must not let the double projection change a native GT limit above 2^53.
         ItemStack battery = ItemStack.loadItemStackFromNBT(data.getCompoundTag("Item"));
         if (battery != null && battery.getItem() instanceof MetaBaseItem) return nativeCapacity(battery);
         return value(data.getDouble("Capacity"));

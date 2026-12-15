@@ -13,7 +13,6 @@ import java.util.UUID;
 
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -28,28 +27,19 @@ public class AEGridIdentityJournalTest {
     public final TemporaryFolder temporary = new TemporaryFolder();
 
     @Test
-    public void migrationPreservesOldFileAndOnlyWritesChangedMappingsAndRetirements() throws IOException {
+    public void checkpointOnlyWritesChangedMappingsAndRetirements() throws IOException {
         Path folder = temporary.getRoot()
             .toPath();
-        Path legacy = folder.resolve(AEGridIdentityData.DATA_NAME + ".dat");
-        AEGridIdentityData previous = new AEGridIdentityData(AEGridIdentityData.DATA_NAME);
-        for (int i = 0; i < 4096; i++) assertTrue(previous.commit(i, new GridIdentityState.Origin(UUID.randomUUID())));
-        UUID original = identity(previous, 0);
-        NBTTagCompound body = new NBTTagCompound(), root = new NBTTagCompound();
-        previous.writeToNBT(body);
-        NBTTagList historical = new NBTTagList();
-        for (int i = 0; i <= 2048; i++) {
-            NBTTagCompound record = new NBTTagCompound();
-            record.setString("identity", new UUID(0, i % 2048).toString());
-            historical.appendTag(record);
-        }
-        body.setTag("retired", historical); // Older data can contain duplicate tombstones.
-        root.setTag("data", body);
-        try (var stream = Files.newOutputStream(legacy)) {
-            CompressedStreamTools.writeCompressed(root, stream);
-        }
-        byte[] legacyBytes = Files.readAllBytes(legacy);
-
+        UUID original = UUID.randomUUID(), untouched = UUID.randomUUID();
+        AEGridIdentityJournal checkpoint = new AEGridIdentityJournal(
+            folder.resolve(AEGridIdentityData.DATA_NAME + "_journal"));
+        checkpoint.open(
+            new AEGridIdentityJournal.State(
+                0,
+                ImmutableMap.of(0L, original, 4095L, untouched),
+                ImmutableSet.of(),
+                false));
+        checkpoint.close(true);
         AEGridIdentityData data = open(folder);
         assertEquals(original, identity(data, 0));
         data.flushPending();
@@ -60,11 +50,10 @@ public class AEGridIdentityJournalTest {
         data.flushPending();
         assertEquals(84L, Files.size(batch(folder, 1))); // Header, one mapping, two retirements, checksum.
         data.closeJournal(true);
-        assertArrayEquals(legacyBytes, Files.readAllBytes(legacy));
 
         AEGridIdentityData recovered = open(folder);
         assertEquals(latest, identity(recovered, 0));
-        assertEquals(identity(previous, 4095), identity(recovered, 4095));
+        assertEquals(untouched, identity(recovered, 4095));
         assertFalse(recovered.commit(5500, new GridIdentityState.Origin(original)));
         assertFalse(recovered.commit(5501, new GridIdentityState.Origin(intermediate)));
         try (var stream = Files.newInputStream(recovered.exportLegacy())) {
@@ -72,17 +61,12 @@ public class AEGridIdentityJournalTest {
             NBTTagCompound exported = CompressedStreamTools.readCompressed(stream)
                 .getCompoundTag("data");
             assertEquals(
-                2050,
+                2,
                 exported.getTagList("retired", 10)
                     .tagCount());
             downgrade.readFromNBT(exported);
             assertEquals(latest, identity(downgrade, 0));
             assertFalse(downgrade.commit(5501, new GridIdentityState.Origin(intermediate)));
-            for (int i = 0; i < 2048; i++) {
-                UUID retired = new UUID(0, i);
-                assertFalse(recovered.commit(5502, new GridIdentityState.Origin(retired)));
-                assertFalse(downgrade.commit(5502, new GridIdentityState.Origin(retired)));
-            }
         }
         recovered.closeJournal(true);
     }

@@ -290,7 +290,7 @@ public class MatrixTopologyTest {
         OrderedAssemblyGroup group = formed(members.get(0));
         new Graph(fixture).external(members.get(0));
         NBTTagCompound saved = group.saveLedger();
-        saved.removeTag("distributionSchema");
+
         saved.setString(
             "controller",
             UUID.randomUUID()
@@ -1788,50 +1788,6 @@ public class MatrixTopologyTest {
         assertTrue(
             anchor.matrixPort()
                 .clearMirror());
-    }
-
-    @Test
-    public void aLegacyRunningLedgerMigratesToItsRemainingStockWithoutWaitingForItsController() throws Exception {
-        Fixture fixture = new Fixture();
-        List<MatrixAssemblyMember> items = fixture.items(false);
-        fixture.add(true, 0, 64, 1);
-        OrderedAssemblyGroup group = formed(items.get(0));
-        new Graph(fixture).external(items.get(0));
-        OrderedPatternLayout a = bufferLayout(new int[] { 0, 1, 1, 2 });
-        group.master()
-            .matrixPort()
-            .patterns()
-            .setStackInSlot(0, a.pattern());
-        assertTrue(deliver(group, a, 1));
-        NBTTagCompound ledger = group.saveLedger();
-        ledger.removeTag("distributionSchema");
-        ledger.setString("stage", "RUNNING");
-        ledger.setBoolean("genericInput", false);
-        ledger.setString("recipe", "v1:" + String.join("", Collections.nCopies(64, "0")));
-        NBTTagCompound run = new NBTTagCompound();
-        run.setString("key", "old-controller");
-        run.setIntArray("position", new int[] { 0, 50, 64, 20, 0 });
-        NBTTagList runs = new NBTTagList();
-        runs.appendTag(run);
-        ledger.setTag("sharedRuns", runs);
-        restoreLedger(group, ledger);
-        assertEquals(OrderedAssemblyGroup.Stage.STAGED, group.stage());
-        assertEquals(
-            0,
-            group.saveLedger()
-                .getTagList("sharedRuns", 10)
-                .tagCount());
-        assertFalse(group.editable());
-        for (MatrixAssemblyMember member : group.itemMembers()) member.matrixNativeItems()[0] = null;
-        group.fluidMembers()
-            .get(0)
-            .matrixNativeFluid().amount = 0;
-        assertTrue("Actual in-place native mutation is noticed before editing", group.editable());
-        assertEquals(
-            2,
-            group.saveLedger()
-                .getInteger("distributionSchema"));
-        assertEquals(OrderedAssemblyGroup.Stage.IDLE, group.stage());
     }
 
     @Test

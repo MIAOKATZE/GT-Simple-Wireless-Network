@@ -66,7 +66,7 @@ public class AEMonitorDataSet {
     private final Map<String, Chain> chains = new HashMap<>();
 
     // Projection indexes are maintained at writes/load, not rebuilt on every Web publication.
-    // Keep all archived chains; the index bounds reads without deleting legacy history.
+    // Keep retained chains and use the index to bound reads.
     private final TreeSet<String> sampledKeys = new TreeSet<>();
     private final TreeMap<Long, Integer> sampleTicks = new TreeMap<>();
 
@@ -343,7 +343,7 @@ public class AEMonitorDataSet {
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound entry = list.getCompoundTagAt(i);
             String key = entry.getString("key");
-            if (key == null || key.isEmpty()) {
+            if (key == null || key.isEmpty() || key.startsWith("item:") || key.startsWith("fluid:")) {
                 continue;
             }
             if (entry.hasKey("identity", Constants.NBT.TAG_COMPOUND)) {

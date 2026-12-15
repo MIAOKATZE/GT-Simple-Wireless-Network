@@ -114,11 +114,12 @@ public class QuantumControllerComponentCacheTest {
     }
 
     @Test
-    public void nbtReplacementAndEmptyReloadDiscardCachedTopologyAndPreserveLegacyParsing() {
+    public void nbtReplacementAndEmptyReloadDiscardCachedTopologyAndIgnorePartialCoordinates() {
         QuantumControllerRegistry registry = new QuantumControllerRegistry("test");
         registry.quantize(0, 64, 0);
         Set<Long> original = registry.registeredStructure(pos(0));
         NBTTagCompound replacement = new NBTTagCompound();
+        replacement.setInteger("anchorSchema", 3);
         replacement.setIntArray("controllers", new int[] { -1, 16, 64, 0, -1, 17, 64, 0, -1, 16, 64, 0, 123 });
         registry.readFromNBT(replacement);
         assertTrue(
@@ -145,6 +146,7 @@ public class QuantumControllerComponentCacheTest {
             positions[4 * x + 2] = 64;
         }
         NBTTagCompound saved = new NBTTagCompound();
+        saved.setInteger("anchorSchema", 3);
         saved.setIntArray("controllers", positions);
         QuantumControllerRegistry registry = new QuantumControllerRegistry("test");
         registry.readFromNBT(saved);

@@ -158,7 +158,7 @@ final class BqDefinitionJournal {
 
             int schema = state.get("schema")
                 .getAsInt();
-            if ((schema != 1 && schema != SCHEMA) || (schema == SCHEMA && !state.has("definitionRevision"))
+            if (schema != SCHEMA || !state.has("definitionRevision")
                 || !state.has("before")
                 || !state.has("after")
                 || !state.has("status")

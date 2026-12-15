@@ -49,19 +49,6 @@ public class QuantumRemovalLifecycleTest {
     }
 
     @Test
-    public void legacyCoordinatesPreserveOriginalGraphAcrossSaveReload() {
-        NBTTagCompound oldSave = new NBTTagCompound();
-        oldSave.setIntArray("controllers", new int[] { 0, 15, 64, 0, 0, 16, 64, 0, 0, 17, 64, 0 });
-        QuantumControllerRegistry registry = new QuantumControllerRegistry("test");
-        registry.readFromNBT(oldSave);
-        NBTTagCompound saved = new NBTTagCompound();
-        registry.writeToNBT(saved);
-        QuantumControllerRegistry reloaded = new QuantumControllerRegistry("test");
-        reloaded.readFromNBT(saved);
-        assertEquals(registry.getAll(), reloaded.registeredStructure(pos(16)));
-    }
-
-    @Test
     public void controllerIdentitySurvivesUnloadAndReloadWithoutChunkReads() throws Exception {
         FixtureWorld world = world();
         Controller first = controller(world, 0, "");
@@ -130,18 +117,18 @@ public class QuantumRemovalLifecycleTest {
     }
 
     @Test
-    public void legacyRegistrationAdoptsIdentityOnceAndThenRejectsReplacement() throws Exception {
+    public void missingControllerIdentityCannotAuthorizeAReplacement() throws Exception {
         FixtureWorld world = world();
         Controller first = controller(world, 0, "");
         QuantumControllerRegistry registry = QuantumControllerRegistry.get(world);
-        NBTTagCompound oldSave = new NBTTagCompound();
-        oldSave.setIntArray("controllers", new int[] { 0, 0, 64, 0 });
-        registry.readFromNBT(oldSave);
-        assertTrue(registry.isCurrentController(world, pos(0)));
-        assertFalse(first.identity.isEmpty());
-        registry.unloadTile(first);
-        controller(world, 0, "");
+        registry.quantize(0, 64, 0);
+        NBTTagCompound incomplete = new NBTTagCompound();
+        registry.writeToNBT(incomplete);
+        incomplete.removeTag("identities");
+        registry.readFromNBT(incomplete);
         assertFalse(registry.isCurrentController(world, pos(0)));
+        assertFalse(registry.ownsController(first));
+        assertFalse(registry.refreshController(world, pos(0)));
     }
 
     @Test

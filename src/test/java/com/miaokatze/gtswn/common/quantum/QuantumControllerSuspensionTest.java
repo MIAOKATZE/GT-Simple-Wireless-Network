@@ -106,15 +106,13 @@ public class QuantumControllerSuspensionTest {
     }
 
     @Test
-    public void legacyAliasesAndSuspensionSurviveRestartWithoutAdoptingNewCoordinateReferences() throws Exception {
+    public void memberReferencesAndSuspensionSurviveRestartWithoutAdoptingNewCoordinates() throws Exception {
         QuantumControllerPlacementTest.FixtureWorld world = world();
         controller(world, 0);
         controller(world, 1);
         QuantumControllerRegistry registry = QuantumControllerRegistry.get(world);
         registry.quantizeAll(members(0, 1), pos(0));
-        NBTTagCompound legacy = save(registry);
-        legacy.removeTag("anchorSchema");
-        registry.readFromNBT(legacy);
+        registry.readFromNBT(save(registry));
         String generation = registry.resolveAnchor(pos(1), "").generation;
         assertTrue(registry.suspendStructure(pos(0)));
         registry.readFromNBT(save(registry));
@@ -354,9 +352,7 @@ public class QuantumControllerSuspensionTest {
         controller(local, 10);
         QuantumControllerRegistry registry = QuantumControllerRegistry.get(local);
         registry.quantize(0, 64, 0);
-        NBTTagCompound old = save(registry);
-        old.removeTag("anchorSchema");
-        registry.readFromNBT(old);
+        registry.readFromNBT(save(registry));
         String generation = registry.resolveAnchor(pos(0), "").generation;
         registry.suspendStructure(pos(0));
         int dimension = 19874;
@@ -411,17 +407,6 @@ public class QuantumControllerSuspensionTest {
         } finally {
             if (previous == null) worlds.remove(dimension);
             else worlds.put(dimension, previous);
-        }
-    }
-
-    @Test
-    public void aliasAdoptionDuringUnrelatedMigrationWakesOnlyChangedBindings() throws Exception {
-        int dimension = 19874;
-        NBTTagCompound legacy = new NBTTagCompound();
-        legacy.setIntArray("controllers", new int[] { dimension, 0, 64, 0, dimension, 1, 64, 0 });
-        for (int x : new int[] { 0, 1, 12 }) {
-            var entry = replayUnrelatedMigration(legacy, dimension, x, "", x == 12 ? 500L : 0L);
-            assertEquals(x != 12, !entry.anchorGeneration.isEmpty());
         }
     }
 

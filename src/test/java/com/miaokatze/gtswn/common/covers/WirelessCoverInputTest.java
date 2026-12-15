@@ -62,16 +62,12 @@ public class WirelessCoverInputTest {
     }
 
     @Test
-    public void newAndLegacyCoversAllowBothInputsIncludingReloadOverAClosedState() {
+    public void newCoversAllowBothInputsUntilExplicitlyClosed() {
         for (boolean dynamo : new boolean[] { false, true }) {
             GTswnCoverWirelessBase cover = cover(dynamo, null);
             assertGate(cover, true);
             cover.readDataFromNbt(data(false));
             assertGate(cover, false);
-            NBTTagCompound legacy = data(false);
-            legacy.removeTag("allowInput");
-            cover.readDataFromNbt(legacy);
-            assertGate(cover, true);
         }
     }
 

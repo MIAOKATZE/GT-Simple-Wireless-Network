@@ -920,7 +920,7 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
             }
             WorldServer anchor = DimensionManager.getWorld(entry.dim);
             if (anchor != null) normalizeAnchor(entry, anchor);
-            // Legacy aliases may be adopted while replaying an unrelated migration.
+            // A controller merge may redirect a binding even when this journal entry was unrelated.
             boolean changed = !previous.equals(entry.anchorKey()) || !previousGeneration.equals(entry.anchorGeneration);
             if (migrated || changed) {
                 dormantConnected.remove(entry);

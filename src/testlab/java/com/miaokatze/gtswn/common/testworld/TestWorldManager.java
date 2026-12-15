@@ -395,9 +395,6 @@ public final class TestWorldManager {
         QuantumNativeReloadScenario reload = selection != null
             && selection.get(scenarioIndex) instanceof QuantumNativeReloadScenario scenario
             && scenario.preserveFixturesBeforeRun() ? scenario : null;
-        LegacyMigrationScenario migration = selection != null
-            && selection.get(scenarioIndex) instanceof LegacyMigrationScenario scenario ? scenario : null;
-        if (migration != null && loadIndex == 0) migration.beginLoad(world);
         if (reload != null) {
             TestWorldReport.Result result = report.results.get(scenarioIndex);
             if (loadIndex == 0) {
@@ -423,14 +420,6 @@ public final class TestWorldManager {
             if (reload != null) reload.captureLoad(world, cx, cz, "after_lease");
             guard().loadAndVerifyChunk(world, cx, cz);
             if (reload != null) reload.captureLoad(world, cx, cz, "after_load");
-            if (migration != null) {
-                TestWorldReport.Result result = report.results.get(scenarioIndex);
-                migration.captureLoadedChunk(
-                    world,
-                    cx,
-                    cz,
-                    (type, detail) -> report.event(result, report.elapsedTicks, type, detail));
-            }
             loadIndex++;
             return; // At most one synchronous chunk load per server tick.
         }

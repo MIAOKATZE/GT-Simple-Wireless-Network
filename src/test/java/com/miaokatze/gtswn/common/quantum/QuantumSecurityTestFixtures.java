@@ -539,6 +539,7 @@ final class QuantumSecurityTestFixtures {
         @SuppressWarnings("unchecked")
         NativeJoins() throws Exception {
             TargetController controller = (TargetController) allocate(TargetController.class);
+            controller.identity = "";
             TileEntity tile = controller;
             tile.yCoord = 64;
             tile.setWorldObj(anchor);
@@ -770,15 +771,9 @@ final class QuantumSecurityTestFixtures {
         public void securityBreak() {}
     }
 
-    static final class TargetController extends TileController {
+    static final class TargetController extends QuantumControllerPlacementTest.Controller {
 
         int nodeReads;
-        AENetworkProxy proxy;
-
-        @Override
-        public AENetworkProxy getProxy() {
-            return proxy;
-        }
 
         @Override
         public boolean canBeRotated() {

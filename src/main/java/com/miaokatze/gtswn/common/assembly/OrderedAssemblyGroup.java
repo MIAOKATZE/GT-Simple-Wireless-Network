@@ -665,7 +665,8 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
             UUID nextOrigin = entry.orderedMemberId();
             boolean pending = stage != Stage.IDLE || !allEmpty();
             if (pending && (networkOrigin == null || !networkOrigin.equals(nextOrigin))) {
-                // Legacy in-flight ledgers have no origin. Adopt only when their saved physical allocation is
+                // An already staged current group can first see its entry after stock arrives. Adopt only if its
+                // physical order is
                 // already identical; otherwise refund can recover them without guessing a new recipe order.
                 if (networkOrigin == null && orderedFrom(entry, items).equals(items)
                     && orderedFrom(entry, fluids).equals(fluids)) networkOrigin = nextOrigin;
@@ -1533,10 +1534,8 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         topologyChanged();
         if (tag == null) return;
         try {
-            if (tag.hasKey("distributionSchema")
-                && (!tag.hasKey("distributionSchema", 3) || tag.getInteger("distributionSchema") != 2))
+            if (!tag.hasKey("distributionSchema", 3) || tag.getInteger("distributionSchema") != 2)
                 throw new IllegalArgumentException("unknown_schema");
-            boolean legacy = !tag.hasKey("distributionSchema");
             quarantinedLedger = null;
             recoverableLedger = false;
             sharedRuns.clear();
@@ -1600,19 +1599,8 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
             if ((stage == Stage.STAGED || stage == Stage.RUNNING
                 || stage == Stage.LOCAL_FINISHED
                 || stage == Stage.NATIVE_ABORTED)
-                && (batch == null || patternSlot < 0
-                    || patternSlot >= MatrixPatternInventory.SIZE
-                    || legacy && !genericInput && !isMirror() && !recipeKey.matches("v1:[0-9a-f]{64}")))
+                && (batch == null || patternSlot < 0 || patternSlot >= MatrixPatternInventory.SIZE))
                 throw new IllegalArgumentException("invalid_saved_data");
-            if (legacy && genericInput
-                && !tag.hasKey("sharedRuns")
-                && (machinePosition == null || controllerId != null
-                    || stage == Stage.RUNNING && sharedRuns.isEmpty()
-                    || stage == Stage.LOCAL_FINISHED
-                    || stage == Stage.NATIVE_ABORTED))
-                throw new IllegalArgumentException("invalid_saved_data");
-            // Known legacy running records describe downstream work, not ownership of remaining stock.
-            // Preserve abnormal/partial states and their original recovery evidence.
             if (stage == Stage.QUARANTINED || stage == Stage.NATIVE_ABORTED || !sharedFailure.isEmpty()) {
                 quarantinedLedger = (NBTTagCompound) tag.copy();
                 recoverableLedger = true;

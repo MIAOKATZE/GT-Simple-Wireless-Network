@@ -280,9 +280,13 @@ public class QuantumAnchorRecoveryTest {
 
     @Test
     public void splitRenamesOnlyExistingLegacyMigrationAliasesAcrossReadAndRuntimeRepair() {
-        NBTTagCompound legacy = new NBTTagCompound();
-        legacy.setIntArray("controllers", new int[] { 0, 0, 64, 0, 0, 1, 64, 0, 0, 2, 64, 0 });
         QuantumControllerRegistry registry = registry();
+        registry.quantizeAll(members(0, 1, 2), pos(0));
+        NBTTagCompound legacy = save(registry);
+        legacy.setTag(
+            "legacyAnchorAliases",
+            legacy.getTag("memberGenerations")
+                .copy());
         registry.readFromNBT(legacy);
         registry.canonicalAnchor(pos(0));
         registry.dequantize(pos(1));

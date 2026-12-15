@@ -22,7 +22,6 @@ import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.profiler.Profiler;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldProviderSurface;
 import net.minecraft.world.WorldSavedData;
@@ -45,7 +44,7 @@ public class QuantumTerminalUpgradeTest {
     @Test
     public void inventoryHookUpgradesWithoutUiAndPersistedMarkerSkipsAllWork() throws Exception {
         try (Fixture fixture = new Fixture(true)) {
-            fixture.registry.readFromNBT(legacy());
+            fixture.registry.quantize(0, 64, 0);
             ItemStack stack = terminal();
             CountingTag tag = (CountingTag) stack.getTagCompound();
             tag.setString(QuantumTerminalAccess.NBT_OWNER_UUID, "saved-owner");
@@ -95,7 +94,7 @@ public class QuantumTerminalUpgradeTest {
                 0,
                 stack.getTagCompound()
                     .getByte(ItemNetworkQuantumTerminal.NBT_ANCHOR_SCHEMA));
-            fixture.registry.readFromNBT(legacy());
+            fixture.registry.quantize(0, 64, 0);
             fixture.item.onUpdate(stack, fixture.world, fixture.actor, 0, true);
             assertEquals(2, fixture.registry.resolutions);
             assertEquals(
@@ -164,7 +163,7 @@ public class QuantumTerminalUpgradeTest {
     @Test
     public void nodeAndIncorporationPositiveCacheExpiresOnRegistryRevisionAndInstance() throws Exception {
         try (Fixture fixture = new Fixture(true)) {
-            fixture.registry.readFromNBT(legacy());
+            fixture.registry.quantize(0, 64, 0);
             String generation = fixture.registry.canonicalAnchor(pos()).generation;
             Node node = new Node();
             try {
@@ -215,7 +214,7 @@ public class QuantumTerminalUpgradeTest {
     @Test
     public void loadingAnIncorporationWithEmptyJournalDoesNotMigrateItsRemoteBinding() throws Exception {
         try (Fixture fixture = new Fixture(true)) {
-            fixture.registry.readFromNBT(legacy());
+            fixture.registry.quantize(0, 64, 0);
             NBTTagCompound saved = new NBTTagCompound(), entry = new NBTTagCompound();
             entry.setLong("pos", QuantumControllerRegistry.pack(8, 64, 8));
             entry.setString("identity", "original-incarnation");
@@ -243,7 +242,7 @@ public class QuantumTerminalUpgradeTest {
     @Test
     public void markedTerminalsRefreshColorOnlyAfterRealEventsAndSessionChange() throws Exception {
         try (Fixture fixture = new Fixture(true)) {
-            fixture.registry.readFromNBT(legacy());
+            fixture.registry.quantize(0, 64, 0);
             ItemStack stack = terminal();
             CountingTag tag = (CountingTag) stack.getTagCompound();
             tag.setString(QuantumTerminalAccess.NBT_OWNER_UUID, "persisted-owner");
@@ -285,7 +284,7 @@ public class QuantumTerminalUpgradeTest {
     @Test
     public void markedItemFollowsFutureExplicitMoveOnItsOwnInventoryTickWithoutUi() throws Exception {
         try (Fixture fixture = new Fixture(true)) {
-            fixture.registry.readFromNBT(legacy());
+            fixture.registry.quantize(0, 64, 0);
             ItemStack stack = terminal();
             CountingTag tag = (CountingTag) stack.getTagCompound();
             tag.setString(QuantumTerminalAccess.NBT_OWNER_UUID, "original-owner");
@@ -321,7 +320,7 @@ public class QuantumTerminalUpgradeTest {
     @Test
     public void lazyColorReadAcknowledgesItsFinalEpochWithoutAnotherCanonicalConversion() throws Exception {
         try (Fixture fixture = new Fixture(true)) {
-            fixture.registry.readFromNBT(legacy());
+            fixture.registry.quantize(0, 64, 0);
             LazyColorStorage storage = new LazyColorStorage();
             storage.setData(QuantumControllerRegistry.DATA_NAME, fixture.registry);
             field(World.class, "perWorldStorage").set(fixture.world, storage);
@@ -345,7 +344,7 @@ public class QuantumTerminalUpgradeTest {
     @Test
     public void journalEntryArrivingDuringCanonicalConversionIsNotAcknowledgedBeforeReplay() throws Exception {
         try (Fixture fixture = new Fixture(true)) {
-            fixture.registry.readFromNBT(legacy());
+            fixture.registry.quantize(0, 64, 0);
             QuantumMigrationJournal journal = QuantumMigrationJournal.get(fixture.world);
             fixture.registry.duringResolve = () -> journal.append(
                 DIM,
@@ -380,7 +379,7 @@ public class QuantumTerminalUpgradeTest {
     @Test
     public void markedColorPullWaitsForUnavailableWorldWithoutAcknowledgingOrRevalidatingCanonical() throws Exception {
         try (Fixture fixture = new Fixture(true)) {
-            fixture.registry.readFromNBT(legacy());
+            fixture.registry.quantize(0, 64, 0);
             ItemStack stack = terminal();
             CountingTag tag = (CountingTag) stack.getTagCompound();
             fixture.item.onUpdate(stack, fixture.world, fixture.actor, 0, false);
@@ -405,9 +404,9 @@ public class QuantumTerminalUpgradeTest {
     }
 
     @Test
-    public void savedCanceledGenerationNodesAndSchemaOneTerminalPersistOneCanonicalBindingWithoutChangingOwners()
+    public void savedCanceledGenerationNodesAndTerminalPersistOneCanonicalBindingWithoutChangingOwners()
         throws Exception {
-        try (Fixture fixture = new Fixture(true); NodeMapping mapping = new NodeMapping()) {
+        try (Fixture fixture = new Fixture(true)) {
             QuantumControllerRegistry old = new QuantumControllerRegistry("old");
             java.util.Set<Long> members = new java.util.HashSet<>();
             for (int x = 0; x < 3; x++) members.add(QuantumControllerRegistry.pack(x, 64, 0));
@@ -415,25 +414,15 @@ public class QuantumTerminalUpgradeTest {
             String currentGeneration = old.canonicalAnchor(pos()).generation;
             NBTTagCompound saved = new NBTTagCompound();
             old.writeToNBT(saved);
-            saved.setInteger("anchorSchema", 1);
-            NBTTagList staleAliases = new NBTTagList();
-            for (long member : members) {
-                NBTTagCompound alias = new NBTTagCompound();
-                alias.setLong("pos", member);
-                alias.setString("generation", "old-canceled-generation");
-                staleAliases.appendTag(alias);
-            }
-            saved.setTag("legacyAnchorAliases", staleAliases);
             fixture.registry.readFromNBT(saved);
             Method normalize = TileEntityNetworkQuantumNode.class.getDeclaredMethod("normalizeCanonicalAnchor");
             normalize.setAccessible(true);
             for (int oldX : new int[] { 0, 2 }) {
-                assertCanonicalNodePersistence(fixture, normalize, currentGeneration, oldX, true);
-                assertCanonicalNodePersistence(fixture, normalize, currentGeneration, oldX, false);
+                assertCanonicalNodePersistence(fixture, normalize, currentGeneration, oldX);
             }
             ItemStack terminal = terminal();
             NBTTagCompound tag = terminal.getTagCompound();
-            tag.setByte(ItemNetworkQuantumTerminal.NBT_ANCHOR_SCHEMA, (byte) 1);
+            tag.setByte(ItemNetworkQuantumTerminal.NBT_ANCHOR_SCHEMA, ItemNetworkQuantumTerminal.ANCHOR_SCHEMA);
             tag.setString(ItemNetworkQuantumTerminal.NBT_ANCHOR_GENERATION, "old-canceled-generation");
             tag.setString(QuantumTerminalAccess.NBT_OWNER_UUID, "unchanged-terminal-owner");
             fixture.item.onUpdate(terminal, fixture.world, fixture.actor, 0, false);
@@ -452,8 +441,8 @@ public class QuantumTerminalUpgradeTest {
         }
     }
 
-    private static void assertCanonicalNodePersistence(Fixture fixture, Method normalize, String generation, int oldX,
-        boolean legacy) throws Exception {
+    private static void assertCanonicalNodePersistence(Fixture fixture, Method normalize, String generation, int oldX)
+        throws Exception {
         Node node = new Node();
         try {
             NBTTagCompound nodeSave = new NBTTagCompound();
@@ -468,35 +457,21 @@ public class QuantumTerminalUpgradeTest {
             proxy.setInteger("p", 37);
             proxy.setLong("k", 41L);
             proxy.setLong("g", 43L);
-            String proxyKey = legacy ? "proxy" : "part";
-            nodeSave.setTag(proxyKey, proxy);
-            if (legacy) {
-                NBTTagCompound opaqueContainer = new NBTTagCompound();
-                opaqueContainer.setString("unknown", "preserve unrecognized attachments");
-                nodeSave.setTag("partContainer", opaqueContainer);
-                node.readFromNBT(nodeSave);
-            } else {
-                node.readNativePartNBT(nodeSave);
-            }
+            nodeSave.setTag("part", proxy);
+            node.readNativePartNBT(nodeSave);
             node.setWorldObj(fixture.world);
             assertEquals(true, normalize.invoke(node));
             NBTTagCompound normalizedSave = new NBTTagCompound();
             Node restored = new Node();
-            if (legacy) {
-                node.writeToNBT(normalizedSave);
-                restored.readFromNBT(normalizedSave);
-                assertEquals(nodeSave.getTag("partContainer"), normalizedSave.getTag("partContainer"));
-            } else {
-                node.writeNativePartNBT(normalizedSave);
-                restored.readNativePartNBT(normalizedSave);
-                assertFalse(normalizedSave.hasKey("id"));
-                assertFalse(normalizedSave.hasKey("partContainer"));
-            }
+            node.writeNativePartNBT(normalizedSave);
+            restored.readNativePartNBT(normalizedSave);
+            assertFalse(normalizedSave.hasKey("id"));
+            assertFalse(normalizedSave.hasKey("partContainer"));
             assertEquals(oldX, nodeSave.getInteger("anchorX"));
             assertEquals(1, normalizedSave.getInteger("anchorX"));
             assertEquals(generation, normalizedSave.getString("anchorGeneration"));
             assertEquals("unchanged-node-owner", normalizedSave.getString("placerUUID"));
-            assertEquals(proxy, normalizedSave.getCompoundTag(proxyKey));
+            assertEquals(proxy, normalizedSave.getCompoundTag("part"));
             assertEquals(1, restored.getAnchorX());
             assertEquals(generation, restored.getAnchorGeneration());
             int reads = fixture.registry.resolutions;
@@ -561,12 +536,6 @@ public class QuantumTerminalUpgradeTest {
 
     private static long pos() {
         return QuantumControllerRegistry.pack(0, 64, 0);
-    }
-
-    private static NBTTagCompound legacy() {
-        NBTTagCompound tag = new NBTTagCompound();
-        tag.setIntArray("controllers", new int[] { DIM, 0, 64, 0 });
-        return tag;
     }
 
     private static class CountingRegistry extends QuantumControllerRegistry {
@@ -657,30 +626,6 @@ public class QuantumTerminalUpgradeTest {
     }
 
     /** Exact native tile IDs are needed by writeToNBT; leave both vanilla maps as they were. */
-    private static final class NodeMapping implements AutoCloseable {
-
-        private static final String ID = "gtswn.test.saved_anchor_upgrade";
-        private final Map<String, Class<?>> names;
-        private final Map<Class<?>, String> classes;
-        private final String previous;
-
-        @SuppressWarnings("unchecked")
-        NodeMapping() throws Exception {
-            names = (Map<String, Class<?>>) field(TileEntity.class, "nameToClassMap").get(null);
-            classes = (Map<Class<?>, String>) field(TileEntity.class, "classToNameMap").get(null);
-            previous = classes.get(Node.class);
-            assertFalse(names.containsKey(ID));
-            TileEntity.addMapping(Node.class, ID);
-        }
-
-        @Override
-        public void close() {
-            names.remove(ID);
-            if (previous == null) classes.remove(Node.class);
-            else classes.put(Node.class, previous);
-        }
-    }
-
     private static class Actor extends EntityPlayerMP {
 
         CountingInventory inventory;

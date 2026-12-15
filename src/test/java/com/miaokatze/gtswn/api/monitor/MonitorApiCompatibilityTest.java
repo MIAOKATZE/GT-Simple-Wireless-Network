@@ -169,40 +169,7 @@ public class MonitorApiCompatibilityTest {
     }
 
     @Test
-    public void liveSourceDoesNotHideExplicitLegacySubkeysOrCoordinateArchive() throws Exception {
-        FixtureWorld world = world();
-        Panel panel = new Panel();
-        panel.key = CURRENT;
-        world.panel = panel;
-        AEMonitorDataStore store = AEMonitorDataStore.get(world);
-        store.getOrCreate(COORDINATE)
-            .addSample("old-item", 99, 100, 1000);
-        store.getOrCreate(CURRENT)
-            .addSample("v2:item:current", 10, 200, 2000);
-        IGtswnMonitorApi api = new GtswnMonitorApiImpl(
-            () -> world,
-            () -> !"Server thread".equals(
-                Thread.currentThread()
-                    .getName()));
-        assertFalse(
-            api.getAEMonitorSnapshot(world, COORDINATE)
-                .get().currentAmounts.containsKey("old-item"));
-        assertEquals(
-            BigInteger.valueOf(99),
-            api.getAEMonitorHistory(world, COORDINATE, "old-item", 0)
-                .get().samples.get(0).value);
-        assertEquals(
-            BigInteger.valueOf(99),
-            api.getAEMonitorSnapshot(world, "legacy:" + COORDINATE)
-                .get().currentAmounts.get("old-item"));
-        assertEquals(
-            1,
-            api.getAEMonitorHistory(world, "legacy:" + COORDINATE, "old-item", 0)
-                .get().samples.size());
-    }
-
-    @Test
-    public void unloadedAndUnprovenSourcesRetainExplicitLegacyAndQualifiedHistoryReads() throws Exception {
+    public void unloadedAndUnprovenSourcesOnlyExposeQualifiedHistory() throws Exception {
         FixtureWorld world = world();
         AEMonitorDataStore store = AEMonitorDataStore.get(world);
         store.getOrCreate(COORDINATE)
@@ -215,20 +182,18 @@ public class MonitorApiCompatibilityTest {
                 Thread.currentThread()
                     .getName()));
         world.loaded = false;
-        assertEquals(
-            BigInteger.valueOf(99),
+        assertFalse(
             api.getAEMonitorSnapshot(world, COORDINATE)
-                .get().currentAmounts.get("old"));
+                .isPresent());
         assertEquals(
             BigInteger.TEN,
             api.getAEMonitorSnapshot(world, CURRENT)
                 .get().currentAmounts.get("item"));
         world.loaded = true;
-        world.panel = new Panel(); // No currently provable source: preserve the original coordinate archive API.
-        assertEquals(
-            1,
+        world.panel = new Panel();
+        assertFalse(
             api.getAEMonitorHistory(world, COORDINATE, "old", 0)
-                .get().samples.size());
+                .isPresent());
     }
 
     @Test

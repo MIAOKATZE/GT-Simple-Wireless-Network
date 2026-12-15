@@ -11,7 +11,6 @@ import java.io.File;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.World;
-import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.miaokatze.gtswn.Tags;
@@ -31,7 +30,6 @@ import com.miaokatze.gtswn.common.gui.GTSWNGuiHandler;
 import com.miaokatze.gtswn.common.panel.NetworkInfoDataStore;
 import com.miaokatze.gtswn.common.panel.NetworkInfoMonitorScheduler;
 import com.miaokatze.gtswn.common.performance.PerformanceAudit;
-import com.miaokatze.gtswn.common.quantum.QuantumChunkLoaderCallback;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerEventHandler;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalColorHintHandler;
 import com.miaokatze.gtswn.common.storage.WirelessStorageSettings;
@@ -265,15 +263,8 @@ public class CommonProxy {
             GTSimpleWirelessNetwork.LOG.info("[2/3] 检测到 WAILA，量子节点状态显示已注册。");
         }
 
-        // 注册旧版量子节点 ForgeChunkManager Ticket 清理 callback。
-        // 必须在 init 阶段（ForgeChunkManager 已就绪、worlds 尚未加载）注册，
-        // 服务器重启加载旧 forcedchunks.dat 时 callback.ticketsLoaded 会释放遗留 Ticket；
-        // 当前量子节点不再申请或主动强制加载区块。
-        ForgeChunkManager
-            .setForcedChunkLoadingCallback(GTSimpleWirelessNetwork.instance, new QuantumChunkLoaderCallback());
-        // 日志治理 I2：本方法内 8 项接线确认合并为方法体末尾这一条汇总（注册调用与顺序一律不动）
         GTSimpleWirelessNetwork.LOG.info(
-            "[2/3] 事件接线完成：无线 EU 监控调度器 / 信息屏广播端口注入（tile→network 拆环） / 量子化控制器事件处理器 / 设备信息终端事件处理器 / 设备采样调度器与扫描管理器 / 覆盖板掉落抑制与拆机分流监听 / 性能审计 tick 结算监听 / 旧版 Ticket 清理 callback，共 8 项已注册。");
+            "[2/3] 事件接线完成：无线 EU 监控调度器 / 信息屏广播端口注入（tile→network 拆环） / 量子化控制器事件处理器 / 设备信息终端事件处理器 / 设备采样调度器与扫描管理器 / 覆盖板掉落抑制与拆机分流监听 / 性能审计 tick 结算监听，共 7 项已注册。");
     }
 
     /**

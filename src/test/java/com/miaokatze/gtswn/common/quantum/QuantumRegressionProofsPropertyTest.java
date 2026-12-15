@@ -5,7 +5,6 @@ package com.miaokatze.gtswn.common.quantum;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
@@ -16,14 +15,13 @@ import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.constraints.IntRange;
 import net.jqwik.api.constraints.Size;
-import net.minecraft.nbt.NBTTagCompound;
 
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
 /**
  * Regression property proofs for v2.1.98:
  * 1) Native security / policy change instant node wake & backoff reset,
- * 2) Legacy NBT canonical alias adoption across adjacent components & migration chains,
+ * 2) Generation-aware multi-step migration chains,
  * 3) QuantumIncorporationRegistry ChunkEvent.Load instant anchor-chunk wake & heap rescheduling.
  */
 class QuantumRegressionProofsPropertyTest {
@@ -85,55 +83,7 @@ class QuantumRegressionProofsPropertyTest {
     }
 
     @Property(tries = 200)
-    void legacyRegistryAliasAdoptionConvergesToSingleCanonicalAnchor(@ForAll @IntRange(min = -5, max = 50) int dim,
-        @ForAll @IntRange(min = -1000, max = 1000) int baseX, @ForAll @IntRange(min = 10, max = 200) int baseY,
-        @ForAll @IntRange(min = -1000, max = 1000) int baseZ, @ForAll @IntRange(min = 2, max = 5) int length) {
-
-        int[] coords = new int[length * 4];
-        for (int i = 0; i < length; i++) {
-            coords[i * 4] = dim;
-            coords[i * 4 + 1] = baseX + i;
-            coords[i * 4 + 2] = baseY;
-            coords[i * 4 + 3] = baseZ;
-        }
-        NBTTagCompound legacyTag = new NBTTagCompound();
-        legacyTag.setIntArray("controllers", coords);
-
-        QuantumControllerRegistry registry = new QuantumControllerRegistry("legacy_test");
-        registry.readFromNBT(legacyTag);
-
-        QuantumControllerRegistry.CanonicalAnchor first = registry
-            .resolveAnchor(QuantumControllerRegistry.pack(baseX, baseY, baseZ), "");
-        assertNotNull(first, "Legacy component must resolve to a canonical anchor");
-        assertFalse(first.generation.isEmpty(), "Adopted canonical anchor must have a non-empty generation");
-
-        for (int i = 1; i < length; i++) {
-            QuantumControllerRegistry.CanonicalAnchor resolved = registry
-                .resolveAnchor(QuantumControllerRegistry.pack(baseX + i, baseY, baseZ), "");
-            assertNotNull(resolved);
-            assertEquals(
-                first.position,
-                resolved.position,
-                "All legacy members must adopt the same canonical position");
-            assertEquals(first.generation, resolved.generation, "All legacy members must share the same generation");
-        }
-
-        NBTTagCompound roundtripTag = new NBTTagCompound();
-        registry.writeToNBT(roundtripTag);
-        QuantumControllerRegistry reloaded = new QuantumControllerRegistry("legacy_roundtrip");
-        reloaded.readFromNBT(roundtripTag);
-        assertEquals(3, roundtripTag.getInteger("anchorSchema"));
-        for (int i = 0; i < length; i++) {
-            QuantumControllerRegistry.CanonicalAnchor afterReload = reloaded
-                .resolveAnchor(QuantumControllerRegistry.pack(baseX + i, baseY, baseZ), "");
-            assertNotNull(afterReload);
-            assertEquals(first.position, afterReload.position);
-            assertEquals(first.generation, afterReload.generation);
-        }
-    }
-
-    @Property(tries = 200)
-    void legacyAliasAdoptionFollowsMultiStepMigrationChains(@ForAll @IntRange(min = 0, max = 10) int dim,
+    void typedBindingsFollowMultiStepMigrationChains(@ForAll @IntRange(min = 0, max = 10) int dim,
         @ForAll @IntRange(min = -500, max = 500) int startX, @ForAll @IntRange(min = 10, max = 200) int y,
         @ForAll @IntRange(min = -500, max = 500) int startZ, @ForAll @IntRange(min = 1, max = 4) int hops) {
 

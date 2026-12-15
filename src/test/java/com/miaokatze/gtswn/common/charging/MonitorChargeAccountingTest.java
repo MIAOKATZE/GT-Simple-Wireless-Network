@@ -201,13 +201,11 @@ public class MonitorChargeAccountingTest {
     }
 
     @Test
-    public void foreignFractionalBatteryAndLegacyDoubleSavesRemainCompatible() throws Exception {
+    public void foreignFractionalBatteryPreservesFractionalCharge() throws Exception {
         ItemStack nativeBattery = new ItemStack(IC2_BATTERY);
         FakeRechargeableBattery.setCharge(nativeBattery, 321.125);
         ItemStack monitor = MonitorBattery.install(new ItemStack(MONITOR), nativeBattery);
         NBTTagCompound data = MonitorBattery.data(monitor);
-        data.removeTag("CapacityExact");
-        data.removeTag("ChargeExact");
         ItemStack before = monitor.copy();
         assertEquals(
             321.125,
@@ -295,7 +293,7 @@ public class MonitorChargeAccountingTest {
     }
 
     @Test
-    public void invalidLegacyBalancesAndSimulationCannotCreateOrMutateEnergy() throws Exception {
+    public void invalidBalancesAndSimulationCannotCreateOrMutateEnergy() throws Exception {
         ItemStack monitor = installed();
         NBTTagCompound data = MonitorBattery.data(monitor);
         data.removeTag("ChargeExact");
@@ -321,11 +319,9 @@ public class MonitorChargeAccountingTest {
     }
 
     @Test
-    public void oldGtCapacityMigratesToItsNativeLongAndExactBalanceIsAuthoritative() {
+    public void exactBalanceIsAuthoritativeOverItsDisplayProjection() {
         ItemStack monitor = installed();
         NBTTagCompound data = MonitorBattery.data(monitor);
-        data.removeTag("CapacityExact");
-        data.removeTag("ChargeExact");
         assertDecimal(CAPACITY, BatteryCharge.get(data));
         assertTrue(
             MONITOR.getManager(monitor)

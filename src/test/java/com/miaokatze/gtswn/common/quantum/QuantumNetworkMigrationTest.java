@@ -203,9 +203,7 @@ public class QuantumNetworkMigrationTest {
         FixtureWorld world = world();
         QuantumMigrationJournal journal = QuantumMigrationJournal.get(world);
         QuantumControllerRegistry controllers = QuantumControllerRegistry.get(world);
-        NBTTagCompound legacy = new NBTTagCompound();
-        legacy.setIntArray("controllers", new int[] { 7, A.getX(), A.getY(), A.getZ() });
-        controllers.readFromNBT(legacy);
+        controllers.quantize(A.getX(), A.getY(), A.getZ());
         String previous = controllers
             .canonicalAnchor(QuantumControllerRegistry.pack(A.getX(), A.getY(), A.getZ())).generation;
         journal.append(7, members(A), B, previous, previous, members(A));

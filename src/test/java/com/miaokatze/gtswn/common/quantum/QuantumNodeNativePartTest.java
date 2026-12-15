@@ -3,18 +3,13 @@
 
 package com.miaokatze.gtswn.common.quantum;
 
-import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.DEPRECATED_BUS;
 import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.RECOVERED;
-import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.STORAGE_BUS;
 import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.binding;
 import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.edgeTo;
 import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.field;
 import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.fixtureConnection;
 import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.installClientCenter;
 import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.installWiringFixture;
-import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.installWorld;
-import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.legacyInstallData;
-import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.loadConvertedFixture;
 import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.proxyIdentity;
 import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.save;
 import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.streamedMask;
@@ -24,7 +19,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Method;
@@ -38,7 +32,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraftforge.common.DimensionManager;
@@ -53,18 +46,14 @@ import com.miaokatze.gtswn.common.items.ItemBlockNetworkQuantumNode;
 import com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.FixtureBus;
 import com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.FixtureNetworkProxy;
 import com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.FixtureWorld;
-import com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.InstallWorld;
 import com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.NativeAttachmentFixture;
 import com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.PendingFiber;
 import com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.RecordingNativeNode;
-import com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.StorageBusConfigPart;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.crossmod.mm.AEPartCopy;
 import com.miaokatze.gtswn.main.CommonProxy;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
-import appeng.api.config.Settings;
-import appeng.api.config.StorageFilter;
 import appeng.api.networking.GridFlags;
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
@@ -574,7 +563,7 @@ public class QuantumNodeNativePartTest {
     }
 
     @Test
-    public void migratedFiberKeepsBothUnconsumedProxyIdentitiesAcrossASecondNativeLoad() throws Exception {
+    public void savedFiberKeepsBothUnconsumedProxyIdentitiesAcrossASecondNativeLoad() throws Exception {
         NBTTagCompound contents = new NBTTagCompound();
         contents.setTag("def:5", new ItemStack(FIBER).writeToNBT(new NBTTagCompound()));
         NBTTagCompound outside = proxyIdentity(71, 72L, 73L);
@@ -583,14 +572,13 @@ public class QuantumNodeNativePartTest {
         side.setTag("part", inside);
         side.setTag("outer", outside);
         contents.setTag("extra:5", side);
-        NBTTagCompound old = new NBTTagCompound();
-        old.setTag("partContainer", contents);
-
-        NBTTagCompound prepared = QuantumLegacyNodeMigration.buildNativeData(old, new ItemStack(item));
+        NBTTagCompound prepared = (NBTTagCompound) contents.copy();
+        prepared.setTag("def:6", new ItemStack(item).writeToNBT(new NBTTagCompound()));
+        prepared.setTag("extra:6", binding());
         FixtureBus first = new FixtureBus();
         first.getCableBus()
             .readFromNBT(prepared);
-        QuantumLegacyNodeMigration.verifyRestoredParts(prepared, first.getCableBus());
+
         PendingFiber firstFiber = (PendingFiber) first.getPart(ForgeDirection.EAST);
         AENetworkProxy firstInner = firstFiber.getProxy();
         AENetworkProxy firstOuter = (AENetworkProxy) field(PartQuartzFiber.class, "outerProxy").get(firstFiber);
@@ -628,179 +616,5 @@ public class QuantumNodeNativePartTest {
         NBTTagCompound ordinarySave = save(ordinary).getCompoundTag("extra:5");
         assertFalse(ordinarySave.hasKey("part"));
         assertFalse(ordinarySave.hasKey("outer"));
-    }
-
-    @Test
-    public void acceptsNativeStorageBusNormalizationDuringLegacyMigration() {
-        ForgeDirection side = ForgeDirection.EAST;
-        String definitionKey = "def:" + side.ordinal();
-        String stateKey = "extra:" + side.ordinal();
-        String filter = Settings.STORAGE_FILTER.name();
-
-        // The native ConfigManager accepts this rv1/rv2 alias and serializes the corrected name.
-        NBTTagCompound historical = new NBTTagCompound();
-        historical.setString(filter, "EXTACTABLE_ONLY");
-        historical.setInteger("priority", 37);
-        NBTTagCompound contents = new NBTTagCompound();
-        contents.setTag(definitionKey, new ItemStack(STORAGE_BUS).writeToNBT(new NBTTagCompound()));
-        contents.setTag(stateKey, historical);
-        NBTTagCompound legacy = binding();
-        legacy.setTag("partContainer", contents);
-        NBTTagCompound unchanged = (NBTTagCompound) legacy.copy();
-
-        NBTTagCompound prepared = QuantumLegacyNodeMigration.buildNativeData(legacy, new ItemStack(item));
-        FixtureBus bus = new FixtureBus();
-        QuantumLegacyNodeMigration.loadVerifiedParts(prepared, bus.getCableBus());
-        StorageBusConfigPart storage = (StorageBusConfigPart) bus.getPart(side);
-        assertNotNull(storage);
-        assertEquals(StorageFilter.EXTRACTABLE_ONLY, storage.settings.getSetting(Settings.STORAGE_FILTER));
-        NBTTagCompound saved = save(bus);
-        NBTTagCompound nativeState = saved.getCompoundTag(stateKey);
-        assertEquals("EXTRACTABLE_ONLY", nativeState.getString(filter));
-        assertEquals(37, nativeState.getInteger("priority"));
-        assertEquals(contents.getCompoundTag(definitionKey), saved.getCompoundTag(definitionKey));
-        assertEquals(unchanged, legacy);
-        assertEquals(
-            "EXTACTABLE_ONLY",
-            prepared.getCompoundTag(stateKey)
-                .getString(filter));
-
-        FixtureBus reloaded = new FixtureBus();
-        reloaded.getCableBus()
-            .readFromNBT(saved);
-        assertEquals(saved, save(reloaded));
-    }
-
-    @Test
-    public void acceptsTheReplacementProducedByNativeDeprecatedPartConversion() {
-        ForgeDirection side = ForgeDirection.EAST;
-        String definitionKey = "def:" + side.ordinal();
-        String stateKey = "extra:" + side.ordinal();
-        NBTTagCompound previous = new NBTTagCompound();
-        previous.setInteger("legacyPriority", 37);
-        NBTTagCompound contents = new NBTTagCompound();
-        contents.setTag(definitionKey, new ItemStack(DEPRECATED_BUS).writeToNBT(new NBTTagCompound()));
-        contents.setTag(stateKey, previous);
-        NBTTagCompound legacy = binding();
-        legacy.setTag("partContainer", contents);
-        NBTTagCompound unchanged = (NBTTagCompound) legacy.copy();
-
-        NBTTagCompound prepared = QuantumLegacyNodeMigration.buildNativeData(legacy, new ItemStack(item));
-        FixtureBus bus = new FixtureBus();
-        loadConvertedFixture(prepared, bus);
-
-        NBTTagCompound saved = save(bus);
-        assertTrue(bus.getPart(side) instanceof StorageBusConfigPart);
-        assertSame(
-            STORAGE_BUS,
-            ItemStack.loadItemStackFromNBT(saved.getCompoundTag(definitionKey))
-                .getItem());
-        assertEquals(
-            37,
-            saved.getCompoundTag(stateKey)
-                .getInteger("priority"));
-        assertEquals(unchanged, legacy);
-
-        FixtureBus reloaded = new FixtureBus();
-        reloaded.getCableBus()
-            .readFromNBT(saved);
-        assertEquals(saved, save(reloaded));
-    }
-
-    @Test
-    public void rejectsLossyNativeDeprecatedConversions() {
-        ForgeDirection side = ForgeDirection.EAST;
-        String definitionKey = "def:" + side.ordinal();
-        String stateKey = "extra:" + side.ordinal();
-        for (int damage = 1; damage <= 5; damage++) {
-            NBTTagCompound previous = new NBTTagCompound();
-            previous.setInteger("legacyPriority", 37);
-            previous.setTag("part", proxyIdentity(12, 31, 42));
-            NBTTagCompound data = new NBTTagCompound();
-            data.setTag(definitionKey, new ItemStack(DEPRECATED_BUS, 1, damage).writeToNBT(new NBTTagCompound()));
-            data.setTag(stateKey, previous);
-            NBTTagCompound legacy = binding();
-            legacy.setTag("partContainer", data);
-            NBTTagCompound unchanged = (NBTTagCompound) legacy.copy();
-            NBTTagCompound prepared = QuantumLegacyNodeMigration.buildNativeData(legacy, new ItemStack(item));
-            assertThrows(IllegalArgumentException.class, () -> loadConvertedFixture(prepared, new FixtureBus()));
-            assertEquals(unchanged, legacy);
-        }
-    }
-
-    @Test
-    public void rollsBackAnInstallationFailureBeforeAndAfterTheReplacementIsStaged() throws Exception {
-        for (int fault = 1; fault <= 3; fault++) {
-            InstallWorld world = installWorld();
-            world.fault = fault;
-            NBTTagCompound saved = legacyInstallData(STORAGE_BUS);
-            NBTTagCompound unchanged = (NBTTagCompound) saved.copy();
-            TileEntityNetworkQuantumNode source = world.legacy(saved);
-
-            assertEquals(
-                QuantumLegacyNodeMigration.Result.RESTORED_LEGACY,
-                QuantumLegacyNodeMigration.migrate(source, saved, world.multipart, new ItemStack(item)));
-
-            assertSame(world.original, world.block);
-            assertSame(source, world.tile);
-            assertFalse(source.isInvalid());
-            assertEquals(
-                1L,
-                world.loadedTileEntityList.stream()
-                    .filter(tile -> tile == source)
-                    .count());
-            assertEquals(3, world.metadata);
-            assertEquals(unchanged, saved);
-            assertFalse(
-                source.getPartContainer()
-                    .isInWorld());
-            assertTrue(source.getPart(ForgeDirection.EAST) instanceof StorageBusConfigPart);
-            assertSame(source.getPartContainer(), world.preparedOwner);
-            assertTrue(
-                world.prepared.getCableBus()
-                    .isEmpty());
-        }
-    }
-
-    @Test
-    public void refusesToOverwriteAHostThatChangesDuringPreparation() throws Exception {
-        InstallWorld world = installWorld();
-        NBTTagCompound saved = legacyInstallData(STORAGE_BUS);
-        NBTTagCompound unchanged = (NBTTagCompound) saved.copy();
-        TileEntityNetworkQuantumNode source = world.legacy(saved);
-        TileEntity alternate = new TileEntityNetworkQuantumNode();
-        world.prepared.changed = () -> world.tile = alternate;
-
-        assertEquals(
-            QuantumLegacyNodeMigration.Result.HOST_CHANGED,
-            QuantumLegacyNodeMigration.migrate(source, saved, world.multipart, new ItemStack(item)));
-
-        assertSame(world.original, world.block);
-        assertSame(alternate, world.tile);
-        assertEquals(3, world.metadata);
-        assertEquals(0, world.blockWrites);
-        assertEquals(0, world.tileWrites);
-        assertEquals(unchanged, saved);
-        assertFalse(source.hasParts());
-    }
-
-    @Test
-    public void leavesTheOriginalHostAndItsNbtWhenAPartCannotBeVerified() throws Exception {
-        InstallWorld world = installWorld();
-        NBTTagCompound saved = legacyInstallData(RECOVERED);
-        NBTTagCompound unchanged = (NBTTagCompound) saved.copy();
-        TileEntityNetworkQuantumNode source = world.legacy(saved);
-
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> QuantumLegacyNodeMigration.migrate(source, saved, world.multipart, new ItemStack(item)));
-
-        assertSame(world.original, world.block);
-        assertSame(source, world.tile);
-        assertEquals(3, world.metadata);
-        assertEquals(0, world.blockWrites);
-        assertEquals(0, world.tileWrites);
-        assertEquals(unchanged, saved);
-        assertFalse(source.hasParts());
     }
 }

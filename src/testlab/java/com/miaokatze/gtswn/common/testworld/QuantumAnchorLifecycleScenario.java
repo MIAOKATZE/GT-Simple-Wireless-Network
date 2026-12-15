@@ -5,16 +5,12 @@ package com.miaokatze.gtswn.common.testworld;
 
 import static com.miaokatze.gtswn.common.testworld.TestWorldScenarioOps.*;
 
-import java.lang.reflect.Field;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.world.storage.MapStorage;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -25,15 +21,10 @@ import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerIdentity;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
-import com.miaokatze.gtswn.common.quantum.QuantumMigrationJournal;
-import com.miaokatze.gtswn.common.quantum.QuantumNetworkColorRegistry;
-import com.miaokatze.gtswn.common.quantum.QuantumNetworkData;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkSecurityRegistry;
-import com.miaokatze.gtswn.common.quantum.QuantumNetworkStatsCache;
 import com.miaokatze.gtswn.common.quantum.QuantumPolicyEpoch;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
-import com.miaokatze.gtswn.common.util.SavedDataUtil;
 
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
@@ -47,7 +38,6 @@ import appeng.tile.networking.TileCableBus;
 import appeng.tile.networking.TileController;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import cpw.mods.fml.relauncher.ReflectionHelper;
 
 /** Real placement/rollback and mixin lifecycle, observed only across ordinary server END callbacks. */
 final class QuantumAnchorLifecycleScenario implements TestScenario {
@@ -70,7 +60,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
 
     @Override
     public String description() {
-        return "Native canonical/legacy alias, placement rollback, rebuilt terminal/node recovery and policy-mixin lifecycle";
+        return "Native canonical anchor, placement rollback, rebuilt terminal/node recovery and policy-mixin lifecycle";
     }
 
     @Override
@@ -111,7 +101,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
         QuantumControllerRegistry registry = QuantumControllerRegistry.get(ctx.world());
         if (stage == 0) {
             if (!ready(ctx, 2)) return;
-            legacyAlias(ctx);
+
             terminal = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
             clickTerminal(ctx);
             require(ctx, ItemNetworkQuantumTerminal.isBound(terminal), "Real terminal gesture binds active structure");
@@ -312,7 +302,7 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
                 registry.isQuantized(pos(0)) && registry.isQuantized(pos(1)),
                 "Physical identity changes never retire surviving quantum controllers or their cluster");
             ctx.pass(
-                "Native canonical/legacy alias, natural END expansion/rollback, rebuilt terminal/node recovery and tracked policy NBT passed");
+                "Native canonical anchor, natural END expansion/rollback, rebuilt terminal/node recovery and tracked policy NBT passed");
         }
     }
 
@@ -385,83 +375,6 @@ final class QuantumAnchorLifecycleScenario implements TestScenario {
                 && ctx.world()
                     .isAirBlock(X + 2, Y, Z),
             "Production PlayerInteract cancellation leaves cable unconsumed and quantum-face target empty");
-    }
-
-    private void legacyAlias(TestContext ctx) throws IllegalAccessException {
-        // Prime these normal stores before the tightly scoped map splice. The temporary registry never enters
-        // saveAllData's list.
-        QuantumMigrationJournal.get(ctx.world());
-        QuantumNetworkColorRegistry.get(ctx.world());
-        QuantumNetworkSecurityRegistry.get(ctx.world());
-        MapStorage storage = ctx.world().perWorldStorage;
-        Field mapField = ReflectionHelper.findField(MapStorage.class, "loadedDataMap", "field_75749_b");
-        Field listField = ReflectionHelper.findField(MapStorage.class, "loadedDataList", "field_75750_c");
-        @SuppressWarnings("unchecked")
-        Map<String, Object> map = (Map<String, Object>) mapField.get(storage);
-        List<?> list = (List<?>) listField.get(storage);
-        Object original = map.get(QuantumControllerRegistry.DATA_NAME);
-        int originalIndex = list.indexOf(original);
-        require(
-            ctx,
-            original != null && originalIndex >= 0,
-            "Original registry is present in exact MapStorage map/list");
-        QuantumControllerRegistry legacy = new QuantumControllerRegistry(QuantumControllerRegistry.DATA_NAME);
-        NBTTagCompound old = new NBTTagCompound();
-        old.setIntArray(
-            "controllers",
-            new int[] { ctx.world().provider.dimensionId, X, Y, Z, ctx.world().provider.dimensionId, X + 1, Y, Z });
-        legacy.readFromNBT(old);
-        try {
-            map.put(QuantumControllerRegistry.DATA_NAME, legacy);
-            SavedDataUtil.evict(ctx.world());
-            QuantumControllerRegistry live = QuantumControllerRegistry.get(ctx.world());
-            ItemStack oldTerminal = GTSWNItemList.ME_Network_Quantum_Terminal.get(1);
-            NBTTagCompound tag = new NBTTagCompound();
-            tag.setByte(ItemNetworkQuantumTerminal.NBT_BOUND, (byte) 1);
-            tag.setInteger(ItemNetworkQuantumTerminal.NBT_ANCHOR_DIM, ctx.world().provider.dimensionId);
-            tag.setInteger(ItemNetworkQuantumTerminal.NBT_ANCHOR_X, X + 1);
-            tag.setInteger(ItemNetworkQuantumTerminal.NBT_ANCHOR_Y, Y);
-            tag.setInteger(ItemNetworkQuantumTerminal.NBT_ANCHOR_Z, Z);
-            // This offline old item predates the current journal head; the captured cursor excludes unrelated history.
-            tag.setLong(
-                QuantumTerminalAccess.NBT_MIGRATION_CURSOR,
-                QuantumMigrationJournal.get(ctx.world())
-                    .currentSequence());
-            oldTerminal.setTagCompound(tag);
-            QuantumTerminalAccess.synchronize(owner, oldTerminal);
-            QuantumControllerRegistry.CanonicalAnchor selected = live.resolveAnchor(pos(1), "");
-            require(
-                ctx,
-                selected != null
-                    && selected.generation.equals(tag.getString(ItemNetworkQuantumTerminal.NBT_ANCHOR_GENERATION))
-                    && QuantumControllerRegistry.pack(tag.getInteger(ItemNetworkQuantumTerminal.NBT_ANCHOR_X), Y, Z)
-                        == selected.position,
-                "Real old terminal NBT lazily adopts migrated canonical alias");
-            NBTTagCompound saved = snapshot(live);
-            QuantumControllerRegistry reloaded = new QuantumControllerRegistry("test_roundtrip");
-            reloaded.readFromNBT(saved);
-            require(
-                ctx,
-                saved.getInteger("anchorSchema") == 3
-                    && reloaded.resolveAnchor(pos(0), "").position == selected.position
-                    && reloaded.resolveAnchor(pos(0), "").generation.equals(selected.generation),
-                "Old registry migration fixes one persistent first point across NBT reload");
-        } finally {
-            map.put(QuantumControllerRegistry.DATA_NAME, original);
-            SavedDataUtil.evict(ctx.world());
-            legacy.setDirty(false);
-            QuantumNetworkStatsCache.clear();
-            QuantumNetworkData.clearCache();
-            QuantumNetworkSecurityRegistry.get(ctx.world())
-                .clearPolicyCache();
-            require(
-                ctx,
-                mapField.get(storage) == map && listField.get(storage) == list
-                    && map.get(QuantumControllerRegistry.DATA_NAME) == original
-                    && list.indexOf(original) == originalIndex
-                    && !list.contains(legacy),
-                "Temporary old-NBT registry restores exact storage objects without dirty save-list entries");
-        }
     }
 
     private void policyMixin(TestContext ctx) {

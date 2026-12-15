@@ -151,10 +151,8 @@ public class AEMonitorIdentityTest {
     }
 
     @Test
-    public void roundTripPreservesDescriptorsAndUnattributedLegacyHistorySeparately() {
+    public void roundTripPreservesCurrentVariantDescriptors() {
         AEMonitorDataSet data = new AEMonitorDataSet();
-        String legacy = "item:gtswn_test:ae_identity:4";
-        data.addSample(legacy, 99L, 100L, 0L);
         for (String variant : new String[] { null, "a", "b" }) {
             ItemStack stack = stack(variant, 64);
             String key = AEMonitorIdentity.key(stack);
@@ -165,12 +163,9 @@ public class AEMonitorIdentityTest {
         restored.readFromNBT(data.toNBT());
         assertEquals(data.getKeys(), restored.getKeys());
         assertEquals(
-            4,
+            3,
             restored.getKeys()
                 .size());
-        assertEquals(99L, restored.newest(legacy).amount);
-        assertNull(restored.identityDescriptor(legacy));
-        assertTrue(restored.isLegacy(legacy));
         String key = AEMonitorIdentity.key(stack("a", 1));
         assertEquals(data.identityDescriptor(key), restored.identityDescriptor(key));
         restored.identityDescriptor(key)

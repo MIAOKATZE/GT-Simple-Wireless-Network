@@ -41,23 +41,6 @@ public class BqDefinitionJournalTest {
     }
 
     @Test
-    public void schemaOneIntentReplaysBeforePublishingNewRevision() throws Exception {
-        Path file = Files.createTempDirectory("gtswn-bq-legacy")
-            .resolve("intent.json");
-        Files.write(
-            file,
-            ("{\"schema\":1,\"version\":\"2\",\"status\":\"PENDING\","
-                + "\"before\":{\"q:a\":\"old\"},\"after\":{\"q:a\":\"previous\"},\"conflicts\":{}}")
-                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        BqDefinitionJournal resumed = BqDefinitionJournal
-            .prepare(file, "2", 1, true, values("previous", "old-position"), values("new", "new-position"));
-        assertEquals(1, resumed.definitionRevision());
-        assertTrue(resumed.shouldApply("q:a"));
-        assertTrue(resumed.shouldApply("e:a:b"));
-        assertFalse(resumed.matches(values("previous", "old-position")));
-    }
-
-    @Test
     public void editorConflictSurvivesRepeatedStartupAndIsExplicitlyRecorded() throws Exception {
         Path file = Files.createTempDirectory("gtswn-bq-editor")
             .resolve("intent.json");

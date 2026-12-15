@@ -19,8 +19,6 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.UUID;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -50,7 +48,6 @@ import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.pathing.IPathingGrid;
 import appeng.api.parts.IPart;
-import appeng.api.parts.IPartDeprecated;
 import appeng.api.parts.IPartItem;
 import appeng.core.AEConfig;
 import appeng.core.features.AEFeature;
@@ -60,7 +57,6 @@ import appeng.me.GridConnection;
 import appeng.me.GridNode;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.parts.AEBasePart;
-import appeng.parts.CableBusContainer;
 import appeng.parts.networking.PartQuartzFiber;
 import appeng.tile.networking.TileCableBus;
 import appeng.util.ConfigManager;
@@ -76,7 +72,6 @@ final class QuantumNativePartFixtures {
     static ItemBlockNetworkQuantumNode item;
     static final Item RECOVERED = new Item();
     static final Item STORAGE_BUS = new StorageBusFixtureItem();
-    static final DeprecatedBusFixtureItem DEPRECATED_BUS = new DeprecatedBusFixtureItem();
     static final Item FIBER = new PendingFiberItem();
 
     private QuantumNativePartFixtures() {}
@@ -118,7 +113,6 @@ final class QuantumNativePartFixtures {
                 ids.func_148746_a(item, 31181);
                 ids.func_148746_a(RECOVERED, 31182);
                 ids.func_148746_a(STORAGE_BUS, 31184);
-                ids.func_148746_a(DEPRECATED_BUS, 31185);
                 ids.func_148746_a(FIBER, 31183);
                 return;
             }
@@ -205,15 +199,6 @@ final class QuantumNativePartFixtures {
             });
     }
 
-    static void loadConvertedFixture(NBTTagCompound data, FixtureBus bus) {
-        DEPRECATED_BUS.reading = bus;
-        try {
-            QuantumLegacyNodeMigration.loadVerifiedParts(data, bus.getCableBus());
-        } finally {
-            DEPRECATED_BUS.reading = null;
-        }
-    }
-
     static NBTTagCompound proxyIdentity(int player, long security, long storage) {
         NBTTagCompound state = new NBTTagCompound();
         state.setInteger("p", player);
@@ -244,89 +229,6 @@ final class QuantumNativePartFixtures {
         data.setInteger("color", 7);
         data.setString("anchorGeneration", "generation");
         return data;
-    }
-
-    static NBTTagCompound legacyInstallData(Item sideItem) {
-        return legacyInstallData(sideItem, ForgeDirection.EAST, 37);
-    }
-
-    static NBTTagCompound legacyInstallData(Item sideItem, ForgeDirection side, int priority) {
-        NBTTagCompound data = binding();
-        NBTTagCompound attachments = new NBTTagCompound();
-        NBTTagCompound state = new NBTTagCompound();
-        state.setInteger("priority", priority);
-        int ordinal = side.ordinal();
-        attachments.setTag("def:" + ordinal, new ItemStack(sideItem).writeToNBT(new NBTTagCompound()));
-        attachments.setTag("extra:" + ordinal, state);
-        data.setTag("partContainer", attachments);
-        return data;
-    }
-
-    static InstallWorld installWorld() throws Exception {
-        InstallWorld world = (InstallWorld) ((Unsafe) field(Unsafe.class, "theUnsafe").get(null))
-            .allocateInstance(InstallWorld.class);
-        field(World.class, "provider").set(world, new WorldProviderSurface());
-        world.loadedTileEntityList = new ArrayList<>();
-        world.prepared = new FixtureBus();
-        world.preparedOwner = world.prepared.getCableBus();
-        world.original = new Block(Material.rock) {};
-        world.multipart = new Block(Material.rock) {
-
-            @Override
-            public TileEntity createTileEntity(World ignored, int metadata) {
-                return world.prepared;
-            }
-        };
-        world.block = world.original;
-        world.metadata = 3;
-        return world;
-    }
-
-    static final class DeprecatedBusFixtureItem extends Item implements IPartItem {
-
-        FixtureBus reading;
-        ForgeDirection side = ForgeDirection.EAST;
-
-        @Override
-        public IPart createPartFromItemStack(ItemStack stack) {
-            return new DeprecatedBusConfigPart(stack, reading, side);
-        }
-    }
-
-    static final class DeprecatedBusConfigPart extends AEBasePart implements IPartDeprecated {
-
-        private final FixtureBus reading;
-        private final ForgeDirection side;
-        private final int conversion;
-        private NBTTagCompound convertedDefinition;
-
-        DeprecatedBusConfigPart(ItemStack stack, FixtureBus reading, ForgeDirection side) {
-            super(stack);
-            this.reading = reading;
-            this.side = side;
-            this.conversion = stack.getItemDamage();
-        }
-
-        @Override
-        public NBTTagCompound transformPart(NBTTagCompound definition) {
-            if (conversion == 1) return null;
-            Item replacement = conversion == 2 ? RECOVERED : STORAGE_BUS;
-            convertedDefinition = new ItemStack(replacement, conversion == 3 ? 2 : 1).writeToNBT(definition);
-            return convertedDefinition;
-        }
-
-        @Override
-        public NBTTagCompound transformNBT(NBTTagCompound previous) {
-            NBTTagCompound converted = conversion == 4 ? null : previous;
-            if (converted != null) {
-                converted.setInteger("priority", converted.getInteger("legacyPriority"));
-                converted.removeTag("legacyPriority");
-                if (conversion == 5) converted.removeTag("part");
-            }
-            if (reading != null) QuantumLegacyNodeMigration
-                .recordNativeConversion(reading.getCableBus(), side, convertedDefinition, converted);
-            return converted;
-        }
     }
 
     static final class StorageBusFixtureItem extends Item implements IPartItem {
@@ -614,88 +516,6 @@ final class QuantumNativePartFixtures {
             assertSame(core, first);
             wired.add(second);
             existing.add(edgeTo(second));
-        }
-    }
-
-    static final class InstallWorld extends World {
-
-        Block original, multipart, block;
-        TileEntity tile;
-        FixtureBus prepared;
-        CableBusContainer preparedOwner;
-        int metadata, fault, blockWrites, tileWrites;
-
-        InstallWorld() {
-            super((ISaveHandler) null, "migration", (WorldProvider) null, (WorldSettings) null, (Profiler) null);
-        }
-
-        TileEntityNetworkQuantumNode legacy(NBTTagCompound saved) {
-            TileEntityNetworkQuantumNode node = new TileEntityNetworkQuantumNode();
-            node.readFromNBT(saved);
-            node.setWorldObj(this);
-            this.tile = node;
-            loadedTileEntityList.add(node);
-            return node;
-        }
-
-        @Override
-        public boolean blockExists(int x, int y, int z) {
-            return true;
-        }
-
-        @Override
-        public Block getBlock(int x, int y, int z) {
-            return block;
-        }
-
-        @Override
-        public int getBlockMetadata(int x, int y, int z) {
-            return metadata;
-        }
-
-        @Override
-        public TileEntity getTileEntity(int x, int y, int z) {
-            return tile;
-        }
-
-        @Override
-        public boolean setBlock(int x, int y, int z, Block selected, int meta, int flags) {
-            blockWrites++;
-            if (selected == multipart && fault == 1) return false;
-            if (tile != null) tile.invalidate();
-            block = selected;
-            metadata = meta;
-            tile = selected == multipart ? new FixtureBus() : new TileEntityNetworkQuantumNode();
-            tile.setWorldObj(this);
-            if (tile.canUpdate()) loadedTileEntityList.add(tile);
-            if (selected == multipart && fault == 2) throw new IllegalStateException("Injected after setBlock");
-            return true;
-        }
-
-        @Override
-        public void setTileEntity(int x, int y, int z, TileEntity value) {
-            tileWrites++;
-            if (value == null || value.isInvalid()) return;
-            if (value.canUpdate()) loadedTileEntityList.add(value);
-            if (tile != null) tile.invalidate();
-            value.setWorldObj(this);
-            tile = value;
-            if (value == prepared && fault == 3) throw new IllegalStateException("Injected after installing the tile");
-        }
-
-        @Override
-        protected IChunkProvider createChunkProvider() {
-            return null;
-        }
-
-        @Override
-        protected int func_152379_p() {
-            return 0;
-        }
-
-        @Override
-        public Entity getEntityByID(int id) {
-            return null;
         }
     }
 

@@ -6,7 +6,6 @@ package com.miaokatze.gtswn.common.monitoring.ae;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -82,18 +81,6 @@ public final class AEGridIdentityData extends WorldSavedData {
         dataDirectory = directory;
         journal = new AEGridIdentityJournal(directory.resolve(DATA_NAME + "_journal"));
         try {
-            if (journal.needsLegacy()) {
-                Path legacy = directory.resolve(DATA_NAME + ".dat");
-                if (!Files.notExists(legacy)) {
-                    try (var file = Files.newInputStream(legacy)) {
-                        NBTTagCompound old = CompressedStreamTools.readCompressed(file)
-                            .getCompoundTag("data");
-                        if (old.getInteger("format") != 1)
-                            throw new IOException("Unrecognized legacy AE grid identity format");
-                        readFromNBT(old);
-                    }
-                }
-            }
             AEGridIdentityJournal.State state = journal
                 .open(new AEGridIdentityJournal.State(0, storages, retired, false));
             storages.clear();

@@ -68,7 +68,7 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
 
     @Override
     public String description() {
-        return "Unsafe topology guard, legacy owner recovery and native manager-only explicit controller re-pairing";
+        return "Unsafe topology guard, isolated owner recovery and native manager-only explicit controller re-pairing";
     }
 
     @Override
@@ -178,19 +178,19 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                 assertUnsafeQuantizationRejected(ctx);
                 assertUnprivilegedConversionRejected(ctx);
                 assertOpenMigrationRejected(ctx);
-                // Seed an explicit legacy fixture using the old saved-state shape, not the guarded player entry.
-                Set<Long> legacyMembers = QuantumControllerRegistry.floodControllers(ctx.world(), X, Y, Z);
+                // Use current registry APIs to isolate a controller after a rejected network transition.
+                Set<Long> isolatedMembers = QuantumControllerRegistry.floodControllers(ctx.world(), X, Y, Z);
                 require(
                     ctx,
                     QuantumControllerRegistry.get(ctx.world())
-                        .quantizeAll(legacyMembers, QuantumControllerRegistry.pack(X, Y, Z)),
-                    "Test-only legacy fixture records the pre-fix quantum state");
+                        .quantizeAll(isolatedMembers, QuantumControllerRegistry.pack(X, Y, Z)),
+                    "Test-only fixture records the isolated controller");
                 QuantumControllerEventHandler.applyConnectionFilter(ctx.world(), X, Y, Z);
                 ItemNetworkQuantumTerminal.writeAnchor(ownerTerminal, ctx.world(), X, Y, Z);
                 handoff = ownerTerminal.copy();
                 ctx.event(
                     "fixture",
-                    "LEGACY_SAVED_STATE_SEED: registry/filter/anchor fixture only; guarded production gesture was rejected");
+                    "ISOLATED_SAVED_STATE_SEED: registry/filter/anchor fixture only; guarded production gesture was rejected");
                 next(ctx, 2);
                 return;
             case 2:
@@ -215,7 +215,7 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                         true);
                 ctx.event(
                     "fixture",
-                    "LEGACY_ON_WITH_MISSING_STATION: registry seed only, after real enabling rejection");
+                    "ISOLATED_ON_WITH_MISSING_STATION: registry seed only, after real enabling rejection");
                 assertGrants(ctx);
                 require(
                     ctx,
@@ -225,7 +225,7 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                     ctx,
                     !MonitoringProfiles.hasProfileReference(handoff),
                     "Legacy fixture has no independent Profile ACL");
-                rejectBoundAndFresh(ctx, "LEGACY_VALID_KEY_DIFFERENT_GRID", "gtswn.chat.quantum.security_missing");
+                rejectBoundAndFresh(ctx, "ISOLATED_VALID_KEY_DIFFERENT_GRID", "gtswn.chat.quantum.security_missing");
                 require(
                     ctx,
                     !QuantumTerminalAccess.canRecoverController(member, handoff, ctx.world(), X, Y, Z),
@@ -236,7 +236,7 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                     ctx,
                     QuantumControllerRegistry.get(ctx.world())
                         .isQuantized(X, Y, Z) && hasChat(member, "gtswn.chat.quantum.controller_owner_required"),
-                    "Detached teammate cannot cancel legacy control and receives the current-provider diagnostic");
+                    "Detached teammate cannot cancel isolated control and receives the current-provider diagnostic");
                 require(
                     ctx,
                     QuantumTerminalAccess.canRecoverController(owner, ownerTerminal, ctx.world(), X, Y, Z),
@@ -246,7 +246,7 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                     ctx,
                     !QuantumControllerRegistry.get(ctx.world())
                         .isQuantized(X, Y, Z) && !ItemNetworkQuantumTerminal.isBound(ownerTerminal),
-                    "Owner production Shift gesture suspends legacy quantization and clears the held anchor");
+                    "Owner production Shift gesture suspends isolated quantization and clears the held anchor");
                 next(ctx, 3);
                 return;
             case 3:
@@ -254,8 +254,8 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                 require(
                     ctx,
                     grid(controller) == grid(station) && allNativeGrants(),
-                    "Legacy cancellation naturally restores the original native same-grid station");
-                observe(ctx, "LEGACY_OWNER_RECOVERED_NATIVE_GRID");
+                    "Cancellation naturally restores the original native same-grid station");
+                observe(ctx, "ISOLATED_OWNER_RECOVERED_NATIVE_GRID");
                 remove(ctx, REMOTE_STATION_X, Y);
                 remove(ctx, X + 2, Y);
                 remove(ctx, X + 1, Y);
@@ -353,7 +353,7 @@ final class QuantumSecurityTopologyScenario implements TestScenario {
                     member.messages()
                         .toString());
                 ctx.pass(
-                    "Unsafe topology rejected without state mutation; explicit native owner recovered legacy isolation; BUILD/SEC-only cannot issue keys; current-grid BUILD plus native manager explicit repair restores positive access.");
+                    "Unsafe topology rejected without state mutation; explicit native owner recovered isolation; BUILD/SEC-only cannot issue keys; current-grid BUILD plus native manager explicit repair restores positive access.");
                 return;
             default:
                 throw new IllegalStateException("Unknown topology stage " + stage);

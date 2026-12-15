@@ -21,7 +21,6 @@ import net.minecraft.world.World;
 import com.miaokatze.gtswn.common.device.KeyFormat;
 import com.miaokatze.gtswn.common.panel.AEMonitorDataSet;
 import com.miaokatze.gtswn.common.panel.AEMonitorDataStore;
-import com.miaokatze.gtswn.common.panel.AEMonitorIdentity;
 import com.miaokatze.gtswn.common.panel.AEMonitorSample;
 import com.miaokatze.gtswn.common.panel.NetworkInfoDataSet;
 import com.miaokatze.gtswn.common.panel.NetworkInfoDataStore;
@@ -144,13 +143,6 @@ class GtswnMonitorApiImpl implements IGtswnMonitorApi, IGtswnMonitorControlApi {
         if (logicalClient.getAsBoolean() || panelWorld == null || panelWorld.isRemote) return Optional.empty();
         if (subKey == null || subKey.isEmpty() || !isValidWindow(windowId)) return Optional.empty();
         AEMonitorDataSet dataSet = aeDataSet(panelWorld, panelKey);
-        if (panelWorld != null && KeyFormat.parse(panelKey) != null && AEMonitorIdentity.isLegacy(subKey)) {
-            AEMonitorDataSet legacy = AEMonitorDataStore.get(panelWorld)
-                .getIfPresent(panelKey);
-            // An explicitly requested pre-versioned item/fluid key keeps its original archive meaning.
-            if (legacy != null && legacy.getKeys()
-                .contains(subKey)) dataSet = legacy;
-        }
         if (dataSet == null) return Optional.empty();
 
         List<AEMonitorSample> raw = dataSet.query(subKey, windowId);
@@ -198,8 +190,6 @@ class GtswnMonitorApiImpl implements IGtswnMonitorApi, IGtswnMonitorControlApi {
     private static AEMonitorDataSet aeDataSet(World panelWorld, String panelKey) {
         if (panelWorld == null || panelKey == null || panelKey.isEmpty()) return null;
         AEMonitorDataStore store = AEMonitorDataStore.get(panelWorld);
-        if (panelKey.startsWith("legacy:") && KeyFormat.parse(panelKey.substring(7)) != null)
-            return store.getIfPresent(panelKey.substring(7));
         int[] position = KeyFormat.parse(panelKey);
         if (position != null && panelWorld.provider != null
             && position[0] == panelWorld.provider.dimensionId
@@ -211,8 +201,8 @@ class GtswnMonitorApiImpl implements IGtswnMonitorApi, IGtswnMonitorControlApi {
                 if (current != null) return store.getIfPresent(current);
             }
         }
-        // Unloaded/unproven coordinates retain their original legacy archive semantics. Explicit
-        // source-qualified keys also remain exact historical lookups; no archive is guessed or merged.
+        // A coordinate without a proven current source must not expose its previous occupant.
+        if (position != null) return null;
         return store.getIfPresent(panelKey);
     }
 

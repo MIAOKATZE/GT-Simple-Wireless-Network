@@ -26,7 +26,6 @@ import com.miaokatze.gtswn.common.quantum.QuantumControllerEventHandler;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
-import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.definitions.IBlocks;
 import appeng.api.definitions.IParts;
@@ -43,8 +42,8 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
 
     static final String ID = "quantum.native_blast_resistance";
 
-    private static final int LEGACY_X = -16, QUANTUM_X = 0, ORDINARY_X = 16, Y = 96, Z = 8, ANCHOR_Z = 24;
-    private static final int[] BLAST_X = { LEGACY_X, QUANTUM_X, ORDINARY_X };
+    private static final int QUANTUM_X = 0, ORDINARY_X = 16, Y = 96, Z = 8, ANCHOR_Z = 24;
+    private static final int[] BLAST_X = { QUANTUM_X, ORDINARY_X };
     private static final ForgeDirection FIBER_SIDE = ForgeDirection.EAST;
     private static final ForgeDirection ENDPOINT_SIDE = ForgeDirection.UP;
     private static final float STRENGTH = 4.0F;
@@ -150,23 +149,6 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
     private void resolveBlasts(TestContext ctx) {
         WorldServer world = ctx.world();
         ctx.event("blast_endpoint", "before active=true linked=true channels=" + originalEdge.getUsedChannels());
-        TestWorldFixtures.place(world, LEGACY_X, Y, Z, BlockRegistrar.networkQuantumNode, 0);
-        TileEntity legacy = world.getTileEntity(LEGACY_X, Y, Z);
-        require(
-            ctx,
-            legacy instanceof TileEntityNetworkQuantumNode,
-            "The legacy control has its original standalone tile");
-        Probe legacyProbe = explode(ctx, "legacy", LEGACY_X);
-        require(
-            ctx,
-            legacyProbe.resistance == 240000.0F && legacyProbe.affectedPositions == 0
-                && legacyProbe.drops.isEmpty()
-                && world.getBlock(LEGACY_X, Y, Z) == BlockRegistrar.networkQuantumNode
-                && world.getTileEntity(LEGACY_X, Y, Z) == legacy,
-            "The legacy coordinate resistance is 240000 and its original block and tile survive without drops");
-        // Remove it before the world tick can migrate it to a multipart host.
-        clear(world, LEGACY_X, Z);
-
         TestWorldFixtures.place(world, ORDINARY_X, Y, Z, multipart, 0);
         float empty = query(world, ORDINARY_X);
         ctx.event("coordinate_blast_resistance", "empty=" + empty);
@@ -181,7 +163,7 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
         ordinaryResistance = ordinaryProbe.resistance;
         require(
             ctx,
-            ordinaryResistance == empty && ordinaryResistance < legacyProbe.resistance
+            ordinaryResistance == empty && ordinaryResistance < 240000.0F
                 && ordinaryProbe.reachedOrigin
                 && isEmpty(world, ORDINARY_X, Y, Z)
                 && hasSingleDrop(ordinaryProbe, glass),
@@ -202,8 +184,8 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
                 + " sameActiveEndpointAndEdge="
                 + sameEndpoint);
         ctx.check(
-            quantumProbe.resistance == legacyProbe.resistance,
-            "The native Forge coordinate query matches the legacy resistance");
+            quantumProbe.resistance == 240000.0F,
+            "The native Forge coordinate query returns the registered quantum resistance");
         ctx.check(
             !quantumProbe.reachedOrigin && quantumProbe.affectedPositions == 0,
             "The native host absorbs the explosion at the source");
@@ -231,7 +213,7 @@ final class NativeQuantumBlastResistanceScenario implements TestScenario {
                 && hasSingleDrop(removedProbe, fiberStack),
             "With its center removed, the same host has ordinary resistance, is destroyed, and drops exactly one Quartz Fiber");
         ctx.pass(
-            "The native blast preserves the bound quantum center and original active terminal edge with legacy blast resistance");
+            "The native blast preserves the bound quantum center and original active terminal edge with the expected blast resistance");
     }
 
     private boolean endpointRetained() {

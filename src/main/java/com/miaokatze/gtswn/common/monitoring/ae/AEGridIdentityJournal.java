@@ -69,13 +69,13 @@ final class AEGridIdentityJournal {
         this.openMarker = directory.resolve("open");
     }
 
-    State open(State legacy) throws IOException {
+    State open(State initial) throws IOException {
         Files.createDirectories(directory);
         if (Files.notExists(checkpoint)) {
             if (!Files.notExists(openMarker) || !batches().isEmpty()) {
                 throw new IOException("AE grid identity checkpoint is missing");
             }
-            write(checkpoint, legacy, CHECKPOINT);
+            write(checkpoint, initial, CHECKPOINT);
         }
         State base = read(checkpoint, CHECKPOINT);
         checkpointRevision = base.revision;
@@ -93,10 +93,6 @@ final class AEGridIdentityJournal {
                 directory);
         }
         return state;
-    }
-
-    boolean needsLegacy() {
-        return Files.notExists(checkpoint);
     }
 
     void save(Map<Long, UUID> storages, Set<UUID> retired) throws IOException {

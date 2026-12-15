@@ -3,13 +3,7 @@
 
 package com.miaokatze.gtswn.common.quantum;
 
-import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.DEPRECATED_BUS;
-import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.RECOVERED;
 import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.STORAGE_BUS;
-import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.binding;
-import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.installWorld;
-import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.legacyInstallData;
-import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.proxyIdentity;
 import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.registerFixtureItems;
 import static com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.save;
 import static com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.allocate;
@@ -34,32 +28,22 @@ import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
-import com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.FixtureBus;
-import com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.InstallWorld;
-import com.miaokatze.gtswn.common.quantum.QuantumNativePartFixtures.StorageBusConfigPart;
 import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.FixtureWorld;
 import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.Grid;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.mixins.ae2.TileCableBusAccessor;
 
-import appeng.api.config.Settings;
-import appeng.api.config.StorageFilter;
 import appeng.parts.CableBusContainer;
 import appeng.tile.networking.TileCableBus;
 
 /**
- * P5 property-based invariants for quantum terminal upgrade/binding/denied-action NBT integrity,
- * deprecated side-part conversion verification, and bus-swap / legacy migration rollback to
- * byte-identical original host NBT on mid-stage faults (1..3) or concurrent host mutation.
- *
- * Anchored to historical commits: 6c69230, 3469ae1, 1387037.
+ * Terminal integrity across denied actions, load transitions and bus replacement failures.
  */
 public class QuantumTerminalAndBusSwapStatePropertyTest {
 
@@ -232,146 +216,7 @@ public class QuantumTerminalAndBusSwapStatePropertyTest {
     }
 
     // -------------------------------------------------------------------------
-    // Invariant 3 (6c69230): Deprecated part conversion succeeds cleanly or rejects
-    // with byte-identical original legacy NBT
-    // -------------------------------------------------------------------------
-
-    @Property(tries = 200)
-    void deprecatedPartConversionVerifiesStructuredStateAndPreservesOriginalNbtOnRejection(
-        @ForAll ForgeDirection rawSide, @ForAll @IntRange(min = 0, max = 5) int conversionMode,
-        @ForAll @IntRange(min = -500, max = 500) int legacyPriority, @ForAll StorageFilter filter,
-        @ForAll @IntRange(min = 1, max = 999) int playerId, @ForAll @IntRange(min = 1, max = 99999) long securityKey)
-        throws Exception {
-        registerFixtureItems();
-        ForgeDirection side = rawSide == ForgeDirection.UNKNOWN ? ForgeDirection.EAST : rawSide;
-        String defKey = "def:" + side.ordinal();
-        String stateKey = "extra:" + side.ordinal();
-
-        NBTTagCompound previousState = new NBTTagCompound();
-        if (conversionMode != 0) {
-            previousState.setTag("part", proxyIdentity(playerId, securityKey, securityKey + 7L));
-        }
-        previousState.setInteger("legacyPriority", legacyPriority);
-        previousState.setString(Settings.STORAGE_FILTER.name(), filter.name());
-
-        NBTTagCompound partContainer = new NBTTagCompound();
-        partContainer.setTag(defKey, new ItemStack(DEPRECATED_BUS, 1, conversionMode).writeToNBT(new NBTTagCompound()));
-        partContainer.setTag(stateKey, previousState);
-
-        NBTTagCompound legacy = binding();
-        legacy.setTag("partContainer", partContainer);
-        NBTTagCompound unchanged = (NBTTagCompound) legacy.copy();
-
-        NBTTagCompound prepared = QuantumLegacyNodeMigration
-            .buildNativeData(legacy, new ItemStack(QuantumNativePartFixtures.item));
-        FixtureBus bus = new FixtureBus();
-        DEPRECATED_BUS.reading = bus;
-        DEPRECATED_BUS.side = side;
-        try {
-            if (conversionMode == 0) {
-                QuantumLegacyNodeMigration.loadVerifiedParts(prepared, bus.getCableBus());
-                assertTrue(
-                    bus.getPart(side) instanceof StorageBusConfigPart,
-                    "valid deprecated part must convert to StorageBusConfigPart");
-                NBTTagCompound savedBus = save(bus);
-                NBTTagCompound savedState = savedBus.getCompoundTag(stateKey);
-                assertEquals(legacyPriority, savedState.getInteger("priority"));
-                assertEquals(filter.name(), savedState.getString(Settings.STORAGE_FILTER.name()));
-            } else {
-                assertThrows(
-                    IllegalArgumentException.class,
-                    () -> QuantumLegacyNodeMigration.loadVerifiedParts(prepared, bus.getCableBus()),
-                    "invalid deprecated conversion mode " + conversionMode + " must be rejected");
-            }
-            assertEquals(
-                unchanged,
-                legacy,
-                "original legacy host NBT must remain byte-identical regardless of conversion outcome");
-        } finally {
-            DEPRECATED_BUS.reading = null;
-            DEPRECATED_BUS.side = ForgeDirection.EAST;
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    // Invariant 4 (6c69230): Mid-stage installation faults (1..3) and concurrent
-    // host mutation roll back to byte-identical original host NBT
-    // -------------------------------------------------------------------------
-
-    @Property(tries = 200)
-    void legacyMigrationFaultsAndConcurrentMutationRollBackToByteIdenticalHostNbt(
-        @ForAll @IntRange(min = 1, max = 5) int scenario, @ForAll ForgeDirection rawSide,
-        @ForAll @IntRange(min = -200, max = 200) int priority, @ForAll @IntRange(min = 0, max = 15) int metadata)
-        throws Exception {
-        registerFixtureItems();
-        ForgeDirection side = rawSide == ForgeDirection.UNKNOWN ? ForgeDirection.EAST : rawSide;
-        InstallWorld world = installWorld();
-        world.metadata = metadata;
-
-        boolean unverifiablePart = (scenario == 5);
-        boolean concurrentMutation = (scenario == 4);
-        NBTTagCompound saved = legacyInstallData(unverifiablePart ? RECOVERED : STORAGE_BUS, side, priority);
-        NBTTagCompound unchanged = (NBTTagCompound) saved.copy();
-        TileEntityNetworkQuantumNode source = world.legacy(saved);
-
-        if (scenario >= 1 && scenario <= 3) {
-            world.fault = scenario;
-            assertEquals(
-                QuantumLegacyNodeMigration.Result.RESTORED_LEGACY,
-                QuantumLegacyNodeMigration
-                    .migrate(source, saved, world.multipart, new ItemStack(QuantumNativePartFixtures.item)),
-                "mid-stage fault " + scenario + " must roll back to RESTORED_LEGACY");
-            assertSame(world.original, world.block);
-            assertSame(source, world.tile);
-            assertFalse(source.isInvalid());
-            assertEquals(
-                1L,
-                world.loadedTileEntityList.stream()
-                    .filter(tile -> tile == source)
-                    .count());
-            assertEquals(metadata, world.metadata);
-            assertFalse(
-                source.getPartContainer()
-                    .isInWorld());
-            assertTrue(source.getPart(side) instanceof StorageBusConfigPart);
-            assertSame(source.getPartContainer(), world.preparedOwner);
-            assertTrue(
-                world.prepared.getCableBus()
-                    .isEmpty());
-        } else if (concurrentMutation) {
-            TileEntity alternate = new TileEntityNetworkQuantumNode();
-            world.prepared.changed = () -> world.tile = alternate;
-            assertEquals(
-                QuantumLegacyNodeMigration.Result.HOST_CHANGED,
-                QuantumLegacyNodeMigration
-                    .migrate(source, saved, world.multipart, new ItemStack(QuantumNativePartFixtures.item)),
-                "concurrent host mutation must abort with HOST_CHANGED");
-            assertSame(world.original, world.block);
-            assertSame(alternate, world.tile);
-            assertEquals(metadata, world.metadata);
-            assertEquals(0, world.blockWrites);
-            assertEquals(0, world.tileWrites);
-            assertFalse(source.hasParts());
-        } else {
-            assertThrows(
-                IllegalArgumentException.class,
-                () -> QuantumLegacyNodeMigration
-                    .migrate(source, saved, world.multipart, new ItemStack(QuantumNativePartFixtures.item)),
-                "unverifiable side part must abort before any world mutation");
-            assertSame(world.original, world.block);
-            assertSame(source, world.tile);
-            assertEquals(metadata, world.metadata);
-            assertEquals(0, world.blockWrites);
-            assertEquals(0, world.tileWrites);
-            assertFalse(source.hasParts());
-        }
-        assertEquals(unchanged, saved, "source legacy NBT must remain byte-identical after any fault or abort");
-    }
-
-    // -------------------------------------------------------------------------
-    // Invariant 5 (6c69230): QuantumBusReplacement.installPrepared and replace()
-    // rollback guarantees byte-identical bus container NBT
-    // -------------------------------------------------------------------------
+    // Bus replacement must restore the complete original payload when installation fails.
 
     @Property(tries = 200)
     void busReplacementRollbackRestoresHostAndByteIdenticalContainerNbt(@ForAll ForgeDirection rawSide,

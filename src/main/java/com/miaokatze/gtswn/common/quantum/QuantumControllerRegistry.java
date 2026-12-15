@@ -799,7 +799,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
 
     /** Refresh physical evidence without treating replacement/owner changes as logical network retirement. */
     public boolean refreshController(World world, long position) {
-        if (!controllers.contains(position)
+        if (!controllers.contains(position) || !identities.containsKey(position)
             || !world.blockExists(unpackX(position), unpackY(position), unpackZ(position))) return false;
         TileEntity tile = world.getTileEntity(unpackX(position), unpackY(position), unpackZ(position));
         if (!(tile instanceof TileController) || tile.isInvalid()) return false;
@@ -811,7 +811,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
         return true;
     }
 
-    /** A missing identity in an old save is adopted once, without loading any chunks. */
+    /** Verify the registered identity without loading chunks or signing an unknown controller. */
     public boolean isCurrentController(World world, long position) {
         Long key = Long.valueOf(position);
         if (!controllers.contains(key)) return false;
@@ -825,12 +825,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
         TileEntity previous = loadedTiles.get(key);
         if (previous != null && previous != tile) return false;
         String expected = identities.get(key);
-        if (expected == null) {
-            this.world = world;
-            rememberIdentity(position);
-            markDirty();
-            return true;
-        }
+        if (expected == null) return false;
         if (!(tile instanceof QuantumControllerIdentity)
             || !expected.equals(((QuantumControllerIdentity) tile).gtswn$getControllerIdentity())) return false;
         loadedTiles.put(key, tile);
@@ -849,10 +844,8 @@ public class QuantumControllerRegistry extends WorldSavedData {
         TileEntity remembered = loadedTiles.get(position);
         if (remembered != null) return remembered == tile;
         String identity = identities.get(position);
-        if (identity != null) return tile instanceof QuantumControllerIdentity
+        return identity != null && tile instanceof QuantumControllerIdentity
             && identity.equals(((QuantumControllerIdentity) tile).gtswn$getControllerIdentity());
-        return world != null && world.blockExists(tile.xCoord, tile.yCoord, tile.zCoord)
-            && world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) == tile;
     }
 
     public void unload() {
@@ -875,24 +868,6 @@ public class QuantumControllerRegistry extends WorldSavedData {
             }
         }
         return members;
-    }
-
-    private void adoptLegacyAnchors() {
-        Set<Long> pending = new HashSet<>(controllers);
-        // Retain the initial legacy seed order while scanning the hash table only once for component seeds.
-        for (long first : new ArrayList<>(pending)) {
-            if (!pending.contains(first)) continue;
-            Set<Long> members = coordinateComponent(controllers, first);
-            pending.removeAll(members);
-            String generation = UUID.randomUUID()
-                .toString();
-            generationCounts.put(generation, members.size());
-            for (long member : members) {
-                memberGenerations.put(member, generation);
-                legacyAnchorAliases.put(member, generation);
-            }
-        }
-        markDirty();
     }
 
     /** 从起点 BFS 洪泛 6 邻接的全部 ME 控制器方块（D10 整结构语义）。 */
@@ -955,6 +930,8 @@ public class QuantumControllerRegistry extends WorldSavedData {
 
     @Override
     public void readFromNBT(NBTTagCompound tag) {
+        if (tag.hasKey(NBT_CONTROLLERS) && tag.getInteger("anchorSchema") < 2)
+            throw new IllegalArgumentException("Unsupported controller registry format");
         Map<String, Set<Long>> missingCanonicals = new HashMap<>();
         Map<String, Long> missingDefaults = new HashMap<>();
         this.controllers.clear();
@@ -993,60 +970,47 @@ public class QuantumControllerRegistry extends WorldSavedData {
             String identity = value.getString("identity");
             if (controllers.contains(position) && !identity.isEmpty()) identities.put(position, identity);
         }
-        if (tag.getInteger("anchorSchema") < 1) {
-            adoptLegacyAnchors();
-        } else {
-            NBTTagList members = tag.getTagList("memberGenerations", 10);
-            for (int i = 0; i < members.tagCount(); i++) {
-                NBTTagCompound entry = members.getCompoundTagAt(i);
-                long position = entry.getLong("pos");
-                String generation = entry.getString("generation");
-                if (controllers.contains(position) && !generation.isEmpty()) {
-                    memberGenerations.put(position, generation);
-                    generationCounts.put(generation, generationCounts.getOrDefault(generation, 0) + 1);
-                }
-            }
-            NBTTagList anchors = tag.getTagList("canonicalAnchors", 10);
-            for (int i = 0; i < anchors.tagCount(); i++) {
-                NBTTagCompound entry = anchors.getCompoundTagAt(i);
-                String generation = entry.getString("generation");
-                long position = entry.getLong("pos");
-                if (generation.equals(memberGenerations.get(position)))
-                    canonicalAnchors.put(generation, new CanonicalAnchor(position, generation));
-                else if (generationCounts.containsKey(generation)) {
-                    missingCanonicals.computeIfAbsent(generation, ignored -> new HashSet<>())
-                        .add(position);
-                    missingDefaults.put(generation, position);
-                }
-            }
-            NBTTagList aliases = tag.getTagList("legacyAnchorAliases", 10);
-            for (int i = 0; i < aliases.tagCount(); i++) {
-                NBTTagCompound entry = aliases.getCompoundTagAt(i);
-                if (!entry.getString("generation")
-                    .isEmpty()) legacyAnchorAliases.put(entry.getLong("pos"), entry.getString("generation"));
-            }
-            NBTTagList suspended = tag.getTagList("suspendedGenerations", 10);
-            for (int i = 0; i < suspended.tagCount(); i++) {
-                String generation = suspended.getCompoundTagAt(i)
-                    .getString("generation");
-                if (generationCounts.containsKey(generation)) suspendedGenerations.add(generation);
-            }
-            NBTTagList owners = tag.getTagList("suspendedNativeOwners", 10);
-            for (int i = 0; i < owners.tagCount(); i++) {
-                NBTTagCompound entry = owners.getCompoundTagAt(i);
-                long position = entry.getLong("pos");
-                if (suspendedGenerations.contains(memberGenerations.get(position)))
-                    suspendedNativeOwners.put(position, Integer.valueOf(entry.getInteger("owner")));
+        NBTTagList members = tag.getTagList("memberGenerations", 10);
+        for (int i = 0; i < members.tagCount(); i++) {
+            NBTTagCompound entry = members.getCompoundTagAt(i);
+            long position = entry.getLong("pos");
+            String generation = entry.getString("generation");
+            if (controllers.contains(position) && !generation.isEmpty()) {
+                memberGenerations.put(position, generation);
+                generationCounts.put(generation, generationCounts.getOrDefault(generation, 0) + 1);
             }
         }
-        if (tag.getInteger("anchorSchema") < 2) {
-            // One saved-coordinate migration only: keep existing components/first points, repair stale aliases.
-            legacyAnchorAliases.clear();
-            for (long member : controllers) {
-                String generation = memberGenerations.get(member);
-                if (generation != null) legacyAnchorAliases.put(member, generation);
+        NBTTagList anchors = tag.getTagList("canonicalAnchors", 10);
+        for (int i = 0; i < anchors.tagCount(); i++) {
+            NBTTagCompound entry = anchors.getCompoundTagAt(i);
+            String generation = entry.getString("generation");
+            long position = entry.getLong("pos");
+            if (generation.equals(memberGenerations.get(position)))
+                canonicalAnchors.put(generation, new CanonicalAnchor(position, generation));
+            else if (generationCounts.containsKey(generation)) {
+                missingCanonicals.computeIfAbsent(generation, ignored -> new HashSet<>())
+                    .add(position);
+                missingDefaults.put(generation, position);
             }
-            markDirty();
+        }
+        NBTTagList aliases = tag.getTagList("legacyAnchorAliases", 10);
+        for (int i = 0; i < aliases.tagCount(); i++) {
+            NBTTagCompound entry = aliases.getCompoundTagAt(i);
+            if (!entry.getString("generation")
+                .isEmpty()) legacyAnchorAliases.put(entry.getLong("pos"), entry.getString("generation"));
+        }
+        NBTTagList suspended = tag.getTagList("suspendedGenerations", 10);
+        for (int i = 0; i < suspended.tagCount(); i++) {
+            String generation = suspended.getCompoundTagAt(i)
+                .getString("generation");
+            if (generationCounts.containsKey(generation)) suspendedGenerations.add(generation);
+        }
+        NBTTagList owners = tag.getTagList("suspendedNativeOwners", 10);
+        for (int i = 0; i < owners.tagCount(); i++) {
+            NBTTagCompound entry = owners.getCompoundTagAt(i);
+            long position = entry.getLong("pos");
+            if (suspendedGenerations.contains(memberGenerations.get(position)))
+                suspendedNativeOwners.put(position, Integer.valueOf(entry.getInteger("owner")));
         }
         NBTTagList recovery = tag.getTagList("bindingRecoveryGroups", 10);
         for (int i = 0; i < recovery.tagCount(); i++) {
@@ -1067,7 +1031,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
             if (recoveryGroups.containsKey(entry.getString("generation")))
                 recoveryAliases.put(entry.getLong("pos"), entry.getString("generation"));
         }
-        // Old schema 2 could save a dead canonical while still retaining its companions. The saved
+        // A damaged registry may retain the companions of a missing canonical. The saved
         // coordinate is evidence, even though it is no longer a valid live canonical controller.
         if (!missingCanonicals.isEmpty()) {
             for (Map.Entry<Long, String> member : memberGenerations.entrySet()) {
@@ -1088,7 +1052,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
         recoveryDirtyGenerations.addAll(generationCounts.keySet());
     }
 
-    /** Repair malformed schema 1/2 records once using their saved coordinate graph, without world reads. */
+    /** Repair malformed membership records once using their saved coordinate graph, without world reads. */
     private void repairSavedMembership() {
         Set<Long> pending = new HashSet<>(controllers);
         Set<String> assigned = new HashSet<>();

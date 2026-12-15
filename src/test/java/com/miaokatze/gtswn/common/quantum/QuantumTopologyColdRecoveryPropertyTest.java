@@ -32,15 +32,10 @@ import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
 import net.jqwik.api.constraints.IntRange;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ObjectIntIdentityMap;
-import net.minecraft.util.RegistryNamespaced;
 import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -65,31 +60,12 @@ import appeng.util.ReadOnlyCollection;
 import sun.misc.Unsafe;
 
 /**
- * D1 property-based invariants for quantum topology cold recovery, legacy migration rollback,
+ * D1 property-based invariants for quantum topology cold recovery, native replacement rollback,
  * physical connection non-destructiveness, cross-dimension late-load independence, and pre-save cleanup.
  *
  * Anchored to historical bug commits: 6c69230, 9bb069d, cbae909, 23b0f08, 2b445ca.
  */
 public class QuantumTopologyColdRecoveryPropertyTest {
-
-    private static final Item IDENTITY_ITEM = new Item();
-    private static final Item DROP_ITEM = new Item();
-    private static volatile boolean itemsRegistered;
-
-    private static synchronized void ensureItemsRegistered() throws Exception {
-        if (itemsRegistered) return;
-        for (Field field : RegistryNamespaced.class.getDeclaredFields()) {
-            if (field.getType() == ObjectIntIdentityMap.class) {
-                field.setAccessible(true);
-                ObjectIntIdentityMap ids = (ObjectIntIdentityMap) field.get(Item.itemRegistry);
-                if (ids.func_148747_b(IDENTITY_ITEM) < 0) ids.func_148746_a(IDENTITY_ITEM, 31281);
-                if (ids.func_148747_b(DROP_ITEM) < 0) ids.func_148746_a(DROP_ITEM, 31282);
-                itemsRegistered = true;
-                return;
-            }
-        }
-        throw new AssertionError("Missing vanilla item ID map");
-    }
 
     static final class MigrationHop {
 
@@ -124,7 +100,7 @@ public class QuantumTopologyColdRecoveryPropertyTest {
     }
 
     // -------------------------------------------------------------------------
-    // Invariant 1 (6c69230): Legacy migration rollback & zero lost side-parts
+    // Journal replay preserves current pairing and generation constraints.
     // -------------------------------------------------------------------------
 
     @Property(tries = 200)
@@ -198,58 +174,10 @@ public class QuantumTopologyColdRecoveryPropertyTest {
     }
 
     @Property(tries = 200)
-    void legacyMigrationBuildRollbackAndDeferredSidePartPersistenceLoseZeroParts(
-        @ForAll @IntRange(min = -3, max = 3) int anchorDim, @ForAll @IntRange(min = -512, max = 512) int anchorX,
-        @ForAll @IntRange(min = 1, max = 250) int anchorY, @ForAll @IntRange(min = -512, max = 512) int anchorZ,
-        @ForAll @IntRange(min = 0, max = 6) int dropCount, @ForAll @IntRange(min = 0, max = 2) int installOutcome,
+    void rollbackAndDeferredSidePartPersistenceLoseZeroParts(@ForAll @IntRange(min = 0, max = 2) int installOutcome,
         @ForAll boolean rollbackThrows, @ForAll ForgeDirection partSide, @ForAll boolean nodeAlreadyCreated,
         @ForAll boolean destinationAlreadyHasTag, @ForAll @IntRange(min = 1, max = 9999) int proxyKey)
         throws Exception {
-        ensureItemsRegistered();
-
-        // 1a. QuantumLegacyNodeMigration.buildNativeData preserves all binding fields and recoveredPartDrops.
-        NBTTagCompound legacy = new NBTTagCompound();
-        legacy.setInteger("x", anchorX + 1);
-        legacy.setInteger("y", anchorY);
-        legacy.setInteger("z", anchorZ - 1);
-        legacy.setInteger("anchorDim", anchorDim);
-        legacy.setInteger("anchorX", anchorX);
-        legacy.setInteger("anchorY", anchorY);
-        legacy.setInteger("anchorZ", anchorZ);
-        legacy.setString("anchorGeneration", "gen-" + proxyKey);
-        legacy.setLong("lastAppliedMigration", proxyKey);
-        legacy.setString("placerUUID", "00000000-0000-0000-0000-000000000001");
-        legacy.setString("placerName", "Tester");
-        legacy.setInteger("color", proxyKey & 15);
-        NBTTagCompound nativeProxy = new NBTTagCompound();
-        nativeProxy.setInteger("p", 7);
-        nativeProxy.setLong("k", proxyKey);
-        nativeProxy.setLong("g", proxyKey + 1L);
-        legacy.setTag("proxy", nativeProxy);
-        NBTTagList drops = new NBTTagList();
-        for (int i = 0; i < dropCount; i++) {
-            NBTTagCompound stackTag = new NBTTagCompound();
-            new ItemStack(DROP_ITEM, i + 1, 0).writeToNBT(stackTag);
-            drops.appendTag(stackTag);
-        }
-        if (dropCount > 0) legacy.setTag("recoveredPartDrops", drops);
-
-        NBTTagCompound built = QuantumLegacyNodeMigration.buildNativeData(legacy, new ItemStack(IDENTITY_ITEM, 1, 0));
-        NBTTagCompound extra = built.getCompoundTag("extra:6");
-        assertEquals(anchorDim, extra.getInteger("anchorDim"));
-        assertEquals(anchorX, extra.getInteger("anchorX"));
-        assertEquals(anchorY, extra.getInteger("anchorY"));
-        assertEquals(anchorZ, extra.getInteger("anchorZ"));
-        assertEquals("gen-" + proxyKey, extra.getString("anchorGeneration"));
-        assertEquals(proxyKey, extra.getLong("lastAppliedMigration"));
-        assertEquals(nativeProxy, extra.getCompoundTag("part"));
-        assertEquals(
-            dropCount,
-            extra.getTagList("recoveredPartDrops", 10)
-                .tagCount());
-        assertTrue(built.hasKey("def:6", 10));
-
-        // 1b. QuantumBusReplacement.installPrepared rollback contract.
         AtomicInteger restoreCalls = new AtomicInteger();
         RuntimeException primaryError = new RuntimeException("install-failed");
         RuntimeException secondaryError = new RuntimeException("restore-failed");
@@ -295,7 +223,7 @@ public class QuantumTopologyColdRecoveryPropertyTest {
             }
         }
 
-        // 1c. QuantumSidePartProxyPersistence.writeDeferred retains deferred proxy iff eligible.
+        // QuantumSidePartProxyPersistence.writeDeferred retains deferred proxy iff eligible.
         TileCableBus bus = new TileCableBus();
         QuantumNodePart centerPart = (QuantumNodePart) allocate(QuantumNodePart.class);
         SidePartStub sidePart = (SidePartStub) allocate(SidePartStub.class);
