@@ -415,6 +415,48 @@ public class QuantumControllerSuspensionTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    public void aliasAdoptionDuringUnrelatedMigrationWakesOnlyChangedBindings() throws Exception {
+        int dimension = 19874;
+        AnchorWorld anchor = (AnchorWorld) allocate(AnchorWorld.class);
+        WorldProviderSurface provider = new WorldProviderSurface();
+        provider.dimensionId = dimension;
+        field(World.class, "provider").set(anchor, provider);
+        field(World.class, "perWorldStorage").set(anchor, new MapStorage(null));
+        NBTTagCompound legacy = new NBTTagCompound();
+        legacy.setIntArray("controllers", new int[] { dimension, 0, 64, 0, dimension, 1, 64, 0 });
+        QuantumControllerRegistry.get(anchor)
+            .readFromNBT(legacy);
+        Map<Integer, WorldServer> worlds = (Map<Integer, WorldServer>) field(DimensionManager.class, "worlds")
+            .get(null);
+        WorldServer previous = worlds.put(dimension, anchor);
+        try {
+            QuantumMigrationJournal journal = new QuantumMigrationJournal("fixture");
+            journal.append(7, members(4), new AnchorKey(8, 4, 64, 0));
+            for (int x : new int[] { 0, 1, 12 }) {
+                QuantumIncorporationRegistry inc = new QuantumIncorporationRegistry("fixture") {
+
+                    @Override
+                    protected void migrationVisualsChanged(World world, Set<Long> changedChunks) {}
+                };
+                QuantumIncorporationRegistry.Entry entry = new QuantumIncorporationRegistry.Entry();
+                entry.position = pos(10);
+                entry.dim = dimension;
+                entry.ax = x;
+                entry.ay = 64;
+                inc.registerForTest(entry);
+                inc.scheduleForTest(entry, 500L);
+                inc.applyPendingMigrations(world(), journal);
+                assertEquals(x != 12, !entry.anchorGeneration.isEmpty());
+                assertEquals(x == 12 ? 500L : 0L, inc.peekScheduledTick());
+            }
+        } finally {
+            if (previous == null) worlds.remove(dimension);
+            else worlds.put(dimension, previous);
+        }
+    }
+
+    @Test
     public void repeatedDisableResumePreservesNativeOwnerSafetyAndRootWhilePublishingStateEvents() throws Exception {
         QuantumControllerPlacementTest.FixtureWorld world = world();
         QuantumControllerPlacementTest.Controller original = controller(world, 0);

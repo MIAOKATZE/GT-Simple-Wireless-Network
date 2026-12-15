@@ -913,7 +913,8 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
             String previousGeneration = entry.anchorGeneration;
             QuantumMigrationJournal.Resolution result = journal
                 .resolve(previous, entry.lastAppliedMigration, entry.anchorGeneration);
-            if (!result.anchor.equals(previous) || !result.generation.equals(entry.anchorGeneration)) {
+            boolean migrated = !result.anchor.equals(previous) || !result.generation.equals(entry.anchorGeneration);
+            if (migrated) {
                 entry.disconnect();
                 entry.dim = result.anchor.getDimension();
                 entry.ax = result.anchor.getX();
@@ -923,13 +924,16 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
                 entry.nextAttempt = 0L;
                 entry.backoff = 20;
                 entry.color = entry.getColorIndex();
-                dormantConnected.remove(entry);
-                scheduleHeap.schedule(entry, 0L);
             }
             WorldServer anchor = DimensionManager.getWorld(entry.dim);
             if (anchor != null) normalizeAnchor(entry, anchor);
-            if (!previous.equals(entry.anchorKey()) || !previousGeneration.equals(entry.anchorGeneration))
-                changedChunks.add(entryChunk(entry));
+            // Legacy aliases may be adopted while replaying an unrelated migration.
+            boolean changed = !previous.equals(entry.anchorKey()) || !previousGeneration.equals(entry.anchorGeneration);
+            if (migrated || changed) {
+                dormantConnected.remove(entry);
+                scheduleHeap.schedule(entry, 0L);
+            }
+            if (changed) changedChunks.add(entryChunk(entry));
             entry.lastAppliedMigration = result.sequence;
             dirty = true;
         }
