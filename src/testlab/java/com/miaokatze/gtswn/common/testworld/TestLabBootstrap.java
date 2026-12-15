@@ -13,12 +13,15 @@ import java.util.List;
 import java.util.UUID;
 
 import net.minecraft.command.ICommandSender;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
+import net.minecraftforge.common.ForgeChunkManager;
 
 import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
 import com.miaokatze.gtswn.common.diagnostics.SlotDiagnostics;
 import com.miaokatze.gtswn.common.util.DebugTestGate;
+import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 import com.miaokatze.miaokatzecore.api.testlab.LabCase;
 import com.miaokatze.miaokatzecore.api.testlab.LabModule;
 import com.miaokatze.miaokatzecore.api.testlab.LabRegistry;
@@ -61,6 +64,14 @@ public final class TestLabBootstrap implements DebugTestGate.Harness, LabModule 
 
     @Override
     public void init() {
+        // Forge requires a listener before the first ticket. Test runs never resume persisted chunk leases.
+        ForgeChunkManager.setForcedChunkLoadingCallback(GTSimpleWirelessNetwork.instance, (tickets, world) -> {
+            for (ForgeChunkManager.Ticket ticket : tickets) {
+                NBTTagCompound data = ticket.getModData();
+                if ("GTSWNTestRun".equals(data.getString("miaoOwner")) || data.getBoolean("GTSWNTestRun"))
+                    ForgeChunkManager.releaseTicket(ticket);
+            }
+        });
         TestWorldManager.init();
     }
 
