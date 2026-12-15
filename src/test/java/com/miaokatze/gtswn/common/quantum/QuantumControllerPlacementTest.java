@@ -364,7 +364,7 @@ public class QuantumControllerPlacementTest {
                 .equals("getMachines") ? empty : null);
     }
 
-    private static BlockEvent.PlaceEvent event(FixtureWorld world, int x) throws Exception {
+    static BlockEvent.PlaceEvent event(FixtureWorld world, int x) throws Exception {
         BlockSnapshot snapshot = new BlockSnapshot(0, x, 64, 0, "minecraft", "air", 0, 3, null);
         snapshot.world = world;
         return new CancellablePlaceEvent(snapshot, (Player) allocate(Player.class));
