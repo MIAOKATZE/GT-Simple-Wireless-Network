@@ -48,6 +48,26 @@ class MultiplayerIsolationTest(unittest.TestCase):
         self.private = self.root / "private"
         self.private.mkdir()
 
+    def test_private_profile_applies_gate_and_preserves_optional_network_file(self):
+        source = self.root / "client"
+        (source / "mods").mkdir(parents=True)
+        (source / "mods/base.jar").write_bytes(b"base")
+        cfg = Path("config/gtswn/gtswn_network.cfg")
+        (source / cfg).parent.mkdir(parents=True)
+        helper = self.root / "helper.jar"
+        helper.write_bytes(b"test")
+        for idx, original in enumerate((None, b"", b"# HUD\r\nI:HudPinnedRows=2\r\n")):
+            with self.subTest(original=original):
+                if original is not None:
+                    (source / cfg).write_bytes(original)
+                profile = self.private / str(idx)
+                game.stage_client(source, profile, [], helper, set())
+                for root in (profile, source):
+                    path = root / cfg
+                    self.assertEqual(path.read_bytes() if path.exists() else None, original)
+                self.assertIn(b"B:enableAgentTestHarness=true", (profile / "config/gtswn/gtswn.cfg").read_bytes())
+                self.assertFalse((source / "config/gtswn/gtswn.cfg").exists())
+
     def play(self, failed_actor=None, fails_at=None, *, failure_code=2,
              watcher_ends_first=False, bound_client_alive=False):
         clock = Clock()

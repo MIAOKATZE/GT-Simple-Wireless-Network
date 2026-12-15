@@ -268,8 +268,7 @@ def stage_client(source, profile, artifacts, helper, exclude):
         path = host.unredirected(entry["path"])
         require(path.is_relative_to(profile / "config"), "Temporary client preparation escaped private scope")
         original = path.read_bytes() if path.is_file() else None
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(preparation.forge_bytes(original, entry["category"], entry["properties"]))
+        preparation.apply_config(path, entry, original)
     (profile / "tmp").mkdir()
     (profile / "AppData/Roaming").mkdir(parents=True)
     (profile / "AppData/Local").mkdir()
