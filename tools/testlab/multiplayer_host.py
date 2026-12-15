@@ -480,7 +480,7 @@ def verify_held_client(folder, actor, steps):
 
 
 def verified_linux_close(root, run, receipt):
-    if not (root / "gtswn-job.json").exists():
+    if "linuxDedicated" not in receipt and not (root / "gtswn-job.json").exists():
         return "transaction not submitted"
     server = host.read(root / "linux-server-receipt.json")
     state = server["cleanup"]
@@ -631,6 +631,19 @@ Remove-Item -LiteralPath $owned.path -Recurse
     require(not private.exists(), "Private Windows profile cleanup is incomplete")
 
 
+def wait_for_staged_memory(lock, run, seconds):
+    # A transient shortage after both copies should not discard them immediately. No JVM is started here.
+    end = time.monotonic() + min(120, seconds)
+    while True:
+        try:
+            return host.require_memory(2)
+        except RuntimeError:
+            remaining = end - time.monotonic()
+            if remaining <= 0 or (lock.parent / ("stop-" + run + ".json")).exists():
+                raise
+            time.sleep(min(2, remaining))
+
+
 def run_game(args):
     root, item, spec, artifacts, adapter, _ = doctor(args, True)
     run = str(args.run_id)
@@ -651,7 +664,7 @@ def run_game(args):
                 verify_profiles(root, private, run, artifacts, helper, originals)
             else:
                 create_profiles(root, private, run, source, lock, artifacts, helper, exclude, originals)
-            host.require_memory(2)
+            wait_for_staged_memory(lock, run, args.timeout)
             remote_args = SimpleNamespace(run=run, mode=args.case, bundle=args.bundle, deadline=args.timeout, prepare=True)
             with adapter.connect(remote_args, helper, artifacts, root, receipt, lock) as server:
                 control = WindowsMultiplayer(server, outputs, artifacts, args.case)

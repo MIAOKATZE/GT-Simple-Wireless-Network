@@ -6,6 +6,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+import zipfile
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
@@ -47,6 +48,49 @@ class MultiplayerIsolationTest(unittest.TestCase):
         self.out.mkdir()
         self.private = self.root / "private"
         self.private.mkdir()
+
+    def test_staged_clients_keep_the_reserve_during_shortage_and_cancel(self):
+        clock = Clock()
+        lock = self.root / "lease.json"
+        run = str(self.run)
+        with (patch.object(game, "time", clock),
+              patch.object(game.host, "require_memory", side_effect=[RuntimeError("low"), 10]) as reserve):
+            self.assertEqual(game.wait_for_staged_memory(lock, run, 900), 10)
+            self.assertEqual((clock.now, reserve.call_count), (2, 2))
+            reserve.assert_called_with(2)
+        with patch.object(game, "time", clock), patch.object(game.host, "require_memory", side_effect=RuntimeError("low")):
+            with self.assertRaises(RuntimeError):
+                game.wait_for_staged_memory(lock, run, 3)
+            self.assertEqual(clock.now, 5)
+            (self.root / ("stop-" + run + ".json")).touch()
+            with self.assertRaises(RuntimeError):
+                game.wait_for_staged_memory(lock, run, 900)
+            self.assertEqual(clock.now, 5)
+
+    def test_multiplayer_worker_freezes_shared_api_and_native_recovery(self):
+        nbt = self.root / "nbt.py"
+        nbt.write_text("approved = True")
+        folder = self.root / "transport"
+        frozen = game.prepare_transport(folder, nbt)
+        worker = folder / "gtswn-worker.pyz"
+        self.assertEqual(game.host.sha(worker), frozen[worker.name])
+        with zipfile.ZipFile(worker) as archive:
+            self.assertEqual(archive.read("__main__.py"), (folder / "gtswn_remote.py").read_bytes())
+            for name in ("remote", "host", "file_state", "client_qa", "opis", "preparation", "profiler"):
+                self.assertEqual(archive.read(name + ".py"), (game.SHARED / (name + ".py")).read_bytes())
+            for name in ("multiplayer_wire.py", "multiplayer_recovery.py", "nbt.py"):
+                self.assertEqual(archive.read(name), (folder / name).read_bytes())
+
+    def test_only_unsubmitted_worker_may_cleanup_without_server_receipt(self):
+        for submitted in (False, True):
+            receipt = {"status": "ERROR", "cleanup": {}}
+            if submitted:
+                receipt["linuxDedicated"] = {"runId": str(self.run)}
+            with (patch.object(game, "registered_originals", return_value=([], {})),
+                  patch.object(game, "delete_private_profiles") as remove):
+                game.restore_windows(self.out, self.private, str(self.run), self.root, [], {}, {}, {}, receipt, {})
+            self.assertEqual(remove.called, not submitted)
+            self.assertEqual("windowsRestorationErrors" in receipt["cleanup"], submitted)
 
     def test_private_profile_applies_gate_and_preserves_optional_network_file(self):
         source = self.root / "client"
