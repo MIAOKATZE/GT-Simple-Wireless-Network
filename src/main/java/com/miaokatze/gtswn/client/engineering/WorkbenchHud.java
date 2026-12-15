@@ -22,6 +22,7 @@ import org.lwjgl.input.Keyboard;
 
 import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.miaokatze.gtswn.client.DevicePowerFilter;
+import com.miaokatze.gtswn.client.DeviceTerminalNames;
 import com.miaokatze.gtswn.client.TerminalBaubleController;
 import com.miaokatze.gtswn.client.TerminalKeyNames;
 import com.miaokatze.gtswn.client.engineering.FactoryControlSettings.Preset;
@@ -958,7 +959,7 @@ final class WorkbenchHud extends Gui {
                 continue;
             List<String> lines = new ArrayList<>();
             String status = FactoryMachineFilter.status(e, source.fresh);
-            lines.add("\u00a7b" + (e.displayName.isEmpty() ? e.name : e.displayName));
+            lines.add("\u00a7b" + DeviceTerminalNames.plainName(e));
             lines.add(tr("status." + status) + " \u00b7 DIM " + e.dim + " \u00b7 " + e.x + "/" + e.y + "/" + e.z);
             if (Minecraft.getMinecraft().theWorld != null
                 && e.dim != Minecraft.getMinecraft().theWorld.provider.dimensionId)
@@ -1720,7 +1721,7 @@ final class WorkbenchHud extends Gui {
 
         Row(Entry entry, String status, String statusKey) {
             this(
-                entry.displayName.isEmpty() ? entry.name : entry.displayName,
+                DeviceTerminalNames.plainName(entry),
                 entry.state,
                 null,
                 false,

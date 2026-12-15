@@ -12,7 +12,6 @@ import java.util.Arrays;
 import com.miaokatze.gtswn.mixins.gregtech.LargeNaquadahReactorAccessor;
 
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
-import gregtech.common.tileentities.machines.multi.MTELargeNaquadahReactor;
 
 /** Explicit per-machine power models for output paths outside generic storage observations. */
 public final class DeviceSpecialPowerProvider {
@@ -34,11 +33,8 @@ public final class DeviceSpecialPowerProvider {
         }
     }
 
-    /** 注册表：新增特殊机器 = 追加 entry（类 + 有序候选字段名链） */
+    /** 软依赖特殊机器注册表（编译期硬依赖机器直接走 Mixin @Accessor，如 LargeNaquadahReactorAccessor） */
     private static final ProviderEntry[] ENTRIES = {
-        new ProviderEntry(
-            MTELargeNaquadahReactor.class,
-            resolveGetters(MTELargeNaquadahReactor.class, "trueOutput")),
         buildSoftEntry("gtnhintergalactic.tile.multi.TileEntityDysonSwarm", "euPerTick") };
 
     private DeviceSpecialPowerProvider() {}

@@ -13,7 +13,7 @@ import net.minecraft.item.EnumAction;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
@@ -507,13 +507,13 @@ public class ItemNetworkQuantumTerminal extends AbstractWirelessHandheldItem {
 
     /** 服务端向玩家发送本地化聊天提示（仅服务端调用）。 */
     public static void sendMessage(EntityPlayer player, String key, Object... args) {
-        player.addChatMessage(new ChatComponentText(StatCollector.translateToLocalFormatted(key, args)));
+        player.addChatMessage(new ChatComponentTranslation(key, args));
     }
 
     private static void sendBindingMessage(EntityPlayer player, String key, Object... args) {
         player.addChatMessage(
             TerminalSupplyStore.appendRemaining(
-                new ChatComponentText(StatCollector.translateToLocalFormatted(key, args)),
+                new ChatComponentTranslation(key, args),
                 player,
                 TerminalSupplyStore.Kind.ANCHOR,
                 TerminalSupplyStore.count(player, TerminalSupplyStore.Kind.ANCHOR)));

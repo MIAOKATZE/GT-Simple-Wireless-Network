@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
@@ -705,7 +706,7 @@ public final class PortableMonitorClientCache {
             PacketSyncPortableMonitor.Row withdrawn = new PacketSyncPortableMonitor.Row();
             withdrawn.key = key;
             PacketSyncPortableMonitor.Row previous = metadata.get(key);
-            withdrawn.name = previous == null ? key : previous.name;
+            withdrawn.name = previous == null ? key : displayName(previous);
             withdrawn.kind = key.equals("eu") ? 0 : key.startsWith("fluid:") ? 2 : 1;
             withdrawn.amount = unavailable;
             rows.put(key, withdrawn);
@@ -767,7 +768,7 @@ public final class PortableMonitorClientCache {
                         break;
                     }
                 String name = graph == 0 ? "EU / EU/t"
-                    : value == null ? "AE" : value.name + " / " + (value.kind == 2 ? "mB/min" : "/min");
+                    : value == null ? "AE" : displayName(value) + " / " + (value.kind == 2 ? "mB/min" : "/min");
                 PortableHudLayout.Group group = graph == 0 ? PortableHudLayout.Group.EU_TREND
                     : PortableHudLayout.Group.AE_TREND;
                 if (PortableMonitorPins.selected(Config.hudPinnedEntries, prefix, PortableMonitorPins.title(graph)))
@@ -805,6 +806,33 @@ public final class PortableMonitorClientCache {
         return lines;
     }
 
+    /** Resolve a portable monitor row name on the client using its synced icon identity before falling back. */
+    public static String displayName(PacketSyncPortableMonitor.Row row) {
+        if (row == null) return "";
+        return resolveDisplayName(
+            row.icon != null && row.icon.item != null ? row.icon.item::getDisplayName : null,
+            row.icon != null && row.icon.fluid != null ? row.icon.fluid::getLocalizedName : null,
+            row.name,
+            row.key);
+    }
+
+    static String resolveDisplayName(Supplier<String> itemName, Supplier<String> fluidName, String fallbackName,
+        String key) {
+        if (itemName != null) {
+            try {
+                String local = itemName.get();
+                if (local != null && !local.isEmpty()) return local;
+            } catch (RuntimeException ignored) {}
+        }
+        if (fluidName != null) {
+            try {
+                String local = fluidName.get();
+                if (local != null && !local.isEmpty()) return local;
+            } catch (RuntimeException ignored) {}
+        }
+        return fallbackName != null && !fallbackName.isEmpty() ? fallbackName : (key == null ? "" : key);
+    }
+
     /** Viewer always presents complete content, independently of HUD field switches. */
     public static String viewerRowText(PacketSyncPortableMonitor.Row row) {
         return viewerRowText(row, 1);
@@ -820,7 +848,7 @@ public final class PortableMonitorClientCache {
             + StatCollector.translateToLocal("gtswn.monitor.field.average")
             + ": "
             + rate(row.average, "EU/t", displayMode);
-        return "\u00a7b" + row.name
+        return "\u00a7b" + displayName(row)
             + ": \u00a7f"
             + amount(row.amount, displayMode)
             + (row.kind == 2 ? " mB" : "")
@@ -870,7 +898,7 @@ public final class PortableMonitorClientCache {
     public static String pinnedStockText(PacketSyncPortableMonitor.Row row, int displayMode, boolean showAmount,
         boolean instant, boolean average) {
         String unit = row.kind == 2 ? "mB/min" : "/min";
-        return "\u00a7b" + row.name
+        return "\u00a7b" + displayName(row)
             + (showAmount ? ": \u00a7f" + amount(row.amount, displayMode) + (row.kind == 2 ? " mB" : "") : "")
             + (instant ? " | " + rate(row.rate, unit, displayMode) : "")
             + (average ? (instant ? "\u00a77 - " : " | ") + rate(row.average, unit, displayMode) : "");

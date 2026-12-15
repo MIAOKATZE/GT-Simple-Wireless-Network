@@ -5,23 +5,28 @@ package com.miaokatze.gtswn.mixins.ae2;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.miaokatze.gtswn.common.quantum.QuantumNativeCellFilter;
 
+import appeng.me.storage.ItemCellInventoryHandler;
 import appeng.me.storage.MEInventoryHandler;
 import appeng.util.prioitylist.IPartitionList;
+import appeng.util.prioitylist.PrecisePriorityList;
 
 @Mixin(value = MEInventoryHandler.class, remap = false)
 public abstract class QuantumItemCellPartitionMixin {
 
-    @WrapOperation(
+    @Redirect(
         method = "canAccept(Lappeng/api/storage/data/IAEStack;)Z",
         at = @At(value = "INVOKE", target = "Lappeng/util/prioitylist/IPartitionList;isEmpty()Z"),
         require = 1)
-    private boolean gtswn$nativeItemCellPartitionEmpty(IPartitionList<?> partition, Operation<Boolean> original) {
-        int knownEmpty = QuantumNativeCellFilter.emptyIfKnown((MEInventoryHandler<?>) (Object) this, partition);
-        return knownEmpty < 0 ? original.call(partition) : knownEmpty == 1;
+    private boolean gtswn$nativeItemCellPartitionEmpty(IPartitionList<?> partition) {
+        if (((Object) this).getClass() == ItemCellInventoryHandler.class
+            && partition.getClass() == PrecisePriorityList.class) {
+            int knownEmpty = QuantumNativeCellFilter.emptyIfKnown((MEInventoryHandler<?>) (Object) this, partition);
+            if (knownEmpty >= 0) return knownEmpty == 1;
+        }
+        return partition.isEmpty();
     }
 }

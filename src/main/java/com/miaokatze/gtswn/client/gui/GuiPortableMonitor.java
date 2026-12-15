@@ -369,8 +369,8 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
                 + (fluid ? "mB" : tr("readout.items"))
             : tr("readout.sampling");
         strip.child(
-            GtswnV9.label("portable.ae.material", () -> row.name, 5, 0, start - 9, 11)
-                .tooltip(t -> t.addLine(IKey.str(row.name))));
+            GtswnV9.label("portable.ae.material", () -> PortableMonitorClientCache.displayName(row), 5, 0, start - 9, 11)
+                .tooltip(t -> t.addLine(IKey.str(PortableMonitorClientCache.displayName(row)))));
         strip.child(
             GtswnV9.label("portable.ae.stock", () -> stock, 5, 11, start - 9, 11)
                 .tooltip(t -> t.addLine(IKey.str(stock))));
@@ -447,7 +447,7 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
                             .size(),
                         identity).item(() -> row.icon == null ? null : row.icon.item)
                             .fluid(() -> row.icon == null ? null : row.icon.fluid)
-                            .title(() -> row.name)
+                            .title(() -> PortableMonitorClientCache.displayName(row))
                             .metric(() -> amount)
                             .subBadge(() -> instant + "  §r|  " + tr("graph.avg_5m") + " " + average)
                             .tone(() -> source.aeConnected ? StatusTone.OK : StatusTone.WARN)
@@ -540,8 +540,10 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
                     ? PortableMonitorClientCache.stockPinned(snapshot.terminalId, current, entry, field == 1)
                     : PortableMonitorClientCache.pinned(snapshot.terminalId, current, entry);
                 String label = (pinned ? "\u2611 " : "\u2610 ")
-                    + (count == 2 ? tr("pin.stock." + (field == 0 ? "instant" : "average")) + " | " + entry.name
-                        : entry.kind == 3 ? entry.name
+                    + (count == 2
+                        ? tr("pin.stock." + (field == 0 ? "instant" : "average")) + " | "
+                            + PortableMonitorClientCache.displayName(entry)
+                        : entry.kind == 3 ? PortableMonitorClientCache.displayName(entry)
                             : PortableMonitorClientCache.viewerRowText(entry, current.displayMode));
                 ButtonWidget<?> button = GtswnMuiWidgets.v9Button(
                     "portable.pin." + id,
@@ -560,10 +562,14 @@ public final class GuiPortableMonitor extends GtswnMuiScreen {
     }
 
     private List<String> rowTooltip(PacketSyncPortableMonitor.Row row) {
-        if (row.kind == 3) return java.util.Arrays.asList(row.name, tr("pin.components.hint"));
+        if (row.kind == 3)
+            return java.util.Arrays.asList(PortableMonitorClientCache.displayName(row), tr("pin.components.hint"));
         String unit = row.kind == 0 ? "EU/t" : row.kind == 2 ? "mB/min" : "/min";
         List<String> tooltip = new ArrayList<>();
-        tooltip.add(row.name + ": " + row.amount + (row.kind == 2 ? " mB" : row.kind == 0 ? " EU" : ""));
+        tooltip.add(
+            PortableMonitorClientCache.displayName(row) + ": "
+                + row.amount
+                + (row.kind == 2 ? " mB" : row.kind == 0 ? " EU" : ""));
         tooltip.add(tr("field.instant") + ": " + PortableMonitorClientCache.rate(row.rate, unit));
         tooltip.add(
             tr(row.kind == 0 ? "field.average" : "pin.stock.average") + ": "

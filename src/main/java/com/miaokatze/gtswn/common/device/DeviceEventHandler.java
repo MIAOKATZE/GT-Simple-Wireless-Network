@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtswn.common.device;
 
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -12,8 +13,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentText;
-import net.minecraft.util.StatCollector;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.event.world.ChunkEvent;
@@ -158,7 +158,7 @@ public class DeviceEventHandler {
     /** Loaded chunk lifecycle releases watched machine references immediately. No other chunks are queried. */
     @SubscribeEvent
     public void onChunkUnload(ChunkEvent.Unload event) {
-        if (event.world.isRemote) return;
+        if (event.world.isRemote || !DeviceFlowMonitor.hasTracked()) return;
         for (Object tile : event.getChunk().chunkTileEntityMap.values()) {
             if (tile instanceof IGregTechTileEntity)
                 DeviceFlowMonitor.forget(((IGregTechTileEntity) tile).getMetaTileEntity());
@@ -199,19 +199,23 @@ public class DeviceEventHandler {
 
     /** Read-only holder union. Wearing/using a terminal, not this reconciliation, initializes its identity. */
     static Set<UUID> collectHeldTerminalIds(ItemStack[] mainInventory, IInventory baubles) {
-        Set<UUID> ids = new LinkedHashSet<>();
-        for (ItemStack stack : mainInventory) collectHeldTerminalId(ids, stack);
+        Set<UUID> ids = null;
+        for (ItemStack stack : mainInventory) ids = collectHeldTerminalId(ids, stack);
         if (baubles != null) for (int slot = 0; slot < baubles.getSizeInventory(); slot++) {
-            collectHeldTerminalId(ids, baubles.getStackInSlot(slot));
+            ids = collectHeldTerminalId(ids, baubles.getStackInSlot(slot));
         }
-        return ids;
+        return ids == null ? Collections.emptySet() : ids;
     }
 
-    private static void collectHeldTerminalId(Set<UUID> ids, ItemStack stack) {
+    private static Set<UUID> collectHeldTerminalId(Set<UUID> ids, ItemStack stack) {
         if (stack != null && stack.getItem() instanceof ItemDeviceInfoTerminal) {
             UUID id = ItemDeviceInfoTerminal.readTerminalId(stack);
-            if (id != null) ids.add(id);
+            if (id != null) {
+                if (ids == null) ids = new LinkedHashSet<>();
+                ids.add(id);
+            }
         }
+        return ids;
     }
 
     /**
@@ -230,6 +234,6 @@ public class DeviceEventHandler {
 
     /** 服务端向玩家发送本地化聊天提示（仅服务端调用） */
     private static void sendMessage(EntityPlayer player, String key, Object... args) {
-        player.addChatMessage(new ChatComponentText(StatCollector.translateToLocalFormatted(key, args)));
+        player.addChatMessage(new ChatComponentTranslation(key, args));
     }
 }

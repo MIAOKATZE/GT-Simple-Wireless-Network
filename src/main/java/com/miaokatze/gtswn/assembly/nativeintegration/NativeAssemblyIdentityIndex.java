@@ -19,7 +19,7 @@ import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
 
 /** Loaded-instance identity evidence for this feature only. It never owns or reconstructs inventories. */
-final class NativeAssemblyIdentityIndex {
+public final class NativeAssemblyIdentityIndex {
 
     private static final Map<UUID, List<ControllerClaim>> CONTROLLERS = new WeakHashMap<>();
     private static final Map<UUID, List<MemberClaim>> MEMBERS = new WeakHashMap<>();
@@ -109,6 +109,11 @@ final class NativeAssemblyIdentityIndex {
     private static void conflict(NativeAssemblySession first, NativeAssemblySession second, String reason) {
         if (first != null) first.identityConflict(reason);
         second.identityConflict(reason);
+    }
+
+    public static synchronized void clear() {
+        CONTROLLERS.clear();
+        MEMBERS.clear();
     }
 
     /** Explicit removal releases claims. An unload retains evidence until a same-position reload replaces it. */

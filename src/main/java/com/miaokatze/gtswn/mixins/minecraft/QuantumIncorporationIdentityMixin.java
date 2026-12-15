@@ -18,8 +18,8 @@ import com.miaokatze.gtswn.common.quantum.QuantumPolicyEpoch;
 import com.miaokatze.gtswn.common.quantum.QuantumTileLifecycle;
 
 @Mixin(TileEntity.class)
-public abstract class QuantumIncorporationIdentityMixin
-    implements QuantumIncorporationIdentity, QuantumControllerIdentity, QuantumPolicyEpoch.TrackedController {
+public abstract class QuantumIncorporationIdentityMixin implements QuantumIncorporationIdentity,
+    QuantumControllerIdentity, QuantumPolicyEpoch.TrackedController, QuantumTileLifecycle.LifecycleTrackable {
 
     @Unique
     private String gtswn$incorporationIdentity = "";
@@ -29,6 +29,19 @@ public abstract class QuantumIncorporationIdentityMixin
 
     @Unique
     private boolean gtswn$networkSafetyEnabled;
+
+    @Unique
+    private boolean gtswn$lifecycleValidated;
+
+    @Override
+    public boolean gtswn$isLifecycleValidated() {
+        return gtswn$lifecycleValidated;
+    }
+
+    @Override
+    public void gtswn$setLifecycleValidated(boolean validated) {
+        gtswn$lifecycleValidated = validated;
+    }
 
     @Override
     public boolean gtswn$isNetworkSafetyEnabled() {
@@ -66,13 +79,14 @@ public abstract class QuantumIncorporationIdentityMixin
 
     @Inject(method = "writeToNBT", at = @At("RETURN"))
     private void gtswn$writeIdentity(NBTTagCompound tag, CallbackInfo callback) {
+        boolean hasTags = !tag.hasNoTags();
         if (!gtswn$incorporationIdentity.isEmpty())
             tag.setString("GTSWN_IncorporationIdentity", gtswn$incorporationIdentity);
-        else tag.removeTag("GTSWN_IncorporationIdentity");
+        else if (hasTags) tag.removeTag("GTSWN_IncorporationIdentity");
         if (!gtswn$controllerIdentity.isEmpty()) tag.setString("GTSWN_ControllerIdentity", gtswn$controllerIdentity);
-        else tag.removeTag("GTSWN_ControllerIdentity");
+        else if (hasTags) tag.removeTag("GTSWN_ControllerIdentity");
         if (gtswn$networkSafetyEnabled) tag.setBoolean("GTSWN_NetworkSafetyEnabled", true);
-        else tag.removeTag("GTSWN_NetworkSafetyEnabled");
+        else if (hasTags) tag.removeTag("GTSWN_NetworkSafetyEnabled");
     }
 
     @Inject(method = "readFromNBT", at = @At("RETURN"))
@@ -85,16 +99,21 @@ public abstract class QuantumIncorporationIdentityMixin
 
     @Inject(method = "invalidate", at = @At("HEAD"))
     private void gtswn$removeRegistration(CallbackInfo callback) {
+        gtswn$lifecycleValidated = false;
         QuantumTileLifecycle.removed((TileEntity) (Object) this);
     }
 
     @Inject(method = "onChunkUnload", at = @At("HEAD"), remap = false)
     private void gtswn$unloadRegistration(CallbackInfo callback) {
+        gtswn$lifecycleValidated = false;
         QuantumTileLifecycle.unloaded((TileEntity) (Object) this);
     }
 
     @Inject(method = "validate", at = @At("HEAD"))
     private void gtswn$validateRegistration(CallbackInfo callback) {
-        QuantumTileLifecycle.validated((TileEntity) (Object) this);
+        TileEntity self = (TileEntity) (Object) this;
+        if (gtswn$lifecycleValidated && self.getWorldObj() != null) return;
+        if (self.getWorldObj() != null) gtswn$lifecycleValidated = true;
+        QuantumTileLifecycle.validated(self);
     }
 }

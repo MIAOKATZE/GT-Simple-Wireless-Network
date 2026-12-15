@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -98,32 +99,37 @@ public abstract class WirelessDynamoPowerPassMixin implements WirelessDynamoCont
     }
 
     // These reads follow TT's original per-hatch overvoltage branch. The original loop subtracts only the room it used.
-    @WrapOperation(
+    @Redirect(
         method = "addEnergyOutput_EM",
         at = @At(
             value = "INVOKE",
             target = "Lgregtech/api/metatileentity/implementations/MTEHatchDynamo;maxEUStore()J"),
         require = 2,
         allow = 2)
-    private long gtswn$ordinaryPacketRoom(MTEHatchDynamo hatch, Operation<Long> original,
+    private long gtswn$ordinaryPacketRoom(MTEHatchDynamo hatch,
         @Local(argsOnly = true, ordinal = 0) long packetVoltage, @Share("wirelessOutput") LocalBooleanRef hasWireless) {
-        return gtswn$effectivePacketCapacity(hatch, original.call(hatch), packetVoltage, hasWireless);
+        long capacity = hatch.maxEUStore();
+        return hatch instanceof WirelessLinkDynamoHatch link
+            ? gtswn$effectivePacketCapacity(link, capacity, packetVoltage, hasWireless)
+            : capacity;
     }
 
-    @WrapOperation(
+    @Redirect(
         method = "addEnergyOutput_EM",
         at = @At(value = "INVOKE", target = "Ltectech/thing/metaTileEntity/hatch/MTEHatchDynamoMulti;maxEUStore()J"),
         require = 2,
         allow = 2)
-    private long gtswn$multiPacketRoom(MTEHatchDynamoMulti hatch, Operation<Long> original,
+    private long gtswn$multiPacketRoom(MTEHatchDynamoMulti hatch,
         @Local(argsOnly = true, ordinal = 0) long packetVoltage, @Share("wirelessOutput") LocalBooleanRef hasWireless) {
-        return gtswn$effectivePacketCapacity(hatch, original.call(hatch), packetVoltage, hasWireless);
+        long capacity = hatch.maxEUStore();
+        return hatch instanceof WirelessLinkDynamoHatch link
+            ? gtswn$effectivePacketCapacity(link, capacity, packetVoltage, hasWireless)
+            : capacity;
     }
 
     @Unique
-    private static long gtswn$effectivePacketCapacity(MTEHatchDynamo hatch, long capacity, long packetVoltage,
+    private static long gtswn$effectivePacketCapacity(WirelessLinkDynamoHatch link, long capacity, long packetVoltage,
         LocalBooleanRef hasWireless) {
-        if (!(hatch instanceof WirelessLinkDynamoHatch link)) return capacity;
         hasWireless.set(true);
         long stored = link.getBaseMetaTileEntity()
             .getStoredEU();
@@ -132,18 +138,18 @@ public abstract class WirelessDynamoPowerPassMixin implements WirelessDynamoCont
         return stored + Math.min(allowed, capacity - stored);
     }
 
-    @WrapOperation(
+    @Redirect(
         method = "addEnergyOutput_EM",
         at = @At(value = "INVOKE", target = "Ljava/lang/Math;min(JJ)J"),
         require = 1,
         allow = 1)
-    private long gtswn$retainRemainder(long total, long capacity, Operation<Long> original,
-        @Local(name = "euVar") long remaining, @Share("wirelessOutput") LocalBooleanRef hasWireless) {
+    private long gtswn$retainRemainder(long total, long capacity, @Local(name = "euVar") long remaining,
+        @Share("wirelessOutput") LocalBooleanRef hasWireless) {
         if (hasWireless.get() && remaining > 0 && total < 0) return capacity;
-        return original.call(total, capacity);
+        return Math.min(total, capacity);
     }
 
-    @WrapOperation(
+    @Redirect(
         method = "powerPass",
         at = @At(
             value = "INVOKE",
@@ -152,11 +158,11 @@ public abstract class WirelessDynamoPowerPassMixin implements WirelessDynamoCont
         require = 1,
         allow = 1)
     private boolean gtswn$ordinaryPacketFits(IGregTechTileEntity controller, long cost, boolean ignoreShortage,
-        Operation<Boolean> original, @Local MTEHatchDynamo hatch, @Local(name = "euToInject") long packet) {
-        return gtswn$fits(hatch, packet) && original.call(controller, cost, ignoreShortage);
+        @Local MTEHatchDynamo hatch, @Local(name = "euToInject") long packet) {
+        return gtswn$fits(hatch, packet) && controller.decreaseStoredEnergyUnits(cost, ignoreShortage);
     }
 
-    @WrapOperation(
+    @Redirect(
         method = "powerPass",
         at = @At(
             value = "INVOKE",
@@ -165,8 +171,8 @@ public abstract class WirelessDynamoPowerPassMixin implements WirelessDynamoCont
         require = 1,
         allow = 1)
     private boolean gtswn$multiPacketFits(IGregTechTileEntity controller, long cost, boolean ignoreShortage,
-        Operation<Boolean> original, @Local MTEHatchDynamoMulti hatch, @Local(name = "euToInject") long packet) {
-        return gtswn$fits(hatch, packet) && original.call(controller, cost, ignoreShortage);
+        @Local MTEHatchDynamoMulti hatch, @Local(name = "euToInject") long packet) {
+        return gtswn$fits(hatch, packet) && controller.decreaseStoredEnergyUnits(cost, ignoreShortage);
     }
 
     @Unique

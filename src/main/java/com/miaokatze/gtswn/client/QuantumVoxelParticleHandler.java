@@ -13,6 +13,7 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.culling.ClippingHelperImpl;
 import net.minecraft.client.renderer.culling.Frustrum;
 import net.minecraft.entity.Entity;
 import net.minecraft.tileentity.TileEntity;
@@ -43,14 +44,18 @@ public final class QuantumVoxelParticleHandler {
     private static final int EMISSION_BUDGET = 32;
     private static final int SOURCE_BUDGET = 128;
     private static final int DISCOVERY_BUDGET = 256;
+    private static final int IDLE_DISCOVERY_INTERVAL = 20;
     private static final float[] FACE_SHADE = { .65F, 1F, .8F, .8F, .7F, .7F };
 
     private final List<Particle> particles = new ArrayList<>();
     private final Set<TileEntityNetworkQuantumNode> nodes = Collections.newSetFromMap(new IdentityHashMap<>());
     private final ArrayList<TileEntity> sources = new ArrayList<>();
+    private Frustrum frustum;
     private World currentWorld;
     private int discoveryCursor;
     private int sourceCursor;
+    private int lastLoadedTileCount = -1;
+    private int discoveryIdleCooldown;
 
     private QuantumVoxelParticleHandler() {}
 
@@ -79,6 +84,8 @@ public final class QuantumVoxelParticleHandler {
         sources.trimToSize();
         discoveryCursor = 0;
         sourceCursor = 0;
+        lastLoadedTileCount = -1;
+        discoveryIdleCooldown = 0;
         currentWorld = null;
     }
 
@@ -102,6 +109,8 @@ public final class QuantumVoxelParticleHandler {
             if (!particle.valid(world) || ++particle.age >= particle.lifetime) {
                 iterator.remove();
             } else {
+                particle.tickValid = true;
+                particle.refreshColor(world);
                 particle.previousX = particle.x;
                 particle.previousY = particle.y;
                 particle.previousZ = particle.z;
@@ -181,9 +190,25 @@ public final class QuantumVoxelParticleHandler {
     private void discover(World world) {
         // Vanilla's already-loaded list is read incrementally; no chunk lookup or force-loading to discover nodes.
         List<?> loaded = world.loadedTileEntityList;
-        int count = Math.min(DISCOVERY_BUDGET, loaded.size());
+        int loadedSize = loaded.size();
+        if (loadedSize == 0) {
+            lastLoadedTileCount = 0;
+            return;
+        }
+        boolean listChanged = loadedSize != lastLoadedTileCount;
+        if (nodes.isEmpty() && !listChanged) {
+            if (discoveryIdleCooldown > 0) {
+                discoveryIdleCooldown--;
+                return;
+            }
+            discoveryIdleCooldown = IDLE_DISCOVERY_INTERVAL - 1;
+        } else {
+            discoveryIdleCooldown = 0;
+        }
+        lastLoadedTileCount = loadedSize;
+        int count = Math.min(DISCOVERY_BUDGET, loadedSize);
         for (int i = 0; i < count; i++) {
-            Object tile = loaded.get(Math.floorMod(discoveryCursor++, loaded.size()));
+            Object tile = loaded.get(Math.floorMod(discoveryCursor++, loadedSize));
             if (tile instanceof TileEntity host) {
                 TileEntityNetworkQuantumNode node = QuantumNodePart.find(host);
                 if (node != null) nodes.add(node);
@@ -245,7 +270,8 @@ public final class QuantumVoxelParticleHandler {
         double cameraX = camera.lastTickPosX + (camera.posX - camera.lastTickPosX) * event.partialTicks;
         double cameraY = camera.lastTickPosY + (camera.posY - camera.lastTickPosY) * event.partialTicks;
         double cameraZ = camera.lastTickPosZ + (camera.posZ - camera.lastTickPosZ) * event.partialTicks;
-        Frustrum frustum = new Frustrum();
+        if (frustum == null) frustum = new Frustrum();
+        else ClippingHelperImpl.getInstance();
         frustum.setPosition(cameraX, cameraY, cameraZ);
         prepareParticles(event.partialTicks, frustum, cameraX, cameraY, cameraZ);
         float lightX = OpenGlHelper.lastBrightnessX;
@@ -298,24 +324,14 @@ public final class QuantumVoxelParticleHandler {
         for (Particle particle : particles) {
             particle.bodyVisible = false;
             particle.glowVisible = false;
+            if (!particle.tickValid) continue;
             double x = particle.previousX + (particle.x - particle.previousX) * partialTicks;
             double y = particle.previousY + (particle.y - particle.previousY) * partialTicks;
             double z = particle.previousZ + (particle.z - particle.previousZ) * partialTicks;
-            if (!withinRenderDistance(x, y, z, cameraX, cameraY, cameraZ, Config.quantumRenderDistance)
-                || !particle.valid(currentWorld)) continue;
+            if (!withinRenderDistance(x, y, z, cameraX, cameraY, cameraZ, Config.quantumRenderDistance)) continue;
             particle.renderX = x;
             particle.renderY = y;
             particle.renderZ = z;
-            int rgb = QuantumNetworkColor.rgb(
-                particle.node ? ((TileEntityNetworkQuantumNode) particle.source).getColorIndex()
-                    : QuantumIncorporationClientState.colorIndex(
-                        currentWorld,
-                        particle.source.xCoord,
-                        particle.source.yCoord,
-                        particle.source.zCoord));
-            particle.red = ((rgb >> 16) & 255) / 255F;
-            particle.green = ((rgb >> 8) & 255) / 255F;
-            particle.blue = (rgb & 255) / 255F;
             double progress = (particle.age + partialTicks) / particle.lifetime;
             particle.alpha = (float) (Math.min(1, (particle.age + partialTicks + 1) / 3) * (1 - progress));
             particle.renderRadius = particle.radius * particleSizeMultiplier(Config.quantumParticleSizePercent);
@@ -361,6 +377,8 @@ public final class QuantumVoxelParticleHandler {
         private double previousX, previousY, previousZ, x, y, z;
         private int age;
         private final AxisAlignedBB renderBounds = AxisAlignedBB.getBoundingBox(0, 0, 0, 0, 0, 0);
+        private boolean tickValid = true;
+        private int colorIndex = Integer.MIN_VALUE;
         private boolean bodyVisible, glowVisible;
         private double renderX, renderY, renderZ, renderRadius;
         private float red, green, blue, alpha;
@@ -393,6 +411,18 @@ public final class QuantumVoxelParticleHandler {
             previousX = x;
             previousY = y;
             previousZ = z;
+            refreshColor(world);
+        }
+
+        private void refreshColor(World world) {
+            int nextIndex = node ? ((TileEntityNetworkQuantumNode) source).getColorIndex()
+                : QuantumIncorporationClientState.colorIndex(world, source.xCoord, source.yCoord, source.zCoord);
+            if (nextIndex == colorIndex) return;
+            colorIndex = nextIndex;
+            int rgb = QuantumNetworkColor.rgb(nextIndex);
+            red = ((rgb >> 16) & 255) / 255F;
+            green = ((rgb >> 8) & 255) / 255F;
+            blue = (rgb & 255) / 255F;
         }
 
         private boolean valid(World world) {

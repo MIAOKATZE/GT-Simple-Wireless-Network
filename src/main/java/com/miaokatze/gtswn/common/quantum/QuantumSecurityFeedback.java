@@ -22,7 +22,11 @@ public final class QuantumSecurityFeedback {
             player.addChatMessage(new ChatComponentTranslation(key));
     }
 
-    static boolean allow(String target, String key, long now) {
+    public static synchronized void clear() {
+        SENT.clear();
+    }
+
+    static synchronized boolean allow(String target, String key, long now) {
         String identity = target + ":" + key;
         Long previous = SENT.get(identity);
         if (previous != null && now - previous >= 0 && now - previous < COOLDOWN_NANOS) return false;

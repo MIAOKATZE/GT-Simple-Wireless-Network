@@ -19,6 +19,8 @@ import net.minecraftforge.common.util.ForgeDirection;
 import com.cleanroommc.modularui.factory.PosGuiData;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.UISettings;
+import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
+import com.cleanroommc.modularui.value.sync.DoubleSyncValue;
 import com.cleanroommc.modularui.value.sync.IntSyncValue;
 import com.cleanroommc.modularui.value.sync.LongSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
@@ -70,18 +72,21 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
     private boolean nativeHistoryAvailable;
     private long lastObservedNativeClock = Long.MIN_VALUE;
 
-    // UI 同步字段
-    // 初始值使用本地化文本（带 § 颜色代码），避免机器刚放置、onPostTick 未执行时打开 GUI 显示无颜色文本
-    private String cachedModeText = StatCollector.translateToLocal("gtswn.ui.mode.normal");
-    private String cachedEUText = StatCollector.translateToLocalFormatted("gtswn.ui.wireless.energy", "0");
-    private String cachedStatusText = StatCollector.translateToLocal("gtswn.ui.network.status.nochange");
-    private String cachedRealtimeStatusText = StatCollector
-        .translateToLocal("gtswn.ui.network.realtime_status.nochange");
-    private String cachedRedstoneModeText = StatCollector.translateToLocalFormatted(
-        "gtswn.ui.redstone.mode",
-        StatCollector.translateToLocal("gtswn.ui.redstone.mode.off"));
-    private String cachedRedstoneOutputText = StatCollector.translateToLocal("gtswn.ui.redstone.output.off");
-    private String cachedModeDescText = StatCollector.translateToLocal("gtswn.ui.redstone.desc.off");
+    // UI 同步原始状态码（服务端仅同步原始数值/状态码，客户端按本地语言动态格式化）
+    private static final int STATUS_NO_CHANGE = 0;
+    private static final int STATUS_RELOAD = 1;
+    private static final int STATUS_UNAVAILABLE = 2;
+    private static final int STATUS_ARCHIVE_LIMIT = 3;
+    private static final int STATUS_LONG_TERM_SILENT = 4;
+    private static final int STATUS_SILENT = 5;
+    private static final int STATUS_LESS_THAN_1 = 6;
+    private static final int STATUS_ACTIVE = 7;
+
+    private String syncedRawEu = "0";
+    private int syncedAvgStatusCode = STATUS_NO_CHANGE;
+    private double syncedAvgEut = 0.0;
+    private int syncedRealtimeStatusCode = STATUS_NO_CHANGE;
+    private double syncedRealtimeEut = 0.0;
 
     // 红石控制相关
     private int redstoneMode = 0; // 0=关闭, 1=正向, 2=反向, 3=正向区间, 4=反向区间
@@ -364,116 +369,150 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
         NativeWirelessEUSnapshot observation = nativeSnapshot();
         boolean bound = bindNativeHistory(observation, false);
         boolean inReloadDelay = redstoneReloadUntilTick != Long.MIN_VALUE && worldTick < redstoneReloadUntilTick;
+        syncedRawEu = observation == null ? "" : observation.amount.toString();
         if (inReloadDelay) {
-            cachedStatusText = StatCollector.translateToLocal("gtswn.ui.network.status.reload");
-            cachedRealtimeStatusText = StatCollector.translateToLocal("gtswn.ui.network.realtime_status.reload");
+            syncedAvgStatusCode = STATUS_RELOAD;
+            syncedAvgEut = 0.0;
+            syncedRealtimeStatusCode = STATUS_RELOAD;
+            syncedRealtimeEut = 0.0;
         } else if (observation == null) {
-            cachedStatusText = "...";
-            cachedRealtimeStatusText = "...";
+            syncedAvgStatusCode = STATUS_UNAVAILABLE;
+            syncedAvgEut = 0.0;
+            syncedRealtimeStatusCode = STATUS_UNAVAILABLE;
+            syncedRealtimeEut = 0.0;
         } else if (!bound) {
-            cachedStatusText = "History archive limit";
-            cachedRealtimeStatusText = "...";
+            syncedAvgStatusCode = STATUS_ARCHIVE_LIMIT;
+            syncedAvgEut = 0.0;
+            syncedRealtimeStatusCode = STATUS_UNAVAILABLE;
+            syncedRealtimeEut = 0.0;
         } else {
-            cachedStatusText = formatEUTStatus();
-            cachedRealtimeStatusText = nativeHistoryAvailable ? formatRealtimeEUTStatus() : "...";
+            refreshAvgStatusState();
+            if (nativeHistoryAvailable) {
+                refreshRealtimeStatusState();
+            } else {
+                syncedRealtimeStatusCode = STATUS_UNAVAILABLE;
+                syncedRealtimeEut = 0.0;
+            }
         }
-        cachedModeText = getModeTextForDisplayMode(displayMode);
-        cachedEUText = getWirelessEUText(observation);
-        cachedRedstoneModeText = getRedstoneModeText();
-        cachedRedstoneOutputText = redstoneOutput ? translate("gtswn.ui.redstone.output.on")
-            : translate("gtswn.ui.redstone.output.off");
-        cachedModeDescText = getModeDescText();
     }
 
-    /** 根据数据集计算 EU/t 并格式化显示文本。 */
-    private String formatEUTStatus() {
-        // 数据不足（仅 0 或 1 个采样点），无法计算斜率
+    /** 根据数据集计算平均 EU/t 与状态码（服务端）。 */
+    private void refreshAvgStatusState() {
         if (dataSet.size() < 2) {
             euPerTick = 0.0;
-            return StatCollector.translateToLocal("gtswn.ui.network.status.nochange");
+            syncedAvgEut = 0.0;
+            syncedAvgStatusCode = STATUS_NO_CHANGE;
+            return;
         }
-
-        // 由 EUDataSet 计算 EU/t 斜率（BigDecimal 精确除法）
         double eut = dataSet.calculateEUT();
         euPerTick = eut;
-
-        // 绝对无变化（首末两点 EU 完全相等）
+        syncedAvgEut = eut;
         if (eut == 0.0) {
-            // 长期静默：静默模式持续 ≥ 300s（数据集压缩为 2 个数据点）
-            if (dataSet.isLongTermSilent()) {
-                return StatCollector.translateToLocal("gtswn.ui.network.status.longtermsilent");
-            }
-            return StatCollector.translateToLocal("gtswn.ui.network.status.silent");
-        }
-
-        double absEut = Math.abs(eut);
-
-        // 小于 1 EU/t：变化过小，近似无变化
-        if (absEut < 1.0) {
-            return StatCollector.translateToLocal("gtswn.ui.network.status.lessthan1");
-        }
-
-        // 正常显示：数值 + GT 电压等级
-        // 上升：gtswn.ui.network.status.up = "§b电网状态: §a↑ +%s §bEU/t (§f%s§b)"
-        // 下降：gtswn.ui.network.status.down = "§b电网状态: §c↓ -%s §bEU/t (§f%s§b)"
-        // displayMode: 0=常规, 1=科学, 2=千位
-        String euPerTickStr;
-        switch (displayMode) {
-            case 1:
-                euPerTickStr = FormatUtil.formatScientificDouble(absEut);
-                break;
-            case 2:
-                euPerTickStr = FormatUtil.formatMetricDouble(absEut, 2);
-                break;
-            case 0:
-            default:
-                euPerTickStr = FormatUtil.formatNormalDouble(absEut);
-                break;
-        }
-        String gtPowerText = GTTierUtil.formatGTPower(eut);
-        if (eut > 0) {
-            return String
-                .format(StatCollector.translateToLocal("gtswn.ui.network.status.up"), euPerTickStr, gtPowerText);
+            syncedAvgStatusCode = dataSet.isLongTermSilent() ? STATUS_LONG_TERM_SILENT : STATUS_SILENT;
+        } else if (Math.abs(eut) < 1.0) {
+            syncedAvgStatusCode = STATUS_LESS_THAN_1;
         } else {
-            return String
-                .format(StatCollector.translateToLocal("gtswn.ui.network.status.down"), euPerTickStr, gtPowerText);
+            syncedAvgStatusCode = STATUS_ACTIVE;
         }
     }
 
-    private String formatRealtimeEUTStatus() {
+    /** 根据数据集计算实时 EU/t 与状态码（服务端）。 */
+    private void refreshRealtimeStatusState() {
         if (dataSet.size() < 2) {
             realtimeEuPerTick = 0.0;
-            return StatCollector.translateToLocal("gtswn.ui.network.realtime_status.nochange");
+            syncedRealtimeEut = 0.0;
+            syncedRealtimeStatusCode = STATUS_NO_CHANGE;
+            return;
         }
-
         double eut = dataSet.calculateRecentEUT();
         realtimeEuPerTick = eut;
+        syncedRealtimeEut = eut;
         if (eut == 0.0) {
-            return StatCollector.translateToLocal("gtswn.ui.network.realtime_status.silent");
+            syncedRealtimeStatusCode = STATUS_SILENT;
+        } else if (Math.abs(eut) < 1.0) {
+            syncedRealtimeStatusCode = STATUS_LESS_THAN_1;
+        } else {
+            syncedRealtimeStatusCode = STATUS_ACTIVE;
         }
+    }
 
-        double absEut = Math.abs(eut);
-        if (absEut < 1.0) {
-            return StatCollector.translateToLocal("gtswn.ui.network.realtime_status.lessthan1");
-        }
-
-        // displayMode: 0=常规, 1=科学, 2=千位
-        String euPerTickStr;
-        switch (displayMode) {
+    private static String formatEutNumber(double absEut, int mode) {
+        switch (mode) {
             case 1:
-                euPerTickStr = FormatUtil.formatScientificDouble(absEut);
-                break;
+                return FormatUtil.formatScientificDouble(absEut);
             case 2:
-                euPerTickStr = FormatUtil.formatMetricDouble(absEut, 2);
-                break;
+                return FormatUtil.formatMetricDouble(absEut, 2);
             case 0:
             default:
-                euPerTickStr = FormatUtil.formatNormalDouble(absEut);
-                break;
+                return FormatUtil.formatNormalDouble(absEut);
         }
-        String gtPowerText = GTTierUtil.formatGTPower(eut);
-        String key = eut > 0 ? "gtswn.ui.network.realtime_status.up" : "gtswn.ui.network.realtime_status.down";
-        return String.format(StatCollector.translateToLocal(key), euPerTickStr, gtPowerText);
+    }
+
+    private String formatAvgStatusText(int statusCode, double eut, int mode) {
+        switch (statusCode) {
+            case STATUS_RELOAD:
+                return StatCollector.translateToLocal("gtswn.ui.network.status.reload");
+            case STATUS_UNAVAILABLE:
+                return "...";
+            case STATUS_ARCHIVE_LIMIT:
+                return "History archive limit";
+            case STATUS_LONG_TERM_SILENT:
+                return StatCollector.translateToLocal("gtswn.ui.network.status.longtermsilent");
+            case STATUS_SILENT:
+                return StatCollector.translateToLocal("gtswn.ui.network.status.silent");
+            case STATUS_LESS_THAN_1:
+                return StatCollector.translateToLocal("gtswn.ui.network.status.lessthan1");
+            case STATUS_ACTIVE: {
+                String euPerTickStr = formatEutNumber(Math.abs(eut), mode);
+                String gtPowerText = GTTierUtil.formatGTPower(eut);
+                String key = eut > 0 ? "gtswn.ui.network.status.up" : "gtswn.ui.network.status.down";
+                return String.format(StatCollector.translateToLocal(key), euPerTickStr, gtPowerText);
+            }
+            case STATUS_NO_CHANGE:
+            default:
+                return StatCollector.translateToLocal("gtswn.ui.network.status.nochange");
+        }
+    }
+
+    private String formatRealtimeStatusText(int statusCode, double eut, int mode) {
+        switch (statusCode) {
+            case STATUS_RELOAD:
+                return StatCollector.translateToLocal("gtswn.ui.network.realtime_status.reload");
+            case STATUS_UNAVAILABLE:
+                return "...";
+            case STATUS_SILENT:
+                return StatCollector.translateToLocal("gtswn.ui.network.realtime_status.silent");
+            case STATUS_LESS_THAN_1:
+                return StatCollector.translateToLocal("gtswn.ui.network.realtime_status.lessthan1");
+            case STATUS_ACTIVE: {
+                String euPerTickStr = formatEutNumber(Math.abs(eut), mode);
+                String gtPowerText = GTTierUtil.formatGTPower(eut);
+                String key = eut > 0 ? "gtswn.ui.network.realtime_status.up" : "gtswn.ui.network.realtime_status.down";
+                return String.format(StatCollector.translateToLocal(key), euPerTickStr, gtPowerText);
+            }
+            case STATUS_NO_CHANGE:
+            default:
+                return StatCollector.translateToLocal("gtswn.ui.network.realtime_status.nochange");
+        }
+    }
+
+    private String formatWirelessEUText(String rawEu, int mode) {
+        if (rawEu == null || rawEu.isEmpty()) return "...";
+        BigInteger eu;
+        try {
+            eu = new BigInteger(rawEu);
+        } catch (NumberFormatException ignored) {
+            return "...";
+        }
+        switch (mode) {
+            case 1:
+                return translate("gtswn.ui.wireless.energy.scientific", FormatUtil.formatScientific(eu));
+            case 2:
+                return translate("gtswn.ui.wireless.energy", FormatUtil.formatMetric(eu, 2));
+            case 0:
+            default:
+                return translate("gtswn.ui.wireless.energy", FormatUtil.formatNormal(eu));
+        }
     }
 
     // 获取无线电网能量
@@ -599,8 +638,12 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
             EnumChatFormatting.BLUE + getLocalName() + EnumChatFormatting.RESET,
             // 电网容量（复用 UI 的格式化文本，含"能量: xxx EU"）
             StatCollector.translateToLocalFormatted("gtswn.info.energy", getWirelessEUText()),
-            StatCollector.translateToLocalFormatted("gtswn.info.average_status", cachedStatusText),
-            StatCollector.translateToLocalFormatted("gtswn.info.realtime_status", cachedRealtimeStatusText) };
+            StatCollector.translateToLocalFormatted(
+                "gtswn.info.average_status",
+                formatAvgStatusText(syncedAvgStatusCode, syncedAvgEut, displayMode)),
+            StatCollector.translateToLocalFormatted(
+                "gtswn.info.realtime_status",
+                formatRealtimeStatusText(syncedRealtimeStatusCode, syncedRealtimeEut, displayMode)) };
     }
 
     /**
@@ -681,35 +724,28 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
         LongSyncValue param2Sync = new LongSyncValue(this::getParam2Value, this::setParam2Value).allowC2S();
         syncManager.syncValue("param2Value", param2Sync);
 
-        // 6 个动态文本（服务端 onPostTick 更新，单向同步到客户端）
-        StringSyncValue modeTextSync = new StringSyncValue(this::getCachedModeText, this::setCachedModeText);
-        syncManager.syncValue("cachedModeText", modeTextSync);
+        // 原始遥测数值/状态码（单向 S2C 同步，客户端按本地语言与 displayMode 动态格式化）
+        StringSyncValue rawEuSync = new StringSyncValue(this::getSyncedRawEu, this::setSyncedRawEu);
+        syncManager.syncValue("rawEu", rawEuSync);
 
-        StringSyncValue euTextSync = new StringSyncValue(this::getCachedEUText, this::setCachedEUText);
-        syncManager.syncValue("cachedEUText", euTextSync);
+        IntSyncValue avgStatusCodeSync = new IntSyncValue(this::getSyncedAvgStatusCode, this::setSyncedAvgStatusCode);
+        syncManager.syncValue("avgStatusCode", avgStatusCodeSync);
 
-        StringSyncValue statusTextSync = new StringSyncValue(this::getCachedStatusText, this::setCachedStatusText);
-        syncManager.syncValue("cachedStatusText", statusTextSync);
+        DoubleSyncValue avgEutSync = new DoubleSyncValue(this::getSyncedAvgEut, this::setSyncedAvgEut);
+        syncManager.syncValue("avgEut", avgEutSync);
 
-        StringSyncValue realtimeStatusTextSync = new StringSyncValue(
-            this::getCachedRealtimeStatusText,
-            this::setCachedRealtimeStatusText);
-        syncManager.syncValue("cachedRealtimeStatusText", realtimeStatusTextSync);
+        IntSyncValue realtimeStatusCodeSync = new IntSyncValue(
+            this::getSyncedRealtimeStatusCode,
+            this::setSyncedRealtimeStatusCode);
+        syncManager.syncValue("realtimeStatusCode", realtimeStatusCodeSync);
 
-        StringSyncValue redstoneModeTextSync = new StringSyncValue(
-            this::getCachedRedstoneModeText,
-            this::setCachedRedstoneModeText);
-        syncManager.syncValue("cachedRedstoneModeText", redstoneModeTextSync);
+        DoubleSyncValue realtimeEutSync = new DoubleSyncValue(this::getSyncedRealtimeEut, this::setSyncedRealtimeEut);
+        syncManager.syncValue("realtimeEut", realtimeEutSync);
 
-        StringSyncValue redstoneOutputTextSync = new StringSyncValue(
-            this::getCachedRedstoneOutputText,
-            this::setCachedRedstoneOutputText);
-        syncManager.syncValue("cachedRedstoneOutputText", redstoneOutputTextSync);
-
-        StringSyncValue modeDescTextSync = new StringSyncValue(
-            this::getCachedModeDescText,
-            this::setCachedModeDescText);
-        syncManager.syncValue("cachedModeDescText", modeDescTextSync);
+        BooleanSyncValue redstoneOutputSync = new BooleanSyncValue(
+            this::getSyncedRedstoneOutput,
+            this::setSyncedRedstoneOutput);
+        syncManager.syncValue("redstoneOutput", redstoneOutputSync);
 
         ModularPanel panel = GTGuis.mteTemplatePanelBuilder(this, guiData, syncManager, uiSettings)
             .setWidth(414)
@@ -727,7 +763,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
             GtswnV9
                 .button(
                     "wireless_monitor.control.1",
-                    () -> currentReading(cachedModeText),
+                    () -> currentReading(getModeTextForDisplayMode(displayModeSync.getIntValue())),
                     () -> displayModeSync.setValue((displayModeSync.getIntValue() + 1) % 3))
                 .pos(279, 4)
                 .size(123, 17)
@@ -735,14 +771,41 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
 
         ParentWidget<?> readings = GtswnV9.band("wireless_monitor.readings", 12, 24, 390, 89);
         body.child(readings);
-        addReading(readings, 0, "gtswn.ui.v9.energy", "EU", () -> cachedEUText, anchorModeSync);
-        addReading(readings, 1, "gtswn.ui.v9.average", "EU/t", () -> cachedStatusText, anchorModeSync);
-        addReading(readings, 2, "gtswn.ui.v9.instant", "EU/t", () -> cachedRealtimeStatusText, anchorModeSync);
+        addReading(
+            readings,
+            0,
+            "gtswn.ui.v9.energy",
+            "EU",
+            () -> formatWirelessEUText(rawEuSync.getStringValue(), displayModeSync.getIntValue()),
+            anchorModeSync);
+        addReading(
+            readings,
+            1,
+            "gtswn.ui.v9.average",
+            "EU/t",
+            () -> formatAvgStatusText(avgStatusCodeSync.getIntValue(), syncedAvgEut, displayModeSync.getIntValue()),
+            anchorModeSync);
+        addReading(
+            readings,
+            2,
+            "gtswn.ui.v9.instant",
+            "EU/t",
+            () -> formatRealtimeStatusText(
+                realtimeStatusCodeSync.getIntValue(),
+                syncedRealtimeEut,
+                displayModeSync.getIntValue()),
+            anchorModeSync);
 
         ParentWidget<?> rules = GtswnV9.band("wireless_monitor.rules", 12, 116, 390, 72);
         body.child(rules);
         rules.child(
-            GtswnV9.label("wireless_monitor.redstone", () -> GtswnV9.plain(cachedRedstoneModeText), 7, 2, 272, 17));
+            GtswnV9.label(
+                "wireless_monitor.redstone",
+                () -> GtswnV9.plain(formatRedstoneModeText(redstoneModeSync.getIntValue())),
+                7,
+                2,
+                272,
+                17));
         rules.child(
             GtswnV9
                 .button(
@@ -752,11 +815,23 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
                 .pos(281, 2)
                 .size(103, 17)
                 .addTooltipLine(translate("gtswn.ui.tooltip.toggle.redstone")));
-        rules.child(GtswnV9.label("wireless_monitor.rule", () -> GtswnV9.plain(cachedModeDescText), 7, 20, 376, 12));
+        rules.child(
+            GtswnV9.label(
+                "wireless_monitor.rule",
+                () -> GtswnV9.plain(formatModeDescText(redstoneModeSync.getIntValue())),
+                7,
+                20,
+                376,
+                12));
         addThreshold(rules, 1, 33, 6, param1Sync);
         addThreshold(rules, 2, 51, 10, param2Sync);
         body.child(
-            GtswnV9.status("wireless_monitor.output", () -> GtswnV9.plain(cachedRedstoneOutputText))
+            GtswnV9
+                .status(
+                    "wireless_monitor.output",
+                    () -> GtswnV9.plain(
+                        redstoneOutputSync.getBoolValue() ? translate("gtswn.ui.redstone.output.on")
+                            : translate("gtswn.ui.redstone.output.off")))
                 .pos(12, 192)
                 .size(390, 17));
         return panel;
@@ -893,14 +968,8 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
     public void setDisplayMode(int mode) {
         // 钳制到 [0,2]，避免异常同步值破坏显示
         this.displayMode = Math.max(0, Math.min(2, mode));
-        // 立即更新缓存文本，实现实时 UI 响应（无需等 5 秒 onPostTick）
-        cachedModeText = getModeTextForDisplayMode(this.displayMode);
-        cachedEUText = getWirelessEUText();
-        // 服务端重算 EU/t 状态文本格式（常规/科学/千位），通过 StringSyncValue S2C 同步给客户端
-        // 客户端不重算：dataSet 数据仅在服务端，客户端重算会返回"无变化"覆盖真实状态导致闪烁
         if (getBaseMetaTileEntity() != null && getBaseMetaTileEntity().isServerSide()) {
-            cachedStatusText = formatEUTStatus();
-            cachedRealtimeStatusText = formatRealtimeEUTStatus();
+            textCacheDirty = true;
             getBaseMetaTileEntity().markDirty();
         }
     }
@@ -919,9 +988,6 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
         this.redstoneMode = Math.max(0, Math.min(4, mode));
         redstoneSettingsDirty = true;
         textCacheDirty = true;
-        // 立即更新缓存文本，实现实时 UI 响应（无需等 30 秒 onPostTick）
-        cachedRedstoneModeText = getRedstoneModeText();
-        cachedModeDescText = getModeDescText();
         if (getBaseMetaTileEntity() != null) {
             getBaseMetaTileEntity().markDirty();
         }
@@ -1005,109 +1071,63 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
         }
     }
 
-    /**
-     * 获取模式文本（用于 StringSyncValue 同步）
-     */
-    public String getCachedModeText() {
+    private String getSyncedRawEu() {
         ensureTextCacheFresh();
-        return cachedModeText;
+        return syncedRawEu;
     }
 
-    /**
-     * 设置模式文本（用于 StringSyncValue 同步）
-     */
-    public void setCachedModeText(String text) {
-        this.cachedModeText = text;
+    private void setSyncedRawEu(String value) {
+        this.syncedRawEu = value == null ? "" : value;
     }
 
-    /**
-     * 获取能量文本（用于 StringSyncValue 同步）
-     */
-    public String getCachedEUText() {
+    private int getSyncedAvgStatusCode() {
         ensureTextCacheFresh();
-        return cachedEUText;
+        return syncedAvgStatusCode;
     }
 
-    /**
-     * 设置能量文本（用于 StringSyncValue 同步）
-     */
-    public void setCachedEUText(String text) {
-        this.cachedEUText = text;
+    private void setSyncedAvgStatusCode(int code) {
+        this.syncedAvgStatusCode = code;
     }
 
-    /**
-     * 获取状态文本（用于 StringSyncValue 同步）
-     */
-    public String getCachedStatusText() {
+    private double getSyncedAvgEut() {
         ensureTextCacheFresh();
-        return cachedStatusText;
+        return syncedAvgEut;
     }
 
-    /**
-     * 设置状态文本（用于 StringSyncValue 同步）
-     */
-    public void setCachedStatusText(String text) {
-        this.cachedStatusText = text;
+    private void setSyncedAvgEut(double value) {
+        this.syncedAvgEut = Double.isFinite(value) ? value : 0.0;
     }
 
-    public String getCachedRealtimeStatusText() {
+    private int getSyncedRealtimeStatusCode() {
         ensureTextCacheFresh();
-        return cachedRealtimeStatusText;
+        return syncedRealtimeStatusCode;
     }
 
-    public void setCachedRealtimeStatusText(String text) {
-        this.cachedRealtimeStatusText = text;
+    private void setSyncedRealtimeStatusCode(int code) {
+        this.syncedRealtimeStatusCode = code;
     }
 
-    /**
-     * 获取红石模式文本（用于 StringSyncValue 同步）
-     */
-    public String getCachedRedstoneModeText() {
+    private double getSyncedRealtimeEut() {
         ensureTextCacheFresh();
-        return cachedRedstoneModeText;
+        return syncedRealtimeEut;
     }
 
-    /**
-     * 设置红石模式文本（用于 StringSyncValue 同步）
-     */
-    public void setCachedRedstoneModeText(String text) {
-        this.cachedRedstoneModeText = text;
+    private void setSyncedRealtimeEut(double value) {
+        this.syncedRealtimeEut = Double.isFinite(value) ? value : 0.0;
     }
 
-    /**
-     * 获取红石输出文本（用于 StringSyncValue 同步）
-     */
-    public String getCachedRedstoneOutputText() {
-        ensureTextCacheFresh();
-        return cachedRedstoneOutputText;
+    private boolean getSyncedRedstoneOutput() {
+        return redstoneOutput;
     }
 
-    /**
-     * 设置红石输出文本（用于 StringSyncValue 同步）
-     */
-    public void setCachedRedstoneOutputText(String text) {
-        this.cachedRedstoneOutputText = text;
-    }
-
-    /**
-     * 获取模式说明文本（用于 StringSyncValue 同步）
-     */
-    public String getCachedModeDescText() {
-        ensureTextCacheFresh();
-        return cachedModeDescText;
-    }
-
-    /**
-     * 设置模式说明文本（用于 StringSyncValue 同步）
-     */
-    public void setCachedModeDescText(String text) {
-        this.cachedModeDescText = text;
+    private void setSyncedRedstoneOutput(boolean value) {
+        this.redstoneOutput = value;
     }
 
     // 获取红石模式文本
-    private String getRedstoneModeText() {
+    private String formatRedstoneModeText(int mode) {
         String modeKey;
-        switch (redstoneMode) {
+        switch (mode) {
             case 0:
                 modeKey = "gtswn.ui.redstone.mode.off";
                 break;
@@ -1132,8 +1152,8 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
     /**
      * 获取红石模式说明文本
      */
-    private String getModeDescText() {
-        switch (redstoneMode) {
+    private String formatModeDescText(int mode) {
+        switch (mode) {
             case 0:
                 return translate("gtswn.ui.redstone.desc.off");
             case 1:

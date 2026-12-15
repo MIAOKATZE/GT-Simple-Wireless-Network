@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.network;
 
+import java.nio.charset.StandardCharsets;
+
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.world.World;
 
@@ -29,11 +31,16 @@ public class PacketUpdateNetworkInfoPanelConfig implements IMessage {
     public static final int ACTION_AE_MONITOR_ICON_SIZE_MINUS = 34;
     public static final int ACTION_AE_MONITOR_ICON_SIZE_PLUS = 35;
 
+    private static final int MIN_PAYLOAD_BYTES = 16;
+    private static final int MAX_CHART_CONFIG_BYTES = 4096;
+    private static final int MAX_PAYLOAD_BYTES = MIN_PAYLOAD_BYTES + 2 + MAX_CHART_CONFIG_BYTES;
+
     private int x;
     private int y;
     private int z;
     private int action;
     private String chartConfig = "";
+    private boolean valid = true;
 
     public PacketUpdateNetworkInfoPanelConfig() {}
 
@@ -58,11 +65,42 @@ public class PacketUpdateNetworkInfoPanelConfig implements IMessage {
 
     @Override
     public void fromBytes(ByteBuf buf) {
-        x = buf.readInt();
-        y = buf.readInt();
-        z = buf.readInt();
-        action = buf.readInt();
-        chartConfig = buf.readableBytes() > 0 ? ByteBufUtils.readUTF8String(buf) : "";
+        valid = false;
+        chartConfig = "";
+        try {
+            int readable = buf.readableBytes();
+            if (readable < MIN_PAYLOAD_BYTES || readable > MAX_PAYLOAD_BYTES) {
+                return;
+            }
+            x = buf.readInt();
+            y = buf.readInt();
+            z = buf.readInt();
+            action = buf.readInt();
+            if (buf.isReadable()) {
+                chartConfig = readBoundedUtf8(buf, MAX_CHART_CONFIG_BYTES);
+            }
+            if (buf.isReadable()) {
+                chartConfig = "";
+                return;
+            }
+            valid = true;
+        } catch (RuntimeException malformed) {
+            valid = false;
+            chartConfig = "";
+        }
+    }
+
+    private static String readBoundedUtf8(ByteBuf buf, int maxBytes) {
+        int byteLen = ByteBufUtils.readVarInt(buf, 2);
+        if (byteLen < 0 || byteLen > maxBytes || byteLen > buf.readableBytes()) {
+            throw new IllegalArgumentException("Invalid chartConfig UTF-8 byte length: " + byteLen);
+        }
+        if (byteLen == 0) {
+            return "";
+        }
+        byte[] bytes = new byte[byteLen];
+        buf.readBytes(bytes);
+        return new String(bytes, StandardCharsets.UTF_8);
     }
 
     @Override
@@ -78,6 +116,9 @@ public class PacketUpdateNetworkInfoPanelConfig implements IMessage {
 
         @Override
         public IMessage onMessage(PacketUpdateNetworkInfoPanelConfig message, MessageContext ctx) {
+            if (!ctx.side.isServer() || !message.valid) {
+                return null;
+            }
             // v1.6.19：性能审计——C→S 包计数（discriminator 2）
             if (PerformanceAudit.enabled()) PerformanceAudit.recordPacketReceived(2);
             EntityPlayerMP player = ctx.getServerHandler().playerEntity;

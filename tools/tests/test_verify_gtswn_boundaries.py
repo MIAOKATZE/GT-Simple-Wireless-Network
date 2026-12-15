@@ -17,9 +17,21 @@ import verify_gtswn_boundaries as v  # noqa: E402
 def _mk(root: Path, c1: str = "1.0.3", c2: str = "1.0.3") -> None:
     (root / "gradle.properties").write_text("RELEASE_VERSION = 2.1.93\nmodId = gtswn\n", encoding="utf-8")
     (root / "dependencies.gradle").write_text(f'def c = project.findProperty("miaokatzeCoreVersion") ?: "{c1}"\n', encoding="utf-8")
+    (root / "README.md").write_text(f"# GTSWN\nRequires MIAOKATZE-Core {c1}\n", encoding="utf-8")
     m = root / "src/main/java/com/miaokatze/gtswn/main/GTSimpleWirelessNetwork.java"
     m.parent.mkdir(parents=True, exist_ok=True)
-    m.write_text(f'@Mod(dependencies = "required-after:miaokatzecore@[{c2},)")\n', encoding="utf-8")
+    m.write_text(
+        f'@Mod(dependencies = "required-before:gregtech;required-after:appliedenergistics2;required-after:miaokatzecore@[{c2},)")\n'
+        "public class GTSimpleWirelessNetwork {\n"
+        "    public void serverStopped(FMLServerStoppedEvent event) {\n"
+        "        CoverUiRedirectQueue.clear();\n"
+        "        PacketRequestQuantumInfo.clear();\n"
+        "        QuantumSecurityFeedback.clear();\n"
+        "        NativeAssemblyIdentityIndex.clear();\n"
+        "    }\n"
+        "}\n",
+        encoding="utf-8",
+    )
     for rel in v.REQUIRED_LEGAL_FILES:
         p = root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -234,6 +246,121 @@ class Tests(unittest.TestCase):
             rc, out, _ = _run_main(["--repo", str(repo), "--with-mod-lint"])
             self.assertEqual(rc, 7)
             self.assertNotIn("GTSWN_BOUNDARIES_OK", out)
+
+    def test_reflection_whitelist_allows_listed_and_comments(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _mk(root)
+            allowed = root / "src/main/java/com/miaokatze/gtswn/common/device/DeviceSpecialPowerProvider.java"
+            allowed.parent.mkdir(parents=True, exist_ok=True)
+            allowed.write_text(
+                "class DeviceSpecialPowerProvider {\n"
+                "    void probe() throws Exception {\n"
+                '        Class<?> c = Class.forName("foo.Bar");\n'
+                '        c.getDeclaredField("x").setAccessible(true);\n'
+                "    }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            comment_only = root / "src/main/java/com/miaokatze/gtswn/common/CleanHelper.java"
+            comment_only.parent.mkdir(parents=True, exist_ok=True)
+            comment_only.write_text(
+                "class CleanHelper {\n"
+                "    // Avoid Class.forName(\"x\") and setAccessible(true)\n"
+                "    /* getDeclaredMethod(\"y\") */\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(v.verify_gtswn_repo(root), [])
+
+    def test_reflection_whitelist_rejects_unlisted_file(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _mk(root)
+            bad = root / "src/main/java/com/miaokatze/gtswn/common/LegacyHack.java"
+            bad.parent.mkdir(parents=True, exist_ok=True)
+            bad.write_text(
+                "class LegacyHack {\n"
+                '    void hack(Class<?> c) throws Exception { c.getDeclaredMethod("secret"); }\n'
+                "}\n",
+                encoding="utf-8",
+            )
+            findings = v.verify_gtswn_repo(root)
+            self.assertIn("reflection.unlisted_file", {f.rule for f in findings})
+            self.assertIn("src/main/java/com/miaokatze/gtswn/common/LegacyHack.java", {f.path for f in findings})
+
+    def test_c2s_packet_guard_passes_with_readable_bytes_or_container(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _mk(root)
+            pkt_bounds = root / "src/main/java/com/miaokatze/gtswn/network/PacketDeviceLinkAction.java"
+            pkt_bounds.parent.mkdir(parents=True, exist_ok=True)
+            pkt_bounds.write_text(
+                "class PacketDeviceLinkAction {\n"
+                "    public void fromBytes(ByteBuf buf) { if (buf.readableBytes() < 4) return; }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            pkt_container = root / "src/main/java/com/miaokatze/gtswn/network/PacketSetQuantumNetworkColor.java"
+            pkt_container.write_text(
+                "class PacketSetQuantumNetworkColor {\n"
+                "    void handle(EntityPlayerMP p) { if (!(p.openContainer instanceof ContainerTerminal)) return; }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(v.verify_gtswn_repo(root), [])
+
+    def test_c2s_packet_guard_rejects_unguarded_packet(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _mk(root)
+            pkt = root / "src/main/java/com/miaokatze/gtswn/network/PacketRequestWirelessEU.java"
+            pkt.parent.mkdir(parents=True, exist_ok=True)
+            pkt.write_text(
+                "class PacketRequestWirelessEU {\n"
+                "    // TODO: check buf.readableBytes() someday\n"
+                "    public void fromBytes(ByteBuf buf) { buf.readInt(); }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            findings = v.verify_gtswn_repo(root)
+            self.assertIn("network.c2s_missing_guard", {f.rule for f in findings})
+            self.assertIn(
+                "src/main/java/com/miaokatze/gtswn/network/PacketRequestWirelessEU.java",
+                {f.path for f in findings},
+            )
+
+    def test_server_stopped_missing_hook_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _mk(root)
+            mod = root / "src/main/java/com/miaokatze/gtswn/main/GTSimpleWirelessNetwork.java"
+            mod.write_text(
+                '@Mod(dependencies = "required-before:gregtech;required-after:appliedenergistics2;required-after:miaokatzecore@[1.0.3,)")\n'
+                "public class GTSimpleWirelessNetwork {}\n",
+                encoding="utf-8",
+            )
+            self.assertIn("lifecycle.missing_server_stopped", {f.rule for f in v.verify_gtswn_repo(root)})
+
+    def test_server_stopped_missing_cleanup_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _mk(root)
+            mod = root / "src/main/java/com/miaokatze/gtswn/main/GTSimpleWirelessNetwork.java"
+            mod.write_text(
+                '@Mod(dependencies = "required-before:gregtech;required-after:appliedenergistics2;required-after:miaokatzecore@[1.0.3,)")\n'
+                "public class GTSimpleWirelessNetwork {\n"
+                "    public void serverStopped(FMLServerStoppedEvent event) {\n"
+                "        CoverUiRedirectQueue.clear();\n"
+                "        PacketRequestQuantumInfo.clear();\n"
+                "        QuantumSecurityFeedback.clear();\n"
+                "    }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            findings = v.verify_gtswn_repo(root)
+            self.assertIn("lifecycle.missing_server_stopped_cleanup", {f.rule for f in findings})
+            self.assertTrue(any("NativeAssemblyIdentityIndex.clear()" in f.message for f in findings))
 
 
 if __name__ == "__main__":

@@ -52,7 +52,7 @@ final class WirelessLinkDynamoScenario implements TestScenario {
     private int oldInterval, fuelAtStart;
     private float oldUp, oldSecondary;
     private boolean oldWireFire, settingsCaptured, naturalOutput, checkedBefore, checkedAt, shortChecked;
-    private long prevTimer;
+    private long prevTimer, shortCheckedTick;
     private BigInteger periodBaseline;
 
     @Override
@@ -81,6 +81,7 @@ final class WirelessLinkDynamoScenario implements TestScenario {
         receivers.clear();
         naturalOutput = checkedBefore = checkedAt = shortChecked = false;
         fuelAtStart = 0;
+        shortCheckedTick = -1;
         structures = null;
         accounting = naturalAccounting = null;
         owner = TestWorldFixtures.owner(id() + ctx.runId());
@@ -708,10 +709,13 @@ final class WirelessLinkDynamoScenario implements TestScenario {
                 timer <= DEFAULT_INTERVAL + 7 && balance(owner).equals(periodBaseline.add(BigInteger.valueOf(90))),
                 "A configured seven-tick cycle is honored by the natural server callback");
             shortChecked = true;
+            shortCheckedTick = ctx.tick();
             periodBaseline = balance(owner);
         }
         prevTimer = timer;
-        if (timer < DEFAULT_INTERVAL + 16 || !shortChecked || !naturalOutput) return;
+        boolean postShortSettled = timer >= DEFAULT_INTERVAL + 16
+            || (period.isTickDisabled() && shortCheckedTick >= 0 && ctx.tick() - shortCheckedTick >= 16);
+        if (!postShortSettled || !shortChecked || !naturalOutput) return;
         demand(ctx, balance(owner).equals(periodBaseline), "Empty periodic callbacks never duplicate owner credit");
         for (BaseMetaTileEntity receiver : receivers)
             demand(ctx, receiver.getStoredEU() == 0, "Real GT neighbour receives no wired EU");

@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtswn.network;
 
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -17,6 +18,10 @@ import io.netty.buffer.ByteBuf;
 
 /** 客户端→服务端 请求包：请求指定玩家 UUID 的无线电网 EU 余额。 */
 public class PacketRequestWirelessEU implements IMessage {
+
+    private static final int MAX_OWNER_CHARS = 64;
+    private static final int MAX_OWNER_BYTES = 256;
+    private static final int MAX_PAYLOAD_BYTES = 2 + MAX_OWNER_BYTES + 8;
 
     /** 拥有者 UUID 字符串（来自便携监测终端 NBT 的 OwnerUUID 字段） */
     private String ownerUUID;
@@ -36,19 +41,31 @@ public class PacketRequestWirelessEU implements IMessage {
 
     @Override
     public void fromBytes(ByteBuf buf) {
-        // 1.7.10 用 ByteBufUtils.readUTF8String 读写字符串
+        // 1.7.10 用 ByteBufUtils 读写 UTF-8 字符串，先预检字节上限防止任意大分配
         ownerUUID = null;
         requestToken = 0;
         try {
-            String owner = ByteBufUtils.readUTF8String(buf);
-            if (buf.readableBytes() != 0 && buf.readableBytes() != 8) return;
-            if (buf.isReadable()) {
+            int readable = buf.readableBytes();
+            if (readable < 1 || readable > MAX_PAYLOAD_BYTES) return;
+            int ownerBytes = ByteBufUtils.readVarInt(buf, 2);
+            if (ownerBytes < 0 || ownerBytes > MAX_OWNER_BYTES || ownerBytes > buf.readableBytes()) return;
+            int trailing = buf.readableBytes() - ownerBytes;
+            if (trailing != 0 && trailing != 8) return;
+            byte[] rawOwner = new byte[ownerBytes];
+            buf.readBytes(rawOwner);
+            String owner = new String(rawOwner, StandardCharsets.UTF_8);
+            if (owner.length() > MAX_OWNER_CHARS) return;
+            if (trailing == 8) {
                 requestToken = buf.readLong();
-                if (requestToken <= 0) return;
+                if (requestToken <= 0) {
+                    requestToken = 0;
+                    return;
+                }
             }
             ownerUUID = owner;
         } catch (RuntimeException invalid) {
             ownerUUID = null;
+            requestToken = 0;
         }
     }
 

@@ -80,6 +80,10 @@ public final class PanelHistoryClientCache {
         eu.setString("cachedEu", message.energy);
         eu.setDouble("cachedEut", message.power);
         eu.setString("cachedStatus", message.status);
+        if (message.hasStatusFlags) {
+            eu.setBoolean("statusCold", message.statusCold);
+            eu.setBoolean("statusLongSilent", message.statusLongSilent);
+        }
         if (historyApplied || !sameEU) {
             eu.setLong("euSyncSeq", message.sequence);
             eu.setInteger("euSyncKind", 0);

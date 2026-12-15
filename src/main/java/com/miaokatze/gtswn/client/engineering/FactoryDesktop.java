@@ -23,6 +23,7 @@ import org.lwjgl.opengl.GL11;
 
 import com.cleanroommc.modularui.screen.ModularScreen;
 import com.miaokatze.gtswn.client.DevicePowerFilter;
+import com.miaokatze.gtswn.client.DeviceTerminalNames;
 import com.miaokatze.gtswn.client.engineering.DashboardIcons.Icon;
 import com.miaokatze.gtswn.client.engineering.WorkbenchLayout.Rect;
 import com.miaokatze.gtswn.client.engineering.desktop.DashboardTheme;
@@ -426,7 +427,7 @@ final class FactoryDesktop {
             widget,
             kindLabel(widget.kind),
             current == null ? null : current.displayName,
-            current == null ? null : current.name);
+            current == null ? null : DeviceTerminalNames.defaultName(current));
     }
 
     static String kindLabel(WidgetKind kind) {
@@ -2292,7 +2293,7 @@ final class FactoryDesktop {
         addBindingPager(body, width, entries.size());
         for (int index = start; index < Math.min(entries.size(), start + BINDING_PAGE_SIZE); index++) {
             Entry entry = entries.get(index);
-            String name = entry.displayName == null || entry.displayName.isEmpty() ? entry.name : entry.displayName;
+            String name = DeviceTerminalNames.plainName(entry);
             UUID source = pickerSource;
             body.add(button("binding-device-" + index, "", 0, 0, width, 44, () -> {
                 WidgetSpec current = layout.find(widget.id);

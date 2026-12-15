@@ -23,6 +23,7 @@ import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.StatCollector;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
@@ -2179,22 +2180,22 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             case STARTED:
                 messagePlacer(
                     "gtswn.chat.quantum.overload_warning",
-                    StatCollector.translateToLocal("gtswn.chat.quantum.duration.3min"));
+                    new ChatComponentTranslation("gtswn.chat.quantum.duration.3min"));
                 break;
             case ANNOUNCE_2MIN:
                 messagePlacer(
                     "gtswn.chat.quantum.overload_warning",
-                    StatCollector.translateToLocal("gtswn.chat.quantum.duration.2min"));
+                    new ChatComponentTranslation("gtswn.chat.quantum.duration.2min"));
                 break;
             case ANNOUNCE_1MIN:
                 messagePlacer(
                     "gtswn.chat.quantum.overload_warning",
-                    StatCollector.translateToLocal("gtswn.chat.quantum.duration.1min"));
+                    new ChatComponentTranslation("gtswn.chat.quantum.duration.1min"));
                 break;
             case ANNOUNCE_10S:
                 messagePlacer(
                     "gtswn.chat.quantum.overload_warning",
-                    StatCollector.translateToLocal("gtswn.chat.quantum.duration.10s"));
+                    new ChatComponentTranslation("gtswn.chat.quantum.duration.10s"));
                 break;
             case CANCELLED:
                 messagePlacer("gtswn.chat.quantum.overload_cancelled");
@@ -2250,9 +2251,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         if (placer == null) {
             return;
         }
-        String msg = args.length == 0 ? StatCollector.translateToLocal(key)
-            : StatCollector.translateToLocalFormatted(key, args);
-        placer.addChatMessage(new ChatComponentText(msg));
+        placer.addChatMessage(new ChatComponentTranslation(key, args));
     }
 
     /** 锚点控制器当前是否仍处于量子化状态（v1.6.10 跨维度：取锚点维度 world 查询注册表） */

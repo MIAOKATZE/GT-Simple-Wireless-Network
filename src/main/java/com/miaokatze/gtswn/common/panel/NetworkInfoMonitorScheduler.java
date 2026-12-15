@@ -36,6 +36,8 @@ public class NetworkInfoMonitorScheduler {
     /** Per-world min-heap schedules so idle/not-yet-due panels are never iterated on server END ticks. */
     private static final Map<World, DueTickQueue<TileEntityNetworkInfoPanel>> WORLD_SCHEDULES = new IdentityHashMap<>();
     private static final Map<TileEntityNetworkInfoPanel, World> PANEL_WORLDS = new IdentityHashMap<>();
+    /** Lazily allocated only when a panel migrates between worlds during a tick. */
+    private static List<TileEntityNetworkInfoPanel> movedPanels;
 
     public static void registerPanel(TileEntityNetworkInfoPanel panel) {
         if (panel == null) return;
@@ -85,6 +87,7 @@ public class NetworkInfoMonitorScheduler {
         }
         WORLD_SCHEDULES.clear();
         PANEL_WORLDS.clear();
+        movedPanels = null;
     }
 
     /**
@@ -313,7 +316,6 @@ public class NetworkInfoMonitorScheduler {
 
     private static void tickLoadedPanels(long overworldTick) {
         if (WORLD_SCHEDULES.isEmpty()) return;
-        final List<TileEntityNetworkInfoPanel> movedPanels = new ArrayList<>(0);
         for (Iterator<Map.Entry<World, DueTickQueue<TileEntityNetworkInfoPanel>>> it = WORLD_SCHEDULES.entrySet()
             .iterator(); it.hasNext();) {
             Map.Entry<World, DueTickQueue<TileEntityNetworkInfoPanel>> entry = it.next();
@@ -339,6 +341,7 @@ public class NetworkInfoMonitorScheduler {
                 if (currentWorld != world) {
                     queue.unregister(panel);
                     PANEL_WORLDS.remove(panel);
+                    if (movedPanels == null) movedPanels = new ArrayList<>();
                     movedPanels.add(panel);
                     return Long.MAX_VALUE;
                 }
@@ -348,8 +351,12 @@ public class NetworkInfoMonitorScheduler {
                 it.remove();
             }
         }
-        for (int i = 0; i < movedPanels.size(); i++) {
-            registerPanel(movedPanels.get(i));
+        if (movedPanels != null) {
+            List<TileEntityNetworkInfoPanel> pending = movedPanels;
+            movedPanels = null;
+            for (int i = 0; i < pending.size(); i++) {
+                registerPanel(pending.get(i));
+            }
         }
     }
 

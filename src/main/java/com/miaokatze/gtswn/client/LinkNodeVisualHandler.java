@@ -5,6 +5,7 @@ package com.miaokatze.gtswn.client;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -15,6 +16,7 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.culling.ClippingHelperImpl;
 import net.minecraft.client.renderer.culling.Frustrum;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.entity.Entity;
@@ -37,6 +39,7 @@ import com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.network.PacketLinkNodeInstalled;
 import com.miaokatze.miaokatzecore.client.fx.VoxelGeometry;
+import com.miaokatze.miaokatzecore.client.render.PackedVertexStream;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -49,15 +52,20 @@ public final class LinkNodeVisualHandler {
     public static final LinkNodeVisualHandler INSTANCE = new LinkNodeVisualHandler();
     // 18 * 37 cells * 24 vertices * 8 ints = 127872 ints, below Tessellator's 131072-int retention bound.
     private static final int SOURCE_BATCH_LIMIT = 18;
+    private static final int STABLE_DISCOVERY_INTERVAL = 5;
+    private static final double DISCOVERY_MOVE_SQ = 4.0D;
+    private static final double SORT_MOVE_SQ = 0.25D * 0.25D;
     private final Set<TileEntity> hosts = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Set<TileEntity> dynamos = Collections.newSetFromMap(new IdentityHashMap<>());
     private final List<Source> visible = new ArrayList<>();
     private final List<Source> eligible = new ArrayList<>();
+    private final List<Source> eligibleCandidates = new ArrayList<>();
+    private final List<Source> emitterScratch = new ArrayList<>();
     private final List<TileEntity> candidateScratch = new ArrayList<>();
     private final double[][] cellLight = new double[2][LinkNodeVisuals.CELLS.size()];
     private final double[] cellDepth = new double[LinkNodeVisuals.CELLS.size()];
-    private PackedBridge packed;
-    private boolean packedChecked, packedUnavailable;
+    private PackedVertexStream packed;
+    private Frustrum frustum;
     private LinkNodeVisuals.Geometry geometry;
     private double geometryDepth, geometryRelief;
     private static final float[] PARTICLE_SHADE = { 1, 1, 1, 1, 1, 1 };
@@ -68,6 +76,22 @@ public final class LinkNodeVisualHandler {
     private final Map<String, PacketLinkNodeInstalled> installationTargets = new LinkedHashMap<>();
     private World world;
     private int discoveryCursor;
+    private int discoveryCooldown;
+    private int lastLoadedTileCount = -1;
+    private double lastDiscoveryX = Double.NaN, lastDiscoveryY = Double.NaN, lastDiscoveryZ = Double.NaN;
+    private int visibleVersion;
+    private int lastSortVisibleVersion = -1;
+    private double lastSortX = Double.NaN, lastSortY = Double.NaN, lastSortZ = Double.NaN;
+    private double sortCameraX, sortCameraY, sortCameraZ;
+    private final Comparator<TileEntity> hostDistanceComparator = (a, b) -> Double.compare(
+        a.getDistanceFrom(sortCameraX, sortCameraY, sortCameraZ),
+        b.getDistanceFrom(sortCameraX, sortCameraY, sortCameraZ));
+    private final Comparator<Source> sourceDistanceComparator = (a, b) -> Double.compare(
+        a.host.getDistanceFrom(sortCameraX, sortCameraY, sortCameraZ),
+        b.host.getDistanceFrom(sortCameraX, sortCameraY, sortCameraZ));
+    private final Comparator<Source> sourceDistanceReversedComparator = (a, b) -> Double.compare(
+        b.host.getDistanceFrom(sortCameraX, sortCameraY, sortCameraZ),
+        a.host.getDistanceFrom(sortCameraX, sortCameraY, sortCameraZ));
     private long emissionTick = Long.MIN_VALUE;
     private int emittedThisTick;
     private String observedMaterial;
@@ -93,18 +117,34 @@ public final class LinkNodeVisualHandler {
         updateInstallations();
         Entity camera = mc.renderViewEntity;
         List<?> loaded = world.loadedTileEntityList;
-        for (int i = 0, count = Math.min(192, loaded.size()); i < count; i++) {
-            Object object = loaded.get(Math.floorMod(discoveryCursor++, loaded.size()));
-            if (object instanceof TileEntity && object instanceof ICoverable && hasNode((TileEntity) object)) {
-                hosts.add((TileEntity) object);
+        int loadedSize = loaded.size();
+        boolean cameraMovedForDiscovery = Double.isNaN(lastDiscoveryX)
+            || distanceSquared(camera.posX, camera.posY, camera.posZ, lastDiscoveryX, lastDiscoveryY, lastDiscoveryZ)
+                >= DISCOVERY_MOVE_SQ;
+        if (loadedSize > 0
+            && (loadedSize != lastLoadedTileCount || cameraMovedForDiscovery || --discoveryCooldown <= 0)) {
+            for (int i = 0, count = Math.min(192, loadedSize); i < count; i++) {
+                Object object = loaded.get(Math.floorMod(discoveryCursor++, loadedSize));
+                if (object instanceof TileEntity && object instanceof ICoverable && hasNode((TileEntity) object)) {
+                    hosts.add((TileEntity) object);
+                }
             }
+            lastLoadedTileCount = loadedSize;
+            lastDiscoveryX = camera.posX;
+            lastDiscoveryY = camera.posY;
+            lastDiscoveryZ = camera.posZ;
+            discoveryCooldown = STABLE_DISCOVERY_INTERVAL;
+        } else if (loadedSize == 0) {
+            lastLoadedTileCount = 0;
         }
         hosts.removeIf(host -> !present(host) || !hasNode(host));
         visible.clear();
         candidateScratch.clear();
         candidateScratch.addAll(hosts);
-        candidateScratch.sort(
-            java.util.Comparator.comparingDouble(host -> host.getDistanceFrom(camera.posX, camera.posY, camera.posZ)));
+        sortCameraX = camera.posX;
+        sortCameraY = camera.posY;
+        sortCameraZ = camera.posZ;
+        candidateScratch.sort(hostDistanceComparator);
         for (int i = 0, count = Math.min(128, candidateScratch.size()); i < count; i++) {
             TileEntity host = candidateScratch.get(i);
             if (!withinDistance(host, camera.posX, camera.posY, camera.posZ)) continue;
@@ -119,6 +159,7 @@ public final class LinkNodeVisualHandler {
             if (visible.size() >= 128) break;
         }
         candidateScratch.clear();
+        visibleVersion++;
         dynamos.removeIf(
             host -> !present(host)
                 || !(((IGregTechTileEntity) host).getMetaTileEntity() instanceof WirelessLinkDynamoHatch));
@@ -132,24 +173,25 @@ public final class LinkNodeVisualHandler {
                 || ++particle.age >= particle.life);
         List<Source> emitters = visible;
         if (!dynamos.isEmpty()) {
-            emitters = new ArrayList<>(visible);
+            emitterScratch.clear();
+            emitterScratch.addAll(visible);
             for (TileEntity host : dynamos) {
                 IGregTechTileEntity tile = (IGregTechTileEntity) host;
                 ForgeDirection facing = tile.getFrontFacing();
                 if (facing != ForgeDirection.UNKNOWN && withinDistance(host, camera.posX, camera.posY, camera.posZ)
                     && air(host, facing.ordinal())) {
-                    emitters.add(new Source(host, facing.ordinal(), tile.getMetaTileEntity()));
+                    emitterScratch.add(new Source(host, facing.ordinal(), tile.getMetaTileEntity()));
                 }
             }
-            emitters.sort(
-                java.util.Comparator
-                    .comparingDouble(source -> source.host.getDistanceFrom(camera.posX, camera.posY, camera.posZ)));
+            emitterScratch.sort(sourceDistanceComparator);
+            emitters = emitterScratch;
         }
         for (Source source : emitters) {
             if (!hasParticleBudget()) break;
             if (!source.particlesReady(0)) continue;
             emitParticle(source, mc.gameSettings.particleSetting);
         }
+        if (emitters == emitterScratch) emitterScratch.clear();
     }
 
     /** GT calls the client first-tick hook even for hatches which disable regular client tile ticks. */
@@ -253,11 +295,19 @@ public final class LinkNodeVisualHandler {
         dynamos.clear();
         visible.clear();
         eligible.clear();
+        eligibleCandidates.clear();
+        emitterScratch.clear();
         candidateScratch.clear();
         particles.clear();
         installations.clear();
         installationTargets.clear();
         discoveryCursor = 0;
+        discoveryCooldown = 0;
+        lastLoadedTileCount = -1;
+        lastDiscoveryX = lastDiscoveryY = lastDiscoveryZ = Double.NaN;
+        visibleVersion++;
+        lastSortVisibleVersion = -1;
+        lastSortX = lastSortY = lastSortZ = Double.NaN;
         emissionTick = Long.MIN_VALUE;
         emittedThisTick = 0;
         observedMaterial = null;
@@ -283,21 +333,51 @@ public final class LinkNodeVisualHandler {
         String material = Config.tapMaterial;
         boolean legacy = LinkNodeVisuals.legacyMaterial(material);
         double seconds = (world.getTotalWorldTime() + event.partialTicks) / 20D;
-        Frustrum frustum = new Frustrum();
+        if (frustum == null) frustum = new Frustrum();
+        else ClippingHelperImpl.getInstance();
         frustum.setPosition(x, y, z);
-        eligible.clear();
+        eligibleCandidates.clear();
         for (Source source : visible) {
             if (!source.valid() || !withinDistance(source.host, x, y, z)
                 || !front(source, camera)
-                || !inView(source, frustum)) continue;
+                || !inView(source, frustum)) {
+                source.frameEligible = false;
+                continue;
+            }
+            source.frameEligible = true;
             source.prepareFrame(event.partialTicks);
-            eligible.add(source);
+            eligibleCandidates.add(source);
         }
-        if (eligible.isEmpty() && particles.isEmpty()) return;
+        if (eligibleCandidates.isEmpty() && particles.isEmpty()) {
+            eligible.clear();
+            lastSortVisibleVersion = -1;
+            return;
+        }
+        boolean reuseSorted = lastSortVisibleVersion == visibleVersion && !Double.isNaN(lastSortX)
+            && distanceSquared(x, y, z, lastSortX, lastSortY, lastSortZ) < SORT_MOVE_SQ
+            && eligibleCandidates.size() == eligible.size();
+        if (reuseSorted) {
+            for (int i = 0, size = eligible.size(); i < size; i++) {
+                if (!eligible.get(i).frameEligible) {
+                    reuseSorted = false;
+                    break;
+                }
+            }
+        }
+        if (!reuseSorted) {
+            eligible.clear();
+            eligible.addAll(eligibleCandidates);
+            sortCameraX = x;
+            sortCameraY = y;
+            sortCameraZ = z;
+            eligible.sort(sourceDistanceReversedComparator);
+            lastSortX = x;
+            lastSortY = y;
+            lastSortZ = z;
+            lastSortVisibleVersion = visibleVersion;
+        }
+        eligibleCandidates.clear();
         boolean high = !eligible.isEmpty() && "high".equals(material);
-        eligible.sort(
-            java.util.Comparator.comparingDouble((Source source) -> source.host.getDistanceFrom(x, y, z))
-                .reversed());
         if (high) {
             if (geometry == null || geometryDepth != Config.linkNodeDepth || geometryRelief != Config.linkNodeRelief) {
                 geometry = new LinkNodeVisuals.Geometry(Config.linkNodeDepth, Config.linkNodeRelief);
@@ -415,7 +495,8 @@ public final class LinkNodeVisualHandler {
 
     /** A declined begin leaves the entire pass to the original Tessellator path. */
     private boolean packedSurface(Minecraft mc, String material, int pass) {
-        if (!preparePacked() || !packed.beginSurface(Tessellator.instance)) return false;
+        if (packed == null) packed = new PackedVertexStream();
+        if (!packed.begin(Tessellator.instance, PackedVertexStream.Layout.TEXTURED_QUADS)) return false;
         try {
             TextureSet previousTexture = null;
             int sourcesInBatch = 0;
@@ -465,7 +546,8 @@ public final class LinkNodeVisualHandler {
     }
 
     private boolean packedRelief() {
-        if (!preparePacked() || !packed.beginRelief(Tessellator.instance)) return false;
+        if (packed == null) packed = new PackedVertexStream();
+        if (!packed.begin(Tessellator.instance, PackedVertexStream.Layout.COLOR_TRIANGLE_STRIP)) return false;
         try {
             int sourcesInBatch = 0;
             boolean first = true;
@@ -513,86 +595,9 @@ public final class LinkNodeVisualHandler {
             source.host.zCoord + points[offset + 2]);
     }
 
-    private boolean preparePacked() {
-        if (packedUnavailable) return false;
-        if (packed != null) return true;
-        try {
-            if (!packedChecked) {
-                Class.forName(
-                    "com.miaokatze.miaokatzecore.client.render.PackedVertexStream",
-                    false,
-                    LinkNodeVisualHandler.class.getClassLoader());
-                packedChecked = true;
-            }
-            packed = new PackedBridge();
-            return true;
-        } catch (ClassNotFoundException | LinkageError unavailable) {
-            // The original public Core 0.2.6 predates this optional API. Keep its complete renderer.
-            packedChecked = true;
-            packedUnavailable = true;
-            return false;
-        }
-    }
-
-    /** Keep every optional Core type out of the handler's field and method descriptors. */
-    private static final class PackedBridge {
-
-        private final com.miaokatze.miaokatzecore.client.render.PackedVertexStream stream = new com.miaokatze.miaokatzecore.client.render.PackedVertexStream();
-
-        private boolean beginSurface(Tessellator tessellator) {
-            return stream
-                .begin(tessellator, com.miaokatze.miaokatzecore.client.render.PackedVertexStream.Layout.TEXTURED_QUADS);
-        }
-
-        private boolean beginRelief(Tessellator tessellator) {
-            return stream.begin(
-                tessellator,
-                com.miaokatze.miaokatzecore.client.render.PackedVertexStream.Layout.COLOR_TRIANGLE_STRIP);
-        }
-
-        private void color(float red, float green, float blue, float alpha) {
-            stream.color(red, green, blue, alpha);
-        }
-
-        private void vertex(double x, double y, double z, double u, double v) {
-            stream.vertex(x, y, z, u, v);
-        }
-
-        private void vertex(double x, double y, double z) {
-            stream.vertex(x, y, z);
-        }
-
-        private void flush() {
-            stream.flush();
-        }
-
-        private void end() {
-            stream.end();
-        }
-
-        private void close() {
-            stream.close();
-        }
-
-        public long acceptedPasses() {
-            return stream.acceptedPasses();
-        }
-
-        public long submittedBatches() {
-            return stream.submittedBatches();
-        }
-
-        public long submittedVertices() {
-            return stream.submittedVertices();
-        }
-
-        public long retainedBytes() {
-            return stream.retainedBytes();
-        }
-
-        public String lastRejection() {
-            return String.valueOf(stream.lastRejection());
-        }
+    private static double distanceSquared(double x0, double y0, double z0, double x1, double y1, double z1) {
+        double dx = x0 - x1, dy = y0 - y1, dz = z0 - z1;
+        return dx * dx + dy * dy + dz * dz;
     }
 
     private boolean front(Source source, Entity camera) {
@@ -603,14 +608,7 @@ public final class LinkNodeVisualHandler {
     }
 
     private static boolean inView(Source source, Frustrum frustum) {
-        return frustum.isBoundingBoxInFrustum(
-            AxisAlignedBB.getBoundingBox(
-                source.host.xCoord - 1,
-                source.host.yCoord - 1,
-                source.host.zCoord - 1,
-                source.host.xCoord + 2,
-                source.host.yCoord + 2,
-                source.host.zCoord + 2));
+        return frustum.isBoundingBoxInFrustum(source.viewBounds);
     }
 
     private static boolean withinDistance(TileEntity host, double x, double y, double z) {
@@ -736,8 +734,10 @@ public final class LinkNodeVisualHandler {
         private final int machineRgb;
         private final Object emitter;
         private final String installationKey;
+        private final AxisAlignedBB viewBounds;
         private final double[] frameAlpha = new double[4];
         private double frameElapsed;
+        private boolean frameEligible;
 
         private void prepareFrame(float partial) {
             frameElapsed = installElapsed(partial);
@@ -754,6 +754,13 @@ public final class LinkNodeVisualHandler {
             boolean hatch = emitter instanceof WirelessLinkDynamoHatch;
             machineRgb = hatch ? -1 : LinkNodeVoltageTier.rgb(host);
             installationKey = hatch ? null : LinkNodeInstallAnimation.key(host.xCoord, host.yCoord, host.zCoord, side);
+            viewBounds = AxisAlignedBB.getBoundingBox(
+                host.xCoord - 1,
+                host.yCoord - 1,
+                host.zCoord - 1,
+                host.xCoord + 2,
+                host.yCoord + 2,
+                host.zCoord + 2);
         }
 
         private int voltageRgb() {

@@ -131,6 +131,10 @@ public class GTSimpleWirelessNetwork {
         com.miaokatze.gtswn.common.baubles.TerminalBaubles.clear();
         com.miaokatze.gtswn.common.device.DeviceTerminalSettings.clear();
         com.miaokatze.gtswn.common.device.DeviceTerminalRequestQueue.clear();
+        com.miaokatze.gtswn.common.gui.CoverUiRedirectQueue.clear();
+        com.miaokatze.gtswn.network.PacketRequestQuantumInfo.clear();
+        com.miaokatze.gtswn.common.quantum.QuantumSecurityFeedback.clear();
+        com.miaokatze.gtswn.assembly.nativeintegration.NativeAssemblyIdentityIndex.clear();
     }
 
     /**

@@ -11,6 +11,7 @@ import com.cleanroommc.modularui.drawable.FluidDrawable;
 import com.cleanroommc.modularui.drawable.ItemDrawable;
 import com.cleanroommc.modularui.screen.viewport.GuiContext;
 import com.cleanroommc.modularui.theme.WidgetTheme;
+import com.miaokatze.gtswn.client.PortableMonitorClientCache;
 import com.miaokatze.gtswn.client.engineering.desktop.DashboardTheme;
 import com.miaokatze.gtswn.client.engineering.desktop.ResourceBinding;
 import com.miaokatze.gtswn.client.engineering.desktop.ScreenBinding;
@@ -71,7 +72,7 @@ final class DesktopSourcePreview {
         if (panel != null) for (Row row : panel.rows) {
             if (row.kind != 1 && row.kind != 2) continue;
             if (preview.length() > 0) preview.append(" · ");
-            preview.append(row.name)
+            preview.append(PortableMonitorClientCache.displayName(row))
                 .append(" × ")
                 .append(row.amount);
             if (preview.length() > 100) break;
@@ -94,7 +95,14 @@ final class DesktopSourcePreview {
                     .draw(GuiContext.getDefault(), x, y, 16, 16, ICON_THEME);
             else renderer.text("?", x + 5, y + 4, theme.muted);
         }
-        line(font, renderer, binding.name, bounds, 24, 4, theme.text);
+        line(
+            font,
+            renderer,
+            row == null ? binding.name : PortableMonitorClientCache.displayName(row),
+            bounds,
+            24,
+            4,
+            theme.text);
         String amount = row == null ? "—" : row.amount + (row.kind == 2 ? " mB" : "");
         String rate = WidgetResources.rateKnown(reading.panel, row)
             ? FormatUtil.formatMetricDouble(row.rate) + (row.kind == 2 ? " mB/min" : "/min")

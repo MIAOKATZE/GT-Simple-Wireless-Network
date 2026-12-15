@@ -15,6 +15,143 @@ REQUIRED_LEGAL_FILES = (
     "LICENSES/CC-BY-NC-ND-4.0.txt",
 )
 
+ALLOWED_REFLECTION_FILES = frozenset(
+    {
+        "codegt/mui2/v7/modules/GtswnDynamoCrtTemplate.java",
+        "com/miaokatze/gtswn/client/DeviceNameSearch.java",
+        "com/miaokatze/gtswn/common/device/DeviceMachineTypes.java",
+        "com/miaokatze/gtswn/common/device/DeviceSpecialPowerProvider.java",
+        "com/miaokatze/gtswn/common/util/DebugTestGate.java",
+    }
+)
+
+REFLECTION_CALL_RE = re.compile(
+    r"\b(Class\.forName|getDeclaredField|getDeclaredMethod|setAccessible)\s*\("
+)
+
+GUARDED_C2S_PACKETS = (
+    "src/main/java/com/miaokatze/gtswn/network/PacketUpdateNetworkInfoPanelConfig.java",
+    "src/main/java/com/miaokatze/gtswn/network/PacketDeviceLinkAction.java",
+    "src/main/java/com/miaokatze/gtswn/network/PacketRequestWirelessEU.java",
+    "src/main/java/com/miaokatze/gtswn/network/PacketSetQuantumNetworkColor.java",
+)
+
+REQUIRED_SERVER_STOPPED_CLEARS = (
+    "CoverUiRedirectQueue.clear()",
+    "PacketRequestQuantumInfo.clear()",
+    "QuantumSecurityFeedback.clear()",
+    "NativeAssemblyIdentityIndex.clear()",
+)
+
+_JAVA_COMMENT_OR_STRING_RE = re.compile(
+    r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|/\*[\s\S]*?\*/|//[^\n]*'
+)
+
+
+def _strip_java_comments(source: str) -> str:
+    def _repl(match: re.Match[str]) -> str:
+        token = match.group(0)
+        if token.startswith("/"):
+            return "\n" * token.count("\n")
+        return token
+
+    return _JAVA_COMMENT_OR_STRING_RE.sub(_repl, source)
+
+
+def _extract_method_body(source: str, method_name: str) -> str | None:
+    m = re.search(rf"\bvoid\s+{re.escape(method_name)}\s*\([^)]*\)\s*\{{", source)
+    if not m:
+        return None
+    depth = 0
+    i = m.end() - 1
+    n = len(source)
+    in_str = ""
+    escaped = False
+    while i < n:
+        ch = source[i]
+        if in_str:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == in_str:
+                in_str = ""
+        else:
+            if ch in ('"', "'"):
+                in_str = ch
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[m.end() : i]
+        i += 1
+    return None
+
+
+def _check_reflection_whitelist(repo: Path, findings: list[GtswnFinding]) -> None:
+    java_root = repo / "src/main/java"
+    if not java_root.is_dir():
+        return
+    for java_file in sorted(java_root.rglob("*.java")):
+        rel_posix = java_file.relative_to(java_root).as_posix()
+        if rel_posix in ALLOWED_REFLECTION_FILES:
+            continue
+        code = _strip_java_comments(java_file.read_text(encoding="utf-8", errors="replace"))
+        apis = sorted(set(REFLECTION_CALL_RE.findall(code)))
+        if apis:
+            findings.append(
+                GtswnFinding(
+                    "reflection.unlisted_file",
+                    f"src/main/java/{rel_posix}",
+                    f"Unlisted reflection usage ({', '.join(apis)}) outside ALLOWED_REFLECTION_FILES",
+                )
+            )
+
+
+def _check_c2s_packet_guards(repo: Path, findings: list[GtswnFinding]) -> None:
+    for rel in GUARDED_C2S_PACKETS:
+        pkt = repo / rel
+        if not pkt.is_file():
+            continue
+        code = _strip_java_comments(pkt.read_text(encoding="utf-8", errors="replace"))
+        has_bounds = bool(re.search(r"\breadableBytes\s*\(", code))
+        has_container = bool(re.search(r"\bopenContainer\s+instanceof\b", code))
+        if not (has_bounds or has_container):
+            findings.append(
+                GtswnFinding(
+                    "network.c2s_missing_guard",
+                    rel,
+                    "C2S packet missing readableBytes() bounds guard or openContainer validation",
+                )
+            )
+
+
+def _check_server_stopped_cleanups(
+    mod_src: str, mod_j_rel: str, findings: list[GtswnFinding]
+) -> None:
+    code = _strip_java_comments(mod_src)
+    body = _extract_method_body(code, "serverStopped")
+    if body is None:
+        findings.append(
+            GtswnFinding(
+                "lifecycle.missing_server_stopped",
+                mod_j_rel,
+                "Missing serverStopped() lifecycle hook",
+            )
+        )
+        return
+    for call in REQUIRED_SERVER_STOPPED_CLEARS:
+        target = call[:-2]
+        if not re.search(rf"\b{re.escape(target)}\s*\(\s*\)", body):
+            findings.append(
+                GtswnFinding(
+                    "lifecycle.missing_server_stopped_cleanup",
+                    mod_j_rel,
+                    f"serverStopped() missing {call}",
+                )
+            )
+
 
 @dataclass(frozen=True)
 class GtswnFinding:
@@ -60,6 +197,9 @@ def verify_gtswn_repo(repo: Path) -> list[GtswnFinding]:
             findings.append(GtswnFinding("mod_annotation.missing_gregtech_order", mod_j_rel, "@Mod dependencies missing required-before:gregtech"))
         if not re.search(r"required-after:appliedenergistics2\b", mod_src):
             findings.append(GtswnFinding("mod_annotation.missing_ae2_dep", mod_j_rel, "@Mod dependencies missing required-after:appliedenergistics2"))
+        _check_server_stopped_cleanups(mod_src, mod_j_rel, findings)
+    _check_reflection_whitelist(repo, findings)
+    _check_c2s_packet_guards(repo, findings)
     if core_ver:
         readme = repo / "README.md"
         if not readme.is_file():

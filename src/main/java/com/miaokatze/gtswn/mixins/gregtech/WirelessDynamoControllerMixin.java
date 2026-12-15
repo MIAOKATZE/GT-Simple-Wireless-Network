@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -22,7 +23,6 @@ import com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch;
 import com.miaokatze.gtswn.common.util.CoverMaths;
 import com.miaokatze.gtswn.common.util.SaturatingLong;
 
-import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchDynamo;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
@@ -133,26 +133,36 @@ public abstract class WirelessDynamoControllerMixin {
         return amperage;
     }
 
-    @WrapOperation(
+    @ModifyArg(
         method = "addEnergyOutputMultipleDynamos",
-        at = {
-            @At(
-                value = "INVOKE",
-                target = "Lgregtech/api/interfaces/tileentity/IGregTechTileEntity;increaseStoredEnergyUnits(JZ)Z",
-                ordinal = 1),
-            @At(
-                value = "INVOKE",
-                target = "Lgregtech/api/interfaces/tileentity/IGregTechTileEntity;increaseStoredEnergyUnits(JZ)Z",
-                ordinal = 3) },
-        require = 2,
-        allow = 2)
-    private boolean gtswn$countNativeRemainder(IGregTechTileEntity tile, long amount, boolean ignoreCapacity,
-        Operation<Boolean> original, @Share("hasLink") LocalBooleanRef hasLink,
+        at = @At(
+            value = "INVOKE",
+            target = "Lgregtech/api/interfaces/tileentity/IGregTechTileEntity;increaseStoredEnergyUnits(JZ)Z",
+            ordinal = 1),
+        index = 0,
+        require = 1,
+        allow = 1)
+    private long gtswn$countOrdinaryNativeRemainder(long amount, @Share("hasLink") LocalBooleanRef hasLink,
         @Share("distributed") LocalLongRef distributed) {
-        boolean result = original.call(tile, amount, ignoreCapacity);
         // GT charges an ordinary dynamo's allocation even if that dynamo rejects a packet.
         if (hasLink.get()) distributed.set(SaturatingLong.add(distributed.get(), amount));
-        return result;
+        return amount;
+    }
+
+    @ModifyArg(
+        method = "addEnergyOutputMultipleDynamos",
+        at = @At(
+            value = "INVOKE",
+            target = "Lgregtech/api/interfaces/tileentity/IGregTechTileEntity;increaseStoredEnergyUnits(JZ)Z",
+            ordinal = 3),
+        index = 0,
+        require = 1,
+        allow = 1)
+    private long gtswn$countExoticNativeRemainder(long amount, @Share("hasLink") LocalBooleanRef hasLink,
+        @Share("distributed") LocalLongRef distributed) {
+        // GT charges an ordinary dynamo's allocation even if that dynamo rejects a packet.
+        if (hasLink.get()) distributed.set(SaturatingLong.add(distributed.get(), amount));
+        return amount;
     }
 
     @Inject(method = "addEnergyOutputMultipleDynamos", at = @At("RETURN"), cancellable = true, require = 1)

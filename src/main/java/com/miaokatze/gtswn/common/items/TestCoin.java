@@ -11,8 +11,7 @@ import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.ChatComponentText;
-import net.minecraft.util.StatCollector;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtswn.common.util.DeviceTooltip;
@@ -74,19 +73,15 @@ public class TestCoin extends Item {
             BigInteger deduction = BigInteger.valueOf(EU_AMOUNT);
             if (currentEU.compareTo(deduction) < 0) {
                 // 能量不足，无法扣除
-                aPlayer.addChatMessage(
-                    new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.testcoin.insufficient")));
+                aPlayer.addChatMessage(new ChatComponentTranslation("gtswn.chat.testcoin.insufficient"));
                 return aStack;
             }
             newEU = currentEU.subtract(deduction);
-            aPlayer.addChatMessage(
-                new ChatComponentText(
-                    StatCollector.translateToLocalFormatted("gtswn.chat.testcoin.deducted", EU_AMOUNT)));
+            aPlayer.addChatMessage(new ChatComponentTranslation("gtswn.chat.testcoin.deducted", EU_AMOUNT));
         } else {
             // 普通右键：增加 EU
             newEU = currentEU.add(BigInteger.valueOf(EU_AMOUNT));
-            aPlayer.addChatMessage(
-                new ChatComponentText(StatCollector.translateToLocalFormatted("gtswn.chat.testcoin.added", EU_AMOUNT)));
+            aPlayer.addChatMessage(new ChatComponentTranslation("gtswn.chat.testcoin.added", EU_AMOUNT));
         }
 
         // 更新无线电网能量
@@ -94,8 +89,7 @@ public class TestCoin extends Item {
 
         // 显示当前总能量
         String euFormatted = FormatUtil.formatBigInteger(newEU);
-        aPlayer.addChatMessage(
-            new ChatComponentText(StatCollector.translateToLocalFormatted("gtswn.chat.testcoin.current", euFormatted)));
+        aPlayer.addChatMessage(new ChatComponentTranslation("gtswn.chat.testcoin.current", euFormatted));
 
         return aStack;
     }

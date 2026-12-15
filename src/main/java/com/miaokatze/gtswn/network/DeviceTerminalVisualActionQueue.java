@@ -139,21 +139,24 @@ public final class DeviceTerminalVisualActionQueue {
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || event.player.worldObj.isRemote
             || !(event.player instanceof EntityPlayerMP)) return;
+        boolean periodic = event.player.ticksExisted % 20 == 0;
+        if (SESSIONS.isEmpty() && !periodic) return;
         EntityPlayerMP player = (EntityPlayerMP) event.player;
-        Session session = SESSIONS.get(player.getUniqueID());
+        Session session = SESSIONS.isEmpty() ? null : SESSIONS.get(player.getUniqueID());
         if (session != null && !validInventory(player, session)) {
             SESSIONS.remove(player.getUniqueID());
-            if (player.playerNetServerHandler != null) acknowledge(player, session.terminalId, false);
+            UUID removedTerminalId = session.terminalId;
+            session = null;
+            if (player.playerNetServerHandler != null) acknowledge(player, removedTerminalId, false);
         }
         if (!player.isDead && player.getHealth() > 0 && player.playerNetServerHandler != null) {
-            session = SESSIONS.get(player.getUniqueID());
             if (session != null && session.dimension != player.dimension) {
                 session.dimension = player.dimension;
                 session.pendingAcks = 2;
                 acknowledge(player, session.terminalId, true);
                 DeviceTerminalRequestQueue.invalidate(player);
             }
-            if (player.ticksExisted % 20 == 0) {
+            if (periodic) {
                 selectSession(player, player.worldObj.getTotalWorldTime());
                 session = SESSIONS.get(player.getUniqueID());
                 // Bounded retries cover login/dimension packet ordering without continuous mode heartbeats.

@@ -81,12 +81,12 @@ public final class PacketSetQuantumNetworkColor implements IMessage {
         public IMessage onMessage(PacketSetQuantumNetworkColor message, MessageContext context) {
             if (context.side.isServer() && QuantumNetworkColor.isValid(message.color)) {
                 EntityPlayerMP player = context.getServerHandler().playerEntity;
-                if (player != null && player.openContainer instanceof ContainerTerminal terminal) {
+                if (player != null) {
                     UUID id = player.getUniqueID();
                     boolean enqueued = false;
                     synchronized (PENDING) {
                         if (PENDING.containsKey(id) || PENDING.size() < MAX_PENDING_PLAYERS) {
-                            PENDING.put(id, new Job(player, message.color, terminal));
+                            PENDING.put(id, new Job(player, message.color));
                             enqueued = true;
                         }
                     }
@@ -105,9 +105,10 @@ public final class PacketSetQuantumNetworkColor implements IMessage {
     }
 
     private static void drainPending() {
-        if (PENDING.isEmpty()) return;
-        ArrayList<Job> jobs = new ArrayList<>(REQUESTS_PER_TICK);
+        ArrayList<Job> jobs;
         synchronized (PENDING) {
+            if (PENDING.isEmpty()) return;
+            jobs = new ArrayList<>(Math.min(PENDING.size(), REQUESTS_PER_TICK));
             Iterator<Job> iterator = PENDING.values()
                 .iterator();
             while (jobs.size() < REQUESTS_PER_TICK && iterator.hasNext()) {
@@ -136,7 +137,9 @@ public final class PacketSetQuantumNetworkColor implements IMessage {
 
     private static void apply(Job job) {
         EntityPlayerMP player = job.player;
-        if (!PlayerRequestQueue.isOnline(player) || !job.context.matchesColorContext(player)) return;
+        if (!PlayerRequestQueue.isOnline(player)
+            || !(player.openContainer instanceof ContainerTerminal terminal)
+            || !terminal.matchesColorContext(player)) return;
         ItemStack stack = player.getHeldItem();
         if (stack == null || !(stack.getItem() instanceof ItemNetworkQuantumTerminal)) return;
         if (!QuantumTerminalAccess.canManage(player, stack)) {
@@ -172,12 +175,10 @@ public final class PacketSetQuantumNetworkColor implements IMessage {
 
         final EntityPlayerMP player;
         final int color;
-        final ContainerTerminal context;
 
-        Job(EntityPlayerMP player, int color, ContainerTerminal context) {
+        Job(EntityPlayerMP player, int color) {
             this.player = player;
             this.color = color;
-            this.context = context;
         }
     }
 }

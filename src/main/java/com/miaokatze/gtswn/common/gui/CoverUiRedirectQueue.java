@@ -53,6 +53,10 @@ public final class CoverUiRedirectQueue {
         registered = true;
     }
 
+    public static void clear() {
+        PENDING.clear();
+    }
+
     public static void enqueue(EntityPlayer player, GTswnCoverWirelessBase cover, Container expectedContainer) {
         // One pending request per player: a newer tab selection replaces the previous destination.
         if (player instanceof EntityPlayerMP serverPlayer && !player.worldObj.isRemote)

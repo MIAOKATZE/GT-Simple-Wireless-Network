@@ -33,8 +33,9 @@ public abstract class MonitorDeviceIdentityMixin implements MonitorDeviceIdentit
 
     @Inject(method = "writeToNBT", at = @At("RETURN"))
     private void gtswn$writeMonitorIdentity(NBTTagCompound tag, CallbackInfo callback) {
-        if (gtswn$monitorDeviceIdentity.isEmpty()) tag.removeTag("GTSWN_MonitorSource");
-        else tag.setString("GTSWN_MonitorSource", gtswn$monitorDeviceIdentity);
+        if (gtswn$monitorDeviceIdentity.isEmpty()) {
+            if (!tag.hasNoTags()) tag.removeTag("GTSWN_MonitorSource");
+        } else tag.setString("GTSWN_MonitorSource", gtswn$monitorDeviceIdentity);
     }
 
     @Inject(method = "readFromNBT", at = @At("RETURN"))

@@ -69,6 +69,7 @@ public final class EngineeringDashboardSessions {
     public void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         tick++;
+        if (PENDING.isEmpty() && SESSIONS.isEmpty()) return;
         for (Map.Entry<UUID, Pending> entry : PENDING.entrySet()) {
             if (!PENDING.remove(entry.getKey(), entry.getValue())) continue;
             accept(entry.getValue());

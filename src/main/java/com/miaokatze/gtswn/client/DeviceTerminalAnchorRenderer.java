@@ -22,6 +22,7 @@ import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.culling.ClippingHelperImpl;
 import net.minecraft.client.renderer.culling.Frustrum;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.Entity;
@@ -42,6 +43,7 @@ import com.miaokatze.gtswn.common.util.FormatUtil;
 import com.miaokatze.gtswn.network.GTSWNPacketHandler;
 import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalData.Entry;
 import com.miaokatze.miaokatzecore.api.camera.ProjectedPoint;
+import com.miaokatze.miaokatzecore.client.camera.CameraFrame;
 import com.miaokatze.miaokatzecore.client.camera.WorldCameraHooks;
 import com.miaokatze.miaokatzecore.client.render.GlScope;
 
@@ -61,6 +63,24 @@ public final class DeviceTerminalAnchorRenderer {
     private final List<Anchor> visible = new ArrayList<>();
     private final List<Anchor> drawn = new ArrayList<>(512);
     private final DevicePowerClusterLayout factoryClusters = new DevicePowerClusterLayout();
+    private final List<DevicePowerClusterLayout.Point> factoryPoints = new ArrayList<>();
+    private final List<String> measureRawScratch = new ArrayList<>();
+    private final List<String> measureLinesScratch = new ArrayList<>();
+    private Frustrum frustum;
+    private CameraFrame cachedFactoryFrame;
+    private DevicePowerClusterLayout.Result cachedFactoryLayout;
+    private DeviceTerminalClientCache.Snapshot cachedFactorySnapshot;
+    private long cachedFactoryViewGeneration = -1;
+    private long cachedFactoryDataEpoch = -1;
+    private int cachedFactoryDimension = Integer.MIN_VALUE;
+    private int cachedFactoryWidth = -1, cachedFactoryHeight = -1;
+    private int cachedFactoryBoundsLeft, cachedFactoryBoundsTop, cachedFactoryBoundsRight, cachedFactoryBoundsBottom;
+    private int cachedFactoryBudget = -1, cachedFactoryRange = -1;
+    private double cachedFactoryPlayerX = Double.NaN, cachedFactoryPlayerY = Double.NaN,
+        cachedFactoryPlayerZ = Double.NaN;
+    private boolean cachedFactoryFresh, cachedFactoryUnicode;
+    private String cachedFactoryLanguage;
+    private int cachedFactoryProjectedLabels;
     public int lastRenderedMarkers;
     public int lastRenderedLabels;
     public int lastMarkerBatches;
@@ -425,6 +445,7 @@ public final class DeviceTerminalAnchorRenderer {
         building.clear();
         visible.clear();
         cached.clear();
+        invalidateFactoryLayoutCache();
         viewGeneration++;
         dataEpoch++;
     }
@@ -448,7 +469,8 @@ public final class DeviceTerminalAnchorRenderer {
         double x = camera.lastTickPosX + (camera.posX - camera.lastTickPosX) * event.partialTicks;
         double y = camera.lastTickPosY + (camera.posY - camera.lastTickPosY) * event.partialTicks;
         double z = camera.lastTickPosZ + (camera.posZ - camera.lastTickPosZ) * event.partialTicks;
-        Frustrum frustum = new Frustrum();
+        if (frustum == null) frustum = new Frustrum();
+        else ClippingHelperImpl.getInstance();
         frustum.setPosition(x, y, z);
         drawn.clear();
         if (target != null && drawable(target, mc, frustum, x, y, z)) drawn.add(target);
@@ -721,45 +743,105 @@ public final class DeviceTerminalAnchorRenderer {
             (int) Math.floor((viewport.x + viewport.w) * hudScale) - 2,
             (int) Math.floor((viewport.y + viewport.h) * hudScale) - 2);
         if (bounds.right - bounds.left < 28 || bounds.bottom - bounds.top < 40) return;
-        List<DevicePowerClusterLayout.Point> points = new ArrayList<>();
         boolean fresh = DeviceTerminalClientCache.isFresh(terminal, System.currentTimeMillis());
-        for (Anchor anchor : visible) {
-            if (lastProjectedLabels >= DevicePowerClusterLayout.MAX_POINTS) break;
-            Entry entry = anchor.entry;
-            if (entry.dim != mc.theWorld.provider.dimensionId || anchor.factoryPower == null
-                || distance(entry, mc.thePlayer.posX, eyeY(mc), mc.thePlayer.posZ) > range() * range()) continue;
-            lastProjectedLabels++;
-            ProjectedPoint projected = WorldCameraHooks.projectWorld(
-                EngineeringModeController.OWNER,
-                mc.theWorld,
-                entry.x + .5D,
-                entry.y + 1.04D,
-                entry.z + .5D);
-            if (projected == null || Math.abs(projected.ndcZ()) > 1D) continue;
-            DevicePowerClusterLayout.Reading reading = DeviceEnergyWorldRenderer.ignored(entry)
-                ? DevicePowerClusterLayout.Reading.IGNORED
-                : !fresh || !anchor.available ? DevicePowerClusterLayout.Reading.UNAVAILABLE
-                    : entry.evidenceKind >= 2 || entry.instIn < 0 || entry.instOut < 0
-                        ? DevicePowerClusterLayout.Reading.UNKNOWN
-                        : DevicePowerClusterLayout.Reading.CONFIRMED;
-            String detail = fresh ? anchor.factoryPower : factoryPowerText(entry, false);
-            points.add(
-                new DevicePowerClusterLayout.Point(
-                    entry.key,
-                    (projected.ndcX() + 1D) * width * .5D,
-                    (1D - projected.ndcY()) * height * .5D,
-                    entry.instIn,
-                    entry.instOut,
-                    reading,
-                    detail,
-                    fresh ? anchor.factoryPowerWidth : mc.fontRenderer.getStringWidth(detail),
-                    mc.fontRenderer.FONT_HEIGHT));
+        int dimension = mc.theWorld.provider.dimensionId;
+        int range = range();
+        double playerX = mc.thePlayer.posX;
+        double playerY = eyeY(mc);
+        double playerZ = mc.thePlayer.posZ;
+        boolean unicode = mc.fontRenderer.getUnicodeFlag();
+        String language = mc.gameSettings.language;
+        CameraFrame frame = WorldCameraHooks.frame(EngineeringModeController.OWNER, mc.theWorld);
+        boolean sameCamera = sameCameraFrame(frame, cachedFactoryFrame);
+        DevicePowerClusterLayout.Result layout;
+        if (cachedFactoryLayout != null && sameCamera
+            && cachedFactorySnapshot == displayed
+            && cachedFactoryViewGeneration == viewGeneration
+            && cachedFactoryDataEpoch == dataEpoch
+            && cachedFactoryDimension == dimension
+            && cachedFactoryWidth == width
+            && cachedFactoryHeight == height
+            && cachedFactoryBoundsLeft == bounds.left
+            && cachedFactoryBoundsTop == bounds.top
+            && cachedFactoryBoundsRight == bounds.right
+            && cachedFactoryBoundsBottom == bounds.bottom
+            && cachedFactoryBudget == budget
+            && cachedFactoryRange == range
+            && cachedFactoryPlayerX == playerX
+            && cachedFactoryPlayerY == playerY
+            && cachedFactoryPlayerZ == playerZ
+            && cachedFactoryFresh == fresh
+            && cachedFactoryUnicode == unicode
+            && Objects.equals(cachedFactoryLanguage, language)) {
+            layout = cachedFactoryLayout;
+            lastProjectedLabels = cachedFactoryProjectedLabels;
+        } else {
+            factoryPoints.clear();
+            long rangeSq = (long) range * range;
+            for (Anchor anchor : visible) {
+                if (lastProjectedLabels >= DevicePowerClusterLayout.MAX_POINTS) break;
+                Entry entry = anchor.entry;
+                if (entry.dim != dimension || anchor.factoryPower == null
+                    || distance(entry, playerX, playerY, playerZ) > rangeSq) continue;
+                lastProjectedLabels++;
+                ProjectedPoint projected = WorldCameraHooks.projectWorld(
+                    EngineeringModeController.OWNER,
+                    mc.theWorld,
+                    entry.x + .5D,
+                    entry.y + 1.04D,
+                    entry.z + .5D);
+                if (projected == null || Math.abs(projected.ndcZ()) > 1D) continue;
+                DevicePowerClusterLayout.Reading reading = DeviceEnergyWorldRenderer.ignored(entry)
+                    ? DevicePowerClusterLayout.Reading.IGNORED
+                    : !fresh || !anchor.available ? DevicePowerClusterLayout.Reading.UNAVAILABLE
+                        : entry.evidenceKind >= 2 || entry.instIn < 0 || entry.instOut < 0
+                            ? DevicePowerClusterLayout.Reading.UNKNOWN
+                            : DevicePowerClusterLayout.Reading.CONFIRMED;
+                String detail = fresh ? anchor.factoryPower : factoryPowerText(entry, false);
+                factoryPoints.add(
+                    new DevicePowerClusterLayout.Point(
+                        entry.key,
+                        (projected.ndcX() + 1D) * width * .5D,
+                        (1D - projected.ndcY()) * height * .5D,
+                        entry.instIn,
+                        entry.instOut,
+                        reading,
+                        detail,
+                        fresh ? anchor.factoryPowerWidth : mc.fontRenderer.getStringWidth(detail),
+                        mc.fontRenderer.FONT_HEIGHT));
+            }
+            layout = factoryClusters.layout(
+                factoryPoints,
+                bounds,
+                budget,
+                (group, availableWidth) -> measureFactoryGroup(mc.fontRenderer, group, availableWidth));
+            factoryPoints.clear();
+            if (frame != null) {
+                cachedFactoryFrame = frame;
+                cachedFactoryLayout = layout;
+                cachedFactorySnapshot = displayed;
+                cachedFactoryViewGeneration = viewGeneration;
+                cachedFactoryDataEpoch = dataEpoch;
+                cachedFactoryDimension = dimension;
+                cachedFactoryWidth = width;
+                cachedFactoryHeight = height;
+                cachedFactoryBoundsLeft = bounds.left;
+                cachedFactoryBoundsTop = bounds.top;
+                cachedFactoryBoundsRight = bounds.right;
+                cachedFactoryBoundsBottom = bounds.bottom;
+                cachedFactoryBudget = budget;
+                cachedFactoryRange = range;
+                cachedFactoryPlayerX = playerX;
+                cachedFactoryPlayerY = playerY;
+                cachedFactoryPlayerZ = playerZ;
+                cachedFactoryFresh = fresh;
+                cachedFactoryUnicode = unicode;
+                cachedFactoryLanguage = language;
+                cachedFactoryProjectedLabels = lastProjectedLabels;
+            } else {
+                invalidateFactoryLayoutCache();
+            }
         }
-        DevicePowerClusterLayout.Result layout = factoryClusters.layout(
-            points,
-            bounds,
-            budget,
-            (group, availableWidth) -> measureFactoryGroup(mc.fontRenderer, group, availableWidth));
         try (GlScope ignored = new GlScope()) {
             GL11.glDisable(GL11.GL_DEPTH_TEST);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
@@ -785,8 +867,48 @@ public final class DeviceTerminalAnchorRenderer {
         }
     }
 
-    private static void measureFactoryGroup(FontRenderer font, DevicePowerClusterLayout.Group group, int maxWidth) {
-        List<String> raw = new ArrayList<>();
+    private static boolean sameCameraFrame(CameraFrame current, CameraFrame previous) {
+        if (current == null || previous == null) return false;
+        if (current == previous) return true;
+        return current.ownerEpoch() == previous.ownerEpoch()
+            && current.transformRevision() == previous.transformRevision()
+            && current.geometryRevision() == previous.geometryRevision()
+            && current.pose()
+                .anchorX() == previous.pose()
+                    .anchorX()
+            && current.pose()
+                .anchorY() == previous.pose()
+                    .anchorY()
+            && current.pose()
+                .anchorZ() == previous.pose()
+                    .anchorZ()
+            && current.pose()
+                .yawDegrees() == previous.pose()
+                    .yawDegrees()
+            && current.pose()
+                .pitchDegrees() == previous.pose()
+                    .pitchDegrees()
+            && current.projection()
+                .equals(previous.projection());
+    }
+
+    private void invalidateFactoryLayoutCache() {
+        cachedFactoryFrame = null;
+        cachedFactoryLayout = null;
+        cachedFactorySnapshot = null;
+        cachedFactoryViewGeneration = -1;
+        cachedFactoryDataEpoch = -1;
+        cachedFactoryDimension = Integer.MIN_VALUE;
+        cachedFactoryWidth = cachedFactoryHeight = -1;
+        cachedFactoryBudget = cachedFactoryRange = -1;
+        cachedFactoryPlayerX = cachedFactoryPlayerY = cachedFactoryPlayerZ = Double.NaN;
+        cachedFactoryLanguage = null;
+        cachedFactoryProjectedLabels = 0;
+        factoryPoints.clear();
+    }
+
+    private void measureFactoryGroup(FontRenderer font, DevicePowerClusterLayout.Group group, int maxWidth) {
+        measureRawScratch.clear();
         if (group.points.size() == 1 && !group.remainder) {
             DevicePowerClusterLayout.Point point = group.points.get(0);
             if (point.width <= maxWidth) {
@@ -795,18 +917,18 @@ public final class DeviceTerminalAnchorRenderer {
                 group.height = point.height;
                 return;
             }
-            raw.add(point.detail);
+            measureRawScratch.add(point.detail);
         } else {
-            raw.add(
+            measureRawScratch.add(
                 StatCollector.translateToLocalFormatted(
                     "gtswn.device.visual.cluster." + (group.remainder ? "remainder" : "nearby"),
                     group.points.size(),
                     group.confirmed));
             String input = group.confirmed == 0 ? "?" : DevicePowerClusterLayout.formatTotal(group.input);
             String output = group.confirmed == 0 ? "?" : DevicePowerClusterLayout.formatTotal(group.output);
-            raw.add("\u00a76\u2193" + input + " \u00a7a\u2191" + output + "\u00a77 EU/t");
+            measureRawScratch.add("\u00a76\u2193" + input + " \u00a7a\u2191" + output + "\u00a77 EU/t");
             if (group.unknown + group.unavailable + group.ignored != 0) {
-                raw.add(
+                measureRawScratch.add(
                     StatCollector.translateToLocalFormatted(
                         "gtswn.device.visual.cluster.unresolved",
                         group.unknown,
@@ -814,12 +936,15 @@ public final class DeviceTerminalAnchorRenderer {
                         group.ignored));
             }
         }
-        List<String> lines = new ArrayList<>();
-        for (String line : raw) lines.addAll(font.listFormattedStringToWidth(line, Math.max(1, maxWidth)));
-        group.lines = lines.toArray(new String[0]);
+        measureLinesScratch.clear();
+        for (String line : measureRawScratch)
+            measureLinesScratch.addAll(font.listFormattedStringToWidth(line, Math.max(1, maxWidth)));
+        group.lines = measureLinesScratch.toArray(new String[0]);
         group.width = 0;
         for (String line : group.lines) group.width = Math.max(group.width, font.getStringWidth(line));
         group.height = group.lines.length * (font.FONT_HEIGHT + 1) - 1;
+        measureRawScratch.clear();
+        measureLinesScratch.clear();
     }
 
     /** Wrapping changes only with text, viewport or font mode; unchanged frames reuse line widths. */
@@ -895,6 +1020,7 @@ public final class DeviceTerminalAnchorRenderer {
 
     private void reset() {
         factoryClusters.clear();
+        invalidateFactoryLayoutCache();
         visible.clear();
         drawn.clear();
         building.clear();

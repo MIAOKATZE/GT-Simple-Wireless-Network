@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
+import com.miaokatze.gtswn.client.PortableMonitorClientCache;
 import com.miaokatze.gtswn.client.engineering.board.PortableSuperDashboard;
 import com.miaokatze.gtswn.network.PacketSyncPortableMonitor.Panel;
 import com.miaokatze.gtswn.network.PacketSyncPortableMonitor.Row;
@@ -113,7 +114,13 @@ public final class WidgetResources {
                 || !panel.aeConnected) continue;
             for (Row row : panel.rows) {
                 try {
-                    result.add(new ResourceBinding(currentSource, panel.binding.panelId, row.kind, row.key, row.name));
+                    result.add(
+                        new ResourceBinding(
+                            currentSource,
+                            panel.binding.panelId,
+                            row.kind,
+                            row.key,
+                            PortableMonitorClientCache.displayName(row)));
                 } catch (IllegalArgumentException invalid) { /* Ignore incomplete or old resource identities. */ }
             }
         }
@@ -181,7 +188,12 @@ public final class WidgetResources {
             || !PortableSuperDashboard.available(panel)
             || !screenIds.contains(panel.binding.panelId.toString())) return null;
         try {
-            return new ResourceBinding(source, panel.binding.panelId, row.kind, row.key, row.name);
+            return new ResourceBinding(
+                source,
+                panel.binding.panelId,
+                row.kind,
+                row.key,
+                PortableMonitorClientCache.displayName(row));
         } catch (IllegalArgumentException invalid) {
             return null;
         }

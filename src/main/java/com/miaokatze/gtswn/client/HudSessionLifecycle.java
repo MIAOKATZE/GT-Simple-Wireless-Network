@@ -8,6 +8,7 @@ import net.minecraftforge.event.world.WorldEvent;
 
 import com.miaokatze.gtswn.common.hud.HudController;
 import com.miaokatze.gtswn.network.PacketSyncLinkLossRates;
+import com.miaokatze.gtswn.network.PacketSyncWirelessStorageSettings;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -51,6 +52,9 @@ public final class HudSessionLifecycle {
     public void disconnected(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         event.manager.channel()
             .attr(PacketSyncLinkLossRates.CONNECTION_RATES)
+            .remove();
+        event.manager.channel()
+            .attr(PacketSyncWirelessStorageSettings.CONNECTION_SETTINGS)
             .remove();
         Object connection = event.manager;
         Minecraft.getMinecraft()

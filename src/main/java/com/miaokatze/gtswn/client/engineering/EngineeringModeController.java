@@ -18,6 +18,7 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.Display;
 
+import com.miaokatze.gtswn.client.DeviceTerminalNames;
 import com.miaokatze.gtswn.client.TerminalBaubleController;
 import com.miaokatze.gtswn.client.engineering.terminal.EngineeringTerminalActions;
 import com.miaokatze.gtswn.client.engineering.terminal.EngineeringTerminalHudSnapshot;
@@ -351,7 +352,7 @@ public final class EngineeringModeController implements WorldCameras.Source, Cam
             clearSelection();
             return;
         }
-        selected = new Target(entry.x, entry.y, entry.z, entry.displayName.isEmpty() ? entry.name : entry.displayName);
+        selected = new Target(entry.x, entry.y, entry.z, DeviceTerminalNames.plainName(entry));
         pinned = false;
     }
 
@@ -506,7 +507,7 @@ public final class EngineeringModeController implements WorldCameras.Source, Cam
                     entry.x,
                     entry.y,
                     entry.z,
-                    entry.displayName.isEmpty() ? entry.name : entry.displayName);
+                    DeviceTerminalNames.plainName(entry));
             }
         }
         EngineeringSnapshot snapshot = EngineeringDashboardCache.snapshot();

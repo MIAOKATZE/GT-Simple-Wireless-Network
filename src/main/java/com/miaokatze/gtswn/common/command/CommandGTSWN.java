@@ -16,7 +16,7 @@ import net.minecraft.command.WrongUsageException;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentText;
-import net.minecraft.util.StatCollector;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtswn.common.monitoring.ae.AEGridIdentityData;
@@ -140,26 +140,22 @@ public class CommandGTSWN extends CommandBase {
     private void processSafety(ICommandSender sender, String[] args) {
         if (args.length != 2 || !("on".equals(args[1]) || "off".equals(args[1]))) {
             sender.addChatMessage(
-                new ChatComponentText(
-                    StatCollector.translateToLocalFormatted(
-                        "gtswn.command.safety.current",
-                        Config.quantumSafetyEnabled ? "on" : "off")));
+                new ChatComponentTranslation(
+                    "gtswn.command.safety.current",
+                    Config.quantumSafetyEnabled ? "on" : "off"));
             throw new WrongUsageException("gtswn.command.safety.usage");
         }
         if (!Config.saveQuantumSafetyEnabled("on".equals(args[1]))) {
             sender.addChatMessage(
-                new ChatComponentText(
-                    StatCollector.translateToLocalFormatted(
-                        "gtswn.command.safety.save_failed",
-                        Config.quantumSafetyEnabled ? "on" : "off")));
+                new ChatComponentTranslation(
+                    "gtswn.command.safety.save_failed",
+                    Config.quantumSafetyEnabled ? "on" : "off"));
             return;
         }
+        sender.addChatMessage(new ChatComponentTranslation("gtswn.command.safety.saved", args[1]));
         sender.addChatMessage(
-            new ChatComponentText(StatCollector.translateToLocalFormatted("gtswn.command.safety.saved", args[1])));
-        sender.addChatMessage(
-            new ChatComponentText(
-                StatCollector.translateToLocal(
-                    Config.quantumSafetyEnabled ? "gtswn.command.safety.enabled" : "gtswn.command.safety.disabled")));
+            new ChatComponentTranslation(
+                Config.quantumSafetyEnabled ? "gtswn.command.safety.enabled" : "gtswn.command.safety.disabled"));
     }
 
     private void processTransfer(ICommandSender sender, String[] args) {
@@ -174,22 +170,18 @@ public class CommandGTSWN extends CommandBase {
             toUUID = UUID.fromString(args[2]);
         } catch (IllegalArgumentException e) {
             sender.addChatMessage(
-                new ChatComponentText(
-                    StatCollector
-                        .translateToLocalFormatted("gtswn.command.trans.uuid_error", getCommandUsage(sender))));
+                new ChatComponentTranslation("gtswn.command.trans.uuid_error", getCommandUsage(sender)));
             return;
         }
 
         if (fromUUID.equals(toUUID)) {
-            sender
-                .addChatMessage(new ChatComponentText(StatCollector.translateToLocal("gtswn.command.trans.same_uuid")));
+            sender.addChatMessage(new ChatComponentTranslation("gtswn.command.trans.same_uuid"));
             return;
         }
 
         BigInteger eu = WirelessNetworkManager.getUserEU(fromUUID);
         if (eu.signum() <= 0) {
-            sender.addChatMessage(
-                new ChatComponentText(StatCollector.translateToLocalFormatted("gtswn.command.trans.no_eu", fromUUID)));
+            sender.addChatMessage(new ChatComponentTranslation("gtswn.command.trans.no_eu", fromUUID));
             return;
         }
 
@@ -205,22 +197,16 @@ public class CommandGTSWN extends CommandBase {
         BigInteger targetEU = WirelessNetworkManager.getUserEU(toUUID);
         WirelessNetworkManager.setUserEU(toUUID, targetEU.add(eu));
 
+        sender.addChatMessage(new ChatComponentTranslation("gtswn.command.trans.success", eu));
+        sender.addChatMessage(new ChatComponentTranslation("gtswn.command.trans.from", fromUUID));
+        sender.addChatMessage(new ChatComponentTranslation("gtswn.command.trans.to", toUUID));
         sender.addChatMessage(
-            new ChatComponentText(StatCollector.translateToLocalFormatted("gtswn.command.trans.success", eu)));
-        sender.addChatMessage(
-            new ChatComponentText(StatCollector.translateToLocalFormatted("gtswn.command.trans.from", fromUUID)));
-        sender.addChatMessage(
-            new ChatComponentText(StatCollector.translateToLocalFormatted("gtswn.command.trans.to", toUUID)));
-        sender.addChatMessage(
-            new ChatComponentText(
-                StatCollector.translateToLocalFormatted(
-                    "gtswn.command.trans.target_total",
-                    WirelessNetworkManager.getUserEU(toUUID))));
+            new ChatComponentTranslation("gtswn.command.trans.target_total", WirelessNetworkManager.getUserEU(toUUID)));
     }
 
     private void processJoin(ICommandSender sender, String[] args) {
         if (args.length < 3) {
-            sender.addChatMessage(new ChatComponentText(StatCollector.translateToLocal("gtswn.command.join.usage")));
+            sender.addChatMessage(new ChatComponentTranslation("gtswn.command.join.usage"));
             return;
         }
 
@@ -230,16 +216,13 @@ public class CommandGTSWN extends CommandBase {
             memberUUID = UUID.fromString(args[1]);
             leaderUUID = UUID.fromString(args[2]);
         } catch (IllegalArgumentException e) {
-            sender
-                .addChatMessage(new ChatComponentText(StatCollector.translateToLocal("gtswn.command.join.uuid_error")));
+            sender.addChatMessage(new ChatComponentTranslation("gtswn.command.join.uuid_error"));
             return;
         }
 
         // 同一UUID检查
         if (memberUUID.equals(leaderUUID)) {
-            sender.addChatMessage(
-                new ChatComponentText(
-                    String.format(StatCollector.translateToLocal("gtswn.command.join.same_uuid"), memberUUID)));
+            sender.addChatMessage(new ChatComponentTranslation("gtswn.command.join.same_uuid", memberUUID));
             return;
         }
 
@@ -249,47 +232,41 @@ public class CommandGTSWN extends CommandBase {
         // 循环检测: 如果 memberUUID 是 leaderUUID 的队长，形成循环，拒绝
         if (leadersLeader.equals(memberUUID)) {
             sender.addChatMessage(
-                new ChatComponentText(
-                    String.format(
-                        StatCollector.translateToLocal("gtswn.command.join.cycle_detect"),
-                        memberUUID,
-                        leaderUUID,
-                        memberUUID,
-                        leaderUUID)));
+                new ChatComponentTranslation(
+                    "gtswn.command.join.cycle_detect",
+                    memberUUID,
+                    leaderUUID,
+                    memberUUID,
+                    leaderUUID));
             return;
         }
 
         // 级联提示: 如果 leaderUUID 自己也在别人的队里，提示实际加入的网络
         if (!leadersLeader.equals(leaderUUID)) {
             sender.addChatMessage(
-                new ChatComponentText(
-                    String.format(
-                        StatCollector.translateToLocal("gtswn.command.join.cascade_warn"),
-                        leaderUUID,
-                        leadersLeader,
-                        memberUUID,
-                        leadersLeader)));
+                new ChatComponentTranslation(
+                    "gtswn.command.join.cascade_warn",
+                    leaderUUID,
+                    leadersLeader,
+                    memberUUID,
+                    leadersLeader));
         }
 
         // 执行加入
         SpaceProjectManager.putInTeam(memberUUID, leaderUUID);
 
         // 成功反馈
-        sender.addChatMessage(
-            new ChatComponentText(
-                String.format(StatCollector.translateToLocal("gtswn.command.join.success"), memberUUID, leaderUUID)));
+        sender.addChatMessage(new ChatComponentTranslation("gtswn.command.join.success", memberUUID, leaderUUID));
 
         // 显示目标网络EU余额
         BigInteger targetEU = WirelessNetworkManager.getUserEU(leaderUUID);
-        sender.addChatMessage(
-            new ChatComponentText(
-                String.format(StatCollector.translateToLocal("gtswn.command.join.network_eu"), targetEU)));
+        sender.addChatMessage(new ChatComponentTranslation("gtswn.command.join.network_eu", targetEU));
     }
 
     /** 处理 cleanup_info_data 子命令（v1.5.15 新增）。 */
     private void processCleanupInfoData(ICommandSender sender, String[] args) {
         if (args.length < 2) {
-            sender.addChatMessage(new ChatComponentText(StatCollector.translateToLocal("gtswn.command.cleanup.usage")));
+            sender.addChatMessage(new ChatComponentTranslation("gtswn.command.cleanup.usage"));
             return;
         }
 
@@ -297,8 +274,7 @@ public class CommandGTSWN extends CommandBase {
         World overworld = MinecraftServer.getServer()
             .worldServerForDimension(0);
         if (overworld == null) {
-            sender.addChatMessage(
-                new ChatComponentText(StatCollector.translateToLocal("gtswn.command.cleanup.no_overworld")));
+            sender.addChatMessage(new ChatComponentTranslation("gtswn.command.cleanup.no_overworld"));
             return;
         }
 
@@ -308,8 +284,7 @@ public class CommandGTSWN extends CommandBase {
         if ("all".equalsIgnoreCase(target)) {
             // 全量清理模式：按 keepHistoryDays 计算 cutoff
             if (Config.keepHistoryDays <= 0) {
-                sender.addChatMessage(
-                    new ChatComponentText(StatCollector.translateToLocal("gtswn.command.cleanup.force_all")));
+                sender.addChatMessage(new ChatComponentTranslation("gtswn.command.cleanup.force_all"));
                 // 即使配置为 0，命令也执行清理（命令优先级高于配置）
                 // 用一个极长的时间阈值，确保所有"有 lastSampleTimeMs 记录"的数据集都被判断
                 // 但 lastSampleTimeMs=0（从未采样或旧存档）的数据集也会被清理（0 < cutoffMs 恒成立）
@@ -317,30 +292,24 @@ public class CommandGTSWN extends CommandBase {
             long cutoffMs = System.currentTimeMillis() - Config.keepHistoryDays * 24L * 3600L * 1000L;
             int removed = store.cleanupStale(cutoffMs);
             sender.addChatMessage(
-                new ChatComponentText(
-                    StatCollector
-                        .translateToLocalFormatted("gtswn.command.cleanup.done_all", removed, Config.keepHistoryDays)));
+                new ChatComponentTranslation("gtswn.command.cleanup.done_all", removed, Config.keepHistoryDays));
         } else {
             // 指定玩家清理模式：解析玩家名 → UUID → remove
             EntityPlayerMP player;
             try {
                 player = getPlayer(sender, target);
             } catch (PlayerNotFoundException e) {
-                sender.addChatMessage(
-                    new ChatComponentText(
-                        StatCollector.translateToLocalFormatted("gtswn.command.cleanup.player_not_found", target)));
+                sender.addChatMessage(new ChatComponentTranslation("gtswn.command.cleanup.player_not_found", target));
                 return;
             }
             UUID playerUUID = player.getUniqueID();
             boolean removed = store.remove(playerUUID.toString());
             if (removed) {
                 sender.addChatMessage(
-                    new ChatComponentText(
-                        StatCollector.translateToLocalFormatted("gtswn.command.cleanup.removed", target, playerUUID)));
+                    new ChatComponentTranslation("gtswn.command.cleanup.removed", target, playerUUID));
             } else {
                 sender.addChatMessage(
-                    new ChatComponentText(
-                        StatCollector.translateToLocalFormatted("gtswn.command.cleanup.no_data", target, playerUUID)));
+                    new ChatComponentTranslation("gtswn.command.cleanup.no_data", target, playerUUID));
             }
         }
     }

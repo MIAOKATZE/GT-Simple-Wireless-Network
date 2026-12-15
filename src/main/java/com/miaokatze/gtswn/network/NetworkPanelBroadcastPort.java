@@ -220,6 +220,9 @@ public final class NetworkPanelBroadcastPort implements PanelBroadcastPort {
             .toString();
         packet.power = panel.getCachedEut();
         packet.status = panel.getCachedStatus();
+        packet.hasStatusFlags = true;
+        packet.statusCold = next.render.config.getBoolean("portableCold");
+        packet.statusLongSilent = next.render.config.getBoolean("portableLongSilent");
         packet.aePresent = aeCurrent;
         // A live grid replacement must not relabel the previous grid's latest rows as new-source values.
         if (aeCurrent && state.aeSource.equals(next.render.aeSource)) {

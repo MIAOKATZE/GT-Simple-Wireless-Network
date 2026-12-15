@@ -474,6 +474,7 @@ public final class TelemetryTransport {
     public void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         tick++;
+        if (queuedBytes == 0 && bulkQueued == 0) return;
         Iterator<Map.Entry<EntityPlayerMP, PlayerQueue>> iterator = PLAYERS.entrySet()
             .iterator();
         while (iterator.hasNext()) {

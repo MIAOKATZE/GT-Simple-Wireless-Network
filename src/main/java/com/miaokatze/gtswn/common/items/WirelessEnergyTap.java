@@ -13,6 +13,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
@@ -131,8 +133,7 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         int count = stack.stackTagCompound.getInteger(NBT_BIND_NOTIFY_COUNT);
         if (count >= MAX_BIND_NOTIFY) return;
         int remaining = MAX_BIND_NOTIFY - count;
-        String msg = String.format(StatCollector.translateToLocal("gtswn.chat.tap.bind_notify"), remaining);
-        messages.add(new ChatComponentText(msg));
+        messages.add(new ChatComponentTranslation("gtswn.chat.tap.bind_notify", remaining));
         stack.stackTagCompound.setInteger(NBT_BIND_NOTIFY_COUNT, count + 1);
     }
 
@@ -154,8 +155,7 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         int side, float hitX, float hitY, float hitZ) {
         TileEntity te = world.getTileEntity(x, y, z);
         if (!(te instanceof IBasicEnergyContainer)) {
-            player.addChatMessage(
-                new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.not_energy_container")));
+            player.addChatMessage(new ChatComponentTranslation("gtswn.chat.tap.not_energy_container"));
             return;
         }
 
@@ -165,7 +165,7 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         // Laser hatch: isEnetOutput=false gates getOutputVoltage to 0, read hatch-specific V/A directly
         IMetaTileEntity laserMte = (te instanceof IGregTechTileEntity igte) ? igte.getMetaTileEntity() : null;
         if (!DeviceLinkTargets.acceptsLinkNodes(laserMte)) {
-            player.addChatMessage(new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.link_dynamo")));
+            player.addChatMessage(new ChatComponentTranslation("gtswn.chat.tap.link_dynamo"));
             return;
         }
         boolean laserHatch = laserMte != null && LaserHatchUtil.isLaserHatch(laserMte);
@@ -198,12 +198,15 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
                 // D3 兜底自愈：拆下成功即出册（幂等，坐标未册时无效果），防覆盖板被绕过终端移除后索引残留
                 WirelessNodeRegistry.get(world)
                     .unregister(world, x, y, z);
-                player.addChatMessage(
-                    new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.unlink_success")));
+                player.addChatMessage(new ChatComponentTranslation("gtswn.chat.tap.unlink_success"));
                 if (removed != null) {
+                    IChatComponent coverName = removed.hasDisplayName()
+                        ? new ChatComponentText(removed.getDisplayName())
+                        : new ChatComponentTranslation(removed.getUnlocalizedName() + ".name");
+                    coverName.getChatStyle()
+                        .setColor(EnumChatFormatting.GRAY);
                     player.addChatMessage(
-                        new ChatComponentText(
-                            StatCollector.translateToLocal("gtswn.chat.tap.cover_item") + removed.getDisplayName()));
+                        new ChatComponentTranslation("gtswn.chat.tap.cover_item").appendSibling(coverName));
                 }
                 return;
             }
@@ -227,8 +230,7 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
                 getOutputMode(stack),
                 true);
         } else {
-            player.addChatMessage(
-                new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.no_cover_support")));
+            player.addChatMessage(new ChatComponentTranslation("gtswn.chat.tap.no_cover_support"));
         }
     }
 
@@ -237,20 +239,14 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         boolean outputMode, boolean notify) {
         boolean laserHatch = laserMte != null && LaserHatchUtil.isLaserHatch(laserMte);
         if (coverable.hasCoverAtSide(targetSide)) {
-            message(
-                player,
-                notify,
-                new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.cover_exists")));
+            message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.cover_exists"));
             return;
         }
 
         // 1. 检查是否有电容
         long capacity = container.getEUCapacity();
         if (capacity <= 0) {
-            message(
-                player,
-                notify,
-                new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.no_capacity")));
+            message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.no_capacity"));
             return;
         }
 
@@ -277,7 +273,7 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         }
 
         if (voltage <= 0) {
-            message(player, notify, new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.no_voltage")));
+            message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.no_voltage"));
             return;
         }
 
@@ -305,27 +301,27 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         long coverCapacity = CoverMaths.bufferCapacity(voltage, amperage);
 
         // 5. 输出检测信息到聊天
+        message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.machine_detected"));
         message(
             player,
             notify,
-            new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.machine_detected")));
+            new ChatComponentTranslation("gtswn.chat.tap.capacity")
+                .appendSibling(coloredText(capacity + " EU", EnumChatFormatting.GRAY)));
         message(
             player,
             notify,
-            new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.capacity") + capacity + " EU"));
+            new ChatComponentTranslation("gtswn.chat.tap.voltage")
+                .appendSibling(coloredText(voltage + " EU/t", EnumChatFormatting.GRAY)));
         message(
             player,
             notify,
-            new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.voltage") + voltage + " EU/t"));
+            new ChatComponentTranslation("gtswn.chat.tap.amperage")
+                .appendSibling(coloredText(amperage + " A", EnumChatFormatting.GRAY)));
         message(
             player,
             notify,
-            new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.amperage") + amperage + " A"));
-        message(
-            player,
-            notify,
-            new ChatComponentText(
-                StatCollector.translateToLocal("gtswn.chat.tap.cover_capacity") + coverCapacity + " EU"));
+            new ChatComponentTranslation("gtswn.chat.tap.cover_capacity")
+                .appendSibling(coloredText(coverCapacity + " EU", EnumChatFormatting.AQUA)));
 
         // === 准备附着我们的覆盖板（能源模式） ===
         ItemStack coverStack = GTSWNItemList.GTswn_Cover_Energy_Wireless.get(1);
@@ -336,10 +332,7 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
 
             // 2. 检查是否可以放置
             if (!placer.isCoverPlaceable(targetSide, coverStack, coverable)) {
-                message(
-                    player,
-                    notify,
-                    new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.cannot_place_cover")));
+                message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.cannot_place_cover"));
                 return;
             }
 
@@ -347,36 +340,26 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
             // 生存模式激光仓绑定消耗 1 根真空管；创造模式无需持有或消耗。
             if (laserHatch && !player.capabilities.isCreativeMode
                 && !TerminalSupplyStore.consume(player, TerminalSupplyStore.Kind.TUBE)) {
-                message(
-                    player,
-                    notify,
-                    new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.laser_missing_pipe")));
+                message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.laser_missing_pipe"));
                 return;
             }
             if (laserHatch && !player.capabilities.isCreativeMode) {
-                message(
-                    player,
-                    notify,
-                    new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.laser_consumed")));
+                message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.laser_consumed"));
             }
 
             // 3. 使用CoverPlacer放置
-            String modeText = StatCollector.translateToLocal("gtswn.chat.tap.mode_energy");
             message(
                 player,
                 notify,
-                new ChatComponentText(
-                    StatCollector.translateToLocal("gtswn.chat.tap.attaching") + modeText
-                        + StatCollector.translateToLocal("gtswn.chat.tap.attaching_suffix")));
+                new ChatComponentTranslation("gtswn.chat.tap.attaching")
+                    .appendSibling(new ChatComponentTranslation("gtswn.chat.tap.mode_energy"))
+                    .appendSibling(new ChatComponentTranslation("gtswn.chat.tap.attaching_suffix")));
             placer.placeCover(player, coverStack, coverable, targetSide);
 
             // 4. 找到刚附着的覆盖板并配置它
             Cover placedCover = coverable.getCoverAtSide(targetSide);
             if (!(placedCover instanceof GTswn_Cover_EnergyWireless energyCover)) {
-                message(
-                    player,
-                    notify,
-                    new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.cannot_place_cover")));
+                message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.cannot_place_cover"));
                 return;
             }
             // v1.2.1 改进：使用 Math.toIntExact 替代 (int) 强转，溢出时抛出异常暴露问题而非静默截断
@@ -390,29 +373,35 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
             List<IChatComponent> messages = new ArrayList<>();
             messages.add(
                 TerminalSupplyStore.appendRemaining(
-                    new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.link_success")),
+                    new ChatComponentTranslation("gtswn.chat.tap.link_success"),
                     player,
                     TerminalSupplyStore.Kind.TUBE,
                     suppliesBefore));
-            messages.add(new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.mode_text") + modeText));
             messages.add(
-                new ChatComponentText(
-                    StatCollector.translateToLocal("gtswn.chat.tap.voltage_tier") + voltage + " EU/t"));
+                new ChatComponentTranslation("gtswn.chat.tap.mode_text")
+                    .appendSibling(new ChatComponentTranslation("gtswn.chat.tap.mode_energy")));
             messages.add(
-                new ChatComponentText(
-                    StatCollector.translateToLocal("gtswn.chat.tap.amperage_tier") + amperage + " A"));
+                new ChatComponentTranslation("gtswn.chat.tap.voltage_tier")
+                    .appendSibling(coloredText(voltage + " EU/t", EnumChatFormatting.GRAY)));
             messages.add(
-                new ChatComponentText(
-                    StatCollector.translateToLocal("gtswn.chat.tap.cover_capacity") + coverCapacity + " EU"));
+                new ChatComponentTranslation("gtswn.chat.tap.amperage_tier")
+                    .appendSibling(coloredText(amperage + " A", EnumChatFormatting.GRAY)));
+            messages.add(
+                new ChatComponentTranslation("gtswn.chat.tap.cover_capacity")
+                    .appendSibling(coloredText(coverCapacity + " EU", EnumChatFormatting.AQUA)));
             // 6. 绑定提示(前 MAX_BIND_NOTIFY 次)
             if (notify) notifyBindOwner(stack, messages);
             if (notify) AnimationQualityHints.linkSuccess(player, messages);
         } else {
-            message(
-                player,
-                notify,
-                new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.cannot_get_cover")));
+            message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.cannot_get_cover"));
         }
+    }
+
+    private static IChatComponent coloredText(String text, EnumChatFormatting color) {
+        ChatComponentText component = new ChatComponentText(text);
+        component.getChatStyle()
+            .setColor(color);
+        return component;
     }
 
     private static void message(EntityPlayer player, boolean notify, IChatComponent message) {
@@ -482,19 +471,13 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         ICoverable coverable, ForgeDirection targetSide, boolean notify) {
         ItemStack coverStack = GTSWNItemList.GTswn_Cover_Dynamo_Wireless.get(1);
         if (coverStack == null) {
-            message(
-                player,
-                notify,
-                new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.cannot_get_cover")));
+            message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.cannot_get_cover"));
             return;
         }
 
         CoverPlacer placer = CoverRegistry.getCoverPlacer(coverStack);
         if (!placer.isCoverPlaceable(targetSide, coverStack, coverable)) {
-            message(
-                player,
-                notify,
-                new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.cannot_place_cover")));
+            message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.cannot_place_cover"));
             return;
         }
 
@@ -504,38 +487,28 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         boolean laserHatch = mte != null && LaserHatchUtil.isLaserHatch(mte);
         if (laserHatch && !player.capabilities.isCreativeMode
             && !TerminalSupplyStore.consume(player, TerminalSupplyStore.Kind.TUBE)) {
-            message(
-                player,
-                notify,
-                new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.laser_missing_pipe")));
+            message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.laser_missing_pipe"));
             return;
         }
         if (laserHatch && !player.capabilities.isCreativeMode) {
-            message(
-                player,
-                notify,
-                new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.laser_consumed")));
+            message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.laser_consumed"));
         }
 
         // 放置覆盖板
         // 动力模式:虚拟导线,每 tick 读取机器输出 V/A 取电,每 600 tick 上送电网
         // Dynamo mode: virtual cable, drains V×A per tick, uploads to network every 600 ticks
-        String modeText = StatCollector.translateToLocal("gtswn.chat.tap.mode_power");
         message(
             player,
             notify,
-            new ChatComponentText(
-                StatCollector.translateToLocal("gtswn.chat.tap.attaching") + modeText
-                    + StatCollector.translateToLocal("gtswn.chat.tap.attaching_suffix")));
+            new ChatComponentTranslation("gtswn.chat.tap.attaching")
+                .appendSibling(new ChatComponentTranslation("gtswn.chat.tap.mode_power"))
+                .appendSibling(new ChatComponentTranslation("gtswn.chat.tap.attaching_suffix")));
         placer.placeCover(player, coverStack, coverable, targetSide);
 
         // 配置覆盖板:无需参数
         Cover placedCover = coverable.getCoverAtSide(targetSide);
         if (!(placedCover instanceof GTswn_Cover_DynamoWireless dynamoCover)) {
-            message(
-                player,
-                notify,
-                new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.cannot_place_cover")));
+            message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.cannot_place_cover"));
             return;
         }
         dynamoCover.configure();
@@ -547,11 +520,13 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         List<IChatComponent> messages = new ArrayList<>();
         messages.add(
             TerminalSupplyStore.appendRemaining(
-                new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.link_success")),
+                new ChatComponentTranslation("gtswn.chat.tap.link_success"),
                 player,
                 TerminalSupplyStore.Kind.TUBE,
                 suppliesBefore));
-        messages.add(new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.tap.mode_text") + modeText));
+        messages.add(
+            new ChatComponentTranslation("gtswn.chat.tap.mode_text")
+                .appendSibling(new ChatComponentTranslation("gtswn.chat.tap.mode_power")));
         // 绑定提示(前 MAX_BIND_NOTIFY 次)
         if (notify) notifyBindOwner(stack, messages);
         if (notify) AnimationQualityHints.linkSuccess(player, messages);
@@ -594,8 +569,7 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
             boolean newMode = toggleOutputMode(stack);
             stack.setItemDamage(newMode ? 1 : 0);
             String modeKey = newMode ? "gtswn.chat.tap.mode.output" : "gtswn.chat.tap.mode.input";
-            String msg = StatCollector.translateToLocal(modeKey);
-            player.addChatMessage(new ChatComponentText(msg));
+            player.addChatMessage(new ChatComponentTranslation(modeKey));
             return true; // 返回true阻止继续处理
         }
 
@@ -623,8 +597,7 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
             boolean newMode = toggleOutputMode(stack);
             stack.setItemDamage(newMode ? 1 : 0);
             String modeKey = newMode ? "gtswn.chat.tap.mode.output" : "gtswn.chat.tap.mode.input";
-            String msg = StatCollector.translateToLocal(modeKey);
-            player.addChatMessage(new ChatComponentText(msg));
+            player.addChatMessage(new ChatComponentTranslation(modeKey));
             return stack;
         }
 

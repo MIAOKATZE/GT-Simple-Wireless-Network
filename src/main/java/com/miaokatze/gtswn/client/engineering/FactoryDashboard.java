@@ -22,6 +22,7 @@ import com.cleanroommc.modularui.drawable.ItemDrawable;
 import com.cleanroommc.modularui.screen.viewport.GuiContext;
 import com.cleanroommc.modularui.theme.WidgetTheme;
 import com.miaokatze.gtswn.client.DevicePowerFilter;
+import com.miaokatze.gtswn.client.DeviceTerminalNames;
 import com.miaokatze.gtswn.client.PortableMonitorClientCache;
 import com.miaokatze.gtswn.client.engineering.DashboardIcons.Icon;
 import com.miaokatze.gtswn.client.engineering.WorkbenchLayout.Rect;
@@ -195,12 +196,14 @@ public final class FactoryDashboard extends Gui {
             resourcePanel = panel;
             resourceSignature = signature;
             List<Row> filtered = new ArrayList<>();
-            if (PortableSuperDashboard.displayable(panel))
-                for (Row row : panel.rows) if (row.kind == resourceKind && search.matches(row.name)) filtered.add(row);
+            if (PortableSuperDashboard.displayable(panel)) for (Row row : panel.rows)
+                if (row.kind == resourceKind && search.matches(PortableMonitorClientCache.displayName(row)))
+                    filtered.add(row);
             filtered.sort(
                 (a, b) -> resourceSort == 2 ? Double.compare(b.rate, a.rate)
                     : resourceSort == 1 ? amount(b.amount).compareTo(amount(a.amount))
-                        : a.name.compareToIgnoreCase(b.name));
+                        : PortableMonitorClientCache.displayName(a)
+                            .compareToIgnoreCase(PortableMonitorClientCache.displayName(b)));
             resources = Collections.unmodifiableList(filtered);
         }
     }
@@ -584,8 +587,7 @@ public final class FactoryDashboard extends Gui {
                     : widget.kind == WidgetKind.RESOURCES
                         ? PortableSuperDashboard.available(chartPanel) ? tr("received") : tr("stale")
                         : powerStatus(power);
-        if ("name".equals(field))
-            return entry == null ? "—" : entry.displayName.isEmpty() ? entry.name : entry.displayName;
+        if ("name".equals(field)) return entry == null ? "—" : DeviceTerminalNames.plainName(entry);
         if ("status".equals(field) && widget.kind == WidgetKind.WIRELESS) return gridState(widget);
         if ("status".equals(field)) return entry != null ? DesktopDeviceSources.read(widget.device)
             .live() ? StatCollector.translateToLocal("gtswn.factory.status." + FactoryMachineFilter.status(entry, true))
@@ -618,7 +620,7 @@ public final class FactoryDashboard extends Gui {
                         : roles == DevicePowerCapabilities.EU_IN ? "input"
                             : roles == DevicePowerCapabilities.EU_OUT ? "output" : "unknown"));
             }
-            if ("type".equals(field)) return entry.name + " · #" + entry.metaTileId;
+            if ("type".equals(field)) return DeviceTerminalNames.defaultName(entry) + " · #" + entry.metaTileId;
         }
         if ("input".equals(field) || "output".equals(field)) {
             boolean input = "input".equals(field);
@@ -1244,7 +1246,8 @@ public final class FactoryDashboard extends Gui {
                 (phase() + index * .11) % 1,
                 effects(),
                 row.rate < 0 ? AMBER : accent());
-            text(f, row.name, line.x + 22, line.y + 4, TEXT, line.w / 3 - 23);
+            String rowName = PortableMonitorClientCache.displayName(row);
+            text(f, rowName, line.x + 22, line.y + 4, TEXT, line.w / 3 - 23);
             text(f, amount, line.x + line.w / 3, line.y + 4, CYAN, line.w / 3 - 3);
             text(
                 f,
@@ -1254,7 +1257,7 @@ public final class FactoryDashboard extends Gui {
                 line.y + 4,
                 rateKnown(p, row) ? AMBER : MUTED,
                 line.w / 3 - 23);
-            if (line.contains(mx, my)) hover = row.name + " · "
+            if (line.contains(mx, my)) hover = rowName + " · "
                 + amount
                 + " · "
                 + (rateKnown(p, row) ? FormatUtil.formatMetricDouble(row.rate) + (row.kind == 2 ? " mB/min" : "/min")
@@ -1276,7 +1279,7 @@ public final class FactoryDashboard extends Gui {
     private static void drawResource(FontRenderer f, Rect r, WidgetSpec widget, int mx, int my) {
         WidgetResources.Reading reading = WidgetResources.display(widget.resource);
         Row row = reading.row;
-        String name = row == null ? widget.resource.name : row.name;
+        String name = row == null ? widget.resource.name : PortableMonitorClientCache.displayName(row);
         boolean compact = r.h < 112;
         int iconSize = compact ? 20 : 24;
         drawResourceIcon(f, row, r.x + 10, r.y + 30, iconSize);
@@ -1377,7 +1380,7 @@ public final class FactoryDashboard extends Gui {
             Entry e = attention.get(i);
             int y = r.y + 70 + i * 19;
             drawRect(r.x + 8, y + 2, r.x + 11, y + 8, AMBER);
-            text(f, e.displayName.isEmpty() ? e.name : e.displayName, r.x + 17, y, TEXT, r.w - 26);
+            text(f, DeviceTerminalNames.plainName(e), r.x + 17, y, TEXT, r.w - 26);
         }
         hits.add(new Hit(r, WorkbenchHud::openAttention));
     }

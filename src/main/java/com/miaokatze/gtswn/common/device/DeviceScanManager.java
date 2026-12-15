@@ -18,8 +18,7 @@ import java.util.concurrent.Executors;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentText;
-import net.minecraft.util.StatCollector;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 import com.gtnewhorizon.gtnhlib.teams.Team;
@@ -604,7 +603,7 @@ public final class DeviceScanManager {
     /** 服务端本地化聊天 */
     private static void sendChat(EntityPlayerMP player, String key, Object... args) {
         if (player != null && player.playerNetServerHandler != null) {
-            player.addChatMessage(new ChatComponentText(StatCollector.translateToLocalFormatted(key, args)));
+            player.addChatMessage(new ChatComponentTranslation(key, args));
         }
     }
 

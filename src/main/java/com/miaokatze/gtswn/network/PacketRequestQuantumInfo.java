@@ -92,6 +92,10 @@ public final class PacketRequestQuantumInfo implements IMessage {
         }
     }
 
+    public static void clear() {
+        QUEUE.clear();
+    }
+
     public static final class Drain {
 
         public void tick(TickEvent.ServerTickEvent event) {

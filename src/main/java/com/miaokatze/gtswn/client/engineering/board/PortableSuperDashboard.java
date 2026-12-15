@@ -572,7 +572,7 @@ public final class PortableSuperDashboard extends Gui {
         String label = eu ? "EU / EU/t" : "AE";
         double change = 0;
         for (Row row : panel.rows) if (eu ? row.kind == 0 : row.key.equals(panel.chartKey)) {
-            if (!eu) label = row.name + " / " + (row.kind == 2 ? "mB/min" : "/min");
+            if (!eu) label = PortableMonitorClientCache.displayName(row) + " / " + (row.kind == 2 ? "mB/min" : "/min");
             change = row.rate;
             break;
         }

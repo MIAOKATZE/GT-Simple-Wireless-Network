@@ -439,17 +439,24 @@ public final class TerminalBaubles {
         @SubscribeEvent
         public void tick(TickEvent.ServerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
-            WHEEL_RECEIPTS.values()
-                .removeIf(receipt -> !receipt.valid() || tickNow() - receipt.started > 60);
-            SESSIONS.entrySet()
-                .removeIf(entry -> {
-                    Session session = entry.getValue();
-                    if (session.valid(session.player)) return false;
-                    send(session.player, PacketTerminalBaubleState.SESSION, 0, -1, null);
-                    return true;
-                });
-            for (Map.Entry<UUID, Request> entry : PENDING.entrySet())
-                if (PENDING.remove(entry.getKey(), entry.getValue())) handle(entry.getValue());
+            if (WHEEL_RECEIPTS.isEmpty() && SESSIONS.isEmpty() && PENDING.isEmpty()) return;
+            if (!WHEEL_RECEIPTS.isEmpty()) {
+                WHEEL_RECEIPTS.values()
+                    .removeIf(receipt -> !receipt.valid() || tickNow() - receipt.started > 60);
+            }
+            if (!SESSIONS.isEmpty()) {
+                SESSIONS.entrySet()
+                    .removeIf(entry -> {
+                        Session session = entry.getValue();
+                        if (session.valid(session.player)) return false;
+                        send(session.player, PacketTerminalBaubleState.SESSION, 0, -1, null);
+                        return true;
+                    });
+            }
+            if (!PENDING.isEmpty()) {
+                for (Map.Entry<UUID, Request> entry : PENDING.entrySet())
+                    if (PENDING.remove(entry.getKey(), entry.getValue())) handle(entry.getValue());
+            }
         }
 
         @SubscribeEvent

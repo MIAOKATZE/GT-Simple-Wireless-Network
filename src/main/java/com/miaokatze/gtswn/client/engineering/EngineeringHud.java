@@ -172,17 +172,15 @@ public final class EngineeringHud extends Gui {
 
     @SubscribeEvent
     public void render(RenderGameOverlayEvent.Post event) {
+        if (event.type != RenderGameOverlayEvent.ElementType.ALL || !EngineeringModeController.isActive()) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.currentScreen != null || mc.gameSettings.hideGUI || mc.thePlayer == null) return;
         DashboardTheme theme = FactoryDisplayPreferences.theme();
         BACK = 0xEC000000 | theme.cardBottom & 0xFFFFFF;
         HEADER = theme.header;
         ACCENT = theme.accent;
         TEXT = theme.text;
         MUTED = theme.muted;
-        Minecraft mc = Minecraft.getMinecraft();
-        if (event.type != RenderGameOverlayEvent.ElementType.ALL || !EngineeringModeController.isActive()
-            || mc.currentScreen != null
-            || mc.gameSettings.hideGUI
-            || mc.thePlayer == null) return;
         int w = width(mc), h = height(mc);
         try (GlScope ignored = new GlScope()) {
             double s = canvas(mc).scale();

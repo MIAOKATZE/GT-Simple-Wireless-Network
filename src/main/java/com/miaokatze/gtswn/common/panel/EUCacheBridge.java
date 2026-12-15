@@ -31,6 +31,9 @@ public final class EUCacheBridge {
     private BigInteger cachedEu = BigInteger.ZERO;
     private double cachedEut = 0.0D;
     private String cachedStatus = "No data";
+    private boolean statusCold = true;
+    private boolean statusLongSilent = false;
+    private boolean hasStatusFlags = false;
     private final List<NetworkInfoSample> cachedSamples = new ArrayList<>();
 
     /** 标记是否需要从 NetworkInfoDataStore 刷新一次缓存（重载/放置后） */
@@ -105,6 +108,9 @@ public final class EUCacheBridge {
         incrementalSinceFull = 0;
         lastSyncSeq = -1L;
         syncDesynced = false;
+        statusCold = true;
+        statusLongSilent = false;
+        hasStatusFlags = false;
     }
 
     /** Resets client-side sync sequence tracking when switching to a new session/world/screen stream. */
@@ -140,9 +146,10 @@ public final class EUCacheBridge {
                     cachedEut = newest.eut;
                     lastKnownSampleTick = newest.tick;
                 }
-                boolean cold = dataSet.isColdStarting();
-                boolean longSilent = dataSet.isLongTermSilent();
-                cachedStatus = formatStatus(cachedEut, cold, longSilent);
+                statusCold = dataSet.isColdStarting();
+                statusLongSilent = dataSet.isLongTermSilent();
+                hasStatusFlags = true;
+                cachedStatus = formatStatus(cachedEut, statusCold, statusLongSilent);
             }
             // G3（冷启动全量档）：重载/放置后客户端无状态，描述包必须携带整窗
             // （refreshChartCache 内部已置位，此处显式重复置位防御 dataSet == null 分支）
@@ -159,9 +166,10 @@ public final class EUCacheBridge {
                 if (newest != null && newest.tick != lastKnownSampleTick) {
                     cachedEu = newest.eu;
                     cachedEut = newest.eut;
-                    boolean cold = dataSet.isColdStarting();
-                    boolean longSilent = dataSet.isLongTermSilent();
-                    cachedStatus = formatStatus(cachedEut, cold, longSilent);
+                    statusCold = dataSet.isColdStarting();
+                    statusLongSilent = dataSet.isLongTermSilent();
+                    hasStatusFlags = true;
+                    cachedStatus = formatStatus(cachedEut, statusCold, statusLongSilent);
                     refreshFrom(dataSet);
                     lastKnownSampleTick = newest.tick;
                     // G3（稳态单点增量档）：数据变化推进 seq 并开增量构包窗口——窗口内由本次
@@ -202,8 +210,10 @@ public final class EUCacheBridge {
      */
     public void refreshStatusText() {
         NetworkInfoDataSet dataSet = getOwnerDataSet();
-        boolean cold = (dataSet == null) || dataSet.isColdStarting();
-        cachedStatus = formatStatus(cachedEut, cold, dataSet != null && dataSet.isLongTermSilent());
+        statusCold = (dataSet == null) || dataSet.isColdStarting();
+        statusLongSilent = dataSet != null && dataSet.isLongTermSilent();
+        hasStatusFlags = true;
+        cachedStatus = formatStatus(cachedEut, statusCold, statusLongSilent);
         // G3（仅四键变化）：状态文本变化推进 seq 并复用单点增量档——包内仍携带最新 1 点，
         // 读端按 tick 去重不追加样本，四键照常应用（缓存为空时 writeSync 自动回落全量档）
         if (core.getWorldObj() != null && !core.getWorldObj().isRemote) {
@@ -230,6 +240,9 @@ public final class EUCacheBridge {
 
     public String getCachedStatus() {
         ensureNativeCacheIdentity();
+        if (hasStatusFlags && store != null) {
+            return formatStatus(cachedEut, statusCold, statusLongSilent);
+        }
         return cachedStatus;
     }
 
@@ -264,6 +277,9 @@ public final class EUCacheBridge {
             cachedEu = BigInteger.ZERO;
             cachedEut = 0;
             cachedStatus = "No data";
+            statusCold = true;
+            statusLongSilent = false;
+            hasStatusFlags = false;
             lastKnownSampleTick = -1L;
             needsDataRefresh = true;
             fullSyncPending = true;
@@ -293,7 +309,10 @@ public final class EUCacheBridge {
             cachedEut = newest.eut;
             lastKnownSampleTick = newest.tick;
         }
-        cachedStatus = formatStatus(cachedEut, next.isColdStarting(), next.isLongTermSilent());
+        statusCold = next.isColdStarting();
+        statusLongSilent = next.isLongTermSilent();
+        hasStatusFlags = true;
+        cachedStatus = formatStatus(cachedEut, statusCold, statusLongSilent);
         needsDataRefresh = true;
         fullSyncPending = true;
         incrementalPushUntilTick = -1L;
@@ -353,6 +372,10 @@ public final class EUCacheBridge {
         tag.setString("cachedEu", cachedEu == null ? "0" : cachedEu.toString());
         tag.setDouble("cachedEut", cachedEut);
         tag.setString("cachedStatus", cachedStatus == null ? "" : cachedStatus);
+        if (hasStatusFlags) {
+            tag.setBoolean("statusCold", statusCold);
+            tag.setBoolean("statusLongSilent", statusLongSilent);
+        }
         long worldTick = core.getWorldObj() == null ? -1L
             : core.getWorldObj()
                 .getTotalWorldTime();
@@ -401,8 +424,20 @@ public final class EUCacheBridge {
             }
         }
         cachedEut = tag.getDouble("cachedEut");
-        if (tag.hasKey("cachedStatus")) {
-            cachedStatus = tag.getString("cachedStatus");
+        if (tag.hasKey("statusCold") || tag.hasKey("statusLongSilent")) {
+            statusCold = tag.getBoolean("statusCold");
+            statusLongSilent = tag.getBoolean("statusLongSilent");
+            hasStatusFlags = true;
+            if (store != null) {
+                cachedStatus = formatStatus(cachedEut, statusCold, statusLongSilent);
+            } else if (tag.hasKey("cachedStatus")) {
+                cachedStatus = tag.getString("cachedStatus");
+            }
+        } else {
+            hasStatusFlags = false;
+            if (tag.hasKey("cachedStatus")) {
+                cachedStatus = tag.getString("cachedStatus");
+            }
         }
         if (tag.hasKey("euSyncKind") && tag.hasKey("euSyncSeq")) {
             long seq = tag.getLong("euSyncSeq");

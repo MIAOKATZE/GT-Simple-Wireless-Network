@@ -17,8 +17,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentText;
-import net.minecraft.util.StatCollector;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
@@ -150,8 +149,7 @@ public class QuantumControllerEventHandler {
         Long last = this.lastBlockedMsgTick.get(playerId);
         if (last == null || now - last >= BLOCKED_MSG_COOLDOWN_TICKS) {
             this.lastBlockedMsgTick.put(playerId, now);
-            event.entityPlayer
-                .addChatMessage(new ChatComponentText(StatCollector.translateToLocal("gtswn.chat.quantum.blocked")));
+            event.entityPlayer.addChatMessage(new ChatComponentTranslation("gtswn.chat.quantum.blocked"));
         }
     }
 
@@ -600,11 +598,10 @@ public class QuantumControllerEventHandler {
 
     /** 向合并点附近 48 格内的玩家发送合并提示 */
     private static void notifyMerged(World world, int x, int y, int z, int added) {
-        String msg = StatCollector.translateToLocalFormatted("gtswn.chat.quantum.merged", added);
         for (Object obj : world.playerEntities) {
             EntityPlayer player = (EntityPlayer) obj;
             if (player.getDistanceSq(x + 0.5D, y + 0.5D, z + 0.5D) <= MERGE_NOTIFY_RADIUS_SQ) {
-                player.addChatMessage(new ChatComponentText(msg));
+                player.addChatMessage(new ChatComponentTranslation("gtswn.chat.quantum.merged", added));
             }
         }
     }

@@ -346,15 +346,9 @@ public class ClientProxy extends CommonProxy {
         final int durationTicks = msg.getDurationTicks();
         final java.util.List<PacketSyncNodeReveal.RevealedNode> nodes = new java.util.ArrayList<>(msg.getNodes());
         // 1.7.10 API：func_152344_a 等价于 1.8+ 的 addScheduledTask，调度到客户端主线程
-        Minecraft.getMinecraft()
-            .func_152344_a(() -> {
-                final World world = Minecraft.getMinecraft().theWorld;
-                if (world == null) {
-                    return;
-                }
-                WirelessNodeRevealRenderer
-                    .acceptReveal(world.provider.dimensionId, serverTotalWorldTime, durationTicks, nodes);
-            });
+        inReceivedWorld(
+            world -> WirelessNodeRevealRenderer
+                .acceptReveal(world.provider.dimensionId, serverTotalWorldTime, durationTicks, nodes));
     }
 
     @Override

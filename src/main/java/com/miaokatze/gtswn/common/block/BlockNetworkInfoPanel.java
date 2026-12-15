@@ -87,13 +87,15 @@ public class BlockNetworkInfoPanel extends AbstractNetworkInfoPanelBlock {
                     player.addChatComponentMessage(
                         new ChatComponentTranslation(
                             added ? "gtswn.network_info.chat.bind_fluid" : "gtswn.network_info.chat.clear",
-                            fluid.getLocalizedName()));
+                            new ChatComponentTranslation(fluid.getUnlocalizedName())));
                 } else {
                     boolean added = panel.setChartItem(heldItem);
+                    Object itemName = heldItem.hasDisplayName() ? heldItem.getDisplayName()
+                        : new ChatComponentTranslation(heldItem.getUnlocalizedName() + ".name");
                     player.addChatComponentMessage(
                         new ChatComponentTranslation(
                             added ? "gtswn.network_info.chat.bind_item" : "gtswn.network_info.chat.clear",
-                            heldItem.getDisplayName()));
+                            itemName));
                 }
             } else {
                 // AE 实时监控标签页
@@ -102,13 +104,15 @@ public class BlockNetworkInfoPanel extends AbstractNetworkInfoPanelBlock {
                     player.addChatComponentMessage(
                         new ChatComponentTranslation(
                             added ? "gtswn.network_info.chat.add_fluid" : "gtswn.network_info.chat.remove_fluid",
-                            fluid.getLocalizedName()));
+                            new ChatComponentTranslation(fluid.getUnlocalizedName())));
                 } else {
                     boolean added = panel.toggleItemMonitor(heldItem);
+                    Object itemName = heldItem.hasDisplayName() ? heldItem.getDisplayName()
+                        : new ChatComponentTranslation(heldItem.getUnlocalizedName() + ".name");
                     player.addChatComponentMessage(
                         new ChatComponentTranslation(
                             added ? "gtswn.network_info.chat.add_item" : "gtswn.network_info.chat.remove_item",
-                            heldItem.getDisplayName()));
+                            itemName));
                 }
             }
             world.markBlockForUpdate(x, y, z);

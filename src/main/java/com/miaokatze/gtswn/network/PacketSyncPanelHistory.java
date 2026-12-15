@@ -25,6 +25,9 @@ public final class PacketSyncPanelHistory implements IMessage {
     public String energy = "", status = "";
     public double power;
     public boolean aePresent;
+    public boolean hasStatusFlags;
+    public boolean statusCold;
+    public boolean statusLongSilent;
     public final Map<String, AEMonitorSample> latest = new HashMap<>();
     public final Map<String, Double> averages = new HashMap<>();
     public boolean valid;
@@ -44,7 +47,10 @@ public final class PacketSyncPanelHistory implements IMessage {
         PacketSyncPortableMonitor.writeString(buf, energy, 4096);
         PacketSyncPortableMonitor.writeString(buf, status, 512);
         buf.writeDouble(power);
-        buf.writeBoolean(aePresent);
+        int liveFlags = (aePresent ? 1 : 0) | (hasStatusFlags ? 2 : 0)
+            | (statusCold ? 4 : 0)
+            | (statusLongSilent ? 8 : 0);
+        buf.writeByte(liveFlags);
         java.util.Set<String> keys = new java.util.HashSet<>(latest.keySet());
         keys.addAll(averages.keySet());
         buf.writeShort(PacketSyncPortableMonitor.count(keys.size(), 512));
@@ -82,7 +88,12 @@ public final class PacketSyncPanelHistory implements IMessage {
             new java.math.BigInteger(energy);
             status = PacketSyncPortableMonitor.readString(buf, 512);
             power = finite(buf.readDouble());
-            aePresent = buf.readBoolean();
+            int liveFlags = buf.readUnsignedByte();
+            if ((liveFlags & ~0x0F) != 0) return;
+            aePresent = (liveFlags & 1) != 0;
+            hasStatusFlags = (liveFlags & 2) != 0;
+            statusCold = (liveFlags & 4) != 0;
+            statusLongSilent = (liveFlags & 8) != 0;
             int count = PacketSyncPortableMonitor.count(buf.readUnsignedShort(), 512);
             for (int i = 0; i < count; i++) {
                 String key = PacketSyncPortableMonitor.readString(buf, 256);

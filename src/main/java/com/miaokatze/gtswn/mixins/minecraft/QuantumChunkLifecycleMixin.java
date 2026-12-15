@@ -3,7 +3,6 @@
 
 package com.miaokatze.gtswn.mixins.minecraft;
 
-import java.util.ArrayList;
 import java.util.Map;
 
 import net.minecraft.tileentity.TileEntity;
@@ -29,12 +28,20 @@ public abstract class QuantumChunkLifecycleMixin {
 
     @Inject(method = "onChunkUnload", at = @At("HEAD"))
     private void gtswn$unloadTiles(CallbackInfo callback) {
-        for (TileEntity tile : new ArrayList<>(chunkTileEntityMap.values())) QuantumTileLifecycle.unloaded(tile);
+        if (chunkTileEntityMap == null || chunkTileEntityMap.isEmpty()) return;
+        for (TileEntity tile : chunkTileEntityMap.values()) QuantumTileLifecycle.unloaded(tile);
     }
 
     @Inject(method = "onChunkLoad", at = @At("HEAD"))
     private void gtswn$loadTiles(CallbackInfo callback) {
-        for (TileEntity tile : chunkTileEntityMap.values()) QuantumTileLifecycle.validated(tile);
+        if (chunkTileEntityMap == null || chunkTileEntityMap.isEmpty()) return;
+        for (TileEntity tile : chunkTileEntityMap.values()) {
+            if (tile instanceof QuantumTileLifecycle.LifecycleTrackable trackable) {
+                if (trackable.gtswn$isLifecycleValidated()) continue;
+                if (tile.getWorldObj() != null) trackable.gtswn$setLifecycleValidated(true);
+            }
+            QuantumTileLifecycle.validated(tile);
+        }
     }
 
     @Inject(

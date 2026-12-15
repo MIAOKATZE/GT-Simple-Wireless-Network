@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtswn.network;
 
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
@@ -13,6 +14,11 @@ import io.netty.buffer.ByteBuf;
 
 /** Whole-device desired state. The client sends no node coordinates, owner, counts or terminal mode. */
 public final class PacketDeviceLinkAction implements IMessage {
+
+    private static final int MAX_KEY_CHARS = 64;
+    private static final int MAX_KEY_BYTES = MAX_KEY_CHARS * 3;
+    private static final int MIN_PAYLOAD_BYTES = 30;
+    private static final int MAX_PAYLOAD_BYTES = 16 + 2 + MAX_KEY_BYTES + 4 + 8 + 1;
 
     public boolean valid, desiredState;
     public UUID terminalId;
@@ -45,12 +51,18 @@ public final class PacketDeviceLinkAction implements IMessage {
     public void fromBytes(ByteBuf buf) {
         valid = false;
         try {
+            int readable = buf.readableBytes();
+            if (readable < MIN_PAYLOAD_BYTES || readable > MAX_PAYLOAD_BYTES) return;
             terminalId = new UUID(buf.readLong(), buf.readLong());
-            key = ByteBufUtils.readUTF8String(buf);
+            int keyBytes = ByteBufUtils.readVarInt(buf, 2);
+            if (keyBytes < 0 || keyBytes > MAX_KEY_BYTES || keyBytes > buf.readableBytes() - 13) return;
+            byte[] rawKey = new byte[keyBytes];
+            buf.readBytes(rawKey);
+            key = new String(rawKey, StandardCharsets.UTF_8);
             meta = buf.readInt();
             requestId = buf.readLong();
             int desired = buf.readUnsignedByte();
-            valid = key.length() <= 64 && PacketSyncDeviceTerminalData.KEY_PATTERN.matcher(key)
+            valid = key.length() <= MAX_KEY_CHARS && PacketSyncDeviceTerminalData.KEY_PATTERN.matcher(key)
                 .matches() && meta >= 0 && requestId > 0 && desired <= 1 && !buf.isReadable();
             desiredState = desired == 1;
         } catch (RuntimeException malformed) {
