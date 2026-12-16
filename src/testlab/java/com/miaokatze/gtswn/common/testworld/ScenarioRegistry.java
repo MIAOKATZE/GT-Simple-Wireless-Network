@@ -77,6 +77,8 @@ public final class ScenarioRegistry {
         TestWorldManager.register(new MatrixIndependentScenario());
         TestWorldManager.register(new MonitoringPerformanceScenario());
         TestWorldManager.register(new NativeFactoryStressScenario());
+        TestWorldManager.register(new MatterManipulatorDualRouteScenario(true));
+        TestWorldManager.register(new MatterManipulatorDualRouteScenario(false));
         TestWorldManager.register(new TestScenario() {
 
             @Override

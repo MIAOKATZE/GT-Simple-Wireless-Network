@@ -8,74 +8,137 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.function.Consumer;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IChatComponent;
 
-/** Server-thread MM batch receipts. No MM classes are linked from this helper. */
+/** Server-thread MM batch receipts keyed by real task identity. No MM classes are linked from this helper. */
 public final class CopySummary {
 
-    private static final Map<EntityPlayer, Batch> ACTIVE = new WeakHashMap<>();
+    private static final Tracker<EntityPlayer, Object> TRACKER = new Tracker<>(new WeakHashMap<>());
 
     private CopySummary() {}
 
-    public static Batch begin(EntityPlayer player) {
-        if (!isServerPlayer(player)) return null;
-        Batch previous = ACTIVE.get(player);
-        if (previous != null) finish(player, previous, false);
-        Batch batch = new Batch();
-        ACTIVE.put(player, batch);
-        return batch;
+    public static Batch begin(EntityPlayer player, Object task) {
+        if (!isServerPlayer(player) || task == null) return null;
+        return TRACKER.begin(player, task, player::addChatMessage);
     }
 
-    public static void finish(EntityPlayer player, Batch batch, boolean completed) {
-        if (batch == null || !isServerPlayer(player)) return;
-        // An old PendingBuild may stop after a replacement batch has already begun.
-        if (ACTIVE.get(player) == batch) ACTIVE.remove(player);
-        IChatComponent receipt = batch.finish(completed);
-        if (receipt != null) player.addChatMessage(receipt);
+    public static void finish(EntityPlayer player, Object task, boolean completed) {
+        if (player == null || task == null) return;
+        TRACKER.finish(player, task, completed, isServerPlayer(player) ? player::addChatMessage : null);
+    }
+
+    public static void clear() {
+        TRACKER.clear();
+    }
+
+    public static int activeCount() {
+        return TRACKER.activeCount();
     }
 
     public static void linkInstalled(EntityPlayer player, TileEntity target, int side, int tubesConsumed) {
-        Batch batch = ACTIVE.get(player);
+        Batch batch = TRACKER.active(player);
         if (batch != null && target != null) batch.installed(key(target, side), false, tubesConsumed);
     }
 
     public static void linkFailed(EntityPlayer player, TileEntity target, int side, boolean missingMaterial) {
-        Batch batch = ACTIVE.get(player);
+        Batch batch = TRACKER.active(player);
         if (batch != null && target != null) batch.failed(key(target, side), false, missingMaterial);
     }
 
     public static void incorporationInstalled(EntityPlayer player, TileEntity target, int anchorsConsumed) {
-        Batch batch = ACTIVE.get(player);
+        Batch batch = TRACKER.active(player);
         if (batch != null && target != null) batch.installed(key(target, -1), true, anchorsConsumed);
     }
 
     public static void incorporationFailed(EntityPlayer player, TileEntity target, boolean missingMaterial) {
-        Batch batch = ACTIVE.get(player);
+        Batch batch = TRACKER.active(player);
         if (batch != null && target != null) batch.failed(key(target, -1), true, missingMaterial);
     }
 
     public static void refillDeferred(EntityPlayer player, TileEntity target, int side) {
-        Batch batch = ACTIVE.get(player);
+        Batch batch = TRACKER.active(player);
         if (batch != null && target != null) batch.deferred(key(target, side));
     }
 
     public static void refillCompleted(EntityPlayer player, TileEntity target, int side) {
-        Batch batch = ACTIVE.get(player);
+        Batch batch = TRACKER.active(player);
         if (batch != null && target != null) batch.refilled(key(target, side));
     }
 
     public static void quantumNodeRestored(EntityPlayer player, TileEntity target) {
-        Batch batch = ACTIVE.get(player);
+        Batch batch = TRACKER.active(player);
         if (batch != null && target != null) batch.nodeRestored(key(target, -1));
     }
 
     public static void coverConfigured(EntityPlayer player, TileEntity target, int side) {
-        Batch batch = ACTIVE.get(player);
+        Batch batch = TRACKER.active(player);
         if (batch != null && target != null) batch.configured(key(target, side));
+    }
+
+    /** Task-identity-scoped batch lifecycle tracker shared by direct PendingBuild and scheduled FSMBuild routes. */
+    static final class Tracker<P, T> {
+
+        private final Map<P, Active<T>> active;
+
+        Tracker(Map<P, Active<T>> active) {
+            this.active = active;
+        }
+
+        Batch begin(P player, T task, Consumer<IChatComponent> sink) {
+            if (player == null || task == null) return null;
+            Active<T> previous = active.get(player);
+            if (previous != null) {
+                if (previous.task == task) return previous.batch;
+                active.remove(player);
+                emit(previous.batch, false, sink);
+            }
+            Batch batch = new Batch();
+            active.put(player, new Active<>(task, batch));
+            return batch;
+        }
+
+        boolean finish(P player, T task, boolean completed, Consumer<IChatComponent> sink) {
+            if (player == null || task == null) return false;
+            Active<T> current = active.get(player);
+            if (current == null || current.task != task) return false;
+            active.remove(player);
+            emit(current.batch, completed, sink);
+            return true;
+        }
+
+        Batch active(P player) {
+            Active<T> current = player == null ? null : active.get(player);
+            return current == null ? null : current.batch;
+        }
+
+        void clear() {
+            active.clear();
+        }
+
+        int activeCount() {
+            return active.size();
+        }
+
+        private static void emit(Batch batch, boolean completed, Consumer<IChatComponent> sink) {
+            IChatComponent receipt = batch.finish(completed);
+            if (receipt != null && sink != null) sink.accept(receipt);
+        }
+
+        static final class Active<T> {
+
+            final T task;
+            final Batch batch;
+
+            Active(T task, Batch batch) {
+                this.task = task;
+                this.batch = batch;
+            }
+        }
     }
 
     private static boolean isServerPlayer(EntityPlayer player) {

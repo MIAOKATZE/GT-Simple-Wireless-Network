@@ -5,6 +5,7 @@ package com.miaokatze.gtswn.mixins;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import org.spongepowered.asm.lib.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
@@ -23,9 +24,18 @@ public class GtswnMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        return shouldApplyMixin(
+            targetClassName,
+            mixinClassName,
+            resource -> getClass().getClassLoader()
+                .getResource(resource) != null);
+    }
+
+    /** Pure, initialization-free mixin selection rule shared with offline platform contracts. */
+    public static boolean shouldApplyMixin(String targetClassName, String mixinClassName,
+        Predicate<String> resourceExists) {
         if (mixinClassName.equals("com.miaokatze.gtswn.mixins.hodgepodge.AEGridIdentitySafeWriteMixin")) {
-            return getClass().getClassLoader()
-                .getResource("com/mitchej123/hodgepodge/mixins/interfaces/SafeWriteNBT.class") != null;
+            return resourceExists.test("com/mitchej123/hodgepodge/mixins/interfaces/SafeWriteNBT.class");
         }
         if (mixinClassName.startsWith("com.miaokatze.gtswn.mixins.baubles.")
             || mixinClassName.startsWith("com.miaokatze.gtswn.mixins.enderio.")
@@ -33,15 +43,12 @@ public class GtswnMixinPlugin implements IMixinConfigPlugin {
             || mixinClassName.startsWith("com.miaokatze.gtswn.mixins.journeymap.")
             || mixinClassName.startsWith("com.miaokatze.gtswn.mixins.waila.")) {
             // Optional mod; test resource presence before FML's mod list becomes available.
-            boolean present = getClass().getClassLoader()
-                .getResource(targetClassName.replace('.', '/') + ".class") != null;
-            return present;
+            return resourceExists.test(targetClassName.replace('.', '/') + ".class");
         }
         if (mixinClassName.startsWith("com.miaokatze.gtswn.mixins.mm.")) {
             // This runs before FML's mod list is ready. Probe class bytes without loading MM types.
-            boolean present = getClass().getClassLoader()
-                .getResource(targetClassName.replace('.', '/') + ".class") != null;
-            return present;
+            // Both PendingBuildMixin and FSMBuildMixin are independently guarded by target presence.
+            return resourceExists.test(targetClassName.replace('.', '/') + ".class");
         }
         return true;
     }

@@ -1,20 +1,25 @@
-// Modern compilation stays on 2.9.2. Each compatibility task resolves its own old runtime graph.
+// Modern compilation stays on 2.9.3. Each compatibility task resolves its own isolated runtime graph.
 def gtnhGraphs = [
     '2.9.0': ['GT5-Unofficial':'5.09.54.265', 'Applied-Energistics-2-Unofficial':'rv3-beta-1095-GTNH',
         'EnderIO':'2.10.51', 'EnderCore':'0.5.15',
-        'GTNHLib':'0.11.54', 'ModularUI2':'2.3.94-1.7.10', 'NotEnoughItems':'2.8.171-GTNH',
+        'GTNHLib':'0.11.54', 'ModularUI':'1.3.4', 'ModularUI2':'2.3.94-1.7.10', 'NotEnoughItems':'2.8.171-GTNH',
         'Baubles-Expanded':'2.2.27-GTNH', 'lwjgl3ify':'3.0.42', 'Hodgepodge':'2.7.221',
         'MatterManipulator':'0.1.75-GTNH', 'waila':'1.19.34', 'BetterQuesting':'3.8.92-GTNH'],
     '2.9.1': ['GT5-Unofficial':'5.09.54.275', 'Applied-Energistics-2-Unofficial':'rv3-beta-1104-GTNH',
         'EnderIO':'2.10.55', 'EnderCore':'0.5.15',
-        'GTNHLib':'0.11.58', 'ModularUI2':'2.3.96-1.7.10', 'NotEnoughItems':'2.8.175-GTNH',
+        'GTNHLib':'0.11.58', 'ModularUI':'1.3.4', 'ModularUI2':'2.3.96-1.7.10', 'NotEnoughItems':'2.8.175-GTNH',
         'Baubles-Expanded':'2.2.28-GTNH', 'lwjgl3ify':'3.1.0', 'Hodgepodge':'2.7.226',
         'MatterManipulator':'0.1.77-GTNH', 'waila':'1.19.36', 'BetterQuesting':'3.8.94-GTNH'],
     '2.9.2': ['GT5-Unofficial':'5.09.54.277', 'Applied-Energistics-2-Unofficial':'rv3-beta-1104-GTNH',
         'EnderIO':'2.10.55', 'EnderCore':'0.5.15',
-        'GTNHLib':'0.11.58', 'ModularUI2':'2.3.97-1.7.10', 'NotEnoughItems':'2.8.176-GTNH',
+        'GTNHLib':'0.11.58', 'ModularUI':'1.3.4', 'ModularUI2':'2.3.97-1.7.10', 'NotEnoughItems':'2.8.176-GTNH',
         'Baubles-Expanded':'2.2.29-GTNH', 'lwjgl3ify':'3.1.0', 'Hodgepodge':'2.7.227',
-        'MatterManipulator':'0.1.77-GTNH', 'waila':'1.19.36', 'BetterQuesting':'3.8.94-GTNH']
+        'MatterManipulator':'0.1.77-GTNH', 'waila':'1.19.36', 'BetterQuesting':'3.8.94-GTNH'],
+    '2.9.3': ['GT5-Unofficial':'5.09.54.279', 'Applied-Energistics-2-Unofficial':'rv3-beta-1104-GTNH',
+        'EnderIO':'2.10.56', 'EnderCore':'0.5.16',
+        'GTNHLib':'0.11.60', 'ModularUI':'1.3.5', 'ModularUI2':'2.3.99-1.7.10', 'NotEnoughItems':'2.8.178-GTNH',
+        'Baubles-Expanded':'2.2.30-GTNH', 'lwjgl3ify':'3.1.0', 'Hodgepodge':'2.7.229',
+        'MatterManipulator':'0.1.79-GTNH', 'waila':'1.19.37', 'BetterQuesting':'3.8.96-GTNH']
 ]
 def pinGraph = { configuration, graph ->
     configuration.resolutionStrategy.eachDependency { details ->
@@ -24,7 +29,7 @@ def pinGraph = { configuration, graph ->
         }
     }
 }
-configurations.configureEach { pinGraph(it, gtnhGraphs['2.9.2']) }
+configurations.configureEach { pinGraph(it, gtnhGraphs['2.9.3']) }
 def contractAsm = configurations.create('gtnhContractAsm') {
     canBeConsumed = false
     canBeResolved = true
@@ -61,7 +66,7 @@ gtnhGraphs.each { version, graph ->
                 throw new GradleException("Mixed ${version} contract graph: ${selected}; expected ${graph[selected.name]}")
             }
         }
-        args(version, sourceSets.main.output.classesDirs.asPath, runtime.asPath)
+        args(version, sourceSets.main.output.classesDirs.asPath, runtime.asPath, file('src/main/resources/mixins.gtswn.json').absolutePath)
     }
     tasks.register("gtnhCompatibility${suffix}", Test) {
         group = 'verification'
@@ -71,12 +76,12 @@ gtnhGraphs.each { version, graph ->
         classpath = sourceSets.test.runtimeClasspath.minus(configurations.testRuntimeClasspath).plus(runtime)
         systemProperty 'gtswn.compat.gtVersion', graph['GT5-Unofficial']
         setIncludes(['**/NativeAssemblyBytecodeContractTest.class', '**/GtnhDependencyBytecodeContractTest.class',
-            '**/ControllerFaceSitesTest.class', '**/GtswnMixinPluginTest.class', '**/common/covers/*Test.class',
-            '**/WirelessCoverMaterialsTest.class', '**/MatrixRenamingTest.class'])
+            '**/ControllerFaceSitesTest.class', '**/GtswnMixinPluginTest.class', '**/PlatformLinkageContractsTest.class',
+            '**/common/covers/*Test.class', '**/WirelessCoverMaterialsTest.class', '**/MatrixRenamingTest.class'])
     }
 }
 tasks.register('gtnhCompatibility') {
     group = 'verification'
-    description = 'Run the same compiled compatibility contracts on all three isolated GTNH release graphs.'
-    dependsOn('gtnhCompatibility290', 'gtnhCompatibility291', 'gtnhCompatibility292')
+    description = 'Run the same compiled compatibility contracts on all four isolated GTNH release graphs.'
+    dependsOn(gtnhGraphs.keySet().collect { "gtnhCompatibility${it.replace('.', '')}" })
 }

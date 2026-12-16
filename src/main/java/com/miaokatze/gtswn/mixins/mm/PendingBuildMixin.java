@@ -32,26 +32,23 @@ public abstract class PendingBuildMixin {
     private Deque<PendingBlock> pendingBlocks;
 
     @Unique
-    private CopySummary.Batch gtswn$summary;
-
-    @Unique
     private EntityPlayer gtswn$summaryPlayer;
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void gtswn$begin(EntityPlayer player, MMState state, ManipulatorTier tier, List<PendingBlock> blocks,
         CallbackInfo ci) {
         gtswn$summaryPlayer = player;
-        gtswn$summary = CopySummary.begin(player);
+        CopySummary.begin(player, this);
     }
 
     @Inject(method = "tryPlaceBlocks", at = @At("RETURN"))
     private void gtswn$completed(ItemStack stack, EntityPlayer player, CallbackInfo ci) {
         // MM can discard a protected/unloaded block too: "processed" does not claim every restore succeeded.
-        if (pendingBlocks.isEmpty()) CopySummary.finish(gtswn$summaryPlayer, gtswn$summary, true);
+        if (pendingBlocks.isEmpty()) CopySummary.finish(gtswn$summaryPlayer, this, true);
     }
 
     @Inject(method = "onStopped", at = @At("RETURN"))
     private void gtswn$stopped(CallbackInfo ci) {
-        CopySummary.finish(gtswn$summaryPlayer, gtswn$summary, pendingBlocks.isEmpty());
+        CopySummary.finish(gtswn$summaryPlayer, this, pendingBlocks.isEmpty());
     }
 }

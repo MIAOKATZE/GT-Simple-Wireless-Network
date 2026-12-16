@@ -67,6 +67,7 @@
     "mm.MMInventoryMixin",
     "mm.PendingBlockMixin",
     "mm.PendingBuildMixin",
+    "mm.FSMBuildMixin",
     "ae2.QuantumSharedHubWorldUnloadMixin",
     "ae2.QuantumSharedHubServerStoppingMixin",
     "ae2.QuantumSharedPlayerMappingAccessor"
