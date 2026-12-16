@@ -50,6 +50,7 @@ public final class MatrixAssemblyPort {
     private boolean wasActive;
     private NBTTagCompound preservedRoot;
     private String fault = "";
+    private String faultDetail = "";
     private int connectionMask;
     private NBTTagCompound restoredLedger;
     private boolean dropped;
@@ -437,8 +438,13 @@ public final class MatrixAssemblyPort {
         return fault;
     }
 
+    public String faultDetail() {
+        return faultDetail;
+    }
+
     public void quarantine(String reason) {
         fault = reason;
+        faultDetail = "";
         changed();
     }
 
@@ -452,13 +458,16 @@ public final class MatrixAssemblyPort {
         restoredLedger = null;
         mirrorLink = null;
         fault = "";
+        faultDetail = "";
         if (root.hasKey("gtswnMatrix") && !root.hasKey("gtswnMatrix", 10)) {
             fault = "unknown_schema";
+            faultDetail = "gtswn_matrix_tag_type";
             return;
         }
         NBTTagCompound data = root.getCompoundTag("gtswnMatrix");
         if (root.hasKey("gtswnMatrix") && (!data.hasKey("schema", 3) || data.getInteger("schema") != 1)) {
             fault = "unknown_schema";
+            faultDetail = data.hasKey("schema", 3) ? "schema_version:" + data.getInteger("schema") : "schema_missing";
             return;
         }
         try {
@@ -496,6 +505,7 @@ public final class MatrixAssemblyPort {
             if (fault.isEmpty()) preservedRoot = null;
         } catch (IllegalArgumentException ex) {
             fault = "invalid_saved_data";
+            faultDetail = ex.getMessage() == null ? "" : ex.getMessage();
         }
         if (preservedRoot == null && root.hasKey("matrixProxy", 10)) getProxy().readFromNBT(root);
     }
@@ -550,13 +560,14 @@ public final class MatrixAssemblyPort {
     private static ItemStack loadItem(NBTTagCompound tag) {
         if (!tag.hasKey("registry", 8) || !tag.hasKey("damage", 3)
             || !tag.hasKey("count", 3)
-            || tag.getInteger("count") <= 0
             || tag.hasKey("tag") && !tag.hasKey("tag", 10)) throw new IllegalArgumentException("invalid_item_payload");
+        int count = tag.getInteger("count");
+        if (count <= 0) return null;
         String name = tag.getString("registry");
         Item item = (Item) Item.itemRegistry.getObject(name);
         if (item == null || !name.equals(Item.itemRegistry.getNameForObject(item)))
-            throw new IllegalArgumentException("unknown_item");
-        ItemStack stack = new ItemStack(item, tag.getInteger("count"), tag.getInteger("damage"));
+            throw new IllegalArgumentException("unknown_item:" + name);
+        ItemStack stack = new ItemStack(item, count, tag.getInteger("damage"));
         if (tag.hasKey("tag")) stack.setTagCompound(
             (NBTTagCompound) tag.getCompoundTag("tag")
                 .copy());
@@ -574,8 +585,9 @@ public final class MatrixAssemblyPort {
             || !tag.hasKey("Count", 1) && !tag.hasKey("Count", 3)
             || tag.hasKey("tag") && !tag.hasKey("tag", 10)) throw new IllegalArgumentException("legacy_inventory");
         int count = tag.getInteger("Count");
+        if (count <= 0) return null;
         ItemStack stack = ItemStack.loadItemStackFromNBT(tag);
-        if (stack == null || count <= 0) throw new IllegalArgumentException("legacy_item");
+        if (stack == null) throw new IllegalArgumentException("legacy_item");
         stack.stackSize = count;
         return stack;
     }
@@ -583,11 +595,11 @@ public final class MatrixAssemblyPort {
     private static FluidStack loadFluid(NBTTagCompound root) {
         if (!root.hasKey("mFluid")) return null;
         NBTTagCompound tag = requireCompound(root, "mFluid");
-        if (!tag.hasKey("FluidName", 8) || !tag.hasKey("Amount", 3)
-            || tag.getInteger("Amount") <= 0
-            || tag.hasKey("Tag") && !tag.hasKey("Tag", 10)) throw new IllegalArgumentException("invalid_fluid_payload");
+        if (!tag.hasKey("FluidName", 8) || !tag.hasKey("Amount", 3) || tag.hasKey("Tag") && !tag.hasKey("Tag", 10))
+            throw new IllegalArgumentException("invalid_fluid_payload");
+        if (tag.getInteger("Amount") <= 0) return null;
         FluidStack fluid = FluidStack.loadFluidStackFromNBT(tag);
-        if (fluid == null) throw new IllegalArgumentException("unknown_fluid");
+        if (fluid == null) throw new IllegalArgumentException("unknown_fluid:" + tag.getString("FluidName"));
         return fluid;
     }
 

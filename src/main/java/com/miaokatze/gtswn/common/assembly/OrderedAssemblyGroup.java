@@ -105,6 +105,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
     private boolean networkDirty = true;
     private NBTTagCompound quarantinedLedger;
     private boolean recoverableLedger;
+    private String restoreFaultDetail = "";
     private int[] diagnosticItemTable = new int[0];
     private int[] diagnosticFluidTable = new int[0];
     private long[] diagnosticItemConsumed = new long[0];
@@ -786,6 +787,23 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         if (isMirror()) return refreshMirror() ? mirrorSource.reason() : mirrorReason;
         refreshNetwork();
         return networkReason.isEmpty() ? reason : networkReason;
+    }
+
+    public String faultDetail() {
+        for (MatrixAssemblyMember member : members) {
+            if (member.matrixPort()
+                .quarantined()
+                && !member.matrixPort()
+                    .faultDetail()
+                    .isEmpty())
+                return member.matrixPort()
+                    .faultDetail();
+        }
+        if (isMirror() && refreshMirror()) {
+            String sourceDetail = mirrorSource.faultDetail();
+            if (!sourceDetail.isEmpty()) return sourceDetail;
+        }
+        return restoreFaultDetail;
     }
 
     public String recipeKey() {
@@ -1585,16 +1603,16 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
             genericInput = tag.getBoolean("genericInput");
             sharedFailure = tag.getString("sharedFailure");
             if (tag.hasKey("sharedRuns") && !tag.hasKey("sharedRuns", 9))
-                throw new IllegalArgumentException("invalid_saved_data");
+                throw new IllegalArgumentException("ledger_shared_runs");
             NBTTagList runs = tag.getTagList("sharedRuns", 10);
             if (runs.tagCount() > 0 && runs.func_150303_d() != 10)
-                throw new IllegalArgumentException("invalid_saved_data");
+                throw new IllegalArgumentException("ledger_shared_runs");
             for (int i = 0; i < runs.tagCount(); i++) {
                 NBTTagCompound run = runs.getCompoundTagAt(i);
                 if (run.getIntArray("position").length != 5 || run.getIntArray("position")[0] != memberDimension
                     || !run.hasKey("key", 8)
                     || sharedRuns.put(run.getString("key"), (NBTTagCompound) run.copy()) != null)
-                    throw new IllegalArgumentException("invalid_saved_data");
+                    throw new IllegalArgumentException("ledger_shared_runs");
             }
             if (tag.hasKey("machinePosition")) {
                 machinePosition = tag.getIntArray("machinePosition");
@@ -1617,7 +1635,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
                 || stage == Stage.LOCAL_FINISHED
                 || stage == Stage.NATIVE_ABORTED)
                 && (batch == null || patternSlot < 0 || patternSlot >= MatrixPatternInventory.SIZE))
-                throw new IllegalArgumentException("invalid_saved_data");
+                throw new IllegalArgumentException("ledger_missing_batch");
             if (stage == Stage.QUARANTINED || stage == Stage.NATIVE_ABORTED || !sharedFailure.isEmpty()) {
                 quarantinedLedger = (NBTTagCompound) tag.copy();
                 recoverableLedger = true;
@@ -1635,7 +1653,16 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
             quarantinedLedger = (NBTTagCompound) tag.copy();
             if (patternSlot < 0 || patternSlot >= MatrixPatternInventory.SIZE) patternSlot = -1;
             stage = Stage.QUARANTINED;
-            reason = ex.getMessage();
+            String msg = ex.getMessage();
+            if ("unknown_schema".equals(msg) || "controller_replaced".equals(msg)
+                || "member_replaced".equals(msg)
+                || "topology_changed".equals(msg)) {
+                reason = msg;
+                restoreFaultDetail = "";
+            } else {
+                reason = "invalid_saved_data";
+                restoreFaultDetail = msg == null ? "" : msg;
+            }
         }
     }
 

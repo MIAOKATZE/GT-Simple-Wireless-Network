@@ -49,6 +49,7 @@ public final class MatrixAssemblyUi extends MTEHatchBaseGui<MTEHatch> {
     private BooleanSyncValue editable;
     private BooleanSyncValue mirrorRole;
     private StringSyncValue status;
+    private StringSyncValue statusDetail;
     private StringSyncValue network;
     private int previewSlot;
 
@@ -124,6 +125,10 @@ public final class MatrixAssemblyUi extends MTEHatchBaseGui<MTEHatch> {
             OrderedAssemblyGroup group = currentGroup();
             if (group == null && anchor.matrixPort()
                 .group() != null) return "group_changed";
+            if (anchor.matrixPort()
+                .quarantined())
+                return anchor.matrixPort()
+                    .fault();
             if (member.matrixPort()
                 .quarantined())
                 return member.matrixPort()
@@ -135,8 +140,21 @@ public final class MatrixAssemblyUi extends MTEHatchBaseGui<MTEHatch> {
                 .name()
                 .toLowerCase(java.util.Locale.ROOT);
         });
+        statusDetail = new StringSyncValue(() -> {
+            if (anchor.matrixPort()
+                .quarantined())
+                return anchor.matrixPort()
+                    .faultDetail();
+            if (member.matrixPort()
+                .quarantined())
+                return member.matrixPort()
+                    .faultDetail();
+            OrderedAssemblyGroup group = currentGroup();
+            return group == null ? "" : group.faultDetail();
+        });
         sync.syncValue("matrix_editable", editable);
         sync.syncValue("matrix_status", status);
+        sync.syncValue("matrix_status_detail", statusDetail);
         mirrorRole = new BooleanSyncValue(() -> {
             OrderedAssemblyGroup group = currentGroup();
             return group != null && group.isMirror();
@@ -456,12 +474,32 @@ public final class MatrixAssemblyUi extends MTEHatchBaseGui<MTEHatch> {
                 .append('/')
                 .append(progress[1]);
             text.append('\n');
-            text.append(
-                reason(
-                    group.reason()
-                        .isEmpty() ? "idle" : group.reason()));
+            String groupReason = group.reason()
+                .isEmpty() ? "idle" : group.reason();
+            text.append(reason(groupReason));
+            String detail = group.faultDetail();
+            if (!detail.isEmpty()) {
+                text.append(" (")
+                    .append(encodeFaultDetail(detail))
+                    .append(')');
+            }
         } else {
-            text.append(reason("minimum_two"));
+            if (anchor.matrixPort()
+                .quarantined()) {
+                text.append(
+                    reason(
+                        anchor.matrixPort()
+                            .fault()));
+                String detail = anchor.matrixPort()
+                    .faultDetail();
+                if (!detail.isEmpty()) {
+                    text.append(" (")
+                        .append(encodeFaultDetail(detail))
+                        .append(')');
+                }
+            } else {
+                text.append(reason("minimum_two"));
+            }
         }
         return text.toString();
     }
@@ -534,6 +572,33 @@ public final class MatrixAssemblyUi extends MTEHatchBaseGui<MTEHatch> {
 
     private static String reason(String name) {
         return token("gtswn.matrix.reason." + name);
+    }
+
+    private static String formatStatus(String code, String detail) {
+        String key = "gtswn.matrix.reason." + code;
+        String base = StatCollector.canTranslate(key) ? tr(key) : code;
+        if (detail != null && !detail.isEmpty()) {
+            base = base + " (" + translateFaultDetail(detail) + ")";
+        }
+        return EnumChatFormatting.getTextWithoutFormattingCodes(base);
+    }
+
+    private static String encodeFaultDetail(String detail) {
+        int sep = detail.indexOf(':');
+        String key = sep >= 0 ? detail.substring(0, sep) : detail;
+        String arg = sep >= 0 ? detail.substring(sep + 1) : "";
+        String langKey = "gtswn.matrix.fault." + key;
+        String encoded = StatCollector.canTranslate(langKey) ? token(langKey) : key;
+        return arg.isEmpty() ? encoded : encoded + ": " + arg;
+    }
+
+    private static String translateFaultDetail(String detail) {
+        int sep = detail.indexOf(':');
+        String key = sep >= 0 ? detail.substring(0, sep) : detail;
+        String arg = sep >= 0 ? detail.substring(sep + 1) : "";
+        String langKey = "gtswn.matrix.fault." + key;
+        String translated = StatCollector.canTranslate(langKey) ? tr(langKey) : key;
+        return arg.isEmpty() ? translated : translated + ": " + arg;
     }
 
     private static String token(String key) {

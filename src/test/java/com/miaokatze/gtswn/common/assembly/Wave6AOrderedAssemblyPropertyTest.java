@@ -286,4 +286,86 @@ class Wave6AOrderedAssemblyPropertyTest {
         assertNull(sourceHatch.matrixFluidStack(), "matrixFluidStack() must normalize <=0 fluid to null");
         assertNull(sourceHatch.matrixNativeFluid(), "matrixNativeFluid() must clear <=0 fluid");
     }
+
+    @Property(tries = 40)
+    void loadSelfHealsDepletedPayloadsAndPreservesSpecificFaultDetail(
+        @ForAll @IntRange(min = -5, max = 0) int depletedAmount) throws Exception {
+        Fixture fixture = new Fixture();
+        List<MatrixAssemblyMember> items = fixture.items(false);
+        fixture.add(true, 0, 65, 0);
+        fixture.add(true, 1, 65, 0);
+        OrderedAssemblyGroup.refreshTopology(items.get(0));
+        OrderedAssemblyGroup group = items.get(0)
+            .matrixPort()
+            .group();
+        assertNotNull(group);
+        MatrixAssemblyMember itemMember = group.itemMembers()
+            .get(0);
+        MatrixAssemblyMember fluidMember = group.fluidMembers()
+            .get(0);
+
+        // 1. Old-save fluid hatch with mFluid.Amount <= 0 self-heals to null instead of quarantining.
+        net.minecraft.nbt.NBTTagCompound fluidRoot = new net.minecraft.nbt.NBTTagCompound();
+        fluidMember.matrixPort()
+            .save(fluidRoot);
+        net.minecraft.nbt.NBTTagCompound zeroFluidTag = new net.minecraft.nbt.NBTTagCompound();
+        zeroFluidTag.setString("FluidName", "water");
+        zeroFluidTag.setInteger("Amount", depletedAmount);
+        fluidRoot.setTag("mFluid", zeroFluidTag);
+        fluidMember.matrixPort()
+            .load(fluidRoot);
+        assertFalse(
+            fluidMember.matrixPort()
+                .quarantined(),
+            "Fluid payload with Amount <= 0 must self-heal on load");
+        assertEquals(
+            "",
+            fluidMember.matrixPort()
+                .faultDetail());
+        assertNull(fluidMember.matrixFluidStack());
+
+        // 2. Old-save item bus with gtswnMatrix.item.count <= 0 self-heals to null instead of quarantining.
+        net.minecraft.nbt.NBTTagCompound itemRoot = new net.minecraft.nbt.NBTTagCompound();
+        itemMember.matrixPort()
+            .save(itemRoot);
+        net.minecraft.nbt.NBTTagCompound zeroItemTag = new net.minecraft.nbt.NBTTagCompound();
+        zeroItemTag.setString("registry", "minecraft:stone");
+        zeroItemTag.setInteger("damage", 0);
+        zeroItemTag.setInteger("count", depletedAmount);
+        itemRoot.getCompoundTag("gtswnMatrix")
+            .setTag("item", zeroItemTag);
+        itemMember.matrixPort()
+            .load(itemRoot);
+        assertFalse(
+            itemMember.matrixPort()
+                .quarantined(),
+            "Item payload with count <= 0 must self-heal on load");
+        assertEquals(
+            "",
+            itemMember.matrixPort()
+                .faultDetail());
+        assertNull(itemMember.matrixItem());
+
+        // 3. Genuine corruption (e.g. unknown fluid with positive amount) still quarantines and records detail.
+        net.minecraft.nbt.NBTTagCompound badFluidRoot = new net.minecraft.nbt.NBTTagCompound();
+        fluidMember.matrixPort()
+            .save(badFluidRoot);
+        net.minecraft.nbt.NBTTagCompound unknownFluidTag = new net.minecraft.nbt.NBTTagCompound();
+        unknownFluidTag.setString("FluidName", "gtswn_nonexistent_fluid");
+        unknownFluidTag.setInteger("Amount", 144);
+        badFluidRoot.setTag("mFluid", unknownFluidTag);
+        fluidMember.matrixPort()
+            .load(badFluidRoot);
+        assertTrue(
+            fluidMember.matrixPort()
+                .quarantined());
+        assertEquals(
+            "invalid_saved_data",
+            fluidMember.matrixPort()
+                .fault());
+        assertEquals(
+            "unknown_fluid:gtswn_nonexistent_fluid",
+            fluidMember.matrixPort()
+                .faultDetail());
+    }
 }
