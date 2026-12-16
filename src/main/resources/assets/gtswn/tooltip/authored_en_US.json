@@ -426,7 +426,7 @@
                 "Set current and item/fluid input"
               ],
               [
-                "Empty hand: [right:RMB] node",
+                "Empty hand: [key-right:Alt+RMB] node",
                 "View buffer and next grid transfer"
               ],
               [
@@ -616,7 +616,7 @@
                 "Set current and item/fluid input"
               ],
               [
-                "Empty hand: [right:RMB] node",
+                "Empty hand: [key-right:Alt+RMB] node",
                 "View buffer and next grid transfer"
               ],
               [
