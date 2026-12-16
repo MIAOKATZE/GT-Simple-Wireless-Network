@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Craft a §3Wireless Network Link Terminal§r. Shift + right-click the air to switch: yellow feeds machines, purple returns power. Use the GT face grid to right-click a free face on a compatible machine. The link uses its owner’s grid.\n\n§cClicking any face again with the terminal removes the cover!§r To inspect a node, §6Alt + right-click it empty-handed§r. To reveal nearby links in the same mode, hold Alt + Shift + right-click in the air with the terminal for a second.",
+      "desc:8": "Skip running high-voltage lines across the floor: hold a §3Wireless Network Link Terminal§r and §6Shift + right-click§r the air to toggle modes—yellow feeds power in, purple sends power back to the grid. Use the GT face grid to §6right-click§r a free face; the link uses the machine owner's grid.\n\nRight-clicking any face of a linked machine with the terminal §cremoves the cover§r. To inspect a single node, §6Alt + right-click§r with an empty hand. Hold §6Alt + Shift + right-click§r in the air for ~1 second to reveal nearby links in the current mode.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

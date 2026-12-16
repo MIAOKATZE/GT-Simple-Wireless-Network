@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Bring a Device Info Terminal to Power audit in Factory Mode. Pick the MC or GT chunk grid, enable region selection and left-drag a box. The limit is §664 grid cells in total§r, not 64 per side.\n\nReview bound machines or scan loaded machines in the box. The region scan skips steam machines and passive facilities and tracks up to §52,048 machines§r. Let sampling finish before choosing Reset review baseline, then compare after rewiring.",
+      "desc:8": "Curious what that new production line actually costs? Carry a working §3Device Info Terminal§r, open §6Power audit§r in Factory Mode, show the MC or GT chunk grid, pick §6Enable region selection§r, and §6left-click§r drag over up to §564 cells§r.\n\nCount either bound machines or loaded electrical machines inside the box. Click §6Reset review baseline§r once readings appear, then re-check after rewiring (load any unsampled chunks before comparing).",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

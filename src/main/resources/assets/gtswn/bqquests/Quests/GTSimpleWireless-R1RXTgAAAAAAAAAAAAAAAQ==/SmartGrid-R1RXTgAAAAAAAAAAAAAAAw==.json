@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The book checks for §51 Redstone Comparator§r in your inventory. The alarm itself doesn’t need it: §6wire a lamp straight to the monitor§r with redstone dust.\n\nAnchor Wireless Network energy and select Low Level. The lamp lights below parameter 1. Flickering? Choose Low Level (Hysteresis) and set two limits. It turns on below the lower one and off above the higher one.",
+      "desc:8": "Don't want to keep walking back to check the meter? Wire a redstone lamp to the monitor, click the §6anchor§r beside Wireless Network, pick §6Low Level§r, and set your §5alarm threshold in parameter 1§r.\n\nLamp flickering near the cutoff? Switch to §6Low Level (Hysteresis)§r with §5parameter 2§r for lamp-on and a higher parameter 1 for lamp-off. Anchor either grid rate to alarm on EU/t instead.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

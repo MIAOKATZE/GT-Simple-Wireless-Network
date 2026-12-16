@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lAfter 3,600 ticks over budget, the whole controller structure is destroyed and the anchor explodes!§r\n\nAt normal tick speed you have three minutes. §6Disconnect extra devices or nodes§r until usage is back within the limit.\n\nShift + right-click the air with the terminal before expanding. Each exposed controller face adds §532 channels§r. Skip this check if AE2 channels are disabled.",
+      "desc:8": "§4§lStay over the channel limit for 3,600 ticks and the entire controller is removed as the anchor explodes.§r\n\nIf the overload timer appears, immediately unplug devices or nodes until usage drops back within limit.\n\nBefore expanding, §6Shift + right-click§r the air with your Quantum Terminal to check usage. Every exposed controller face adds §532 channels§r. §oSkip this check if AE2 channels are disabled.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

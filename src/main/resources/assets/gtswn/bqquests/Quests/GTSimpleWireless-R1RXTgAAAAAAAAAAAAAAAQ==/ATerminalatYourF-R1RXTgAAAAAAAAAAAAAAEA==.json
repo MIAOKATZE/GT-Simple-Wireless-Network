@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Carry §6any one§r of the four terminals in your inventory first. Link Terminal not counting? Switch it back to §6yellow Energy Link mode§r.\n\nWith a matching expanded accessory slot, hold it and press C by default to equip. Press C empty-handed for the wheel. Open the portable monitor or Device Info Terminal for readings, or borrow a Link or Quantum Terminal into your hotbar. Select the borrowed slot and press C again to return it.",
+      "desc:8": "Terminals cluttering your hotbar? With expanded accessory slots, hold any terminal and press the default §6C§r to equip it, then press §6C§r empty-handed to open the wheel: pick a §3monitor or Device Info Terminal§r for instant readouts, or borrow a §3Link or Quantum Terminal§r into your hotbar.\n\nKeep a borrowed terminal in its original slot and press §6C§r to return it. §oPress default §6H§r anytime for a quick portable monitor check.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

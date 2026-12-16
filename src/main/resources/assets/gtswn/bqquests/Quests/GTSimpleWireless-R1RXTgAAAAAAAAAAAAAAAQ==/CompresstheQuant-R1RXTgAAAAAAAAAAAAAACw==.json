@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Use your bound terminal on the side of an §6ordinary block facing open space§r. Wire the new Quantum Node to your ME cable. Clicking a compatible cable bus directly targets its center first.\n\nWith channels enabled, each bridge carries up to §532 channels§r. An online node draws §510 AE/t§r by default. Keep the controller chunk loaded across dimensions too. Shift + right-click the node to remove it. §cThe core won’t drop.§r",
+      "desc:8": "With your controller quantized, pull ME straight to any remote bay: §6right-click§r a block face beside your machines with the bound terminal to place a §3Quantum Node§r in the open space, then wire cables or devices to it as usual.\n\nEach bridge carries up to §532 channels§r and draws §510 AE/t§r while online (keep the controller chunk loaded, even across dimensions). §6Shift + right-click§r with the terminal to remove it—the §cnode core is lost§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

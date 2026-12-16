@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Crafting a §3Network Info Panel§r uses a Wireless Energy Monitor. For “Check Your Grid Reserve First”, §6let the book detect the monitor before crafting§r.\n\nPlace the panel for power readings. For stock, connect it to a powered ME network and right-click empty-handed to select AE Trend or AE Monitor. Right-click with an item or filled fluid container. Trend graphs one resource, Monitor tracks several.",
+      "desc:8": "Want live stats at a glance as you walk in? Place a §3Network Info Panel§r to show wireless reserves and trends right away—or wire it to a powered ME network to watch ME stock.\n\n§6Right-click§r empty-handed to choose §6AE Trend§r or §6AE Monitor§r, then right-click with an item or filled fluid container. Trend graphs one resource; Monitor tracks several at once.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

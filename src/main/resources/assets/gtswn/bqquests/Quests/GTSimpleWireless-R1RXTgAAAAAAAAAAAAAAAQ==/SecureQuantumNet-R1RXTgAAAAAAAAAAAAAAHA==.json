@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 0,
-      "desc:8": "§cNetwork safety starts off on each new quantum grid.§r Connect a working Security Terminal. Pair each teammate’s terminal and grant Build. The owner or someone with Security can §6Shift + right-click the air§r with a bound terminal to enable safety. Unauthorized nodes disconnect. The server’s master switch must be on for this check to apply.\n\nTo repair pairing, the owner or someone with both Build and Security can right-click the controller normally. §cShift + right-click on it removes quantization!§r",
+      "desc:8": "Playing on a server and want to protect your quantum ME? Set up a working §3AE Security Terminal§r, pair teammates' terminals, and grant them Build access. Then the owner or someone with Security access §6§lShift + right-clicks§r the air with a bound terminal to toggle §6Network safety§r.\n\nUnauthorized nodes disconnect immediately. If a pairing breaks later, the owner or someone with both Build and Security can repair it with a normal §6right-click§r on the controller.\n§4§lWarning: Shift + right-clicking a quantized controller removes quantization!§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

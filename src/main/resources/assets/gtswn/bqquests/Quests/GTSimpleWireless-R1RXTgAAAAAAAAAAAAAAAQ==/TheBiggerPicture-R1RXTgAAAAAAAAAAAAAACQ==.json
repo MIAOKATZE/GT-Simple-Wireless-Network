@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§6Craft one batch§r of §52 Network Info Extender Panels§r. Claim two more from the quest and you’ll have enough for a 2×2 wall with one panel to spare.\n\nFit three extenders around the main panel, facing the same way in a complete rectangle. A row still dark? Look for a missing corner or a reversed panel.",
+      "desc:8": "Hard to read from across the room? Place §3Network Info Extender Panels§r beside your main panel, §6facing the same direction§r in a complete rectangle.\n\nStart with §52×2§r; if any row stays dark, check for a missing corner or a rotated panel.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

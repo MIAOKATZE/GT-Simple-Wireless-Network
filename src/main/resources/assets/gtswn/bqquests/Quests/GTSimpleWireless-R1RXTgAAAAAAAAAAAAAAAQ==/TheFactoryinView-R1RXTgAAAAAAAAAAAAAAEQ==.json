@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Keep a §3Device Info Terminal§r in your inventory, not in an accessory slot, until the quest detects it. Bind a few machines and press §6F12§r by default to enter Factory Mode.\n\nSpace rises, Shift descends. Turn on Device visualization to spot running machines. Home returns the camera to your character, M follows them, and F12 exits.",
+      "desc:8": "With your terminals ready, inspect your entire factory from above: bind a few machines with the §3Device Info Terminal§r, then press default §6F12§r for Factory Mode—§6Space§r rises, §6Shift§r descends, and §6Device visualization§r highlights running machines on sight.\n\nPress §6Home§r to snap back to your character, §6M§r to follow them, and §6F12§r again to exit.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
