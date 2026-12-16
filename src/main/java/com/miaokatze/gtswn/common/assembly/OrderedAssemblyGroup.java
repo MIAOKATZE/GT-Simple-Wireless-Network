@@ -1344,6 +1344,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         if (owner == null || nativeBatch == null || !nativeBatch.equals(owner.batch)) return;
         nativeOwner = null;
         nativeBatch = null;
+        owner.clearDepletedSlots();
         owner.recordConsumptionDiagnostics(itemConsumed, fluidConsumed);
         if (!complete || parallel != 1) {
             owner.sharedFailure = "partial_consumption";
@@ -1353,6 +1354,21 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         // Do not settle here: GT may still inspect real inputs before its synchronous consume sequence returns.
         owner.wakeMaster();
         owner.dirty();
+    }
+
+    private void clearDepletedSlots() {
+        for (MatrixAssemblyMember member : members) {
+            ItemStack[] nativeItems = member.matrixNativeItems();
+            if (nativeItems != null && nativeItems.length > 0
+                && nativeItems[0] != null
+                && nativeItems[0].stackSize <= 0) {
+                member.matrixSetItem(null);
+            }
+            FluidStack fluid = member.matrixNativeFluid();
+            if (fluid != null && fluid.amount <= 0) {
+                member.matrixSetFluid(null);
+            }
+        }
     }
 
     @Override
@@ -1372,6 +1388,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
             || !sharedFailure.isEmpty()
             || !allEmpty()) return;
         if (!checkTopology()) return;
+        clearDepletedSlots();
         stage = Stage.IDLE;
         batch = null;
         acceptedLayout = null;

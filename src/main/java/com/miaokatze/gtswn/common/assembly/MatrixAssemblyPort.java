@@ -395,7 +395,9 @@ public final class MatrixAssemblyPort {
     public boolean canDismantle() {
         if (quarantined() || group != null && !(group.isMirror() ? group.canChangeMirror() : group.editable()))
             return false;
-        if (member.matrixItem() != null || member.matrixFluidStack() != null) return false;
+        ItemStack item = member.matrixItem();
+        FluidStack fluid = member.matrixFluidStack();
+        if (item != null && item.stackSize > 0 || fluid != null && fluid.amount > 0) return false;
         for (int i = 0; i < MatrixPatternInventory.SIZE; i++) if (patterns.getStackInSlot(i) != null) return false;
         return true;
     }
@@ -518,11 +520,11 @@ public final class MatrixAssemblyPort {
         data.setTag("patterns", patterns.save());
         if (mirrorLink != null) data.setTag("mirror", mirrorLink.save());
         ItemStack item = member.matrixItem();
-        if (item != null) data.setTag("item", saveItem(item));
+        if (item != null && item.stackSize > 0) data.setTag("item", saveItem(item));
         // Retire the legacy view rather than leaving a second stale source on a reused NBT root.
         root.setTag("Inventory", new NBTTagList());
         FluidStack fluid = member.matrixFluidStack();
-        if (fluid == null) root.removeTag("mFluid");
+        if (fluid == null || fluid.amount <= 0) root.removeTag("mFluid");
         else root.setTag("mFluid", fluid.writeToNBT(new NBTTagCompound()));
         NBTTagCompound ledger = group != null && group.master() == member ? group.saveLedger() : restoredLedger;
         if (ledger != null) data.setTag("ledger", ledger.copy());

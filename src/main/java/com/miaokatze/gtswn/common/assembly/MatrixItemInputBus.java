@@ -90,6 +90,7 @@ public final class MatrixItemInputBus extends MTEHatchInputBus implements Matrix
 
     @Override
     public ItemStack[] matrixNativeItems() {
+        if (mInventory[0] != null && mInventory[0].stackSize <= 0) mInventory[0] = null;
         return mInventory;
     }
 
@@ -100,6 +101,7 @@ public final class MatrixItemInputBus extends MTEHatchInputBus implements Matrix
 
     @Override
     public ItemStack matrixItem() {
+        if (mInventory[0] != null && mInventory[0].stackSize <= 0) mInventory[0] = null;
         return mInventory[0] == null ? null : mInventory[0].copy();
     }
 
@@ -110,7 +112,7 @@ public final class MatrixItemInputBus extends MTEHatchInputBus implements Matrix
 
     @Override
     public void matrixSetItem(ItemStack stack) {
-        mInventory[0] = stack;
+        mInventory[0] = stack != null && stack.stackSize <= 0 ? null : stack;
     }
 
     @Override
@@ -206,6 +208,15 @@ public final class MatrixItemInputBus extends MTEHatchInputBus implements Matrix
     public void updateSlots() {
         disableSort = true;
         if (mInventory[0] != null && mInventory[0].stackSize <= 0) mInventory[0] = null;
+        MatrixAssemblyMember storage = matrix.inputMember();
+        if (storage != null && storage != this) {
+            ItemStack[] nativeItems = storage.matrixNativeItems();
+            if (nativeItems != null && nativeItems.length > 0
+                && nativeItems[0] != null
+                && nativeItems[0].stackSize <= 0) {
+                storage.matrixSetItem(null);
+            }
+        }
     }
 
     @Override

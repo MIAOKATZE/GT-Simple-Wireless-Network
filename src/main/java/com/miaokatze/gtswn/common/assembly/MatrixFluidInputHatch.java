@@ -97,6 +97,7 @@ public final class MatrixFluidInputHatch extends MTEHatchInput implements Matrix
 
     @Override
     public FluidStack matrixNativeFluid() {
+        if (mFluid != null && mFluid.amount <= 0) mFluid = null;
         return mFluid;
     }
 
@@ -107,6 +108,7 @@ public final class MatrixFluidInputHatch extends MTEHatchInput implements Matrix
 
     @Override
     public FluidStack matrixFluidStack() {
+        if (mFluid != null && mFluid.amount <= 0) mFluid = null;
         return mFluid == null ? null : mFluid.copy();
     }
 
@@ -117,7 +119,7 @@ public final class MatrixFluidInputHatch extends MTEHatchInput implements Matrix
 
     @Override
     public void matrixSetFluid(FluidStack fluid) {
-        mFluid = fluid;
+        mFluid = fluid != null && fluid.amount <= 0 ? null : fluid;
     }
 
     @Override

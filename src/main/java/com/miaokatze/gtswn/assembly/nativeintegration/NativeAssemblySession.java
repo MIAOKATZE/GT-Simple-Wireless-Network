@@ -251,7 +251,7 @@ public final class NativeAssemblySession {
             if (i < requirements.length) {
                 if (requirements[i] <= 0 || actual == null || actual.stackSize < requirements[i])
                     return reject("item_quantity_below_one_copy");
-            } else if (actual != null) return reject("extra_item_input_not_empty");
+            } else if (actual != null && actual.stackSize > 0) return reject("extra_item_input_not_empty");
         }
         for (int i = 0; i < controller.mInputHatches.size(); i++) {
             FluidStack actual = controller.mInputHatches.get(i)
@@ -262,7 +262,7 @@ public final class NativeAssemblySession {
                     || actual == null
                     || !GTUtility.areFluidsEqual(actual, required)
                     || actual.amount < required.amount) return reject("fluid_quantity_below_one_copy");
-            } else if (actual != null) return reject("extra_fluid_input_not_empty");
+            } else if (actual != null && actual.amount > 0) return reject("extra_fluid_input_not_empty");
         }
         return true;
     }

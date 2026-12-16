@@ -175,4 +175,115 @@ class Wave6AOrderedAssemblyPropertyTest {
         assertEquals(OrderedAssemblyGroup.Stage.QUARANTINED, field(OrderedAssemblyGroup.class, "stage").get(group));
         assertFalse(field(OrderedAssemblyGroup.class, "refunding").getBoolean(group));
     }
+
+    @Property(tries = 100)
+    void depletedZeroStacksClearAcrossSleepingMembersAndNeverBreakSaveOrFollowUpRecipe(
+        @ForAll @IntRange(min = 3, max = 5) int longSlots, @ForAll @IntRange(min = 1, max = 2) int shortSlots,
+        @ForAll @IntRange(min = 2, max = 4) int shortCopies) throws Exception {
+        Fixture fixture = new Fixture();
+        List<MatrixAssemblyMember> items = fixture.items(false);
+        fixture.add(true, 0, 65, 0);
+        fixture.add(true, 1, 65, 0);
+        OrderedAssemblyGroup.refreshTopology(items.get(0));
+        OrderedAssemblyGroup group = items.get(0)
+            .matrixPort()
+            .group();
+        assertNotNull(group);
+        new Graph(fixture).external(items.get(0));
+
+        OrderedPatternLayout longLayout = layout(longSlots, new int[] { 144, 288 });
+        int[] shortVariants = new int[shortSlots];
+        for (int i = 0; i < shortSlots; i++) shortVariants[i] = i;
+        OrderedPatternLayout shortLayout = bufferLayout(shortVariants);
+        group.master()
+            .matrixPort()
+            .patterns()
+            .setStackInSlot(0, longLayout.pattern());
+        group.master()
+            .matrixPort()
+            .patterns()
+            .setStackInSlot(1, shortLayout.pattern());
+
+        assertTrue(deliver(group, longLayout, 1));
+
+        // Simulate GT in-place consumption decrementing every active slot down to 0 without waking sleeping members.
+        for (int i = 0; i < longSlots; i++) {
+            net.minecraft.item.ItemStack[] nativeItems = group.itemMembers()
+                .get(i)
+                .matrixNativeItems();
+            assertNotNull(nativeItems[0]);
+            nativeItems[0].stackSize = 0;
+        }
+        for (int i = 0; i < 2; i++) {
+            net.minecraftforge.fluids.FluidStack nativeFluid = group.fluidMembers()
+                .get(i)
+                .matrixNativeFluid();
+            assertNotNull(nativeFluid);
+            nativeFluid.amount = 0;
+        }
+
+        // Saving any member while a 0-count ghost stack is present must never throw invalid_item_payload
+        // and must never persist a 0-amount fluid tag.
+        for (MatrixAssemblyMember member : group.physicalMembers()) {
+            net.minecraft.nbt.NBTTagCompound saved = new net.minecraft.nbt.NBTTagCompound();
+            member.matrixPort()
+                .save(saved);
+            assertFalse(
+                saved.getCompoundTag("gtswnMatrix")
+                    .hasKey("item"),
+                "0-count item must not be written to NBT");
+            assertFalse(saved.hasKey("mFluid"), "0-amount fluid must not be written to NBT");
+        }
+
+        // Delivering multiple copies of a shorter recipe must transition through IDLE, purge all 0-count ghosts,
+        // and leave unused slots strictly null.
+        assertTrue(group.accepting(), "Depleted 0-count slots must allow refreshBatch() to return to IDLE");
+        assertEquals(OrderedAssemblyGroup.Stage.IDLE, group.stage());
+        group.master()
+            .matrixPort()
+            .patterns()
+            .setStackInSlot(0, shortLayout.pattern());
+        for (int c = 0; c < shortCopies; c++) {
+            assertTrue(deliver(group, shortLayout, 1));
+        }
+        for (int i = shortSlots; i < group.itemMembers()
+            .size(); i++) {
+            assertNull(
+                group.itemMembers()
+                    .get(i)
+                    .matrixNativeItems()[0],
+                "Unused item slot after shorter follow-up recipe must be null, not a 0-count ghost");
+        }
+        assertNull(
+            group.fluidMembers()
+                .get(1)
+                .matrixNativeFluid(),
+            "Unused fluid slot after shorter follow-up recipe must be null, not a 0-amount ghost");
+    }
+
+    @Property(tries = 50)
+    void realMatrixBusAndHatchNormalizeZeroStacksAndForwardMirrorUpdateSlots(
+        @ForAll @IntRange(min = -5, max = 0) int depletedAmount) throws Exception {
+        Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        unsafeField.setAccessible(true);
+        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) unsafeField.get(null);
+
+        MatrixItemInputBus sourceBus = (MatrixItemInputBus) unsafe.allocateInstance(MatrixItemInputBus.class);
+        net.minecraft.item.ItemStack[] sourceInv = new net.minecraft.item.ItemStack[] {
+            new net.minecraft.item.ItemStack(new net.minecraft.item.Item(), depletedAmount) };
+        field(gregtech.api.metatileentity.CommonMetaTileEntity.class, "mInventory").set(sourceBus, sourceInv);
+        assertNull(sourceBus.matrixItem(), "matrixItem() must normalize <=0 stack to null");
+        assertNull(sourceInv[0], "matrixItem() must clear <=0 stack in backing mInventory[0]");
+
+        sourceInv[0] = new net.minecraft.item.ItemStack(new net.minecraft.item.Item(), depletedAmount);
+        assertNull(sourceBus.matrixNativeItems()[0], "matrixNativeItems() must clear <=0 stack");
+
+        MatrixFluidInputHatch sourceHatch = (MatrixFluidInputHatch) unsafe
+            .allocateInstance(MatrixFluidInputHatch.class);
+        net.minecraftforge.fluids.FluidStack zeroFluid = com.miaokatze.gtswn.test.FluidRegistryTestBootstrap.water(1);
+        zeroFluid.amount = depletedAmount;
+        field(gregtech.api.metatileentity.implementations.MTEBasicTank.class, "mFluid").set(sourceHatch, zeroFluid);
+        assertNull(sourceHatch.matrixFluidStack(), "matrixFluidStack() must normalize <=0 fluid to null");
+        assertNull(sourceHatch.matrixNativeFluid(), "matrixNativeFluid() must clear <=0 fluid");
+    }
 }
