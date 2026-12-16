@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Tired of flipping between terminals and wall screens? Press default §6F10§r, open §6Edit dashboard§r, and drop live cards from §6Components§r:\n§6§l1. Power card§r: Reads automatically while you carry a bound §3portable monitor§r.\n§6§l2. Machine card§r: Pick a Device Info Terminal and target machine.\n§6§l3. Stock card§r: Pick one of the §3panels bound to your portable monitor§r, then select the item or fluid to watch.\n\nOnce numbers appear, press §6Ctrl + S§r to save.",
+      "desc:8": "Carry either a §3Portable Wireless Network Monitor§r or a §3Device Info Terminal§r in your inventory. Press §6F10§r by default, open Edit dashboard and add cards from Components.\n\nFor power, carry a monitor bound to the grid. For machines, select a device terminal and its target. For stock, pick a panel linked to your portable monitor and select an item or fluid. Once readings appear, press Ctrl + S to save.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

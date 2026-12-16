@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Want to check home reserves from a distant workshop? §6Right-click§r your new §3Portable Wireless Network Monitor§r to bind it to yourself, then press the default §6H§r anytime for reserve and rate. Right-click a configured §3Network Info Panel§r to pull its readings into your handheld view too.\n\nCraft it with a compatible battery for mobile charging, and use a §3GT crowbar§r in the crafting grid whenever you want the battery back out.",
+      "desc:8": "Craft a §3Portable Wireless Network Monitor§r and right-click the air to bind it to yourself. Press §6H§r by default to check reserves and trends.\n\nBefore linking a profile, right-click up to §516 configured panels§r with it. Craft it with a compatible battery to recharge gear from your grid. Craft the monitor with a GT crowbar to remove the battery.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

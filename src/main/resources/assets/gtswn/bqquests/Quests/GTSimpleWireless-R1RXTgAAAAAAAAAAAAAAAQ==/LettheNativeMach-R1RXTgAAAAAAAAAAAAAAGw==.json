@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With your matrix row built and the machine formed and powered, wire outputs back to an ME grid with free space, load one §3processing pattern§r, and order a single batch to confirm §2products return to ME§r.\n\nFor a native GT Assembly Line, use one group of §55–16 item buses and up to 4 fluid hatches§r facing down for every input (remove regular and dual inputs), put the research stick in the controller or Data Access Hatch, and set voiding to Void Nothing.\n\n§oIngredients loaded but nothing starting? Open the bus panel to read its status.§r",
+      "desc:8": "Power the machine and connect its output to an ME grid with room to spare. Load one §3processing pattern§r with substitution and input-only mode off. Order one batch and watch the product return before scaling up.\n\nFor a native GT Assembly Line, face §55–16 item buses and up to 4 fluid hatches§r down in a single group. Remove regular and dual inputs. Put the research stick in the controller or Data Access Hatch. Enable item overflow protection, for example with Void Nothing.\n\nInputs arrived but no start? Check the matrix panel for the reason.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

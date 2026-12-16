@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Building a second identical multiblock without duplicating patterns? Mirror or rotate the source layout, scan the §3matching regular matrix port§r for ZPM research, replace just the corresponding port with a §3mirror port of the same type§r, and keep ME wired only to the source group.\n\nKeep both groups loaded in the same dimension. Once both are idle, empty leftovers and old mirror patterns, then §6left-click§r the source port and §6right-click§r the mirror with a blank GT Data Stick.\n\n§4§lCopying overwrites any existing data on the Data Stick.§r",
+      "desc:8": "Scan a normal matrix port for ZPM research. The recipe also takes a normal port of that type. Either mirror type counts.\n\nCopy the layout in the same dimension, rotated or reflected if needed. Replace §5one§r corresponding port with a matching mirror. Wire only the source to ME. Load both groups, let them idle, clear leftovers and remove patterns from the mirror group.\n\n§cLeft-clicking overwrites the stick. Use a spare blank GT Data Stick!§r Left-click the source port, then right-click its mirror. Both machines draw from the same stock.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Share Patterns via Mirror Ports",
+      "name:8": "Share Stock Through a Mirror Port",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

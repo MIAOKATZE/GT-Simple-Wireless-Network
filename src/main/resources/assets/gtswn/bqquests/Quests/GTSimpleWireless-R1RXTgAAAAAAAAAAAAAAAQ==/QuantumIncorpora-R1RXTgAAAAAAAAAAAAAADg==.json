@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "No room left for a Quantum Node? §6Alt + right-click§r a supported full AE block or GT ME hatch where you have Build access using your bound terminal. In Survival this spends §51 Quantum Incorporation Anchor§r and adds §550 AE/t§r while online.\n\nThe block §cdisconnects from regular ME cables§r (use Quantum Nodes for cable-mounted panels and buses). §6Alt + right-click§r again to release your own link—reconnecting takes a new anchor.",
+      "desc:8": "Let the book detect §51 Quantum Incorporation Anchor§r and claim two more. With your bound terminal, Alt + right-click a supported full AE block or GT ME hatch you can build on. §cIt disconnects from regular ME cables.§r Instead, use Quantum Nodes for cable-mounted panels and buses.\n\nEach device adds §550 AE/t§r online by default. Each new incorporation costs one anchor in Survival, even with the Matter Manipulator. Repeat to release your own link. Reconnecting costs another anchor.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

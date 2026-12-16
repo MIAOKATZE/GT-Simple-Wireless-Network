@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Switch your Link Terminal to yellow §6Energy Link§r mode and §6right-click§r a free face on any consumer. §6Shift + right-click§r the cover empty-handed to adjust amperage; by default, the grid spends §5115 EU§r per 100 EU buffered.\n\nLinking a laser hatch in Survival consumes §51 Laser Vacuum Pipe§r.",
+      "desc:8": "Switch to yellow Energy Link mode and right-click a free face on a compatible machine. Shift + right-click the cover empty-handed to set amperage. By default, buffering §5100 EU§r costs the grid §5115 EU§r.\n\nAllow §51 Laser Vacuum Pipe§r per new laser hatch link in Survival, even with the Matter Manipulator. §6Settings copy, stored EU doesn’t.§r Check the build summary. If refilling stalled, check the machine owner’s grid reserve.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
