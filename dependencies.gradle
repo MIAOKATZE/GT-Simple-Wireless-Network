@@ -110,9 +110,9 @@ dependencies {
 }
 
 // Keep the default compile dependency aligned with the Forge minimum and runtime download metadata.
-// Prefer explicit -P properties, then auto-detect sibling ../MIAOKATZE-Core/build/libs/ builds, then fall back to Maven.
-def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.3"
-def resolveLocalCoreJar = { String explicitProp, String exactName, Closure<Boolean> fallbackFilter ->
+// Prefer explicit -P properties, then exact-version sibling ../MIAOKATZE-Core/build/libs/ builds, then fall back to Maven.
+def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.8"
+def resolveLocalCoreJar = { String explicitProp, String exactName ->
     def explicit = project.findProperty(explicitProp)
     if (explicit) {
         def explicitFile = file(explicit)
@@ -128,29 +128,16 @@ def resolveLocalCoreJar = { String explicitProp, String exactName, Closure<Boole
     if (!siblingLibs.isDirectory()) {
         return null
     }
-    def candidates = siblingLibs.listFiles()?.findAll { File f -> f.isFile() && fallbackFilter(f.name) } ?: []
-    if (!candidates.isEmpty()) {
-        candidates.sort { File a, File b ->
-            int cmp = Long.compare(b.lastModified(), a.lastModified())
-            if (cmp != 0) return cmp
-            if (a.name == exactName) return -1
-            if (b.name == exactName) return 1
-            return b.name <=> a.name
-        }
-        return candidates[0]
-    }
     def exact = new File(siblingLibs, exactName)
     return exact.isFile() ? exact : null
 }
 def coreDevJar = resolveLocalCoreJar(
     "miaokatzeCoreDevJar",
-    "miaokatzecore-v${coreVersion}-dev.jar",
-    { String n -> n.startsWith("miaokatzecore-v") && n.endsWith("-dev.jar") && !n.endsWith("-testlab-dev.jar") }
+    "miaokatzecore-v${coreVersion}-dev.jar"
 )
 def coreTestlabDevJar = resolveLocalCoreJar(
     "miaokatzeCoreTestlabDevJar",
-    "miaokatzecore-v${coreVersion}-testlab-dev.jar",
-    { String n -> n.startsWith("miaokatzecore-v") && n.endsWith("-testlab-dev.jar") }
+    "miaokatzecore-v${coreVersion}-testlab-dev.jar"
 )
 
 dependencies {
