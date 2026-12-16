@@ -13,6 +13,11 @@ public final class DeviceTooltip {
 
     private DeviceTooltip() {}
 
+    public static void append(net.minecraft.item.ItemStack stack, List<String> lines, String id, List<String> state) {
+        AuthoredTooltips.page(stack, id, state)
+            .appendTo(stack, lines);
+    }
+
     public static void state(List<String> lines) {
         lines.add(StatCollector.translateToLocal("gtswn.tooltip.section.state"));
     }

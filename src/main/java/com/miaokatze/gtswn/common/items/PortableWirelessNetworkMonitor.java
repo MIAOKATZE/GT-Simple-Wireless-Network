@@ -324,41 +324,26 @@ public class PortableWirelessNetworkMonitor extends AbstractWirelessHandheldItem
     @Override
     public void addInformation(ItemStack aStack, EntityPlayer aPlayer, List<String> aList, boolean aF3_H) {
         com.miaokatze.gtswn.common.baubles.TerminalBaubles.addSlotTooltip(aList, 0);
-        DeviceTooltip.state(aList);
+        java.util.List<String> stateLines = new java.util.ArrayList<>();
         if (!isMonitorBound(aStack)) {
-            aList.add(StatCollector.translateToLocal("gtswn.tooltip.monitor.owner.unbound"));
+            stateLines.add(StatCollector.translateToLocal("gtswn.tooltip.monitor.owner.unbound"));
         } else {
             String ownerName = aStack.stackTagCompound.getString(NBT_OWNER_NAME);
             if (ownerName.isEmpty()) ownerName = getOwnerUUID(aStack);
-            aList.add(StatCollector.translateToLocalFormatted("gtswn.tooltip.monitor.owner.bound", ownerName));
+            stateLines.add(StatCollector.translateToLocalFormatted("gtswn.tooltip.monitor.owner.bound", ownerName));
         }
         int mode = isMonitorBound(aStack) ? getHudMode(aStack) : 0;
         String modeKey = mode == 1 ? "normal" : mode == 2 ? "scientific" : "off";
-        DeviceTooltip.add(aList, "gtswn.tooltip.monitor.hud.mode." + modeKey);
-        aList.add(
+        DeviceTooltip.add(stateLines, "gtswn.tooltip.monitor.hud.mode." + modeKey);
+        stateLines.add(
             StatCollector.translateToLocalFormatted(
                 "gtswn.tooltip.monitor.screens",
                 MonitorBindings.read(aStack)
                     .size(),
                 MonitorBindings.MAX_PANELS));
-        MonitorBattery.addStateTooltip(aStack, aList);
+        MonitorBattery.addStateTooltip(aStack, stateLines);
         String chargeTooltip = MonitorElectricItemManager.getChargeTooltip(aStack);
-        if (chargeTooltip != null && !chargeTooltip.isEmpty()) aList.add(chargeTooltip);
-        DeviceTooltip.description(
-            aList,
-            "gtswn.tooltip.monitor.description",
-            "gtswn.tooltip.monitor.mechanism.line1",
-            "gtswn.tooltip.monitor.mechanism.line2",
-            "gtswn.tooltip.monitor.mechanism.line3",
-            "gtswn.tooltip.monitor.baubles.equip");
-        MonitorBattery.addDescriptionTooltip(aList);
-        DeviceTooltip.controls(
-            aList,
-            "gtswn.tooltip.monitor.usage.bind",
-            "gtswn.tooltip.monitor.usage",
-            "gtswn.tooltip.monitor.usage.rebind",
-            "gtswn.tooltip.monitor.usage.key");
-        MonitorBattery.addControlsTooltip(aList);
-        DeviceTooltip.finish(aList);
+        if (chargeTooltip != null && !chargeTooltip.isEmpty()) stateLines.add(chargeTooltip);
+        DeviceTooltip.append(aStack, aList, "Portable_Wireless_Network_Monitor", stateLines);
     }
 }

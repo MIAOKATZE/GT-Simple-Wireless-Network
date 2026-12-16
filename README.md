@@ -14,24 +14,24 @@
 | 前置 / Requirement | 版本 / Version |
 | --- | --- |
 | GTNH | 2.9.0 – 2.9.3（主测 2.9.3 / primarily tested on 2.9.3） |
-| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.8+（最低前置 / minimum） |
+| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.9+（最低前置 / minimum） |
 
 为 GTNH 提供 **无线 EU 传输、能源与设备监控、ME 量子接入与矩阵编组输入**，通过工厂模式与自定义仪表盘集中查看；无线与监控设备可在 LV 阶段制作，矩阵编组输入总线/仓为 LuV 等级，对应镜像为 ZPM 等级。
 
 **Wireless EU transfer, energy and machine monitoring, ME quantum access, and matrix grouped inputs** for GTNH, brought together in Factory Mode and a customizable dashboard. Wireless and monitoring devices are craftable at LV tier; matrix grouped input buses/hatches are LuV devices, and their mirror variants are ZPM.
 
 **安装与第一步 / Install & Quick Start**
-1. 从 [最新 Release](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest) 下载普通运行包 `gtswn-v*.jar` 与随附前置 `miaokatzecore-v1.0.8.jar`（不要选 `-dev.jar` 或 `-sources.jar`），同时放入客户端与服务端 `mods/` 并替换旧包。
+1. 从 [最新 Release](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest) 下载普通运行包 `gtswn-v*.jar` 与随附前置 `miaokatzecore-v1.0.9.jar`（不要选 `-dev.jar` 或 `-sources.jar`），同时放入客户端与服务端 `mods/` 并替换旧包。
 2. LV 阶段制作**无线网络链路终端**与**便携式无线网络监测终端**（或**无线能量监视器**）。手持链路终端 `Shift+右击` 切换至**动力模式**，右击发电机/动力仓向个人无线电网存电；再切回**能源模式**右击耗电机器取电。
 3. 手持便携式无线网络监测终端右击空气绑定自己查看总储量与实时变化率，或空手 `Alt+右击` 节点所在面确认缓存、损耗与下次同步时间。
 
-1. Download the ordinary runtime JARs `gtswn-v*.jar` and bundled `miaokatzecore-v1.0.8.jar` from the [latest release](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest) (skip `-dev.jar` and `-sources.jar`), place both in client and server `mods/`, and remove older copies.
+1. Download the ordinary runtime JARs `gtswn-v*.jar` and bundled `miaokatzecore-v1.0.9.jar` from the [latest release](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest) (skip `-dev.jar` and `-sources.jar`), place both in client and server `mods/`, and remove older copies.
 2. At LV tier, craft a **Wireless Network Link Terminal** and a **Portable Wireless Network Monitor** (or **Wireless Energy Monitor**). `Shift+right-click` with the Link Terminal to switch to **Power** mode and right-click a generator/dynamo to feed EU into your wireless grid, then switch to **Energy** mode and right-click a machine to draw power.
 3. Right-click air with the Portable Wireless Network Monitor to bind yourself and read grid reserve/rate, or `Alt+right-click` a node face with an empty hand to inspect its buffer, loss, and sync timer.
 
-物品、终端与机器说明支持 [Alt+V] 切换档位。链路终端按当前能源／动力模式显示说明，终端绑定、电池和 HUD 状态取自实际物品。具体物品与流体显示图标及方括号，对空气操作保持普通目标文字。
+物品、终端与机器说明支持 [Z] 切换档位。链路终端按当前能源／动力模式显示说明，终端绑定、电池和 HUD 状态取自实际物品。具体物品与流体显示图标及方括号，对空气操作保持普通目标文字。
 
-Press [Alt+V] to change item and machine tooltip detail. The link terminal follows its current mode; bindings, battery and HUD state reflect the held item.
+Press [Z] to change item and machine tooltip detail. The link terminal follows its current mode; bindings, battery and HUD state reflect the held item.
 
 > [!NOTE]
 > 非官方模组，讨论时请注意场合。/ Unofficial mod; please avoid discussing it in official GTNH forums.
@@ -50,7 +50,7 @@ Press [Alt+V] to change item and machine tooltip detail. The link terminal follo
 
 客户端和服务端均安装普通运行包（`gtswn-v*.jar` 与 `miaokatzecore-v*.jar`，勿装 `-dev` / `-sources`）并替换旧包。 / Install the ordinary runtime JARs (`gtswn-v*.jar` and `miaokatzecore-v*.jar`, not `-dev` or `-sources`) on both client and server and replace older JARs.
 
-- **必装前置 / Required**：[MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core)（最低 1.0.8），以及 GTNH 整包自带的 GT5U、AE2、GTNHLib、StructureLib、ModularUI、ModularUI2。
+- **必装前置 / Required**：[MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core)（最低 1.0.9），以及 GTNH 整包自带的 GT5U、AE2、GTNHLib、StructureLib、ModularUI、ModularUI2。
 - **可选联动（非必装，缺少时仅跳过对应功能）/ Optional integrations (none required; missing mods only skip their feature)**：Ender IO（无线链路电容库与谐振电容库）、Baubles（8 格专属饰品槽与 C 键轮盘）、NEI（电池装拆配方示例）、WAILA（量子节点状态）、BetterQuesting（内置 28 题任务线）、MatterManipulator（MM 复制节点与并入）。
 
 ## 饰品终端与轮盘 / Baubles Terminals & Wheel

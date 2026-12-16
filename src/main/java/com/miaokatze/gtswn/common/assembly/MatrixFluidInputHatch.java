@@ -72,7 +72,7 @@ public final class MatrixFluidInputHatch extends MTEHatchInput implements Matrix
 
     @Override
     public String[] getDescription() {
-        return MatrixAssemblyUi.description(true, mirror);
+        return new String[0];
     }
 
     @Override

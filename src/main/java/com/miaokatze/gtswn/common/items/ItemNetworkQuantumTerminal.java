@@ -32,7 +32,6 @@ import com.miaokatze.gtswn.common.quantum.QuantumTerminalSyncEpoch;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.common.util.DeviceTooltip;
 import com.miaokatze.gtswn.common.util.QuantumTerminalSecurityHints;
-import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 import com.miaokatze.gtswn.network.PacketQuantumTerminalSwapBus;
 
@@ -524,22 +523,22 @@ public class ItemNetworkQuantumTerminal extends AbstractWirelessHandheldItem {
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List<String> list, boolean advanced) {
         com.miaokatze.gtswn.common.baubles.TerminalBaubles.addSlotTooltip(list, 3);
-        DeviceTooltip.state(list);
+        java.util.List<String> stateLines = new java.util.ArrayList<>();
         if (stack.getTagCompound() != null && stack.getTagCompound()
             .hasKey(QuantumTerminalAccess.NBT_OWNER_NAME)) {
-            list.add(
+            stateLines.add(
                 StatCollector.translateToLocalFormatted(
                     "gtswn.tooltip.quantum_terminal.owner",
                     stack.getTagCompound()
                         .getString(QuantumTerminalAccess.NBT_OWNER_NAME)));
         }
-        list.add(
+        stateLines.add(
             StatCollector.translateToLocal(
                 getEncryptionKey(stack).isEmpty() ? "gtswn.tooltip.quantum_terminal.security_unbound"
                     : "gtswn.tooltip.quantum_terminal.security_bound"));
         if (isBound(stack)) {
             NBTTagCompound tag = stack.stackTagCompound;
-            list.add(
+            stateLines.add(
                 StatCollector.translateToLocalFormatted(
                     "gtswn.tooltip.quantum_terminal.bound",
                     tag.getString(NBT_BOUND_NAME),
@@ -547,36 +546,13 @@ public class ItemNetworkQuantumTerminal extends AbstractWirelessHandheldItem {
                     tag.getInteger(NBT_ANCHOR_Y),
                     tag.getInteger(NBT_ANCHOR_Z)));
         } else {
-            list.add(StatCollector.translateToLocal("gtswn.tooltip.quantum_terminal.unbound"));
+            stateLines.add(StatCollector.translateToLocal("gtswn.tooltip.quantum_terminal.unbound"));
         }
-        list.add(
+        stateLines.add(
             StatCollector.translateToLocalFormatted(
                 "gtswn.tooltip.quantum_terminal.color",
                 StatCollector
                     .translateToLocal("gtswn.color." + QuantumNetworkColor.name(QuantumNetworkColor.get(stack)))));
-        DeviceTooltip.description(
-            list,
-            "gtswn.tooltip.quantum_terminal.description",
-            "gtswn.tooltip.quantum_terminal.power_requirement",
-            "gtswn.tooltip.quantum_terminal.usage.anchor",
-            "gtswn.tooltip.quantum_terminal.security_usage");
-        list.add(
-            StatCollector.translateToLocalFormatted(
-                "gtswn.tooltip.quantum_incorporation.power",
-                Config.quantumIncorporationIdlePowerUsage));
-        DeviceTooltip.controls(
-            list,
-            "gtswn.tooltip.quantum_terminal.usage.controller",
-            "gtswn.tooltip.quantum_terminal.usage.dequantize",
-            "gtswn.tooltip.quantum_terminal.usage.migrate",
-            "gtswn.tooltip.quantum_terminal.usage.place",
-            "gtswn.tooltip.quantum_terminal.usage.bus",
-            "gtswn.tooltip.quantum_terminal.usage.pickup",
-            "gtswn.tooltip.quantum_terminal.usage.gui",
-            "gtswn.tooltip.quantum_terminal.usage.incorporate",
-            "gtswn.tooltip.quantum_terminal.usage.release",
-            "gtswn.tooltip.quantum_terminal.usage.reveal",
-            "gtswn.tooltip.quantum_terminal.usage.reveal.repeat");
-        DeviceTooltip.finish(list);
+        DeviceTooltip.append(stack, list, "ME_Network_Quantum_Terminal", stateLines);
     }
 }

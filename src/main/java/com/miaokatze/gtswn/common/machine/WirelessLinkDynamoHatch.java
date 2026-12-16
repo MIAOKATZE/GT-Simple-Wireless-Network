@@ -26,10 +26,8 @@ import com.cleanroommc.modularui.factory.PosGuiData;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
-import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.common.gui.WirelessLinkDynamoGui;
 import com.miaokatze.gtswn.common.util.CoverMaths;
-import com.miaokatze.gtswn.common.util.WirelessDeviceTooltip;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
@@ -98,7 +96,7 @@ public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
 
     @Override
     public String[] getDescription() {
-        return WirelessDeviceTooltip.description(GTSWNItemList.Wireless_Link_Dynamo_Hatch.name(), false);
+        return new String[0];
     }
 
     public int getWorkingAmperage() {

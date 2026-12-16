@@ -235,27 +235,12 @@ public class ItemDeviceInfoTerminal extends AbstractWirelessHandheldItem {
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List<String> list, boolean advanced) {
         com.miaokatze.gtswn.common.baubles.TerminalBaubles.addSlotTooltip(list, 2);
-        DeviceTooltip.state(list);
+        java.util.List<String> stateLines = new java.util.ArrayList<>();
         DeviceTooltip.add(
-            list,
+            stateLines,
             readTerminalId(stack) == null ? "gtswn.tooltip.device.new" : "gtswn.tooltip.device.initialized",
             isVisualizationEnabled(stack) ? "gtswn.tooltip.device.visual.on" : "gtswn.tooltip.device.visual.off");
-        DeviceTooltip.description(
-            list,
-            "gtswn.tooltip.device.description",
-            "gtswn.tooltip.device.bindings",
-            "gtswn.tooltip.device.visual.inventory");
-        DeviceTooltip.controls(
-            list,
-            "item.gtswn.deviceInfoTerminal.tooltip.l1",
-            "item.gtswn.deviceInfoTerminal.tooltip.l2",
-            "item.gtswn.deviceInfoTerminal.tooltip.l3",
-            "item.gtswn.deviceInfoTerminal.tooltip.visual",
-            "item.gtswn.deviceInfoTerminal.tooltip.scan.details",
-            "item.gtswn.deviceInfoTerminal.tooltip.scan.repeat",
-            "item.gtswn.deviceInfoTerminal.tooltip.l4",
-            "gtswn.tooltip.device.usage.name");
-        DeviceTooltip.finish(list);
+        DeviceTooltip.append(stack, list, "Device_Info_Terminal", stateLines);
     }
 
     /** 取或生成本终端实例 UUID（首用生成并写入 NBT）。 */

@@ -4,7 +4,6 @@
 package com.miaokatze.gtswn.common.machine;
 
 import java.math.BigInteger;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -36,7 +35,6 @@ import com.miaokatze.gtswn.common.monitoring.NativeEUHistory;
 import com.miaokatze.gtswn.common.monitoring.NativeWirelessEUSnapshot;
 import com.miaokatze.gtswn.common.monitoring.WirelessAccountVersions;
 import com.miaokatze.gtswn.common.panel.NetworkInfoDataStore;
-import com.miaokatze.gtswn.common.util.DeviceTooltip;
 import com.miaokatze.gtswn.common.util.EUDataSet;
 import com.miaokatze.gtswn.common.util.FormatUtil;
 import com.miaokatze.gtswn.common.util.GTTierUtil;
@@ -123,24 +121,7 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
 
     @Override
     public String[] getDescription() {
-        // Item descriptions have no live world context; do not present the registration instance as a running machine.
-        List<String> lines = new ArrayList<>();
-        DeviceTooltip.state(lines);
-        DeviceTooltip.add(lines, "gtswn.tooltip.wireless_monitor.item_state");
-        DeviceTooltip.description(
-            lines,
-            "gtswn.desc.wireless_monitor.line1",
-            "gtswn.desc.wireless_monitor.line2",
-            "gtswn.desc.wireless_monitor.line4",
-            "gtswn.desc.wireless_monitor.line5",
-            "gtswn.desc.wireless_monitor.line6",
-            "gtswn.desc.wireless_monitor.line7");
-        DeviceTooltip.controls(
-            lines,
-            "gtswn.tooltip.wireless_monitor.usage.gui",
-            "gtswn.tooltip.wireless_monitor.usage.configure");
-        DeviceTooltip.finish(lines);
-        return lines.toArray(new String[0]);
+        return new String[0];
     }
 
     @Override

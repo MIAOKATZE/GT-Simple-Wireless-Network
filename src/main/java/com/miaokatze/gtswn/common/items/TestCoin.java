@@ -27,11 +27,9 @@ public class TestCoin extends Item {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List<String> lines, boolean advanced) {
-        DeviceTooltip.state(lines);
-        DeviceTooltip.add(lines, "gtswn.tooltip.testcoin.state");
-        DeviceTooltip.description(lines, "gtswn.tooltip.testcoin.description");
-        DeviceTooltip.controls(lines, "gtswn.tooltip.testcoin.usage.add", "gtswn.tooltip.testcoin.usage.remove");
-        DeviceTooltip.finish(lines);
+        java.util.List<String> stateLines = new java.util.ArrayList<>();
+        DeviceTooltip.add(stateLines, "gtswn.tooltip.testcoin.state");
+        DeviceTooltip.append(stack, lines, "TestCoin", stateLines);
     }
 
     /**

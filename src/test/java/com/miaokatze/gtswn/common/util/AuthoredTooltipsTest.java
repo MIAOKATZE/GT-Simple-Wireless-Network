@@ -19,7 +19,6 @@ import java.util.Properties;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StringTranslate;
-import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 import org.junit.Test;
 
@@ -59,6 +58,8 @@ public class AuthoredTooltipsTest {
         register.setAccessible(true);
         register.invoke(Item.itemRegistry, 31251, "gtswn_tooltip_test:authored", item);
         Item energy = new GTSwnCoverEnergyWireless(), power = new GTSwnCoverDynamoWireless();
+        WirelessEnergyTap tap = new WirelessEnergyTap();
+        register.invoke(Item.itemRegistry, 31255, "gtswn_tooltip_test:tap", tap);
         ItemMachines gt = new ItemMachines(null);
         register.invoke(Item.itemRegistry, 31252, "gtswn_tooltip_test:energy", energy);
         register.invoke(Item.itemRegistry, 31253, "gtswn_tooltip_test:power", power);
@@ -89,7 +90,7 @@ public class AuthoredTooltipsTest {
                 StringTranslate.replaceWith(translations);
                 JsonObject catalog;
                 try (InputStreamReader reader = new InputStreamReader(
-                    getClass().getResourceAsStream("/assets/gtswn/tooltip/authored_" + locale + ".json"),
+                    getClass().getResourceAsStream("/assets/gtswn/tooltip/" + locale + ".json"),
                     StandardCharsets.UTF_8)) {
                     catalog = new JsonParser().parse(reader)
                         .getAsJsonObject();
@@ -121,7 +122,7 @@ public class AuthoredTooltipsTest {
                             assertWirelessDevice(id, lines, page.tier() == NativeTooltipPage.Tier.QUICK, locale);
                         } else {
                             assertEquals(id, DeviceTooltip.addedByLine(), lines.get(lines.size() - 1));
-                            if (id.startsWith("Wireless_Energy_Tap")) assertTapLoss(id, lines);
+                            if (id.startsWith("Wireless_Energy_Tap")) assertTapLoss(id, lines, tap);
                         }
                         if (id.equals("Portable_Wireless_Network_Monitor") || id.equals("Device_Info_Terminal")
                             || id.equals("ME_Network_Quantum_Terminal")) {
@@ -148,10 +149,9 @@ public class AuthoredTooltipsTest {
         }
     }
 
-    private static void assertTapLoss(String id, List<String> rich) {
+    private static void assertTapLoss(String id, List<String> rich, WirelessEnergyTap tap) {
         List<String> plain = new ArrayList<>();
         boolean output = id.endsWith(":output");
-        WirelessEnergyTap tap = new WirelessEnergyTap();
         ItemStack stack = new ItemStack(tap);
         stack.stackTagCompound = new net.minecraft.nbt.NBTTagCompound();
         stack.stackTagCompound.setBoolean("OutputMode", output);
@@ -188,13 +188,6 @@ public class AuthoredTooltipsTest {
             id,
             rich.stream()
                 .anyMatch(line -> line.contains(rate)));
-        List<String> plain = Arrays.asList(WirelessDeviceTooltip.description(id, quick));
-        assertEquals(id, 1, java.util.Collections.frequency(plain, rate));
-        assertEquals(id, 1, java.util.Collections.frequency(plain, cycle));
-        assertTrue(
-            id,
-            plain.stream()
-                .anyMatch(line -> line.contains("Alt")));
         assertTrue(
             id,
             rich.stream()
@@ -232,6 +225,8 @@ public class AuthoredTooltipsTest {
         }
     }
 
+    private static boolean registeredMachine;
+
     private static void assertForgeHatchTooltip(ItemMachines gt) throws Exception {
         int meta = GregTechAPI.METATILEENTITIES.length - 1;
         ItemStack stack = new ItemStack(gt, 1, meta);
@@ -252,11 +247,11 @@ public class AuthoredTooltipsTest {
                 .invoke(field.get(null), WirelessLinkDynamoHatch.class);
             GregTechAPI.METATILEENTITIES[meta] = hatch;
             entry.set(stack);
+            if (!registeredMachine) {
+                DeviceTooltipHandler.register();
+                registeredMachine = true;
+            }
             assertForgeTooltip(stack, entry.name(), hatch);
-            List<String> structure = Arrays.asList("GT structure title", "GT structure information", "[LSHIFT]");
-            List<String> eventLines = new ArrayList<>(structure);
-            new DeviceTooltipHandler().onTooltip(new ItemTooltipEvent(stack, null, eventLines, false));
-            assertEquals(structure, eventLines);
         } finally {
             registered.set(entry, oldStack);
             unset.setBoolean(entry, oldUnset);
@@ -269,10 +264,9 @@ public class AuthoredTooltipsTest {
             List<String> lines = new ArrayList<>(Arrays.asList("Native item title", "Third-party prefix"));
             if (hatch == null) stack.getItem()
                 .addInformation(stack, null, lines, false);
-            else lines.addAll(Arrays.asList(hatch.getDescription()));
+            else assertTrue(com.miaokatze.miaokatzecore.api.tooltip.MachineTooltipPages.write(stack, hatch, lines));
             lines.add("Native capacity: 9.22e18 EU");
             lines.add("Third-party suffix");
-            new DeviceTooltipHandler().onTooltip(new ItemTooltipEvent(stack, null, lines, false));
             String loss = LinkLossTooltip.loss(id);
             assertEquals(
                 id + lines,

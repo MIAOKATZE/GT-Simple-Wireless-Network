@@ -162,7 +162,6 @@ public class ClientProxy extends CommonProxy {
         // 调用父类的 init 方法，确保通用逻辑正常执行
         super.init(event);
         WirelessStorageBlocks.registerClient();
-        MinecraftForge.EVENT_BUS.register(new DeviceTooltipHandler());
 
         if (Loader.isModLoaded("NotEnoughItems")) {
             MinecraftForge.EVENT_BUS.register(new NEIGTSWNConfig());
@@ -529,5 +528,11 @@ public class ClientProxy extends CommonProxy {
     public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
         // TerminalGuiFactory creates both sides and the synchronized MUI2 container.
         return null;
+    }
+
+    @Override
+    public void postInit(cpw.mods.fml.common.event.FMLPostInitializationEvent event) {
+        super.postInit(event);
+        DeviceTooltipHandler.register();
     }
 }

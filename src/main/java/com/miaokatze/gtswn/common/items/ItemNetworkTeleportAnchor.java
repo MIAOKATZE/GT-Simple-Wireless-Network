@@ -30,10 +30,8 @@ public final class ItemNetworkTeleportAnchor extends Item {
     @SideOnly(Side.CLIENT)
     @SuppressWarnings("unchecked")
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        DeviceTooltip.state(tooltip);
-        tooltip.add(StatCollector.translateToLocalFormatted("gtswn.tooltip.teleport_anchor.count", stack.stackSize));
-        DeviceTooltip.description(tooltip, "gtswn.tooltip.teleport_anchor.1");
-        DeviceTooltip.controls(tooltip, "gtswn.tooltip.teleport_anchor.2");
-        DeviceTooltip.finish(tooltip);
+        java.util.List<String> stateLines = new java.util.ArrayList<>();
+        stateLines.add(StatCollector.translateToLocalFormatted("gtswn.tooltip.teleport_anchor.count", stack.stackSize));
+        DeviceTooltip.append(stack, tooltip, "Network_Teleport_Anchor", stateLines);
     }
 }

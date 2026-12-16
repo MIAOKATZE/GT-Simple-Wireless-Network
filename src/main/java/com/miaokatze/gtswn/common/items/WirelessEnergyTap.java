@@ -638,29 +638,21 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         return this.getIconFromDamage(aStack.getItemDamage());
     }
 
+    public static String tooltipPageId(ItemStack stack) {
+        return getOutputModeStatic(stack) ? "Wireless_Energy_Tap:output" : "Wireless_Energy_Tap";
+    }
+
     /**
      * 添加物品的额外信息（Tooltip）
      */
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List<String> list, boolean f3_h) {
         com.miaokatze.gtswn.common.baubles.TerminalBaubles.addSlotTooltip(list, 1);
-        DeviceTooltip.state(list);
+        java.util.List<String> stateLines = new java.util.ArrayList<>();
         boolean outputMode = getOutputModeStatic(stack);
         String modeKey = outputMode ? "gtswn.tooltip.tap.mode.output" : "gtswn.tooltip.tap.mode.input";
-        list.add(StatCollector.translateToLocal(modeKey));
-        list.add(LinkLossTooltip.tapLoss(outputMode));
-        DeviceTooltip.description(
-            list,
-            "item.wirelessEnergyTap.desc",
-            "gtswn.tooltip.tap.owner",
-            "gtswn.tooltip.tap.laser_pipe_cost");
-        DeviceTooltip.controls(
-            list,
-            "gtswn.tooltip.tap.usage.bind",
-            "gtswn.tooltip.tap.usage.mode",
-            "gtswn.tooltip.tap.usage.gui",
-            "gtswn.tooltip.tap.reveal",
-            "gtswn.tooltip.tap.reveal.repeat");
-        DeviceTooltip.finish(list);
+        stateLines.add(StatCollector.translateToLocal(modeKey));
+        stateLines.add(LinkLossTooltip.tapLoss(outputMode));
+        DeviceTooltip.append(stack, list, tooltipPageId(stack), stateLines);
     }
 }

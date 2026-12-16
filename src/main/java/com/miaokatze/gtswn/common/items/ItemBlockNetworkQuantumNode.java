@@ -9,13 +9,11 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.miaokatze.gtswn.common.quantum.QuantumNodePart;
 import com.miaokatze.gtswn.common.util.DeviceTooltip;
-import com.miaokatze.gtswn.config.Config;
 
 import appeng.api.parts.IPart;
 import appeng.api.parts.IPartItem;
@@ -52,17 +50,8 @@ public class ItemBlockNetworkQuantumNode extends ItemBlock implements IPartItem 
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List<String> lines, boolean advanced) {
-        DeviceTooltip.state(lines);
-        DeviceTooltip.add(lines, "gtswn.tooltip.quantum_node.item_state");
-        DeviceTooltip.description(lines, "gtswn.tooltip.quantum_node.description", "gtswn.tooltip.quantum_node.loaded");
-        lines.add(
-            StatCollector
-                .translateToLocalFormatted("gtswn.tooltip.quantum_node.power", Config.quantumNodeIdlePowerUsage));
-        DeviceTooltip.controls(
-            lines,
-            "gtswn.tooltip.quantum_node.usage.place",
-            "gtswn.tooltip.quantum_node.usage.status",
-            "gtswn.tooltip.quantum_node.usage.remove");
-        DeviceTooltip.finish(lines);
+        java.util.List<String> stateLines = new java.util.ArrayList<>();
+        DeviceTooltip.add(stateLines, "gtswn.tooltip.quantum_node.item_state");
+        DeviceTooltip.append(stack, lines, "ME_Network_Quantum_Node", stateLines);
     }
 }

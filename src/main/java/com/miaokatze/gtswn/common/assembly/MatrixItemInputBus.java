@@ -70,7 +70,7 @@ public final class MatrixItemInputBus extends MTEHatchInputBus implements Matrix
 
     @Override
     public String[] getDescription() {
-        return MatrixAssemblyUi.description(false, mirror);
+        return new String[0];
     }
 
     @Override
