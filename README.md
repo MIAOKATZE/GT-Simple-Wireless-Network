@@ -7,22 +7,27 @@
   <a href="LICENSE"><img alt="Code license AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
   <img alt="Minecraft 1.7.10" src="https://img.shields.io/badge/Minecraft-1.7.10-blue.svg">
   <img alt="Forge 10.13.4.1614" src="https://img.shields.io/badge/Forge-10.13.4.1614-blue.svg">
-  <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0 – 2.9.2" src="https://img.shields.io/badge/GTNH-2.9.0–2.9.2-orange.svg"></a>
+  <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0 – 2.9.3" src="https://img.shields.io/badge/GTNH-2.9.0--2.9.3-orange.svg"></a>
   <img alt="GTSWN latest release" src="https://img.shields.io/github/v/release/MIAOKATZE/GT-Simple-Wireless-Network?label=GTSWN&amp;color=green">
 </p>
 
 | 前置 / Requirement | 版本 / Version |
 | --- | --- |
-| GTNH | 2.9.0 – 2.9.2 |
-| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.3+ |
+| GTNH | 2.9.0 – 2.9.3（主测 2.9.3 / primarily tested on 2.9.3） |
+| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.3+（最低前置 / minimum）；随附推荐 `miaokatzecore-v1.0.7.jar`（bundled recommended `v1.0.7`） |
 
-客户端和服务端都要安装 Core 普通运行包。本版配套 Core 1.0.3。
+为 GTNH 提供 **无线 EU 传输、能源与设备监控、ME 量子接入与矩阵编组输入**，通过工厂模式与自定义仪表盘集中查看；无线与监控设备可在 LV 阶段制作，矩阵编组输入总线/仓为 LuV 等级，对应镜像为 ZPM 等级。
 
-Install the ordinary Core JAR on both the client and the server. This version is paired with Core 1.0.3.
+**Wireless EU transfer, energy and machine monitoring, ME quantum access, and matrix grouped inputs** for GTNH, brought together in Factory Mode and a customizable dashboard. Wireless and monitoring devices are craftable at LV tier; matrix grouped input buses/hatches are LuV devices, and their mirror variants are ZPM.
 
-为 GTNH 提供 **无线 EU 传输、能源与设备监控、ME 量子接入**，通过工厂模式与自定义仪表盘集中查看；无线与监控设备可在 LV 阶段制作，矩阵编组仓室为 LuV 等级。
+**安装与第一步 / Install & Quick Start**
+1. 从 [最新 Release](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest) 下载普通运行包 `gtswn-v2.2.3.jar` 与随附前置 `miaokatzecore-v1.0.7.jar`（不要选 `-dev.jar` 或 `-sources.jar`），同时放入客户端与服务端 `mods/` 并替换旧包。
+2. LV 阶段制作**无线网络链路终端**与**便携式无线网络监测终端**（或**无线能量监视器**）。手持链路终端 `Shift+右击` 切换至**动力模式**，右击发电机/动力仓向个人无线电网存电；再切回**能源模式**右击耗电机器取电。
+3. 手持便携式无线网络监测终端右击空气绑定自己查看总储量与实时变化率，或空手 `Alt+右击` 节点所在面确认缓存、损耗与下次同步时间。
 
-**Wireless EU transfer, energy and machine monitoring, and ME quantum access** for GTNH, brought together in Factory Mode and a customizable dashboard. Wireless and monitoring devices are craftable at LV tier; matrix inputs are LuV devices.
+1. Download the ordinary runtime JARs `gtswn-v2.2.3.jar` and bundled `miaokatzecore-v1.0.7.jar` from the [latest release](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest) (skip `-dev.jar` and `-sources.jar`), place both in client and server `mods/`, and remove older copies.
+2. At LV tier, craft a **Wireless Network Link Terminal** and a **Portable Wireless Network Monitor** (or **Wireless Energy Monitor**). `Shift+right-click` with the Link Terminal to switch to **Power** mode and right-click a generator/dynamo to feed EU into your wireless grid, then switch to **Energy** mode and right-click a machine to draw power.
+3. Right-click air with the Portable Wireless Network Monitor to bind yourself and read grid reserve/rate, or `Alt+right-click` a node face with an empty hand to inspect its buffer, loss, and sync timer.
 
 物品、终端与机器说明支持 [Alt+V] 切换档位。链路终端按当前能源／动力模式显示说明，终端绑定、电池和 HUD 状态取自实际物品。具体物品与流体显示图标及方括号，对空气操作保持普通目标文字。
 
@@ -37,16 +42,16 @@ Press [Alt+V] to change item and machine tooltip detail. The link terminal follo
 
 | GTNH | GTSWN 版本范围 / Version range | 下载 / Download |
 | --- | --- | --- |
-| 2.9.0 – 2.9.2 | 2.1.83 – 2.1.85 | [已发布版本 / Published releases](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases) |
-| 2.9.0 正式版 / final | 2.1.x | [历史版本 / Earlier releases](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases) |
+| 2.9.0 – 2.9.3（主测 2.9.3 / primarily tested on 2.9.3） | v2.2.3（最新 / latest） | [最新正式版 / Latest release](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest) |
+| 2.9.0 – 2.9.2 | 2.1.83 – 2.2.2 | [历史版本 / Earlier releases](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases) |
 | 2.9.0 RC-1 / RC-2 | 2.0.0 ~ 2.0.37 | [v2.0.37](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/tag/v2.0.37) |
 | 2.9.0 beta-1 / beta-2 / beta-3 | 1.8.82 | [v1.8.82](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/tag/v1.8.82) |
 | 2.8.4 | 0.2.0 | [v0.2.0](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/tag/v0.2.0) |
 
-客户端和服务端均安装运行 JAR 与相应前置，替换旧包。 / Install the runtime JAR and required dependencies on both client and server.
+客户端和服务端均安装普通运行包（`gtswn-v*.jar` 与 `miaokatzecore-v*.jar`，勿装 `-dev` / `-sources`）并替换旧包。 / Install the ordinary runtime JARs (`gtswn-v*.jar` and `miaokatzecore-v*.jar`, not `-dev` or `-sources`) on both client and server and replace older JARs.
 
-- **依赖 / Required**：GT5U、GTNHLib、StructureLib、ModularUI、ModularUI2、AE2。
-- **额外集成 / Extra integrations**：NEI、Baubles、WAILA、BetterQuesting、MatterManipulator（MM）。
+- **必装前置 / Required**：[MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core)（最低 1.0.3+，随附推荐 1.0.7），以及 GTNH 整包自带的 GT5U、AE2、GTNHLib、StructureLib、ModularUI、ModularUI2。
+- **可选联动（非必装，缺少时仅跳过对应功能）/ Optional integrations (none required; missing mods only skip their feature)**：Ender IO（无线链路电容库与谐振电容库）、Baubles（8 格专属饰品槽与 C 键轮盘）、NEI（电池装拆配方示例）、WAILA（量子节点状态）、BetterQuesting（内置 28 题任务线）、MatterManipulator（MM 复制节点与并入）。
 
 ## 饰品终端与轮盘 / Baubles Terminals & Wheel
 
@@ -79,7 +84,7 @@ Four dedicated Baubles types provide **8 slots: 1 Monitor + 1 Link + 1 Device + 
 
 Taking a terminal moves the held item to an empty inventory slot; it is refused if no space is available. One outstanding return record tracks the same item in its original hotbar slot. Return requires selecting that slot and an empty origin Baubles slot; switching away and back is allowed. Moving, dropping or replacing the item invalidates that return path.
 
-## 无线链路终端与覆盖板 / Wireless Network Link Terminal & Covers
+## 无线网络链路终端与覆盖板 / Wireless Network Link Terminal & Covers
 
 <p align="center"><img src="images/Wireless_Link_Nodes_Showcase.png" alt="链路终端与覆盖板 / Energy Tap and Covers" width="600"></p>
 
@@ -89,7 +94,7 @@ Connect machines to the cross-dimensional wireless EU grid. Shift+right-click sw
 
 | 操作 / Control | 效果 / Effect |
 |---|---|
-| 右击机器 / Right-click machine | 自动安装对应节点覆盖板，无单独配方；裸覆盖板无配置不能工作 / Install configured node cover, no separate recipe; unconfigured covers do not work |
+| 右击机器 / Right-click machine | 自动安装对应节点覆盖板（再次右击已绑机器则拆除该节点并退回余电），无单独配方；裸覆盖板无配置不能工作 / Install configured node cover (right-clicking a linked machine again removes it and returns buffered EU), no separate recipe; unconfigured covers do not work |
 | Alt+右击空气 / Alt+right-click air | 打开终端界面 / Open terminal UI |
 | 空手 Alt＋右击节点所在面 / Alt + right-click a node face with an empty hand | 在聊天中查看该面节点的缓存、损耗和同步时间。普通右击操作机器本体 / Read that node's buffer, loss and sync timer in chat. An ordinary click operates the host machine. |
 | Alt+Shift+对空气长按右键约 1 秒 / Hold Alt+Shift+right-click air ~1s | 当前模式节点显形 15 秒并报告数量；15 秒内再扫同时显示两类 / Reveal current mode for 15s and report count; rescan within 15s for both modes |
@@ -97,9 +102,9 @@ Connect machines to the cross-dimensional wireless EU grid. Shift+right-click sw
 | 扳手左击 + Shift / Wrench-left-click + Shift | 拆除全部覆盖板 / Remove all covers |
 | 扳手左击 + Alt / Wrench-left-click + Alt | 静默清除链路节点，其他覆盖板沿用原行为 / Silently clear link nodes; other covers retain normal behavior |
 
-机器所在的区块须加载。能源节点从机器拥有者的无线电网补电，动力节点把机器输出的 EU 存入机器拥有者的电网，并阻止覆盖面向线缆重复送电。两种节点默认每 **600 tick** 同步，默认损耗为**下行 15%、上行 0%**。`gtswn_network.cfg` 可以调整周期和损耗。拆下节点时没有节点掉落物，缓存中的余电按上行损耗退回电网。
+机器所在的区块须加载。能源节点从机器拥有者的无线电网补电，安装配置完成时会**立即尝试扣一次满缓存**（默认 `电压 × 电流 × 800 × 1.15`；若电网余额不足则缓存暂空并等待下轮补电）；动力节点把机器输出的 EU 存入机器拥有者的电网，并阻止覆盖面向线缆重复送电。两种节点默认每 **600 tick** 同步，默认损耗为**下行 15%、上行 0%**。`gtswn_network.cfg` 可以调整周期和损耗。拆下节点时没有节点掉落物，缓存中的余电按上行损耗退回电网。
 
-Keep the machine's chunk loaded. The Energy node draws from the machine owner's wireless grid. The Power node sends machine output to that grid and blocks duplicate cable output on the covered face. Both default to a **600-tick** interval, with **15% downlink loss and 0% uplink loss**. You can change these settings in `gtswn_network.cfg`. Removing a node drops no item and returns its remaining buffer to the grid with uplink loss.
+Keep the machine's chunk loaded. The Energy node draws from the machine owner's wireless grid and **immediately attempts to charge a full buffer upon installation** (default `V × A × 800 × 1.15`; if grid EU is insufficient, the buffer stays empty until the next cycle). The Power node sends machine output to that grid and blocks duplicate cable output on the covered face. Both default to a **600-tick** interval, with **15% downlink loss and 0% uplink loss**. You can change these settings in `gtswn_network.cfg`. Removing a node drops no item and returns its remaining buffer to the grid with uplink loss.
 
 紫色动力节点的缓存一满就会上传。将鼠标移到链路终端上，可查看当前模式在本服务器使用的上行或下行损耗。
 
@@ -172,19 +177,23 @@ Hover over a device to see the server's refill interval and secondary downlink l
 
 ### 配置复制与 MM / Copying & MatterManipulator
 
-`AllowCopyPasteTool` 默认关闭，开启后 GT 覆盖板工具、MM 等可复制节点配置。MM 复制保留绑定与设置，不克隆电量或库存；节点本体免单独材料，侧部件/升级照常计费。在激光仓新装/替换无线覆盖板每面消耗 **1 根激光真空管**，新建量子并入每台消耗 **1 个锚点**，已有有效并入不重复收费。可选无线 EU 补能失败不阻断复制，保留空池或目标原有缓存；批次消息汇总结果与耗材。
+节点配置复制默认开启（旧 `AllowCopyPasteTool` 配置项已废弃并忽略），GT 覆盖板工具与 MM 可直接复制节点配置。MM 复制保留绑定与设置，不克隆电量或库存；节点本体免单独材料，侧部件/升级照常计费。在激光仓新装/替换无线覆盖板每面消耗 **1 根激光真空管**，新建量子并入每台消耗 **1 个锚点**，已有有效并入不重复收费。可选无线 EU 补能失败不阻断复制，保留空池或目标原有缓存；批次消息汇总结果与耗材。
 
-`AllowCopyPasteTool` defaults off; enable it for GT cover tools/MM to copy node settings. MM copies bindings/settings, not stored energy or inventories. Node cores require no separate material; side parts/upgrades retain normal costs. A new/replacement wireless cover on a laser hatch costs **1 pipe per face**; new quantum incorporation costs **1 anchor per device**, with no repeat charge for an existing valid incorporation. Failed optional wireless EU refill does not stop copying; the target keeps an empty or existing buffer. Batch messages summarize results and materials.
+Link-node configuration copying is always enabled (the legacy `AllowCopyPasteTool` key is deprecated and ignored); GT cover tools and MM can copy node settings directly. MM copies bindings/settings, not stored energy or inventories. Node cores require no separate material; side parts/upgrades retain normal costs. A new/replacement wireless cover on a laser hatch costs **1 pipe per face**; new quantum incorporation costs **1 anchor per device**, with no repeat charge for an existing valid incorporation. Failed optional wireless EU refill does not stop copying; the target keeps an empty or existing buffer. Batch messages summarize results and materials.
 
-<p align="center"><img src="images/matrix-inputs-overview.png" alt="四种 LuV 矩阵编组输入与镜像 / Four LuV matrix inputs and mirrors" width="420"></p>
+<p align="center"><img src="images/matrix-inputs-overview.png" alt="两种 LuV 矩阵编组输入与两种 ZPM 镜像 / Two LuV matrix grouped inputs and two ZPM mirrors" width="420"></p>
 
-**矩阵编组输入 / Matrix grouped inputs.** 装配线按已安装样板的输入位置收料；两个相同的输入仍占两个仓室。比如两格各 64 根同种导线可以交料，合成一格 128 根则会在写入前拒绝。NeoECO 快速规划需要使用包含 GTSWN 按槽交料修补的 NeoECO 版本。旧版可关闭快速规划，并用保留分槽的路径重新下单。矩阵已有的退回按钮退回**整组实际未耗材料**，满网保留余量，不会取消 AE CPU 等待。
+**矩阵编组输入与镜像共享 / Matrix grouped inputs & mirrors.** 相邻的 2–20 个矩阵编组物品/流体输入仓室自动成组（仅主仓占 1 个 ME 频道），装配线按已安装样板的输入位置收料；两个相同的输入仍占两个仓室。比如两格各 64 根同种导线可以交料，合成一格 128 根则会在写入前拒绝。NeoECO 快速规划需要使用包含 GTSWN 按槽交料修补的 NeoECO 版本。旧版可关闭快速规划，并用保留分槽的路径重新下单。矩阵已有的退回按钮退回**整组实际未耗材料**，满网保留余量，不会取消 AE CPU 等待。
 
-Matrix inputs follow the installed pattern's slot order. Two identical stacks still occupy separate members; a single merged delivery is refused before anything is staged. NeoECO fast planning requires an ECO build with the GTSWN slot-preserving delivery fix. With an older ECO build, disable fast planning and resubmit via a slot-preserving path. The existing refund action returns the **whole group's unconsumed stock**, retains rejected leftovers and does not cancel the CPU job.
+2–20 adjacent Matrix Grouped Item/Fluid Input Buses/Hatches form one ordered group (only the master uses 1 ME channel). Inputs follow the installed pattern's slot order; two identical stacks still occupy separate members, and a single merged delivery is refused before anything is staged. NeoECO fast planning requires an ECO build with the GTSWN slot-preserving delivery fix. With an older ECO build, disable fast planning and resubmit via a slot-preserving path. The existing refund action returns the **whole group's unconsumed stock**, retains rejected leftovers and does not cancel the CPU job.
+
+需要跨多台装配线复用同一套样板与库存时，把目的编组中的**一个对应仓室**换成 ZPM 等级的**矩阵编组物品/流体输入镜像 (ME)**，用 GT 闪存**左击**普通源编组仓室复制地址，再**右击**目的镜像完成绑定。两端须在**同维度且均保持区块加载**，目的镜像编组**不要接外部 ME 线缆**，也不得留有本地样板或本地余料；支持旋转或对称摆放（物品/流体仓位须对应），共用源矩阵的样板与真实库存且不复制材料。解除绑定前须确保两端均无本地余料。
+
+To share one pattern bank and live inventory across multiple Assembly Lines, replace **one matching port** in the destination group with a ZPM **Matrix Grouped Item/Fluid Input Mirror (ME)**, **left-click** a source compartment with a GT Data Stick to copy its address, then **right-click** the destination mirror to bind. Both groups must stay **loaded in the same dimension**; do **not** connect the destination mirror group to ME cables or leave local patterns/materials in it. Rotated or reflected layouts are supported as long as item/fluid positions match. Mirrors share the source's patterns and real inventory without duplicating materials; clear local leftovers on both sides before unbinding.
 
 设备与矩阵仓室的长提示默认展开。悬停时按当前绑定键（默认 **V**）可按物品类型收纳或展开；简述、关键参数与来源保留，矩阵仍显示仓型、容量和等级。整组退回按钮首次悬停时会短暂点亮“整组余料”；终端轮盘仍使用 C。 / Long device and matrix tooltips start expanded. Press the configured key (**V** by default) while hovering to toggle that item type; the compact view keeps its summary, key figures and source mod.
 
-## ME 量子终端与节点 / ME Quantum Terminal & Node
+## ME 网络量子终端与节点 / ME Network Quantum Terminal & Node
 
 <p align="center"><img src="images/ME_Network_Quantum_Node.png" alt="量子节点、并入设备与网络颜色 / Quantum nodes, incorporated devices and network colors" width="600"></p>
 
@@ -200,6 +209,7 @@ Quantize and bind a formed ME controller structure; Quantum Nodes bridge distant
 | Shift+右击节点 / Shift+right-click node | 仅移除核心，不掉落；侧部件保留在还原的线缆宿主上 / Remove core without drop; side parts remain on restored cable host |
 | Shift+右击空气 / Shift+right-click air | 打开终端 UI / Open terminal UI |
 | Alt+右击完整 AE 方块或支持的 GT 仓室 / Alt+right-click full AE block or supported GT hatch | 消耗 1 个量子并入锚点接入绑定网络；再次操作解除 / Incorporate into bound network for 1 anchor; repeat to remove |
+| Alt+长按右键目标未量子化活跃 ME 控制器 **15 秒** / Hold Alt+right-click an unquantized active ME Controller for **15s** | 整组搬迁当前已绑定量子网络至新控制器结构（迁移节点、并入、配色与安全设置，原控制器取消量子化） / Migrate the entire bound quantum network to the new controller structure (moves nodes, incorporations, color and security; dequantizes old controller) |
 | Alt+Shift+右击方块 / Alt+Shift+right-click block | 取消方块目标操作，不并入 / Cancel block-targeted action; no incorporation |
 | Alt+Shift+对空气长按右键 1 秒 / Hold Alt+Shift+right-click air 1s | 当前网络显形 15 秒；同终端/维度/网络在期间再用，显形附近全部量子网络，仅已加载区块 / Reveal current network for 15s; repeat with same terminal/dimension/network during reveal for all nearby networks, loaded chunks only |
 
@@ -217,10 +227,11 @@ Both terminals share player-persistent stores of up to **640 each** of Laser Vac
 
 Quantum Rename accepts **40 characters**, including Chinese; blank restores default, with no XP/material cost. Enter confirms, Esc cancels; current page and supply slots stay intact.
 
-### 量子网络安全 / Quantum Security
+### 量子网络安全与整组搬迁 / Quantum Security & Whole-Network Migration
 
-- **默认 OFF**，控制器保存并同网同步；旧存档无属性也 OFF。配对不自动开启，OFF 时不限制量子访问 / **OFF by default**, including old saves; saved by controller and synced. Pairing does not enable security or restrict access while OFF.
-- 网络拥有者或 AE **SECURITY** 权限者可在详情页开关；仅 BUILD 不够。开启后立即要求安全配对及 AE 权限，与历史配对无关。管理者未配对也能改开关，但配对前只能看安全开关，不能看受保护详情 / Owner or AE **SECURITY** permission required to toggle; BUILD is insufficient. Enabling immediately requires pairing and AE permissions, regardless of pairing history. Unpaired managers may toggle but cannot view protected details.
+- **默认 OFF**，控制器保存并同网同步；旧存档无属性也 OFF。配对不自动开启，OFF 时该量子网络开放，不限制改色、搬迁或取消量子化 / **OFF by default**, including old saves; saved by controller and synced. Pairing does not enable security; while OFF, the quantum network is open and anyone can recolor, migrate, or dequantize it.
+- **权限与无权限表现 / Permissions & denial behavior**：网络拥有者或 AE **SECURITY** 权限者可在详情页开关；仅 `BUILD` 不够。开启后立即要求在目标安全终端配对及 AE 权限，与历史配对无关。未配对或无权限时操作会被拒绝并给出聊天提示：普通访问/放置节点/并入需要有效配对与 `BUILD` 权限；开关安全、解除量子化与整组搬迁需要原生拥有者或 `SECURITY` 权限；管理者未配对也能改安全开关，但配对前只能看开关，不能看受保护详情（具备 `BUILD`+`SECURITY` 的管理者右击控制器可修复配对） / Owner or AE **SECURITY** permission is required to toggle; `BUILD` alone is insufficient. Once ON, matching pairing and AE permissions apply immediately regardless of pairing history. Unpaired or unauthorized actions are rejected with a chat notice: normal access, placing nodes, and incorporation require pairing plus `BUILD`; toggling safety, dequantizing, and migration require the native owner or `SECURITY`. Unpaired managers may toggle safety but cannot view protected details (a manager with `BUILD` + `SECURITY` can right-click the controller to repair pairing).
+- **整组搬迁 / Whole-network migration**：手持已绑定终端瞄准另一座完整、活跃且未量子化的 ME 控制器结构，持续按住 `Alt+右键` **15 秒（300 tick）**蓄满并等服务端确认，即可将整张量子网络的节点、并入、配色与安全状态迁至新控制器并解除旧控制器量子化（支持跨维度；原控制器与目标结构须完整加载）。源网开启安全时须具备原生拥有者/`SECURITY` 权限，目标网须具备 `BUILD`（目标已启用安全时还须完成安全配对与 `SECURITY`）。默认全服广播开始与完成通知，可在 `gtswn_ae.cfg` 关闭 `quantumMigrationStartAnnouncement` / `quantumMigrationSuccessAnnouncement` / Hold `Alt+right-click` for **15s (300 ticks)** on a complete, active, unquantized ME Controller structure until confirmed to move the bound network's nodes, incorporations, color and security to the new controller and dequantize the old one (cross-dimension supported; both structures must be loaded). Requires source owner/`SECURITY` when secured and target `BUILD` (plus pairing/`SECURITY` if the target is secured). Start/completion broadcasts are on by default and configurable in `gtswn_ae.cfg`.
 - OP 4/控制台：`/gtswn safety off|on` 立即临时放开/恢复各网络策略，保存 `config/gtswn/gtswn_ae.cfg` → `ae2.quantumSafetyEnabled`（默认 true）。保留配对和单网设置，重开不把 OFF 网络变 ON；全局关闭时不可改单网开关 / OP 4/console: global override applies and saves immediately, preserving pairings and per-network policy. Re-enabling leaves OFF networks OFF; per-network toggles are unavailable during global bypass.
 
 ### 节点、并入与负载 / Nodes, Incorporation & Load
@@ -244,7 +255,7 @@ Node/incorporation charges compensate AE's power multiplier to draw 10/extra 50 
 
 **过载 / Overload**：95% 容量聊天警告；量子节点带入频道超控制器容量时倒计时 **3 分钟**，恢复即取消，否则控制器结构**爆炸**。AE2 无限频道不受此限 / Chat warns at 95% capacity. Excess node channels start a **3-minute** grace timer; restoring capacity cancels it, otherwise the controller structure **explodes**. Exempt with AE2 infinite channels.
 
-## 便携无线监测终端 / Portable Wireless Network Monitor
+## 便携式无线网络监测终端 / Portable Wireless Network Monitor
 
 背包或 Baubles 中显示电网 HUD；普通右击空气首次绑定自己，之后循环关闭/常规/科学计数。Shift+右击自己的终端或默认 **H**（可改键）打开远程查看与设置；Shift+右击未绑定/他人终端改绑自己。普通右击信息屏可绑定最多 **16 块**，随身查看完整原生内容。
 
@@ -286,7 +297,7 @@ Single-block monitor updates every **5s**, controls redstone by grid energy/stat
 
 **电网读数 / Grid readings**：监视器/便携终端显示储量、瞬时变化率、窗口平均（默认 **300 秒**）；近零为 `<1EU`、静默/长期静默，表示电网净变化而非单机功率 / Monitors show energy, instant rate and window average (**300s** default); near zero: `<1EU`, Silent/Long-Term Silent. These measure net grid change, not individual machine power.
 
-## 网络信息屏与拓展屏 / Network Info Panel & Extender
+## 网络信息屏与网络信息拓展屏 / Network Info Panel & Extender Panel
 
 主屏+自动附着的拓展屏组成连续填充矩形，显示无线电网走势；同玩家 UUID 的 EU 屏共享历史。八个窗口 **5m / 1h / 8h / 24h / 7d / 1M / 3M / 1Y**。可调背景、线色/宽、平滑度、字号，支持常规/科学/公制计数（默认科学）。EU 储量/变化率可设平直/上升/下降分区色，并同步便携查看与 HUD 简图。
 
@@ -335,7 +346,7 @@ Bind supported GT working machines for status (Running/Idle/Stopped), actual EU 
 
 <p align="center"><img src="images/v1.8.62/device-terminal-visualization.png" alt="设备标签与热图 / Device labels and heat" width="310"> <img src="images/v1.8.62/device-terminal-settings.png" alt="热图、标签与全服设置 / Heat, label and server settings" width="310"><br><em>设备可视化与设置 / Device visualization and settings</em></p>
 
-**LV 有序配方（v1.7.8 起）/ LV shaped recipe (since v1.7.8)**：LV 传感器 / Sensor ×2 + LV 发射器 / Emitter ×2 + 钢板 / Steel Plate ×3 + 电脑屏幕覆盖板 / Computer Screen Cover ×1 + 末影珍珠 / Ender Pearl ×1 → 设备信息终端 / Device Info Terminal ×1。
+**LV 有序配方（v1.7.8 起）/ LV shaped recipe (since v1.7.8)**：LV 传感器 / Sensor ×2 + LV 发射器 / Emitter ×2 + 钢板 / Steel Plate ×3 + 玻璃板 / Glass Pane ×1 + 末影珍珠 / Ender Pearl ×1 → 设备信息终端 / Device Info Terminal ×1。
 
 ## 工厂模式与自定义仪表盘 / Factory Mode & Custom Dashboard
 
@@ -386,13 +397,13 @@ Bind supported GT working machines for status (Running/Idle/Stopped), actual EU 
 
 ## BQ 任务包 / BetterQuesting Quests
 
-<p align="center"><img src="images/BetterQuest.png" alt="简易无线网络22题任务线 / GT Simple Wireless Network: 22 quests" width="560"></p>
+<p align="center"><img src="images/BetterQuest.png" alt="简易无线网络28题任务线 / GT Simple Wireless Network: 28 quests" width="560"></p>
 
-内置中英双语 **简易无线网络 / GT Simple Wireless Network** 任务线，共 **22 题**。涵盖无线供电、监测终端、信息屏与 ME 量子网络，并补充 C 键轮盘、工厂模式、区域电力审查、仪表盘编辑/预设分享，以及监测档案恢复和多人持续监测。按图谱分支学习，制作与绑定任务可按需穿插。
+内置中英双语 **简易无线网络 / GT Simple Wireless Network** 任务线，共 **28 题**。涵盖无线供电、监测终端、信息屏与 ME 量子网络，并包含 C 键轮盘、工厂模式、区域电力审查、仪表盘编辑/预设分享、监测档案恢复与多人持续监测、矩阵编组输入与镜像，以及量子网络安全与整组搬迁。按图谱分支学习，制作与绑定任务可按需穿插。
 
 任务线自动加载；更换 JAR 后沿用现有机制更新旧世界定义并保留进度。原 14 题的 UUID、检测条件和奖励保持，布局与连线按新版任务图谱更新。
 
-The built-in bilingual **GT Simple Wireless Network** line contains **22 quests**. It covers wireless power, monitoring terminals, info panels and ME quantum networks, with guidance for the C wheel, Factory Mode, regional power audits, dashboard editing/preset sharing, recoverable monitoring profiles and continuous multiplayer monitoring. Follow the branches and prepare items and bindings as needed.
+The built-in bilingual **GT Simple Wireless Network** line contains **28 quests**. It covers wireless power, monitoring terminals, info panels and ME quantum networks, with guidance for the C wheel, Factory Mode, regional power audits, dashboard editing/preset sharing, recoverable monitoring profiles, continuous multiplayer monitoring, matrix grouped inputs/mirrors, and quantum security/migration. Follow the branches and prepare items and bindings as needed.
 
 The line loads automatically. JAR updates refresh existing-world definitions through the current progress-preserving mechanism. The original 14 quest UUIDs, checks and rewards remain unchanged; positions and prerequisites follow the updated graph.
 
@@ -429,6 +440,7 @@ No OP/cheats; local with Tab completion. Values apply/save immediately to `confi
 | `tap voltage <on\|off>` | High/Medium 电压配色，默认开 / High/Medium voltage colors, default on |
 | `tap ratio <25\|50\|75\|100>` | 电压配色比例 %，默认75 / Voltage color coverage %, default 75 |
 | `<tap\|quantum> <help\|status\|reset>` | 该组用法/当前值/重置；总 `help/status/reset` 覆盖两组 / Group usage/status/reset; global forms cover both |
+| `/monitorprofile ui`（别名 `/gtswnprofile`） | 打开玩家监测档案界面（无需 OP），支持导入、恢复、共享、离线采样与档案管理 / Open the player Monitoring Profile UI (no OP required) for import, recovery, sharing and offline sampling |
 
 | 材质 / Material | 外观 / Appearance |
 |---|---|
