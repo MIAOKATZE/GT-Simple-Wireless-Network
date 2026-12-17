@@ -5,7 +5,10 @@ CLIENT_WORKSPACE = 'miaotest-client-qa'
 CLIENT_METADATA = ('client-launch.json', 'host-helper-compile.json')
 CLIENT_TOPOLOGY = 'dedicated-localhost-TCP'
 CLIENT_JVMS = 2
-CLIENT_SOURCES = ('tools/testlab/client_qa/GtswnQuantumClient.java', 'tools/testlab/client_qa/GtswnNativePartsClient.java')
+FACTORY_CASE = 'factory-showcase'
+CLIENT_SOURCES = ('tools/testlab/client_qa/GtswnQuantumClient.java', 'tools/testlab/client_qa/GtswnNativePartsClient.java',
+                  'tools/testlab/client_qa/GtswnFactoryGallery.java', 'tools/testlab/client_qa/GtswnFactorySite.java',
+                  'tools/testlab/client_qa/GtswnWallScene.java')
 CLIENT_JVM = ('-Dmiaotest.host.controller=miaotest.host.GtswnQuantumClient',)
 
 def extra_changes(root, client, physical):
@@ -22,6 +25,14 @@ def prepared_bytes(entry, original):
 
 
 def client_mode(args, config, preparing, blockers):
+    if args.case == FACTORY_CASE:
+        import host
+        if (not preparing or not args.bundle or args.module != 'gtswn' or args.lane != 'client'
+                or args.registry.resolve() != host.REGISTRY.resolve() or getattr(args, 'heap_mib', 4096) != 4096
+                or any(getattr(args, p, False) for p in
+                       ('remote_linux', 'client_plan', 'client_resource_packs', 'spark', 'opis', 'flamegraph'))):
+            blockers.append('Factory gallery requires the registered prepared 4 GiB client, local bundle and no overrides')
+        return FACTORY_CASE
     mode = args.case if args.case in ('quantum.safety_client', 'quantum.native_parts_client', 'eu.link_dynamo_client', 'storage.wireless_client') else 'device.paged_client'
     if args.case not in ('all', mode):
         blockers.append('Native client adapter profile is ' + mode + '; other cases use their declared lane')
@@ -29,6 +40,9 @@ def client_mode(args, config, preparing, blockers):
 
 
 def client_details(mode):
+    if mode == FACTORY_CASE:
+        return {'topology': 'native-integrated-factory', 'ownedIntegrated': True,
+                'controller': 'miaotest.host.GtswnFactoryGallery'}
     if mode in ('quantum.native_parts_client', 'eu.link_dynamo_client', 'storage.wireless_client'):
         return {'tcpController': 'miaotest.host.GtswnNativePartsClient',
                 'businessActor': {'level2': False, 'level4': False, 'evidence': 'native server permission checks required'},
