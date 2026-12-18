@@ -108,18 +108,25 @@ Inspect wireless **energy distribution** and **live power flow direction** direc
 
 Wirelessly link remote AE2 setups to a shared ME Controller with **16 network colors**, permission security, bulk relocation, and three specialized anchor items.
 
-### Matrix Grouping Input &amp; Mirrors (LuV / ZPM)
+### Matrix Grouped Inputs & Mirrors (LuV / ZPM)
 
 <p align="center">
-  <a href="images/renders/matrix-item-input.png"><img src="images/renders/matrix-item-input.png" height="120" alt="Matrix Item Input Bus"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/matrix-fluid-input.png"><img src="images/renders/matrix-fluid-input.png" height="120" alt="Matrix Fluid Input Hatch"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/matrix-item-mirror.png"><img src="images/renders/matrix-item-mirror.png" height="120" alt="Matrix Item Mirror"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/matrix-fluid-mirror.png"><img src="images/renders/matrix-fluid-mirror.png" height="120" alt="Matrix Fluid Mirror"></a><br>
-  <em>Item Input Bus (LuV) · Fluid Input Hatch (LuV) · Item Mirror (ZPM) · Fluid Mirror (ZPM)</em>
+  <a href="images/renders/matrix-item-input.png"><img src="images/renders/matrix-item-input.png" height="180" alt="Matrix Grouped Item Input Bus (ME)"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/matrix-fluid-input.png"><img src="images/renders/matrix-fluid-input.png" height="180" alt="Matrix Grouped Fluid Input Hatch (ME)"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/matrix-item-mirror.png"><img src="images/renders/matrix-item-mirror.png" height="180" alt="Matrix Grouped Item Input Mirror (ME)"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/matrix-fluid-mirror.png"><img src="images/renders/matrix-fluid-mirror.png" height="180" alt="Matrix Grouped Fluid Input Mirror (ME)"></a><br>
+  <em>Matrix Grouped Item Input Bus (LuV) · Matrix Grouped Fluid Input Hatch (LuV) · Matrix Grouped Item Input Mirror (ZPM) · Matrix Grouped Fluid Input Mirror (ZPM)</em>
 </p>
 
-A group of **2–20 hatches consumes only 1 ME channel**. Assembly Lines receive inputs in strict pattern slot order—even when adjacent slots share the same material—while ZPM mirrors let same-dimension Assembly Lines share patterns and live inventory.
+- **Matrix Grouped Item Input Bus (ME) (LuV)** / **Matrix Grouped Fluid Input Hatch (ME) (LuV)**: Ordered Assembly Line input hatches supporting up to 16 item buses + 4 fluid hatches per group, sharing **360 ME processing pattern slots** on **just 1 ME channel** while feeding ingredients strictly in slot order even with adjacent duplicate materials.
+- **Matrix Grouped Item Input Mirror (ME) (ZPM)** / **Matrix Grouped Fluid Input Mirror (ME) (ZPM)**: Same-dimension mirror hatches that share the source group's patterns and live inventory without needing their own ME connection, letting multiple Assembly Lines run in parallel from one source group.
 
+<p align="center">
+  <a href="images/matrix-assembly-lines-v2.1.11.png"><img src="images/matrix-assembly-lines-v2.1.11.png" width="740" alt="Matrix Grouped Hatches on Assembly Lines"></a><br>
+  <em>Matrix grouped input hatches and mirror hatches deployed across an Assembly Line cluster</em>
+</p>
+
+Source groups and mirrored Assembly Lines operate together in the same dimension, eliminating complex per-slot subnets and excess ME channel usage.
 ---
 
 ## Baubles Terminals &amp; Quick Wheel
