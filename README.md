@@ -111,14 +111,22 @@
 ### 矩阵编组输入与镜像（LuV / ZPM）
 
 <p align="center">
-  <a href="images/renders/matrix-item-input.png"><img src="images/renders/matrix-item-input.png" height="120" alt="矩阵编组物品输入总线"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/matrix-fluid-input.png"><img src="images/renders/matrix-fluid-input.png" height="120" alt="矩阵编组流体输入总线"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/matrix-item-mirror.png"><img src="images/renders/matrix-item-mirror.png" height="120" alt="矩阵编组物品输入镜像"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/matrix-fluid-mirror.png"><img src="images/renders/matrix-fluid-mirror.png" height="120" alt="矩阵编组流体输入镜像"></a><br>
-  <em>物品输入总线 (LuV) · 流体输入总线 (LuV) · 物品输入镜像 (ZPM) · 流体输入镜像 (ZPM)</em>
+  <a href="images/renders/matrix-item-input.png"><img src="images/renders/matrix-item-input.png" height="180" alt="矩阵编组物品输入总线 (ME)"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/matrix-fluid-input.png"><img src="images/renders/matrix-fluid-input.png" height="180" alt="矩阵编组流体输入总线 (ME)"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/matrix-item-mirror.png"><img src="images/renders/matrix-item-mirror.png" height="180" alt="矩阵编组物品输入镜像 (ME)"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/matrix-fluid-mirror.png"><img src="images/renders/matrix-fluid-mirror.png" height="180" alt="矩阵编组流体输入镜像 (ME)"></a><br>
+  <em>矩阵编组物品输入总线 (LuV) · 矩阵编组流体输入总线 (LuV) · 矩阵编组物品输入镜像 (ZPM) · 矩阵编组流体输入镜像 (ZPM)</em>
 </p>
 
-一组 **2–20 个仓室仅占用 1 个 ME 频道**。装配线严格按样板槽位顺序收料，即便相邻槽位为同种材料也不会错位。LuV 提供物品与流体输入总线，ZPM 提供镜像版本，支持同维度装配线共用样板与真实库存。
+- **矩阵编组物品输入总线 (ME)（LuV）** / **矩阵编组流体输入总线 (ME)（LuV）**：专为装配线设计的顺序发料仓室，每组最多 16 个物品仓 + 4 个流体仓，全组共享 **360 格 ME 加工样板槽** 且 **仅占用 1 个 ME 频道**，严格按样板槽位顺序收料，相邻同种材料也不会错位。
+- **矩阵编组物品输入镜像 (ME)（ZPM）** / **矩阵编组流体输入镜像 (ME)（ZPM）**：同维度装配线镜像仓室，无需接入 ME 网络即可直接共享源编组的加工样板与真实库存，支持多条装配线并行共用一套编组。
+
+<p align="center">
+  <a href="images/matrix-assembly-lines-v2.1.11.png"><img src="images/matrix-assembly-lines-v2.1.11.png" width="740" alt="矩阵编组仓室装配线实景展示"></a><br>
+  <em>矩阵编组输入仓与镜像仓在装配线集群中的实际部署效果</em>
+</p>
+
+源编组与多条镜像装配线同维度联动，彻底省去繁杂的逐槽子网与冗余 ME 频道占用。
 
 ---
 
