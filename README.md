@@ -173,9 +173,8 @@ GTSWN 新增 **8 格专属 Baubles 饰品槽**：监测终端、链路终端、�
 
 <table>
   <tr>
-    <td align="center" width="33%"><a href="images/ui/portable-history-zh.png"><img src="images/ui/portable-history-zh.png" width="100%" alt="便携监测终端历史曲线"></a><br><sub><b>便携监测终端</b> · 5 分钟 EU 储量与速率</sub></td>
-    <td align="center" width="33%"><a href="images/world/wall-zh.png"><img src="images/world/wall-zh.png" width="100%" alt="网络信息屏墙"></a><br><sub><b>网络信息屏墙</b> · 9×5 储能柱状图与折线</sub></td>
-    <td align="center" width="33%"><a href="images/ui/device-info-zh.png"><img src="images/ui/device-info-zh.png" width="100%" alt="设备信息终端"></a><br><sub><b>设备信息终端</b> · 耗电、发电与待机状态</sub></td>
+    <td align="center" width="50%"><a href="images/ui/portable-history-zh.png"><img src="images/ui/portable-history-zh.png" width="100%" alt="??????????"></a><br><sub><b>??????</b> ? 5 ?? EU ?????</sub></td>
+    <td align="center" width="50%"><a href="images/ui/device-info-zh.png"><img src="images/ui/device-info-zh.png" width="100%" alt="??????"></a><br><sub><b>??????</b> ? ??????????</sub></td>
   </tr>
 </table>
 

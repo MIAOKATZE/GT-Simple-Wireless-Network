@@ -173,9 +173,8 @@ A group of **2–20 hatches uses only 1 ME channel**. Assembly Lines receive ite
 
 <table>
   <tr>
-    <td align="center" width="33%"><a href="images/ui/portable-history-zh.png"><img src="images/ui/portable-history-zh.png" width="100%" alt="Portable monitor history"></a><br><sub><b>Portable Monitor</b> · 5-minute EU &amp; rate chart</sub></td>
-    <td align="center" width="33%"><a href="images/world/wall-zh.png"><img src="images/world/wall-zh.png" width="100%" alt="Network info panel wall"></a><br><sub><b>Info Panel Wall</b> · 9×5 storage &amp; rate view</sub></td>
-    <td align="center" width="33%"><a href="images/ui/device-info-zh.png"><img src="images/ui/device-info-zh.png" width="100%" alt="Device info terminal"></a><br><sub><b>Device Info Terminal</b> · Draw, generation &amp; idle</sub></td>
+    <td align="center" width="50%"><a href="images/ui/portable-history-zh.png"><img src="images/ui/portable-history-zh.png" width="100%" alt="Portable monitor history"></a><br><sub><b>Portable Monitor</b> ? 5-minute EU &amp; rate chart</sub></td>
+    <td align="center" width="50%"><a href="images/ui/device-info-zh.png"><img src="images/ui/device-info-zh.png" width="100%" alt="Device info terminal"></a><br><sub><b>Device Info Terminal</b> ? Draw, generation &amp; idle</sub></td>
   </tr>
 </table>
 
