@@ -32,7 +32,7 @@
 | **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **安装位置** | **客户端与服务端均需安装**（请使用普通运行包，切勿安装 `-dev` / `-sources`） |
-| **必需前置** | [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) **1.0.9**（最低）、GregTech、Applied Energistics 2 |
+| **必需前置** | **[MIAOKATZE Core 1.0.9](https://github.com/MIAOKATZE/MIAOKATZE-Core)**（最低）、GregTech、Applied Energistics 2 |
 | **可选联动** | Ender IO、Baubles、NEI、WAILA、BetterQuesting（内置 **28 题双语任务线**）、MatterManipulator |
 | **操作指南** | 详细搭建与操作步骤见 [中文 Wiki](https://miaokatze.com/guide/gtswn) |
 
