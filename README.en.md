@@ -1,97 +1,101 @@
 [简体中文](./README.md) · English
 
 <p align="center">
-  <a href="images/GTSWN.png"><img src="images/GTSWN.png" width="640" alt="GTSWN"></a>
+  <a href="images/GTSWN.png"><img src="images/GTSWN.png" width="640" alt="GT-Simple-Wireless-Network GTSWN"></a>
 </p>
 
 <h1 align="center">GT-Simple-Wireless-Network</h1>
-<p align="center"><strong><em>Wireless EU grids, ME quantum networking, matrix grouped inputs &amp; factory monitoring for GTNH</em></strong></p>
+<p align="center"><strong><em>Wireless EU Grids, ME Quantum Networks, Matrix Grouping &amp; Factory Monitoring for GTNH</em></strong></p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="Code license AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
+  <a href="LICENSE"><img alt="License AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
   <img alt="Minecraft 1.7.10" src="https://img.shields.io/badge/Minecraft-1.7.10-blue.svg">
   <img alt="Forge 10.13.4.1614" src="https://img.shields.io/badge/Forge-10.13.4.1614-blue.svg">
   <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0–2.9.3" src="https://img.shields.io/badge/GTNH-2.9.0--2.9.3-orange.svg"></a>
-  <img alt="GTSWN latest release" src="https://img.shields.io/github/v/release/MIAOKATZE/GT-Simple-Wireless-Network?label=GTSWN&amp;color=green">
+  <img alt="GTSWN Latest Release" src="https://img.shields.io/github/v/release/MIAOKATZE/GT-Simple-Wireless-Network?label=GTSWN&amp;color=green">
 </p>
 
 <p align="center">
-  <a href="https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest">Download Latest</a> ·
-  <a href="https://miaokatze.com/guide/gtswn">Wiki (ZH)</a> ·
-  <a href="https://miaokatze.com/entry/gtswn-doc-4338ee65807b">Wireless Link</a> ·
-  <a href="https://miaokatze.com/entry/gtswn-preview-factory">Factory Mode</a> ·
-  <a href="https://miaokatze.com/entry/gtswn-preview-dashboard">Dashboard</a>
+  <a href="https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest">Latest Release</a> ·
+  <a href="https://miaokatze.com/guide/gtswn">Wiki</a> ·
+  <a href="#wireless">Wireless Links</a> ·
+  <a href="#quantum">ME Quantum &amp; Matrix</a> ·
+  <a href="#factory">Factory Mode</a> ·
+  <a href="#dashboard">Dashboards</a>
 </p>
 
 ## Basic Information
-
-**GT-Simple-Wireless-Network (GTSWN)** adds cross-dimension wireless EU grids, ME quantum networking, matrix grouped inputs, portable monitoring terminals, aerial Factory Mode heatmaps, and custom dashboards to GTNH. For guides and commands, see the [Wiki](https://miaokatze.com/guide/gtswn).
 
 | Item | Details |
 | --- | --- |
 | **Current Version** | `v2.2.11` ([Latest Release](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest)) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
-| **Game &amp; Loader** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
-| **Installation** | **Both client and server** (use standard runtime JARs; never `-dev` / `-sources`) |
-| **Required Mods** | [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) **1.0.9** (min), GregTech, Applied Energistics 2 |
-| **Optional** | Ender IO, Baubles, NEI, WAILA, BetterQuesting (built-in 28-quest bilingual line), MatterManipulator |
+| **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
+| **Installation** | Required on **both client and server** (use standard runtime JARs, not `-dev` / `-sources`) |
+| **Required Dependencies** | [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) **1.0.9+**, GregTech, Applied Energistics 2 |
+| **Optional Integrations** | Ender IO, Baubles, NEI, WAILA, BetterQuesting (**28 bilingual quests**), MatterManipulator |
+| **Usage &amp; Guides** | Full setup and controls are documented on the [Wiki](https://miaokatze.com/guide/gtswn) |
 
-## Wireless Network Link &amp; Grid Visualization
+---
 
-**Gold energy nodes** pull EU from the wireless grid into machines; **purple dynamo nodes** upload EU from generators back into the grid across any distance or dimension. Honeycomb cores shift color with GT voltage tier and support config copying and MatterManipulator.
+<a id="wireless"></a>
+
+## Wireless Network Links &amp; Grid Visualization
 
 <p align="center">
-  <a href="images/Wireless_Link_Nodes_Showcase.png"><img src="images/Wireless_Link_Nodes_Showcase.png" width="760" alt="Gold energy and purple dynamo nodes"></a><br>
-  <em>Gold energy nodes and purple dynamo nodes flanked by Wireless Network Link Terminals</em>
+  <a href="images/Wireless_Link_Nodes_Showcase.png"><img src="images/Wireless_Link_Nodes_Showcase.png" width="760" alt="Gold Energy Nodes and Purple Dynamo Nodes"></a><br>
+  <em>Gold Energy Nodes and Purple Dynamo Nodes flanked by Wireless Network Link Terminals</em>
 </p>
 
 <p align="center">
-  <a href="images/Wireless_Link_Nodes_Voltage_Colors.png"><img src="images/Wireless_Link_Nodes_Voltage_Colors.png" width="760" alt="Voltage tier colors"></a><br>
-  <em>Two rows of tiered link nodes · honeycomb cores match GT voltage colors</em>
+  <a href="images/Wireless_Link_Nodes_Voltage_Colors.png"><img src="images/Wireless_Link_Nodes_Voltage_Colors.png" width="760" alt="Voltage-Colored Link Nodes"></a><br>
+  <em>Two rows of link nodes across GT voltage tiers · Honeycomb cores color-coded automatically</em>
 </p>
 
+**Gold Energy Nodes** draw power from the wireless EU grid for machines, while **Purple Dynamo Nodes** upload generator output across distances and dimensions. Honeycomb cores automatically reflect GT voltage tiers and support config copying and MatterManipulator.
+
 <p align="center">
-  <a href="images/ui/energy-cover-en.png"><img src="images/ui/energy-cover-en.png" width="560" alt="Energy node cover UI"></a><br>
-  <em>Energy link node panel · live voltage, buffer capacity &amp; stored EU</em>
+  <a href="images/ui/energy-cover-en.png"><img src="images/ui/energy-cover-en.png" width="520" alt="Link Node Energy UI"></a><br>
+  <em>Link Node (Energy) Panel · Live voltage, buffer capacity, and stored energy</em>
 </p>
+
+The Link Node panel displays real-time voltage, amperage limit, buffer capacity, stored EU, and next grid sync countdown.
 
 ### Grid Visualization
 
-Visualize **energy distribution** and **live power flow** across your wireless grid to inspect node connections, heavy draws, and generation sources.
-
 <p align="center">
-  <a href="images/Wireless_Tap_Grid_Energy.png"><img src="images/Wireless_Tap_Grid_Energy.png" width="760" alt="Grid visualization: Energy"></a><br>
-  <em>Grid Visualization (Energy) · node connections &amp; storage</em>
+  <a href="images/Wireless_Tap_Grid_Energy.png"><img src="images/Wireless_Tap_Grid_Energy.png" height="400" alt="Grid Visualization: Energy"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/Wireless_Tap_Grid_Power.png"><img src="images/Wireless_Tap_Grid_Power.png" height="400" alt="Grid Visualization: Power"></a><br>
+  <em>Left: Grid Visualization (Energy) &nbsp;|&nbsp; Right: Grid Visualization (Power)</em>
 </p>
 
-<p align="center">
-  <a href="images/Wireless_Tap_Grid_Power.png"><img src="images/Wireless_Tap_Grid_Power.png" width="760" alt="Grid visualization: Power"></a><br>
-  <em>Grid Visualization (Power) · live input &amp; output flow</em>
-</p>
+Inspect wireless **energy distribution** and **live power flow direction** directly in-world across connected nodes.
 
-### Wireless Dynamo Hatch &amp; Storage
-
-- **Wireless Link Dynamo Hatch**: Dedicated hatch that uploads generator EU into the wireless grid.
-- **Wireless Link Energy Cell / Dense Energy Cell**: Powers ME networks directly; the dense variant holds **8×** capacity.
-- **Wireless Capacitor Bank / Vibrant Capacitor Bank**: Feeds Ender IO conduits directly from the wireless grid.
+### Wireless Dynamo Hatch &amp; Energy Storage
 
 <p align="center">
   <a href="images/renders/wireless-link-dynamo-hatch.png"><img src="images/renders/wireless-link-dynamo-hatch.png" height="120" alt="Wireless Link Dynamo Hatch"></a>&nbsp;&nbsp;&nbsp;&nbsp;
   <a href="images/renders/wireless-cell.png"><img src="images/renders/wireless-cell.png" height="120" alt="Wireless Link Energy Cell"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/wireless-dense-cell.png"><img src="images/renders/wireless-dense-cell.png" height="120" alt="Dense Wireless Link Energy Cell"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/capacitor-bank.png"><img src="images/renders/capacitor-bank.png" height="120" alt="Wireless Capacitor Bank"></a><br>
-  <em>Wireless Dynamo Hatch · Energy Cell · Dense Energy Cell · Capacitor / Vibrant Bank</em>
+  <a href="images/renders/wireless-dense-cell.png"><img src="images/renders/wireless-dense-cell.png" height="120" alt="Wireless Link Dense Energy Cell"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/capacitor-bank.png"><img src="images/renders/capacitor-bank.png" height="120" alt="Wireless Link Capacitor Bank"></a><br>
+  <em>Wireless Link Dynamo Hatch · Energy Cell · Dense Energy Cell · Capacitor / Vibrant Capacitor Bank</em>
 </p>
 
-## ME Quantum Network &amp; Matrix Grouped Inputs
+- **Wireless Link Dynamo Hatch**: Dedicated multiblock hatch uploading generator EU directly to the wireless grid.
+- **Wireless Link Energy Cell / Dense Energy Cell**: Powers ME networks directly, with the dense variant offering **8×** capacity.
+- **Wireless Link Capacitor Bank / Vibrant Capacitor Bank**: Feeds Ender IO conduits directly from the wireless EU grid.
+
+---
+
+<a id="quantum"></a>
+
+## ME Quantum Network &amp; Matrix Grouping
 
 ### ME Network Quantum Node
 
-Connect remote AE2 setups wirelessly to a single ME Controller with **16 network colors**, security controls, whole-network migration, and dedicated incorporation, teleport, and wireless link anchors.
-
 <p align="center">
-  <a href="images/ME_Network_Quantum_Node.png"><img src="images/ME_Network_Quantum_Node.png" width="760" alt="ME Network Quantum Node in world"></a><br>
-  <em>ME Network Quantum Node · two groups of AE2 devices linked to separate colored networks</em>
+  <a href="images/ME_Network_Quantum_Node.png"><img src="images/ME_Network_Quantum_Node.png" width="620" alt="ME Network Quantum Nodes"></a><br>
+  <em>ME Network Quantum Nodes · Two groups of AE2 devices linked to different color-coded quantum networks</em>
 </p>
 
 <p align="center">
@@ -99,136 +103,158 @@ Connect remote AE2 setups wirelessly to a single ME Controller with **16 network
   <a href="images/items/Quantum_Incorporation_Anchor.webp"><img src="images/items/Quantum_Incorporation_Anchor.webp" height="72" alt="Quantum Incorporation Anchor"></a>&nbsp;&nbsp;&nbsp;&nbsp;
   <a href="images/items/Network_Teleport_Anchor.webp"><img src="images/items/Network_Teleport_Anchor.webp" height="72" alt="Network Teleport Anchor"></a>&nbsp;&nbsp;&nbsp;&nbsp;
   <a href="images/items/Wireless_Link_Anchor.webp"><img src="images/items/Wireless_Link_Anchor.webp" height="72" alt="Wireless Link Anchor"></a><br>
-  <em>ME Quantum Node · Incorporation Anchor · Teleport Anchor · Wireless Link Anchor</em>
+  <em>ME Network Quantum Node · Quantum Incorporation Anchor · Network Teleport Anchor · Wireless Link Anchor</em>
 </p>
 
-### Matrix Grouped Input Buses &amp; Mirrors (LuV / ZPM)
+Wirelessly link remote AE2 setups to a shared ME Controller with **16 network colors**, permission security, bulk relocation, and three specialized anchor items.
 
-A group of **2–20 hatches consumes only 1 ME channel**. Assembly Lines receive inputs in exact pattern slot order even when identical materials occupy multiple slots. LuV adds item/fluid input buses; ZPM adds mirrors so same-dimension lines share patterns and live inventory.
+### Matrix Grouping Input &amp; Mirrors (LuV / ZPM)
 
 <p align="center">
-  <a href="images/renders/matrix-item-input.png"><img src="images/renders/matrix-item-input.png" height="120" alt="Matrix Grouped Item Input Bus"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/matrix-fluid-input.png"><img src="images/renders/matrix-fluid-input.png" height="120" alt="Matrix Grouped Fluid Input Bus"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/matrix-item-mirror.png"><img src="images/renders/matrix-item-mirror.png" height="120" alt="Matrix Grouped Item Mirror"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/matrix-fluid-mirror.png"><img src="images/renders/matrix-fluid-mirror.png" height="120" alt="Matrix Grouped Fluid Mirror"></a><br>
-  <em>Item Input Bus (LuV) · Fluid Input Bus (LuV) · Item Mirror (ZPM) · Fluid Mirror (ZPM)</em>
+  <a href="images/renders/matrix-item-input.png"><img src="images/renders/matrix-item-input.png" height="120" alt="Matrix Item Input Bus"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/matrix-fluid-input.png"><img src="images/renders/matrix-fluid-input.png" height="120" alt="Matrix Fluid Input Hatch"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/matrix-item-mirror.png"><img src="images/renders/matrix-item-mirror.png" height="120" alt="Matrix Item Mirror"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/matrix-fluid-mirror.png"><img src="images/renders/matrix-fluid-mirror.png" height="120" alt="Matrix Fluid Mirror"></a><br>
+  <em>Item Input Bus (LuV) · Fluid Input Hatch (LuV) · Item Mirror (ZPM) · Fluid Mirror (ZPM)</em>
 </p>
 
-## Baubles Terminals &amp; Wheel
+A group of **2–20 hatches consumes only 1 ME channel**. Assembly Lines receive inputs in strict pattern slot order—even when adjacent slots share the same material—while ZPM mirrors let same-dimension Assembly Lines share patterns and live inventory.
 
-Adds **8 dedicated Baubles slots**: 1 each for the Monitor, Link, and Device Info terminals, plus 5 for individually colored and named ME Quantum Terminals, all accessible through a quick radial wheel.
+---
+
+## Baubles Terminals &amp; Quick Wheel
 
 <p align="center">
   <a href="images/items/Portable_Wireless_Network_Monitor.webp"><img src="images/items/Portable_Wireless_Network_Monitor.webp" height="68" alt="Portable Wireless Network Monitor"></a>&nbsp;&nbsp;&nbsp;&nbsp;
   <a href="images/items/wireless_energy_tap_input.webp"><img src="images/items/wireless_energy_tap_input.webp" height="68" alt="Wireless Network Link Terminal"></a>&nbsp;&nbsp;&nbsp;&nbsp;
   <a href="images/items/Device_Info_Terminal.webp"><img src="images/items/Device_Info_Terminal.webp" height="68" alt="Device Info Terminal"></a>&nbsp;&nbsp;&nbsp;&nbsp;
   <a href="images/items/ME_Network_Quantum_Terminal.webp"><img src="images/items/ME_Network_Quantum_Terminal.webp" height="68" alt="ME Network Quantum Terminal"></a><br>
-  <em>Monitor Terminal · Link Terminal · Device Info Terminal · ME Quantum Terminal</em>
+  <em>Portable Monitor · Wireless Link Terminal · Device Info Terminal · ME Quantum Terminal</em>
 </p>
 
 <p align="center">
-  <a href="images/Terminal_Baubles_Wheel_Showcase.png"><img src="images/Terminal_Baubles_Wheel_Showcase.png" width="760" alt="Baubles terminal slots and wheel"></a><br>
-  <em>8 dedicated Baubles slots and the radial terminal wheel</em>
+  <a href="images/Terminal_Baubles_Wheel_Showcase.png"><img src="images/Terminal_Baubles_Wheel_Showcase.png" width="480" alt="Baubles Slots and Terminal Wheel"></a><br>
+  <em>8 Dedicated Baubles Slots &amp; Quick Terminal Radial Wheel</em>
 </p>
 
-## Portable Monitor, Info Panels &amp; Device Terminal
+Adds **8 dedicated Baubles slots**—one each for the Monitor, Link, and Device Info Terminals, plus 5 slots for color-coded ME Quantum Terminals—accessible via a quick radial wheel.
 
-- **Portable Wireless Network Monitor**: Live HUD readout of grid storage and net rate, plus remote viewing of up to **16** info panels.
-- **Wireless Energy Monitor**: Emits redstone signals at configurable high/low energy thresholds.
-- **Network Info &amp; Extender Panels**: Tileable display panels for wireless EU and AE stock trends.
-- **Device Info Terminal**: Aggregates draw, generation, and idle status across multiple machines, with shareable player monitoring profiles.
+---
+
+## Portable Monitoring, Info Screens &amp; Device Terminal
 
 <p align="center">
-  <a href="images/ui/portable-history-en.png"><img src="images/ui/portable-history-en.png" width="720" alt="Portable monitor 5-minute history"></a><br>
-  <em>Portable Wireless Network Monitor · 5-minute EU storage &amp; rate history</em>
+  <a href="images/ui/portable-history-en.png"><img src="images/ui/portable-history-en.png" width="680" alt="Portable Monitor 5-Minute EU History"></a><br>
+  <em>Portable Wireless Network Monitor · 5-Minute EU Storage &amp; Charge Rate Graph</em>
 </p>
+
+- **Portable Wireless Network Monitor**: Live HUD grid storage and net EU/t readout, plus remote browsing for up to **16** network info screens.
+- **Wireless Energy Monitor**: Emits redstone signals on configurable high/low EU thresholds for automated power control.
+- **Network Info Screen &amp; Extensions**: Tiled wall displays for wireless EU trends and AE inventory curves.
 
 <p align="center">
-  <a href="images/ui/device-info-en.png"><img src="images/ui/device-info-en.png" width="720" alt="Device Info Terminal"></a><br>
-  <em>Device Info Terminal · live draw, generation &amp; idle machine overview</em>
+  <a href="images/ui/device-info-en.png"><img src="images/ui/device-info-en.png" width="680" alt="Device Info Terminal"></a><br>
+  <em>Device Info Terminal · Consolidated Consumption, Generation &amp; Idle Status</em>
 </p>
 
-## Factory Mode &amp; Custom Dashboard
+- **Device Info Terminal**: Aggregates machine draw, generation, and idle states with saveable and shareable monitoring profiles.
 
-**Factory Mode** provides an aerial overview, free camera, and native energy heatmap across your entire factory floor without visiting machines one by one.
+---
+
+<a id="factory"></a>
+
+## Factory Mode &amp; Custom Dashboards
+
+### Factory Mode: Overview, Free Camera &amp; Thermal Overlay
 
 <p align="center">
   <a href="images/v2.0.25/factory-mode.png"><img src="images/v2.0.25/factory-mode.png" width="760" alt="Factory Mode"></a><br>
-  <em>Factory Mode · machine status &amp; live energy heatmaps</em>
+  <em>Factory Mode · Bird's-eye overview of live machine status and power draw</em>
 </p>
 
 <p align="center">
   <a href="images/v2.0.25/factory-overview.png"><img src="images/v2.0.25/factory-overview.png" width="760" alt="Factory Overview"></a><br>
-  <em>Factory Overview · explore the full production layout</em>
+  <em>Factory Overview · Online machine counts, top consumers, and generation breakdown</em>
 </p>
 
 <p align="center">
   <a href="images/v2.0.25/factory-camera.png"><img src="images/v2.0.25/factory-camera.png" width="760" alt="Free Camera"></a><br>
-  <em>Free Camera · pan, rotate &amp; zoom freely</em>
+  <em>Free Camera · Inspect any corner of your base and pinpoint stalled machines</em>
 </p>
 
 <p align="center">
-  <a href="images/world/factory.png"><img src="images/world/factory.png" width="760" alt="24 LV steam turbines and 24 LV electric furnaces"></a><br>
-  <em>In-world view · 24 LV steam turbines &amp; 24 LV electric furnaces</em>
+  <a href="images/world/factory.png"><img src="images/world/factory.png" width="760" alt="In-World Factory Overlay"></a><br>
+  <em>In-World Overlay · Live machine status markers directly over your factory</em>
 </p>
 
 <p align="center">
-  <a href="images/world/thermal.png"><img src="images/world/thermal.png" width="760" alt="Native energy heatmap"></a><br>
-  <em>Native Energy Heatmap · orange = power draw, green = generation</em>
+  <a href="images/world/thermal.png"><img src="images/world/thermal.png" width="760" alt="Thermal Heatmap Mode"></a><br>
+  <em>Thermal Mode · Spot power hotspots and generation clusters at a glance</em>
 </p>
 
-The **Custom Dashboard** brings device metrics, grid curves, AE stock, and production targets into one customizable workspace with **Standard, Retro, Industrial, and Minimal** themes, a visual widget editor, and exportable/importable layout presets.
+**Factory Mode** delivers panoramic base inspection, free-camera roaming, and live energy heatmaps without walking up to individual machines.
+
+<a id="dashboard"></a>
+
+### Custom Dashboards &amp; Preset Sharing
 
 <p align="center">
   <a href="images/v2.0.25/dashboard.png"><img src="images/v2.0.25/dashboard.png" width="760" alt="Custom Dashboard"></a><br>
-  <em>Custom Dashboard · unified monitoring workspace</em>
+  <em>Custom Dashboard · Combine power, production, machine, and inventory widgets</em>
 </p>
 
 <p align="center">
-  <a href="images/v2.0.25/dashboard-themes.png"><img src="images/v2.0.25/dashboard-themes.png" width="760" alt="Four Themes"></a><br>
-  <em>Four Themes · Standard · Retro · Industrial · Minimal</em>
+  <a href="images/v2.0.25/dashboard-themes.png"><img src="images/v2.0.25/dashboard-themes.png" width="760" alt="Four Dashboard Themes"></a><br>
+  <em>Four Themes · Standard, Retro, Industrial, and Minimal</em>
 </p>
 
 <p align="center">
-  <a href="images/v2.0.25/dashboard-expandability.png"><img src="images/v2.0.25/dashboard-expandability.png" width="760" alt="Expandable Widgets"></a><br>
-  <em>Expandable · combine multiple widgets &amp; live readings</em>
+  <a href="images/v2.0.25/dashboard-expandability.png"><img src="images/v2.0.25/dashboard-expandability.png" width="720" alt="Expandable Dashboard Layout"></a><br>
+  <em>Expandable Canvas · Multi-widget layouts with live telemetry</em>
 </p>
 
 <p align="center">
   <a href="images/v2.0.25/widget-editor.png"><img src="images/v2.0.25/widget-editor.png" width="760" alt="Widget Editor"></a><br>
-  <em>Widget Editor · customize style, content &amp; display</em>
+  <em>Widget Editor · Customize data sources, formatting, and styling</em>
 </p>
 
 <p align="center">
-  <a href="images/v2.0.25/preset-placement.png"><img src="images/v2.0.25/preset-placement.png" width="600" alt="Widget Library and Presets"></a><br>
-  <em>Widget Library &amp; Presets · pick, place &amp; combine</em>
+  <a href="images/v2.0.25/preset-placement.png"><img src="images/v2.0.25/preset-placement.png" width="480" alt="Widget Library and Presets"></a><br>
+  <em>Widget Library &amp; Presets · Drag-and-drop custom layouts</em>
 </p>
 
 <p align="center">
-  <a href="images/v2.0.25/preset-sharing.png"><img src="images/v2.0.25/preset-sharing.png" width="720" alt="Preset Sharing"></a><br>
-  <em>Preset Sharing · export &amp; import layouts</em>
+  <a href="images/v2.0.25/preset-sharing.png"><img src="images/v2.0.25/preset-sharing.png" width="680" alt="Preset Sharing"></a><br>
+  <em>Preset Sharing · Export and import dashboard layouts with teammates</em>
 </p>
 
 <p align="center">
   <a href="images/ui/power-dashboard-en.png"><img src="images/ui/power-dashboard-en.png" width="760" alt="Power Dashboard"></a><br>
-  <em>Power Dashboard · grid storage, net rate &amp; live machine load</em>
+  <em>Built-In Power Dashboard · Grid trends, total storage, and machine power</em>
 </p>
 
 <p align="center">
   <a href="images/ui/production-dashboard-en.png"><img src="images/ui/production-dashboard-en.png" width="760" alt="Production Dashboard"></a><br>
-  <em>Production Dashboard · machine status &amp; production targets</em>
+  <em>Built-In Production Dashboard · Factory overview and production targets</em>
 </p>
 
-## BetterQuesting Quests
+**Custom Dashboards** include four visual themes, a full widget editor, ready-to-use Power and Production templates, and one-click preset code sharing.
 
-Ships with a built-in bilingual **28-quest** line covering wireless power, the terminal wheel, monitoring, info panels, Factory Mode, dashboard presets, monitoring profiles, matrix grouped inputs/mirrors, and ME quantum security, preserving progress across updates.
+---
+
+## BetterQuesting Questline
 
 <p align="center">
-  <a href="images/BetterQuest.png"><img src="images/BetterQuest.png" width="600" alt="28-quest line"></a>
+  <a href="images/BetterQuest.png"><img src="images/BetterQuest.png" width="760" alt="GTSWN BetterQuesting Questline"></a><br>
+  <em>28 Built-In Bilingual BetterQuesting Quests</em>
 </p>
+
+Ships with **28 bilingual quests** covering wireless EU basics, energy cells, ME quantum links, matrix grouping, Factory Mode, and Custom Dashboards.
+
+---
 
 ## License &amp; Credits
 
-Code is licensed under [AGPLv3](LICENSE) with [reasonable additional terms](AGPL-ADDITIONAL-TERMS.md). Designated independent assets are licensed under [CC BY-NC-ND 4.0](ASSET-LICENSE.md). Applies from v2.1.23. See [NOTICE](NOTICE.md) and [asset-scope.json](LICENSES/asset-scope.json).
+Code is licensed under [AGPLv3](LICENSE) with [reasonable additional terms](AGPL-ADDITIONAL-TERMS.md); designated standalone assets are licensed under [CC BY-NC-ND 4.0](ASSET-LICENSE.md). Both licenses apply separately starting from v2.1.23; existing valid grants remain unaffected. [Attribution, Third-Party Exceptions &amp; Compliance Notice](NOTICE.md) · [Asset Scope](LICENSES/asset-scope.json)
 
-Thanks to the GTNH, Applied Energistics 2, and Ender IO developers, and to players who shared in-world screenshots.
+Thanks to the GTNH team, Applied Energistics 2 &amp; Ender IO communities, and all playtesters.
