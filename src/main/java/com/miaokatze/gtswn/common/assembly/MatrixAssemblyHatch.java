@@ -89,6 +89,11 @@ interface MatrixAssemblyHatch extends MatrixAssemblyMember, IGridProxyable, ICra
     }
 
     @Override
+    default String getRawName() {
+        return matrixPort().rawDisplayName();
+    }
+
+    @Override
     default TileEntity getTileEntity() {
         return (TileEntity) getBaseMetaTileEntity();
     }

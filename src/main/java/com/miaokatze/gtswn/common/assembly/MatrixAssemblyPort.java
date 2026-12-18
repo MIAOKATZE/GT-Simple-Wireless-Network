@@ -21,6 +21,7 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtswn.assembly.nativeintegration.NativeAssemblyAdapter;
@@ -35,11 +36,15 @@ import appeng.api.networking.crafting.ICraftingProviderHelper;
 import appeng.api.networking.events.MENetworkCraftingPatternChange;
 import appeng.api.util.AECableType;
 import appeng.api.util.DimensionalCoord;
+import appeng.core.AppEng;
+import appeng.core.sync.GuiBridge;
+import appeng.items.tools.quartz.ToolQuartzCuttingKnife;
 import appeng.me.GridAccessException;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
 import gregtech.api.enums.ItemList;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
+import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 
 /** Shared AE lifecycle and durable identity for the two physical member types. */
 public final class MatrixAssemblyPort {
@@ -84,6 +89,47 @@ public final class MatrixAssemblyPort {
 
     public String displayName() {
         return customName == null ? ((IMetaTileEntity) member).getLocalName() : customName;
+    }
+
+    public String rawDisplayName() {
+        return customName == null ? defaultNameKey() : customName;
+    }
+
+    public String defaultNameKey() {
+        if (member.matrixFluid()) {
+            return member.matrixMirror() ? "gtswn.matrix.fluid.mirror.name" : "gtswn.matrix.fluid.name";
+        }
+        return member.matrixMirror() ? "gtswn.matrix.item.mirror.name" : "gtswn.matrix.item.name";
+    }
+
+    public boolean isQuartzCuttingKnife(EntityPlayer player) {
+        if (player == null || player.inventory == null) return false;
+        ItemStack held = player.inventory.getCurrentItem();
+        return held != null && held.getItem() instanceof ToolQuartzCuttingKnife;
+    }
+
+    @FunctionalInterface
+    interface RenamerOpener {
+
+        void open(IGregTechTileEntity tile, EntityPlayer player, ForgeDirection side);
+    }
+
+    static RenamerOpener renamerOpener = (tile, player, side) -> player.openGui(
+        AppEng.instance(),
+        GuiBridge.GUI_RENAMER.ordinal() << 5 | side.ordinal(),
+        tile.getWorld(),
+        tile.getXCoord(),
+        tile.getYCoord(),
+        tile.getZCoord());
+
+    public boolean openRenamer(IGregTechTileEntity tile, EntityPlayer player, ForgeDirection side) {
+        ItemStack held = player.inventory.getCurrentItem();
+        if (held == null || !(held.getItem() instanceof ToolQuartzCuttingKnife)) return false;
+        if (ForgeEventFactory.onItemUseStart(player, held, 1) <= 0) return false;
+        if (tile.isServerSide()) {
+            renamerOpener.open(tile, player, side);
+        }
+        return true;
     }
 
     public UUID memberId() {

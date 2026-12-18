@@ -11,8 +11,13 @@ import java.lang.reflect.Field;
 import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import org.junit.Test;
 
@@ -20,6 +25,8 @@ import appeng.api.util.IInterfaceViewable;
 import appeng.container.implementations.ContainerRenamer;
 import appeng.core.sync.packets.PacketValueConfig;
 import appeng.helpers.ICustomNameObject;
+import appeng.items.tools.quartz.ToolQuartzCuttingKnife;
+import cpw.mods.fml.common.registry.RegistryDelegate;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.api.metatileentity.CommonMetaTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
@@ -129,6 +136,81 @@ public class MatrixRenamingTest {
         assertEquals(original, saved);
     }
 
+    @Test
+    public void unnamedMembersExposeTranslationKeysAsRawInterfaceTerminalNames() throws Exception {
+        for (Class<?> type : TYPES) for (boolean mirror : new boolean[] { false, true }) {
+            Fixture fixture = new Fixture(type, mirror);
+            String expectedKey = type == MatrixFluidInputHatch.class
+                ? (mirror ? "gtswn.matrix.fluid.mirror.name" : "gtswn.matrix.fluid.name")
+                : (mirror ? "gtswn.matrix.item.mirror.name" : "gtswn.matrix.item.name");
+            assertEquals(expectedKey, ((IInterfaceViewable) fixture.member).getRawName());
+            fixture.tile.setCustomName("自定义矩阵仓");
+            assertEquals("自定义矩阵仓", ((IInterfaceViewable) fixture.member).getRawName());
+            fixture.tile.setCustomName("");
+            assertEquals(expectedKey, ((IInterfaceViewable) fixture.member).getRawName());
+        }
+    }
+
+    @Test
+    public void rightClickWithQuartzCuttingKnifeOpensRenamerInsteadOfMatrixUi() throws Exception {
+        ToolQuartzCuttingKnife knife = (ToolQuartzCuttingKnife) allocate(ToolQuartzCuttingKnife.class);
+        set(Item.class, knife, "delegate", new RegistryDelegate<Item>() {
+
+            @Override
+            public Item get() {
+                return knife;
+            }
+
+            @Override
+            public String name() {
+                return "appliedenergistics2:item.ToolCertusQuartzCuttingKnife";
+            }
+
+            @Override
+            public Class<Item> type() {
+                return Item.class;
+            }
+        });
+        World serverWorld = (World) allocate(WorldServer.class);
+        serverWorld.isRemote = false;
+        MatrixAssemblyPort.RenamerOpener originalOpener = MatrixAssemblyPort.renamerOpener;
+        final int[] openerCalls = { 0 };
+        final ForgeDirection[] openedSide = { null };
+        final int[] openedCoords = new int[3];
+        MatrixAssemblyPort.renamerOpener = (tile, player, side) -> {
+            openerCalls[0]++;
+            openedSide[0] = side;
+            openedCoords[0] = tile.getXCoord();
+            openedCoords[1] = tile.getYCoord();
+            openedCoords[2] = tile.getZCoord();
+        };
+        try {
+            for (Class<?> type : TYPES) for (boolean mirror : new boolean[] { false, true }) {
+                openerCalls[0] = 0;
+                openedSide[0] = null;
+                Fixture fixture = new Fixture(type, mirror);
+                fixture.tile.setWorldObj(serverWorld);
+                fixture.tile.xCoord = 12;
+                fixture.tile.yCoord = 64;
+                fixture.tile.zCoord = -8;
+                QuietPlayer player = (QuietPlayer) allocate(QuietPlayer.class);
+                player.inventory = new InventoryPlayer(player);
+                player.inventory.currentItem = 0;
+                player.inventory.mainInventory[0] = new ItemStack(knife);
+                assertTrue(fixture.port.isQuartzCuttingKnife(player));
+
+                boolean handled = ((MetaTileEntity) fixture.member)
+                    .onRightclick(fixture.tile, player, ForgeDirection.NORTH, 0.5f, 0.5f, 0.5f);
+                assertTrue(handled);
+                assertEquals(1, openerCalls[0]);
+                assertEquals(ForgeDirection.NORTH, openedSide[0]);
+                assertArrayEquals(new int[] { 12, 64, -8 }, openedCoords);
+            }
+        } finally {
+            MatrixAssemblyPort.renamerOpener = originalOpener;
+        }
+    }
+
     private static final class Fixture {
 
         final MatrixAssemblyMember member;
@@ -173,6 +255,12 @@ public class MatrixRenamingTest {
     private static final class QuietPlayer extends EntityPlayerMP {
 
         boolean closed;
+        int openGuiCalls;
+        Object openedMod;
+        int openedGuiId;
+        int openedX;
+        int openedY;
+        int openedZ;
 
         private QuietPlayer() {
             super(null, null, null, null);
@@ -181,6 +269,16 @@ public class MatrixRenamingTest {
         @Override
         public void closeScreen() {
             closed = true;
+        }
+
+        @Override
+        public void openGui(Object mod, int modGuiId, World world, int x, int y, int z) {
+            openGuiCalls++;
+            openedMod = mod;
+            openedGuiId = modGuiId;
+            openedX = x;
+            openedY = y;
+            openedZ = z;
         }
     }
 

@@ -236,6 +236,15 @@ public final class MatrixItemInputBus extends MTEHatchInputBus implements Matrix
     }
 
     @Override
+    public boolean onRightclick(IGregTechTileEntity tile, EntityPlayer player, ForgeDirection side, float x, float y,
+        float z) {
+        if (matrix.isQuartzCuttingKnife(player)) {
+            return matrix.openRenamer(tile, player, side);
+        }
+        return super.onRightclick(tile, player, side, x, y, z);
+    }
+
+    @Override
     public boolean onRightclick(IGregTechTileEntity tile, EntityPlayer player) {
         if (!matrix.tryBindDataStick(player)) matrix.open(player);
         return true;
