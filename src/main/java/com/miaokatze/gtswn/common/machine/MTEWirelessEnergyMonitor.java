@@ -878,9 +878,9 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
             V8ControlSurfaces.skinInput(GtswnV9.SKIN, field)
                 .name("wireless_monitor." + fieldName)
                 .pos(80, y)
-                .size(179, 16)
+                .size(167, 16)
                 .value(value));
-        thresholdButton(rules, firstControl, fieldName, "minus", "-", 263, y, () -> {
+        thresholdButton(rules, firstControl, fieldName, "minus", "-", 251, y, 24, () -> {
             long current = value.getLongValue();
             long step = thresholdStep(current);
             value.setValue(current == step ? current - Math.max(1, step / 10) : safeAddStep(current, -step));
@@ -891,8 +891,9 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
             fieldName,
             "plus",
             "+",
-            294,
+            278,
             y,
+            24,
             () -> value.setValue(safeAddStep(value.getLongValue(), thresholdStep(value.getLongValue()))));
         thresholdButton(
             rules,
@@ -900,8 +901,9 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
             fieldName,
             "mul10",
             "×10",
-            325,
+            305,
             y,
+            38,
             () -> value.setValue(safeMul10(value.getLongValue())));
         thresholdButton(
             rules,
@@ -909,8 +911,9 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
             fieldName,
             "div10",
             "÷10",
-            356,
+            346,
             y,
+            38,
             () -> value.setValue(value.getLongValue() / 10));
     }
 
@@ -925,11 +928,11 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
     }
 
     private void thresholdButton(ParentWidget<?> rules, int id, String field, String tooltip, String mark, int x, int y,
-        Runnable action) {
+        int width, Runnable action) {
         rules.child(
             GtswnV9.button("wireless_monitor.control." + id, () -> mark, action)
                 .pos(x, y)
-                .size(28, 16)
+                .size(width, 16)
                 .addTooltipLine(translate("gtswn.ui.tooltip." + field + "." + tooltip)));
     }
 
