@@ -372,7 +372,7 @@ public final class MatrixFluidInputHatch extends MTEHatchInput implements Matrix
 
     @Override
     public void onUnload() {
-        matrix.removed();
+        matrix.unloaded();
         super.onUnload();
     }
 

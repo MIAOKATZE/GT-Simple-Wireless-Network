@@ -7,12 +7,17 @@ import static org.junit.Assert.*;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import org.junit.Test;
@@ -21,6 +26,7 @@ import appeng.api.networking.GridFlags;
 import appeng.api.networking.IGridNode;
 import appeng.me.helpers.AENetworkProxy;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
+import gregtech.api.metatileentity.CommonBaseMetaTileEntity;
 
 public class MatrixProxyLifecycleTest {
 
@@ -115,6 +121,69 @@ public class MatrixProxyLifecycleTest {
         assertFalse(pending.getBoolean(fixture.port));
     }
 
+    @Test
+    public void unloadingMemberDoesNotWakeSleepingMasterDuringWorldUnload() throws Exception {
+        Field singleton = field(sun.misc.Unsafe.class, "theUnsafe");
+        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) singleton.get(null);
+        FakeUnloadWorld world = (FakeUnloadWorld) unsafe.allocateInstance(FakeUnloadWorld.class);
+        world.loadedTileEntityList = new ArrayList<>();
+
+        Fixture master = new Fixture();
+        Fixture follower = new Fixture();
+        master.tile.setWorldObj(world);
+        follower.tile.setWorldObj(world);
+        world.masterTile = master.tile;
+
+        OrderedAssemblyGroup group = group(master.member);
+        field(OrderedAssemblyGroup.class, "items").set(group, Arrays.asList(master.member, follower.member));
+        field(OrderedAssemblyGroup.class, "members").set(group, Arrays.asList(master.member, follower.member));
+        field(OrderedAssemblyGroup.class, "verified").setBoolean(group, true);
+        field(MatrixAssemblyPort.class, "group").set(master.port, group);
+        field(MatrixAssemblyPort.class, "group").set(follower.port, group);
+
+        Field tickDisabled = field(CommonBaseMetaTileEntity.class, "mTickDisabled");
+        tickDisabled.setBoolean(master.tile, true);
+
+        TileEntity sentinel = new TileEntity();
+        world.loadedTileEntityList.add(follower.tile);
+        world.loadedTileEntityList.add(sentinel);
+
+        // Mirror GTProxy.onWorldUnload iterating World.loadedTileEntityList with processingLoadedTiles == false.
+        Iterator<?> it = world.loadedTileEntityList.iterator();
+        assertSame(follower.tile, it.next());
+        follower.port.unloaded();
+        assertSame(sentinel, it.next());
+
+        assertFalse(group.isVerified());
+        assertFalse(group.isWakeSuppressed());
+        assertTrue(
+            "Unload must not wake sleeping master into loadedTileEntityList",
+            tickDisabled.getBoolean(master.tile));
+        assertFalse(world.loadedTileEntityList.contains(master.tile));
+    }
+
+    private static final class FakeUnloadWorld extends WorldServer {
+
+        TileEntity masterTile;
+
+        private FakeUnloadWorld() {
+            super(null, null, null, 0, null, null);
+        }
+
+        @Override
+        public boolean blockExists(int x, int y, int z) {
+            return true;
+        }
+
+        @Override
+        public TileEntity getTileEntity(int x, int y, int z) {
+            return masterTile;
+        }
+
+        @Override
+        public void markTileEntityChunkModified(int x, int y, int z, TileEntity tile) {}
+    }
+
     private static MatrixAssemblyMember member() {
         return (MatrixAssemblyMember) Proxy.newProxyInstance(
             MatrixAssemblyMember.class.getClassLoader(),
@@ -150,6 +219,7 @@ public class MatrixProxyLifecycleTest {
 
     private static final class Fixture {
 
+        final BaseMetaTileEntity tile;
         final MatrixAssemblyMember member;
         final MatrixAssemblyPort port;
         final RecordingProxy proxy = new RecordingProxy();
@@ -157,7 +227,7 @@ public class MatrixProxyLifecycleTest {
         Fixture() throws Exception {
             MatrixAssemblyPort[] holder = new MatrixAssemblyPort[1];
             Field singleton = field(sun.misc.Unsafe.class, "theUnsafe");
-            BaseMetaTileEntity tile = (BaseMetaTileEntity) ((sun.misc.Unsafe) singleton.get(null))
+            tile = (BaseMetaTileEntity) ((sun.misc.Unsafe) singleton.get(null))
                 .allocateInstance(BaseMetaTileEntity.class);
             field(BaseMetaTileEntity.class, "mFacing").set(tile, ForgeDirection.NORTH);
             member = (MatrixAssemblyMember) Proxy.newProxyInstance(

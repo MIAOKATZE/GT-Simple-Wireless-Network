@@ -429,7 +429,14 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         return (stage == Stage.IDLE || stage == Stage.STAGED) && !refunding;
     }
 
+    private int wakeSuppressedDepth;
+
+    boolean isWakeSuppressed() {
+        return wakeSuppressedDepth > 0;
+    }
+
     void wakeMaster() {
+        if (wakeSuppressedDepth > 0) return;
         MatrixAssemblyPort port = master == null ? null : master.matrixPort();
         if (port != null) port.wake();
     }
@@ -898,17 +905,30 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
     }
 
     public void invalidate(String message) {
-        topologyChanged();
-        boolean wasVerified = verified;
-        verified = false;
-        reason = message;
-        networkChanged();
-        for (MatrixAssemblyMember member : members) member.matrixPort()
-            .connectionMask(0);
-        if (wasVerified) {
-            dirty();
-            if (isPresent(master)) master.matrixPort()
-                .changed();
+        invalidate(message, true);
+    }
+
+    void invalidateForUnload(String message) {
+        invalidate(message, false);
+    }
+
+    private void invalidate(String message, boolean allowWake) {
+        if (!allowWake) wakeSuppressedDepth++;
+        try {
+            topologyChanged();
+            boolean wasVerified = verified;
+            verified = false;
+            reason = message;
+            networkChanged();
+            for (MatrixAssemblyMember member : members) member.matrixPort()
+                .connectionMask(0);
+            if (wasVerified) {
+                dirty();
+                if (isPresent(master)) master.matrixPort()
+                    .changed();
+            }
+        } finally {
+            if (!allowWake) wakeSuppressedDepth--;
         }
     }
 

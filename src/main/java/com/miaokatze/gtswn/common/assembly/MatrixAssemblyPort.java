@@ -15,14 +15,17 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.StatCollector;
+import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtswn.assembly.nativeintegration.NativeAssemblyAdapter;
 import com.miaokatze.gtswn.assembly.nativeintegration.NativeAssemblySession;
+import com.miaokatze.gtswn.common.quantum.QuantumTileLifecycle;
 
 import appeng.api.networking.GridFlags;
 import appeng.api.networking.IGridNode;
@@ -150,6 +153,16 @@ public final class MatrixAssemblyPort {
         if (proxy != null) proxy.invalidate();
     }
 
+    /**
+     * Chunk/world unload path: GTProxy.onWorldUnload iterates World.loadedTileEntityList directly with
+     * processingLoadedTiles == false, so waking a sleeping master via enableTicking() would mutate that list and
+     * trigger ConcurrentModificationException.
+     */
+    public void unloaded() {
+        if (group != null) group.invalidateForUnload("member_unloaded");
+        if (proxy != null) proxy.onChunkUnload();
+    }
+
     public void structureChecked(NativeAssemblySession session, boolean formed) {
         OrderedAssemblyGroup.structureChecked(member, session, formed);
     }
@@ -185,8 +198,15 @@ public final class MatrixAssemblyPort {
     }
 
     void wake() {
-        if (supportsTickSleep())
-            ((gregtech.api.metatileentity.BaseMetaTileEntity) member.getBaseMetaTileEntity()).enableTicking();
+        if (group != null && group.isWakeSuppressed()) return;
+        if (!supportsTickSleep()) return;
+        gregtech.api.metatileentity.BaseMetaTileEntity bmte = (gregtech.api.metatileentity.BaseMetaTileEntity) member
+            .getBaseMetaTileEntity();
+        World world = bmte.getWorld();
+        if (QuantumTileLifecycle.isWorldUnloading(world)) return;
+        MinecraftServer server = MinecraftServer.getServer();
+        if (server != null && !world.isRemote && !server.isServerRunning()) return;
+        bmte.enableTicking();
     }
 
     void sleepIfIdle(long tick) {

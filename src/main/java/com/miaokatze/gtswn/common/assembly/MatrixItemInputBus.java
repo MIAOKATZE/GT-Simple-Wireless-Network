@@ -291,7 +291,7 @@ public final class MatrixItemInputBus extends MTEHatchInputBus implements Matrix
 
     @Override
     public void onUnload() {
-        matrix.removed();
+        matrix.unloaded();
         super.onUnload();
     }
 
