@@ -1,6 +1,51 @@
 {
   "items": [
     {
+      "id": "Industrial_Dashboard",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "同向铺满矩形，宽高各最多 64 格。"
+          },
+          {
+            "type": "line",
+            "text": "右击任一块，选择 F10 整页或一张卡片。"
+          },
+          {
+            "type": "line",
+            "text": "附近玩家可见，只有放置者能更改。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit",
+            "binding": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "同向铺满矩形，宽高各最多 64 格。"
+          },
+          {
+            "type": "line",
+            "text": "右击任一块，选择 F10 整页或一张卡片。"
+          },
+          {
+            "type": "line",
+            "text": "附近玩家可见，只有放置者能更改。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit",
+            "binding": "credit"
+          }
+        ]
+      }
+    },
+    {
       "id": "TestCoin",
       "tiers": {
         "common": [

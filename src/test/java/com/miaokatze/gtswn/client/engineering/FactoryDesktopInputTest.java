@@ -1232,6 +1232,8 @@ public class FactoryDesktopInputTest {
         activate("share");
         rebuild();
         assertNotNull(scene.find("share-panel"));
+        for (String button : new String[] { "web-offline", "web-local", "web-public", "web-copy", "web-stop" })
+            assertNotNull(button, scene.find(button));
         assertNotNull(scene.find("preset-export"));
         assertNull(scene.find("library"));
         FactoryDesktop.flush();

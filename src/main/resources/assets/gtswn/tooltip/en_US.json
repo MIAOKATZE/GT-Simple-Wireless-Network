@@ -2,6 +2,51 @@
   "mod": "GTSWN",
   "items": [
     {
+      "id": "Industrial_Dashboard",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Fill a rectangle up to 64 × 64 with panels facing the same way."
+          },
+          {
+            "type": "line",
+            "text": "Right-click any panel to show your F10 layout or one card."
+          },
+          {
+            "type": "line",
+            "text": "Anyone nearby can view it. Only the placer can edit it."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit",
+            "binding": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Fill a rectangle up to 64 × 64 with panels facing the same way."
+          },
+          {
+            "type": "line",
+            "text": "Right-click any panel to show your F10 layout or one card."
+          },
+          {
+            "type": "line",
+            "text": "Anyone nearby can view it. Only the placer can edit it."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit",
+            "binding": "credit"
+          }
+        ]
+      }
+    },
+    {
       "id": "TestCoin",
       "tiers": {
         "common": [

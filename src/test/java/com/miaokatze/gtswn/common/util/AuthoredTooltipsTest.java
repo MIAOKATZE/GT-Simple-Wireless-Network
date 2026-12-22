@@ -96,14 +96,16 @@ public class AuthoredTooltipsTest {
                         .getAsJsonObject();
                 }
                 assertEquals(
-                    23,
+                    24,
                     catalog.getAsJsonArray("items")
                         .size());
+                java.util.Set<String> ids = new java.util.HashSet<>();
                 int meta = 0;
                 for (JsonElement element : catalog.getAsJsonArray("items")) {
                     JsonObject definition = element.getAsJsonObject();
                     String id = definition.get("id")
                         .getAsString();
+                    assertTrue(id, ids.add(id));
                     ItemStack stack = new ItemStack(item, 1, meta++);
                     int count = definition.getAsJsonObject("tiers")
                         .has("detail") ? 3 : 2;
@@ -138,6 +140,7 @@ public class AuthoredTooltipsTest {
                         assertTrue(NativeTooltipPage.act(TooltipPages.identity(stack), NativeTooltipPage.Action.TIER));
                     }
                 }
+                assertTrue(ids.contains("Industrial_Dashboard"));
                 assertPendingConnection();
                 assertForgeTooltip(new ItemStack(energy), "GTswn_Cover_Energy_Wireless", null);
                 assertForgeTooltip(new ItemStack(power), "GTswn_Cover_Dynamo_Wireless", null);

@@ -75,6 +75,9 @@ public final class ReadonlyWebAdapter implements HttpHandler {
         this.clock = java.util.Objects.requireNonNull(clock);
         this.lastPublicationNanos = clock.getAsLong() - PUBLICATION_LEASE_NANOS;
         this.egress = new Budget(bytesPerSecond, Math.max(MAX_RESPONSE + 1024, bytesPerSecond));
+        assets.put("/view", asset("view.html", "text/html; charset=utf-8"));
+        assets.put("/view.js", asset("view.js", "application/javascript; charset=utf-8"));
+        assets.put("/view.css", asset("view.css", "text/css; charset=utf-8"));
         assets.put("/", asset("index.html", "text/html; charset=utf-8"));
         assets.put("/dashboard.js", asset("dashboard.js", "application/javascript; charset=utf-8"));
         assets.put("/dashboard.css", asset("dashboard.css", "text/css; charset=utf-8"));
@@ -234,9 +237,32 @@ public final class ReadonlyWebAdapter implements HttpHandler {
             }
             String path = exchange.getRequestURI()
                 .getRawPath();
+            boolean playerPage = "/api/view".equals(path);
             boolean api = "/api/snapshots".equals(path);
             Published current = published;
             Encoded encoded = api ? current.encoded : assets.get(path);
+            if (playerPage) {
+                List<String> auth = exchange.getRequestHeaders()
+                    .get("Authorization");
+                String host = exchange.getRequestHeaders()
+                    .getFirst("Host");
+                boolean direct = host != null && (host.startsWith("127.0.0.1:") || host.startsWith("[::1]:"))
+                    && !exchange.getRequestHeaders()
+                        .containsKey("X-Forwarded-For")
+                    && !exchange.getRequestHeaders()
+                        .containsKey("Forwarded");
+                PlayerPages.Page page = PlayerPages
+                    .authenticate(auth != null && auth.size() == 1 ? auth.get(0) : null, direct);
+                if (page == null) {
+                    error(exchange, authenticationFailures.take(1) ? 401 : 429);
+                    return;
+                }
+                encoded = PlayerPages.read(page);
+                if (encoded == null) {
+                    error(exchange, 503);
+                    return;
+                }
+            }
             if (encoded == null) {
                 error(exchange, 404);
                 return;
@@ -251,16 +277,19 @@ public final class ReadonlyWebAdapter implements HttpHandler {
                 error(exchange, 401);
                 return;
             }
-            if (api && !currentPublication(current)) {
+            if (api && !currentPublication(current) || playerPage && !PlayerPages.current(encoded)) {
                 error(exchange, 503);
                 return;
             }
             Headers out = exchange.getResponseHeaders();
             secureHeaders(out);
             out.set("Content-Type", encoded.type);
-            out.set("Cache-Control", api ? "private, no-cache, no-store" : "public, max-age=3600, must-revalidate");
+            out.set(
+                "Cache-Control",
+                api || playerPage || path.startsWith("/view") ? "private, no-cache, no-store"
+                    : "public, max-age=3600, must-revalidate");
             out.set("ETag", encoded.etag);
-            out.set("Vary", api ? "Authorization, Accept-Encoding" : "Accept-Encoding");
+            out.set("Vary", api || playerPage ? "Authorization, Accept-Encoding" : "Accept-Encoding");
             if (encoded.etag.equals(
                 exchange.getRequestHeaders()
                     .getFirst("If-None-Match"))) {
@@ -268,7 +297,7 @@ public final class ReadonlyWebAdapter implements HttpHandler {
                     exchange.close();
                     return;
                 }
-                if (api && !currentPublication(current)) {
+                if (api && !currentPublication(current) || playerPage && !PlayerPages.current(encoded)) {
                     exchange.close();
                     return;
                 }
@@ -286,7 +315,7 @@ public final class ReadonlyWebAdapter implements HttpHandler {
             }
             if (gzip) out.set("Content-Encoding", "gzip");
             out.set("Content-Length", Integer.toString(body.length));
-            if (api && !currentPublication(current)) {
+            if (api && !currentPublication(current) || playerPage && !PlayerPages.current(encoded)) {
                 exchange.close();
                 return;
             }

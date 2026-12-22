@@ -297,6 +297,23 @@ public final class PortableProfileAdapter {
     }
 
     /** Select the bounded prefix before copying raw history; the legacy full-snapshot API is unchanged. */
+    public static Long displayAmount(MonitorProfile profile, String panelId, String key) {
+        for (Map.Entry<String, SourceKey> entry : profile.sources()
+            .entrySet()) {
+            if (entry.getValue().kind != SourceKey.Kind.AE || !entry.getKey()
+                .endsWith("|" + panelId)) continue;
+            TileEntityNetworkInfoPanel tile = panel(entry.getKey());
+            AEMonitorDataSet data = aeDataSet(tile);
+            if (data == null) return null;
+            AEMonitorSample sample = data.newest(key);
+            if (sample == null) return null;
+            long age = tile.getWorldObj()
+                .getTotalWorldTime() - sample.tick;
+            return age >= 0 && age <= 200 ? sample.amount : null;
+        }
+        return null;
+    }
+
     static List<WebDashboardSnapshot.Card> exportAE(AEMonitorDataSet dataSet, int maxCards) {
         List<WebDashboardSnapshot.Card> cards = new ArrayList<>();
         int limit = Math.max(0, Math.min(WebDashboardSnapshot.MAX_CARDS, maxCards));

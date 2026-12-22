@@ -147,6 +147,10 @@ public final class FactoryDashboard extends Gui {
         PortableSuperDashboard.factoryScreens(WorkbenchHud.dashboardVisible());
         FactoryDesktop.tick(WorkbenchHud.dashboardVisible());
         if (!WorkbenchHud.dashboardVisible()) motion.clear();
+        refreshReadings(snapshot);
+    }
+
+    static void refreshReadings(EngineeringTerminalHudSnapshot snapshot) {
         EngineeringTerminalHudSnapshot.Source source = snapshot.device;
         if (deviceRevision != source.revision || deviceFresh != source.fresh
             || !java.util.Objects.equals(deviceSource, source.terminalId)) {
@@ -571,7 +575,7 @@ public final class FactoryDashboard extends Gui {
         openWidget(widget, r);
     }
 
-    private static String fieldValue(String field, WidgetSpec widget, Entry entry, EngineeringSnapshot power,
+    static String fieldValue(String field, WidgetSpec widget, Entry entry, EngineeringSnapshot power,
         EngineeringTerminalHudSnapshot snapshot) {
         boolean valid = power != null && power.slot == 2 && "ok".equals(power.status) && power.monitored > 0;
         if ("source".equals(field)) return widget.device != null ? widget.device.source.toString()
@@ -671,8 +675,7 @@ public final class FactoryDashboard extends Gui {
         hits.add(new Hit(r, WorkbenchHud::openDevices));
     }
 
-    private static BigDecimal metric(WidgetSpec widget, EngineeringSnapshot power,
-        EngineeringTerminalHudSnapshot snapshot) {
+    static BigDecimal metric(WidgetSpec widget, EngineeringSnapshot power, EngineeringTerminalHudSnapshot snapshot) {
         String field = widget.metricField;
         if (requiresDevice(widget)) {
             DesktopDeviceSources.Reading reading = widget.device == null ? null
@@ -753,7 +756,11 @@ public final class FactoryDashboard extends Gui {
         return painting.numberFormat.format(value) + " " + plotUnit + ("EU/t".equals(plotUnit) ? gridTier(value) : "");
     }
 
-    private static String numeric(BigDecimal value) {
+    static double runningFraction() {
+        return deviceFresh && !devices.isEmpty() ? running / (double) devices.size() : -1;
+    }
+
+    static String numeric(BigDecimal value) {
         if (value == null) return "—";
         if (value.abs()
             .compareTo(BigDecimal.TEN.pow(18)) >= 0)
@@ -1427,7 +1434,7 @@ public final class FactoryDashboard extends Gui {
                 .isGamePaused() ? "paused" : "stale"));
     }
 
-    private static String sourceQuality(EngineeringTerminalHudSnapshot.Source s) {
+    static String sourceQuality(EngineeringTerminalHudSnapshot.Source s) {
         return s.terminalId == null ? tr("no.device")
             : s.receivedAtMillis == 0 ? StatCollector.translateToLocal("gtswn.factory.waiting")
                 : !s.fresh ? historicalStatus()
@@ -1441,7 +1448,7 @@ public final class FactoryDashboard extends Gui {
         return text;
     }
 
-    private static String deviceCountFoot() {
+    static String deviceCountFoot() {
         return countLabel("running", running) + " · "
             + countLabel("idle", idle)
             + " · "

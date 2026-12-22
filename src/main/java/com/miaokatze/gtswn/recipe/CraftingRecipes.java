@@ -47,7 +47,7 @@ import gtPlusPlus.core.material.MaterialsAlloy;
 public class CraftingRecipes {
 
     /** 工作台合成配方总数，仅用于注册汇总日志的分母 */
-    private static final int RECIPE_TOTAL = 7;
+    private static final int RECIPE_TOTAL = 8;
 
     /**
      * 初始化所有工作台合成配方
@@ -173,7 +173,17 @@ public class CraftingRecipes {
      */
     private static void registerAllRecipes() {
         GameRegistry.addRecipe(new MonitorBatteryRecipe());
-        int registered = 0;
+        GameRegistry.addRecipe(
+            new net.minecraftforge.oredict.ShapedOreRecipe(
+                new ItemStack(com.miaokatze.gtswn.register.BlockRegistrar.industrialDashboard, 4),
+                " P ",
+                "PSP",
+                " P ",
+                'P',
+                Network_Info_Panel_Extender.get(1),
+                'S',
+                ItemList.Sensor_LV.get(1)));
+        int registered = 1;
         // 便携无线监测终端
         if (addPortableMonitorRecipe()) {
             registered++;

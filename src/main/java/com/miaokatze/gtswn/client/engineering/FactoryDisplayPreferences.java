@@ -164,7 +164,7 @@ public final class FactoryDisplayPreferences {
     /** Only absolute slicing is world/player/dimension scoped; portable UI and orientation are global preferences. */
     static String currentSliceProfile() {
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.thePlayer == null || mc.theWorld == null) return "";
+        if (mc == null || mc.thePlayer == null || mc.theWorld == null) return "";
         String world = mc.isSingleplayer() && mc.getIntegratedServer() != null ? "local:" + mc.getIntegratedServer()
             .getFolderName() : mc.func_147104_D() == null ? "" : "server:" + mc.func_147104_D().serverIP;
         if (world.isEmpty()) return "";

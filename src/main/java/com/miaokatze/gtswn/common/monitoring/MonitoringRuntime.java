@@ -50,6 +50,7 @@ public final class MonitoringRuntime {
     }
 
     public static void stop() {
+        com.miaokatze.gtswn.common.dashboard.DashboardRuntime.clear();
         ReadonlyWebService.stop();
         TelemetryTransport.clear();
         MonitorCapabilities.clear();
@@ -69,7 +70,8 @@ public final class MonitoringRuntime {
 
     @SubscribeEvent
     public void tick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !ReadonlyWebService.isRunning()) return;
+        if (event.phase == TickEvent.Phase.END) com.miaokatze.gtswn.common.dashboard.DashboardRuntime.tick();
+        if (event.phase != TickEvent.Phase.END || !Config.monitorWebEnabled || !ReadonlyWebService.isRunning()) return;
         MinecraftServer server = MinecraftServer.getServer();
         World world = server == null ? null : server.worldServerForDimension(0);
         if (world == null) {

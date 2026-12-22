@@ -12,7 +12,7 @@ final class DashboardClock {
 
     final double hour, minute, second;
 
-    private DashboardClock(double seconds) {
+    DashboardClock(double seconds) {
         double daySeconds = seconds - Math.floor(seconds / 86400) * 86400;
         hour = daySeconds % 43200 / 43200;
         minute = daySeconds % 3600 / 3600;

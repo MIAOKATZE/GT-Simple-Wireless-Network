@@ -20,6 +20,7 @@ public class Config {
     public static int monitorPlayerBytesPerSecond = 65536;
     public static int monitorGlobalBytesPerSecond = 262144;
     public static int monitorPendingPerPlayer = 16;
+    public static String dashboardPublicOrigin = "";
     public static boolean monitorWebEnabled = false;
     public static String monitorWebBindAddress = "127.0.0.1";
     public static int monitorWebPort = 8765;
@@ -50,6 +51,11 @@ public class Config {
             1,
             64,
             "Bounded replaceable telemetry states per player; does not drop ordered gameplay actions.");
+        dashboardPublicOrigin = c.getString(
+            "DashboardPublicOrigin",
+            category,
+            "",
+            "External HTTPS origin for player links, e.g. https://dashboard.example.org. Empty disables public sharing.");
         monitorWebEnabled = c.getBoolean(
             "WebEnabled",
             category,

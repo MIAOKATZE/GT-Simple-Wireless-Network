@@ -237,6 +237,7 @@ public class ClientProxy extends CommonProxy {
         FMLCommonHandler.instance()
             .bus()
             .register(new LinkNodeDismantleTriggerHandler());
+        com.miaokatze.gtswn.client.engineering.DashboardClient.register();
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityNetworkInfoPanel.class, new RenderNetworkInfoPanel());
 
         // v1.6.1 问题 1：注册量子节点 ISBRH（线缆形态：小核心 + 朝 AE 网格宿主的连接臂）。
@@ -472,6 +473,11 @@ public class ClientProxy extends CommonProxy {
                 }
             }
         });
+    }
+
+    @Override
+    public void dashboard(com.miaokatze.gtswn.network.DashboardPacket.Reply reply, Object handler) {
+        com.miaokatze.gtswn.client.engineering.DashboardClient.enqueue(reply, handler);
     }
 
     @Override

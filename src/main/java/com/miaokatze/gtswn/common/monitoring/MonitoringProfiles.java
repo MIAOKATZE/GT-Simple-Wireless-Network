@@ -85,7 +85,10 @@ public final class MonitoringProfiles extends WorldSavedData {
         World root = server == null ? requested : server.worldServerForDimension(0);
         if (root == null) root = requested;
         if (root == null || root.isRemote) return null;
-        return (MonitoringProfiles) root.perWorldStorage.loadData(MonitoringProfiles.class, DATA_NAME);
+        MonitoringProfiles existing = (MonitoringProfiles) root.perWorldStorage
+            .loadData(MonitoringProfiles.class, DATA_NAME);
+        if (existing != null) existing.world = root;
+        return existing;
     }
 
     public UUID epoch() {
@@ -133,7 +136,7 @@ public final class MonitoringProfiles extends WorldSavedData {
     }
 
     public boolean hasOfflineObservation(String locator) {
-        for (MonitorProfile profile : profiles.values()) if (profile.offline && profile.sources()
+        for (MonitorProfile profile : profiles.values()) if (observing(profile) && profile.sources()
             .containsKey(locator) && authorizedSources(profile, true)) return true;
         return false;
     }
@@ -498,40 +501,57 @@ public final class MonitoringProfiles extends WorldSavedData {
         markDirty();
     }
 
+    // One owner preference per saved dashboard (same dimension scope as the F10 layout).
+    private final Map<String, Boolean> dashboardOffline = new LinkedHashMap<>();
+
+    public boolean dashboardOffline(UUID owner, int dimension, boolean fallback) {
+        return dashboardOffline.getOrDefault(owner + "/" + dimension, fallback);
+    }
+
+    public void dashboardOfflineSetting(UUID owner, int dimension, boolean enabled) {
+        String key = owner + "/" + dimension;
+        if (!dashboardOffline.containsKey(key) && dashboardOffline.size() >= MAX_PROFILES) return;
+        if (!Boolean.valueOf(enabled)
+            .equals(dashboardOffline.put(key, enabled))) markDirty();
+    }
+
+    private final Map<UUID, Long> displayUntil = new LinkedHashMap<>();
+
+    private boolean observing(MonitorProfile p) {
+        if (p.offline) return true;
+        Long until = displayUntil.get(p.id);
+        if (until == null) return false;
+        long left = until - world.getTotalWorldTime();
+        if (left >= 0 && left <= 45) return true;
+        displayUntil.remove(p.id);
+        return false;
+    }
+
+    /** A short lease shares the offline quota and does not change persisted user preferences. */
+    public MonitorProfile observeDisplay(UUID actor, UUID id, boolean web) {
+        MonitorProfile p = profiles.get(id);
+        if (p == null || !p.owner()
+            .equals(actor) || web && !p.webEnabled || !authorizedSources(p, true)) return null;
+        if (!isPortable(p) && !isQuantum(p) && !p.offline) {
+            if (!observing(p)) {
+                try {
+                    checkJobCapacity(actor, p);
+                } catch (IllegalArgumentException limit) {
+                    return null;
+                }
+            }
+            displayUntil.put(id, world.getTotalWorldTime() + 45);
+        }
+        return p;
+    }
+
     public void setOffline(UUID actor, UUID id, boolean enabled, int intervalTicks) {
         MonitorProfile profile = requireProfile(id);
         requireOwner(profile, actor);
         if (intervalTicks < 20 || intervalTicks > 72000)
             throw new IllegalArgumentException("Interval must be 20..72000 ticks");
         if (enabled && !profile.offline) {
-            int total = 0, owned = 0;
-            for (MonitorProfile candidate : profiles.values()) if (candidate.offline) {
-                total++;
-                if (candidate.owner()
-                    .equals(actor)) owned++;
-            }
-            if (total >= MAX_JOBS || owned >= MAX_OWNER_JOBS)
-                throw new IllegalArgumentException("Offline job quota reached");
-            Set<SourceKey> demand = new LinkedHashSet<>(
-                profile.sources()
-                    .values());
-            Set<SourceKey> ownedDemand = new LinkedHashSet<>(
-                profile.sources()
-                    .values());
-            for (MonitorProfile candidate : profiles.values()) if (candidate.offline) {
-                demand.addAll(
-                    candidate.sources()
-                        .values());
-                if (candidate.owner()
-                    .equals(actor))
-                    ownedDemand.addAll(
-                        candidate.sources()
-                            .values());
-            }
-            if (ownedDemand.size() > MAX_OWNER_JOB_SOURCES)
-                throw new IllegalArgumentException("Owner offline unique source quota reached (1024)");
-            if (demand.size() > MAX_JOB_SOURCES)
-                throw new IllegalArgumentException("Offline unique source quota reached (4096)");
+            if (!observing(profile)) checkJobCapacity(actor, profile);
             if (!authorizedSources(profile, true))
                 throw new IllegalArgumentException("Offline activation requires loaded authorized sources");
         }
@@ -539,6 +559,37 @@ public final class MonitoringProfiles extends WorldSavedData {
         intervalTicks = Math.max(intervalTicks, nativeSampleInterval(profile));
         profile.setOffline(enabled, intervalTicks);
         markDirty();
+    }
+
+    private void checkJobCapacity(UUID actor, MonitorProfile profile) {
+        int total = 0, owned = 0;
+        for (MonitorProfile candidate : profiles.values()) if (observing(candidate)) {
+            total++;
+            if (candidate.owner()
+                .equals(actor)) owned++;
+        }
+        if (total >= MAX_JOBS || owned >= MAX_OWNER_JOBS)
+            throw new IllegalArgumentException("Offline job quota reached");
+        Set<SourceKey> demand = new LinkedHashSet<>(
+            profile.sources()
+                .values());
+        Set<SourceKey> ownedDemand = new LinkedHashSet<>(
+            profile.sources()
+                .values());
+        for (MonitorProfile candidate : profiles.values()) if (observing(candidate)) {
+            demand.addAll(
+                candidate.sources()
+                    .values());
+            if (candidate.owner()
+                .equals(actor))
+                ownedDemand.addAll(
+                    candidate.sources()
+                        .values());
+        }
+        if (ownedDemand.size() > MAX_OWNER_JOB_SOURCES)
+            throw new IllegalArgumentException("Owner offline unique source quota reached (1024)");
+        if (demand.size() > MAX_JOB_SOURCES)
+            throw new IllegalArgumentException("Offline unique source quota reached (4096)");
     }
 
     private long stateRevision = 1L;
@@ -741,8 +792,8 @@ public final class MonitoringProfiles extends WorldSavedData {
             }
         }
         for (MonitorProfile profile : profiles.values())
-            if (profile.offline && !isPortable(profile) && !isQuantum(profile) && authorizedSources(profile, true)) {
-                if (jobDue(profile, now)) {
+            if (observing(profile) && !isPortable(profile) && !isQuantum(profile) && authorizedSources(profile, true)) {
+                if (!profile.offline || jobDue(profile, now)) {
                     DeviceTerminalDataStore.TerminalData data = store.getTerminal(profile.id);
                     if (data != null) selected.put(profile.id, data);
                     profile.lastSampleTick = now;
@@ -756,7 +807,7 @@ public final class MonitoringProfiles extends WorldSavedData {
         MonitorProfile profile = profiles.get(id);
         if (profile == null) return legacyAllowed(id) && DeviceTerminalDataStore.isTerminalActive(id);
         if (!authorizedSources(profile, true)) return false;
-        if (profile.offline) return true;
+        if (observing(profile)) return true;
         for (UUID holder : DeviceTerminalDataStore.holders(id)) if (profile.mayRead(holder)) return true;
         return false;
     }
@@ -945,11 +996,22 @@ public final class MonitoringProfiles extends WorldSavedData {
             reserved.appendTag(item);
         }
         tag.setTag("protected", reserved);
+        NBTTagCompound switches = new NBTTagCompound();
+        dashboardOffline.forEach(switches::setBoolean);
+        tag.setTag("dashboardOffline", switches);
     }
 
     @Override
     public void readFromNBT(NBTTagCompound tag) {
         profiles.clear();
+        displayUntil.clear();
+        dashboardOffline.clear();
+        NBTTagCompound switches = tag.getCompoundTag("dashboardOffline");
+        for (Object id : switches.func_150296_c()) {
+            if (dashboardOffline.size() >= MAX_PROFILES) break;
+            String key = (String) id;
+            if (key.length() <= 48) dashboardOffline.put(key, switches.getBoolean(key));
+        }
         migrations.clear();
         protectedIds.clear();
         NBTTagList reserved = tag.getTagList("protected", Constants.NBT.TAG_COMPOUND);

@@ -23,6 +23,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
 
 public class BlockRegistrar {
 
+    public static Block industrialDashboard;
     public static Block networkInfoPanel;
     public static Block networkInfoPanelExtender;
     /** ME 网络量子节点方块实例（T1 注册骨架） */
@@ -30,6 +31,11 @@ public class BlockRegistrar {
 
     public static void init() {
         WirelessStorageBlocks.register();
+        industrialDashboard = new com.miaokatze.gtswn.common.block.BlockIndustrialDashboard();
+        GameRegistry.registerBlock(industrialDashboard, ItemBlockNetworkInfoPanel.class, "IndustrialDashboard_GTswn");
+        GameRegistry
+            .registerTileEntity(com.miaokatze.gtswn.common.dashboard.DashboardTile.class, "gtswn.industrial_dashboard");
+        CreativeTabManager.addItemToTab(new ItemStack(industrialDashboard));
         networkInfoPanel = new BlockNetworkInfoPanel();
         networkInfoPanelExtender = new BlockNetworkInfoPanelExtender();
         networkQuantumNode = new BlockNetworkQuantumNode();

@@ -28,6 +28,10 @@ public class ItemBlockNetworkInfoPanel extends ItemBlock {
     @Override
     @SuppressWarnings({ "rawtypes", "unchecked" })
     public void addInformation(ItemStack stack, EntityPlayer player, List lines, boolean advanced) {
+        if (field_150939_a instanceof com.miaokatze.gtswn.common.block.BlockIndustrialDashboard) {
+            DeviceTooltip.append(stack, lines, "Industrial_Dashboard", java.util.Collections.emptyList());
+            return;
+        }
         boolean extender = field_150939_a instanceof BlockNetworkInfoPanelExtender;
         java.util.List<String> stateLines = new java.util.ArrayList<>();
         DeviceTooltip.add(stateLines, "gtswn.tooltip.panel.item_state");

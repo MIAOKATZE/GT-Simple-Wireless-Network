@@ -438,4 +438,79 @@ public class ReadonlyWebAdapterTest {
             return null;
         }
     }
+
+    @Test
+    public void playerKeysAreSeparateRevocableAndReadOnly() throws Exception {
+        ReadonlyWebAdapter adapter = adapter();
+        try {
+            String origin = PlayerPages.origin("https://factory.example:8443/");
+            assertEquals("https://factory.example:8443", origin);
+            for (String unsafe : new String[] { "http://factory.example", "https://foo@factory.example",
+                "https://a.test/a", "https://a.test?key=bad", "https://a.test/#bad", "https://a.test:99999" }) {
+                try {
+                    PlayerPages.origin(unsafe);
+                    fail(unsafe);
+                } catch (IllegalArgumentException expected) {}
+            }
+            String link = PlayerPages.open(ID, origin, 1);
+            String token = link.substring(link.indexOf('#') + 1);
+            assertFalse(PlayerPages.active(ID));
+            FakeExchange first = request("GET", "/api/view", false);
+            first.request.set("Authorization", "Bearer " + token);
+            adapter.handle(first);
+            assertEquals(503, first.code);
+            assertTrue(PlayerPages.active(ID));
+            com.miaokatze.gtswn.common.dashboard.Board board = new com.miaokatze.gtswn.common.dashboard.Board();
+            com.miaokatze.gtswn.common.dashboard.Board.Card card = new com.miaokatze.gtswn.common.dashboard.Board.Card();
+            card.key = "private-identity";
+            card.title = "My card";
+            card.w = card.h = 2;
+            board.cards.add(card);
+            PlayerPages.publish(ID, board);
+            FakeExchange ok = request("GET", "/api/view", false);
+            ok.request.set("Authorization", "Bearer " + token);
+            adapter.handle(ok);
+            assertEquals(200, ok.code);
+            assertTrue(
+                ok.body()
+                    .contains("My card"));
+            assertFalse(
+                ok.body()
+                    .contains(card.key));
+            FakeExchange write = request("POST", "/api/view", false);
+            write.request.set("Authorization", "Bearer " + token);
+            adapter.handle(write);
+            assertEquals(405, write.code);
+            FakeExchange priv = request("GET", "/api/snapshots", false);
+            priv.request.set("Authorization", "Bearer " + token);
+            adapter.handle(priv);
+            assertEquals(401, priv.code);
+            PlayerPages.open(ID, origin, 1);
+            FakeExchange old = request("GET", "/api/view", false);
+            old.request.set("Authorization", "Bearer " + token);
+            old.request.set("If-None-Match", ok.response.getFirst("ETag"));
+            adapter.handle(old);
+            assertEquals(401, old.code);
+            String local = PlayerPages.open(ID, "http://127.0.0.1:8765", 1);
+            String header = "Bearer " + local.substring(local.indexOf('#') + 1);
+            FakeExchange forwarded = request("GET", "/api/view", false);
+            forwarded.request.set("Authorization", header);
+            forwarded.request.set("Host", "127.0.0.1:8765");
+            forwarded.request.set("X-Forwarded-For", "192.0.2.1");
+            adapter.handle(forwarded);
+            assertEquals(401, forwarded.code);
+            assertFalse(PlayerPages.active(ID));
+            FakeExchange direct = request("GET", "/api/view", false);
+            direct.request.set("Authorization", header);
+            direct.request.set("Host", "127.0.0.1:8765");
+            adapter.handle(direct);
+            assertEquals(503, direct.code);
+            assertTrue(PlayerPages.active(ID));
+            PlayerPages.revoke(ID);
+            assertFalse(PlayerPages.active(ID));
+        } finally {
+            PlayerPages.clear();
+            adapter.close();
+        }
+    }
 }

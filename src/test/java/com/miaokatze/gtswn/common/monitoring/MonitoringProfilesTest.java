@@ -451,4 +451,20 @@ public class MonitoringProfilesTest {
         assertEquals(2, unknown[1], 0);
         assertEquals(0, MonitoringProfiles.rawHistory(new double[0], 7, 3).length);
     }
+
+    @Test
+    public void offlineSwitchSurvivesReloadAndStaysScopedToPlayerAndDimension() {
+        MonitoringProfiles source = new MonitoringProfiles("a");
+        UUID player = UUID.randomUUID(), other = UUID.randomUUID();
+        source.dashboardOfflineSetting(player, -1, true);
+        source.dashboardOfflineSetting(player, 0, false);
+        NBTTagCompound saved = new NBTTagCompound();
+        source.writeToNBT(saved);
+        MonitoringProfiles next = new MonitoringProfiles("b");
+        next.readFromNBT(saved);
+        assertTrue(next.dashboardOffline(player, -1, false));
+        assertFalse(next.dashboardOffline(player, 0, true));
+        assertFalse(next.dashboardOffline(other, -1, false));
+        assertFalse(next.dashboardOffline(player, 1, false));
+    }
 }

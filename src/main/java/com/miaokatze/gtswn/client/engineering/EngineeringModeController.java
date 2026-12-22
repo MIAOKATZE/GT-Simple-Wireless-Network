@@ -403,7 +403,8 @@ public final class EngineeringModeController implements WorldCameras.Source, Cam
         EngineeringHud.tickSources();
         WorkbenchHud.tick();
         EngineeringTerminalHudSnapshot.tick(
-            WorkbenchHud.dashboardVisible() || EngineeringDashboardCache.slot() >= 0
+            DashboardClient.reading() || WorkbenchHud.dashboardVisible()
+                || EngineeringDashboardCache.slot() >= 0
                 || EngineeringTerminalActions.deviceVisualizationEnabled());
         rememberPreferences();
         lastX = x;

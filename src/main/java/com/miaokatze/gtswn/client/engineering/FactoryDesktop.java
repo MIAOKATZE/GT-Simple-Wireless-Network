@@ -134,10 +134,19 @@ final class FactoryDesktop {
     private static long nextDefaultBindingCheck;
     private static double lastX, lastY, panBeforeX, panBeforeY;
 
+    static DesktopLayout publishedLayout() {
+        ensure(FactoryDisplayPreferences.currentSliceProfile());
+        return saves.saved();
+    }
+
     private static void ensure() {
+        ensure(EngineeringModeController.preferenceProfile());
+    }
+
+    private static void ensure(String scope) {
         Minecraft mc = Minecraft.getMinecraft();
         String next = DesktopStore.profile(
-            EngineeringModeController.preferenceProfile(),
+            scope,
             mc.thePlayer == null ? ""
                 : mc.thePlayer.getUniqueID()
                     .toString());
@@ -434,6 +443,11 @@ final class FactoryDesktop {
         return tr(
             "kind." + kind.name()
                 .toLowerCase(Locale.ROOT));
+    }
+
+    static void webNotice(String message) {
+        notice = message;
+        dirty = true;
     }
 
     static String tr(String key) {
@@ -1096,7 +1110,7 @@ final class FactoryDesktop {
                 tr(hasUnsavedChanges() ? "save.unsaved" : "save"),
                 Icon.SAVE,
                 FactoryDesktop::saveLayout));
-        shell.add(toolbarButton(toolbar, "share", tr("preset.share"), Icon.SHARE, () -> {
+        shell.add(toolbarButton(toolbar, "share", tr("web.share"), Icon.SHARE, () -> {
             FactoryDashboard.blur();
             shareOpen = !shareOpen;
             libraryOpen = propertiesOpen = false;
@@ -1508,6 +1522,21 @@ final class FactoryDesktop {
             .gap(6)
             .scrollable(true)
             .style(new UiStyle(new UiStyle.Paint(0, 0, TEXT)));
+        int w = width - 12;
+        list.add(
+            UiNode.label("web-title", tr("web.title"))
+                .size(w, 14));
+        list.add(
+            UiNode.label("web-risk", tr("web.risk"))
+                .size(w, 16));
+        list.add(button("web-offline", tr(DashboardClient.offline() ? "web.on" : "web.off"), 0, 0, w, 22, () -> {
+            DashboardClient.toggleOffline();
+            dirty = true;
+        }));
+        list.add(button("web-local", tr("web.local"), 0, 0, w, 22, () -> DashboardClient.share(true)));
+        list.add(button("web-public", tr("web.public"), 0, 0, w, 22, () -> DashboardClient.share(false)));
+        list.add(button("web-copy", tr("web.copy"), 0, 0, w, 22, DashboardClient::copy));
+        list.add(button("web-stop", tr("web.stop"), 0, 0, w, 22, DashboardClient::revoke));
         addPresetSharing(list, width - 12);
         panel.add(list);
         return panel;

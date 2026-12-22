@@ -111,7 +111,7 @@ dependencies {
 
 // Keep the default compile dependency aligned with the Forge minimum and runtime download metadata.
 // Prefer explicit -P properties, then exact-version sibling ../MIAOKATZE-Core/build/libs/ builds, then fall back to Maven.
-def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.9"
+def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.22"
 def resolveLocalCoreJar = { String explicitProp, String exactName ->
     def explicit = project.findProperty(explicitProp)
     if (explicit) {

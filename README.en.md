@@ -28,13 +28,14 @@
 
 | Item | Details |
 | --- | --- |
-| **Current Version** | `v2.2.11` ([Latest Release](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest)) |
+| **Current Version** | `v2.2.14` ([Latest Release](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest)) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Installation** | Required on **both client and server** (use standard runtime JARs, not `-dev` / `-sources`) |
-| **Required Dependencies** | [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) **1.0.9+**, GregTech, Applied Energistics 2 |
+| **Required Dependencies** | [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) **1.0.22+**, GregTech, Applied Energistics 2 |
 | **Optional Integrations** | Ender IO, Baubles, NEI, WAILA, BetterQuesting (**28 bilingual quests**), MatterManipulator |
 | **Usage &amp; Guides** | Full setup and controls are documented on the [Wiki](https://miaokatze.com/guide/gtswn) |
+| **Industrial Dashboard** | [Mounts, offline readings and HTTPS setup (Chinese)](DASHBOARD.md) |
 
 ---
 

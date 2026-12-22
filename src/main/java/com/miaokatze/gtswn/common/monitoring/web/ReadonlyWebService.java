@@ -83,7 +83,24 @@ public final class ReadonlyWebService {
     /** Runtime hook only: tests use the handler directly and must never call enabled start(). */
     public static synchronized void start() throws IOException {
         if (!settings.enabled || server != null) return;
-        byte[] hash = parseHash(System.getenv(settings.tokenHashEnvironment));
+        listen(parseHash(System.getenv(settings.tokenHashEnvironment)));
+    }
+
+    public static synchronized void stopLocal() {
+        if (!settings.enabled) stop();
+    }
+
+    public static synchronized String localOrigin() throws IOException {
+        if (server == null) {
+            if (settings.enabled) throw new IOException("Configured listener unavailable");
+            byte[] unknown = new byte[32];
+            new java.security.SecureRandom().nextBytes(unknown);
+            listen(unknown);
+        }
+        return "http://" + ("::1".equals(settings.bindAddress) ? "[::1]" : "127.0.0.1") + ":" + settings.port;
+    }
+
+    private static void listen(byte[] hash) throws IOException {
         // JDK 8 HttpServer bounds pre-handler slow headers/idle sockets. These are JVM-wide server properties;
         // set before first HttpServer initialization; operators with another embedded server must set at JVM launch.
         System.setProperty("sun.net.httpserver.maxReqTime", "5");
@@ -129,6 +146,7 @@ public final class ReadonlyWebService {
     }
 
     public static synchronized void stop() {
+        PlayerPages.clear();
         ReadonlyWebAdapter previous = adapter;
         adapter = null;
         profileDashboards = Collections.emptyMap();

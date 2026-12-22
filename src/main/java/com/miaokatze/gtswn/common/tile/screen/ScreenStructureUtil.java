@@ -41,52 +41,30 @@ public final class ScreenStructureUtil {
         return 3;
     }
 
-    /** 计算多方块屏幕连接贴图边掩码（上下左右四边是否缺少同朝向邻居） */
+    // Texture UV basis. Vanilla uses X/Z on both horizontal faces.
+    public static final int[] RIGHT_X = { 1, 1, -1, 1, 0, 0 }, RIGHT_Z = { 0, 0, 0, 0, 1, -1 };
+    public static final int[] DOWN_Y = { 0, 0, -1, -1, -1, -1 }, DOWN_Z = { 1, 1, 0, 0, 0, 0 };
+    private static final int[] CORNERS = { 5, 9, 6, 10 };
+
+    public static boolean validMask(int mask) {
+        for (int i = 0; i < 4; i++) if ((mask & (16 << i)) != 0 && (mask & CORNERS[i]) != 0) return false;
+        return true;
+    }
+
     public static int getEdgeMask(IBlockAccess world, int x, int y, int z, int facing) {
+        boolean industrial = world
+            .getBlock(x, y, z) instanceof com.miaokatze.gtswn.common.block.BlockIndustrialDashboard;
         int mask = 0;
-        if (!isCompatibleScreenPart(world, x, y + 1, z, facing)) {
-            mask |= 1;
-        }
-        if (!isCompatibleScreenPart(world, x, y - 1, z, facing)) {
-            mask |= 2;
-        }
-        // v1.5.15：修复方向性各异性——左右边缘需按朝向镜像（与主屏一致）。
-        // bit2 (mask4)=左侧无邻居，bit3 (mask8)=右侧无邻居。
-        // 观察者面对屏幕时左手边方向：
-        // facing=3 (S) → X-，facing=2 (N) → X+（镜像）
-        // facing=4 (W) → Z-，facing=5 (E) → Z+（镜像）
-        if (facing == 2) {
-            // N: 180°镜像，左右互换
-            if (!isCompatibleScreenPart(world, x + 1, y, z, facing)) {
-                mask |= 4;
-            }
-            if (!isCompatibleScreenPart(world, x - 1, y, z, facing)) {
-                mask |= 8;
-            }
-        } else if (facing == 3) {
-            // S: 不变
-            if (!isCompatibleScreenPart(world, x - 1, y, z, facing)) {
-                mask |= 4;
-            }
-            if (!isCompatibleScreenPart(world, x + 1, y, z, facing)) {
-                mask |= 8;
-            }
-        } else if (facing == 4) {
-            // W: 不变
-            if (!isCompatibleScreenPart(world, x, y, z - 1, facing)) {
-                mask |= 4;
-            }
-            if (!isCompatibleScreenPart(world, x, y, z + 1, facing)) {
-                mask |= 8;
-            }
-        } else {
-            // E (facing==5): +90°镜像，左右互换
-            if (!isCompatibleScreenPart(world, x, y, z + 1, facing)) {
-                mask |= 4;
-            }
-            if (!isCompatibleScreenPart(world, x, y, z - 1, facing)) {
-                mask |= 8;
-            }
+        for (int i = 0; i < 8; i++) {
+            if (i >= 4 && (mask & CORNERS[i - 4]) != 0) continue;
+            int u = i < 2 ? 0 : (i & 1) * 2 - 1;
+            int v = i < 2 ? i * 2 - 1 : i < 4 ? 0 : i < 6 ? -1 : 1;
+            int a = x + u * RIGHT_X[facing], b = y + v * DOWN_Y[facing],
+                c = z + u * RIGHT_Z[facing] + v * DOWN_Z[facing];
+            boolean matches = industrial
+                ? world.getBlock(a, b, c) == world.getBlock(x, y, z) && world.getBlockMetadata(a, b, c) == facing
+                : isCompatibleScreenPart(world, a, b, c, facing);
+            if (!matches) mask |= 1 << i;
         }
         return mask;
     }
