@@ -2286,7 +2286,7 @@ gtswn.monitor.readout.average_short=5m avg
 gtswn.monitor.readout.net_now=Instant net rate
 gtswn.monitor.readout.net_average=5-minute average net rate
 
-tile.IndustrialDashboard_GTswn.name=Industrial Dashboard
+tile.IndustrialDashboard_GTswn.name=Network Dashboard
 gtswn.wall.choose=Choose the saved F10 layout or one card
 gtswn.wall.invalid=Fill a rectangle up to 64 × 64 facing one way
 gtswn.wall.locked=Only the placer can edit this screen

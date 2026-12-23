@@ -38,6 +38,22 @@ public class FactoryDisplayPreferencesTest {
     }
 
     @Test
+    public void dashboardRefreshDefaultsOnAndRespectsExplicitOptOut() {
+        String key = "wall_" + FactoryDisplayPreferences.currentSliceProfile() + "_offline";
+        String original = FactoryDisplayPreferences.text(key);
+        try {
+            FactoryDisplayPreferences.text(key, "");
+            assertTrue(DashboardClient.offline());
+            FactoryDisplayPreferences.text(key, "0");
+            assertFalse(DashboardClient.offline());
+            FactoryDisplayPreferences.text(key, "1");
+            assertTrue(DashboardClient.offline());
+        } finally {
+            FactoryDisplayPreferences.text(key, original);
+        }
+    }
+
+    @Test
     public void displayValuesAndProfileSlicesRoundTripWithoutWorldSamples() {
         File file = new File(temporary.getRoot(), "display.cfg");
         FactoryDisplayPreferences.Store first = new FactoryDisplayPreferences.Store(file);

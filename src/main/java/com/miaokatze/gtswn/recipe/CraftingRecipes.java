@@ -26,6 +26,7 @@ import net.minecraft.item.crafting.CraftingManager;
 
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
+import com.miaokatze.gtswn.register.BlockRegistrar;
 
 import appeng.api.AEApi;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -47,7 +48,7 @@ import gtPlusPlus.core.material.MaterialsAlloy;
 public class CraftingRecipes {
 
     /** 工作台合成配方总数，仅用于注册汇总日志的分母 */
-    private static final int RECIPE_TOTAL = 8;
+    private static final int RECIPE_TOTAL = 7;
 
     /**
      * 初始化所有工作台合成配方
@@ -59,6 +60,12 @@ public class CraftingRecipes {
         WirelessStorageRecipes.register();
         registerQuantumIncorporationAnchorRecipe();
         registerNetworkTeleportAnchorRecipe();
+        GTValues.RA.stdBuilder()
+            .itemInputs(Network_Info_Panel.get(1), ItemList.Emitter_MV.get(1), ItemList.Sensor_MV.get(1))
+            .itemOutputs(new ItemStack(BlockRegistrar.industrialDashboard, 1))
+            .duration(200)
+            .eut(TierEU.RECIPE_MV)
+            .addTo(RecipeMaps.assemblerRecipes);
         GTValues.RA.stdBuilder()
             .itemInputs(
                 Quantum_Incorporation_Anchor.get(1),
@@ -173,17 +180,7 @@ public class CraftingRecipes {
      */
     private static void registerAllRecipes() {
         GameRegistry.addRecipe(new MonitorBatteryRecipe());
-        GameRegistry.addRecipe(
-            new net.minecraftforge.oredict.ShapedOreRecipe(
-                new ItemStack(com.miaokatze.gtswn.register.BlockRegistrar.industrialDashboard, 4),
-                " P ",
-                "PSP",
-                " P ",
-                'P',
-                Network_Info_Panel_Extender.get(1),
-                'S',
-                ItemList.Sensor_LV.get(1)));
-        int registered = 1;
+        int registered = 0;
         // 便携无线监测终端
         if (addPortableMonitorRecipe()) {
             registered++;

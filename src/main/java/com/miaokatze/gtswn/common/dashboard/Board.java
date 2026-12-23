@@ -19,7 +19,7 @@ public final class Board {
 
     public static final int MAX_BYTES = 28500;
     public int theme;
-    public boolean offline;
+    public boolean offline = true;
     public final List<Card> cards = new ArrayList<>();
 
     public static final class Card {

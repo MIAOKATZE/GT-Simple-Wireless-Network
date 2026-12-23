@@ -2286,7 +2286,7 @@ gtswn.monitor.readout.average_short=5 分均值
 gtswn.monitor.readout.net_now=即时净速率
 gtswn.monitor.readout.net_average=5 分钟平均净速率
 
-tile.IndustrialDashboard_GTswn.name=工业仪表盘
+tile.IndustrialDashboard_GTswn.name=网络仪表盘
 gtswn.wall.choose=选择已保存的 F10 布局或单张卡片
 gtswn.wall.invalid=请同向铺满矩形，宽高各最多 64 格
 gtswn.wall.locked=只有放置者能更改这面屏幕

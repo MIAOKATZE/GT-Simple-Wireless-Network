@@ -154,7 +154,7 @@ public final class DashboardClient {
     }
 
     static boolean offline() {
-        return "1".equals(FactoryDisplayPreferences.text(scope() + "offline"));
+        return !"0".equals(FactoryDisplayPreferences.text(scope() + "offline"));
     }
 
     static void toggleOffline() {
