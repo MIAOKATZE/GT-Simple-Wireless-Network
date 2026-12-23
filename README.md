@@ -1,269 +1,275 @@
-简体中文 · [English](./README.en.md)
+English · [简体中文](./README.zh-CN.md)
 
 <p align="center">
   <a href="images/GTSWN.png"><img src="images/GTSWN.png" width="640" alt="GT-Simple-Wireless-Network GTSWN"></a>
 </p>
 
 <h1 align="center">GT-Simple-Wireless-Network</h1>
-<p align="center"><strong><em>GTNH 无线电网、ME 量子网络、矩阵编组与工厂监控模组</em></strong></p>
+<p align="center"><strong><em>Wireless EU Grids, ME Quantum Networks, Matrix Grouping &amp; Factory Monitoring for GTNH</em></strong></p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="代码许可 AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
+  <a href="LICENSE"><img alt="License AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
   <img alt="Minecraft 1.7.10" src="https://img.shields.io/badge/Minecraft-1.7.10-blue.svg">
   <img alt="Forge 10.13.4.1614" src="https://img.shields.io/badge/Forge-10.13.4.1614-blue.svg">
   <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0–2.9.3" src="https://img.shields.io/badge/GTNH-2.9.0--2.9.3-orange.svg"></a>
-  <img alt="GTSWN 最新版本" src="https://img.shields.io/github/v/release/MIAOKATZE/GT-Simple-Wireless-Network?label=GTSWN&amp;color=green">
+  <img alt="GTSWN Latest Release" src="https://img.shields.io/github/v/release/MIAOKATZE/GT-Simple-Wireless-Network?label=GTSWN&amp;color=green">
 </p>
 
 <p align="center">
-  <a href="https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest">下载发布版</a> ·
-  <a href="https://miaokatze.com/guide/gtswn">中文 Wiki</a> ·
-  <a href="#wireless">无线链路</a> ·
-  <a href="#quantum">ME 量子与矩阵</a> ·
-  <a href="#factory">工厂模式</a> ·
-  <a href="#dashboard">仪表盘</a>
+  <a href="https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest">Latest Release</a> ·
+  <a href="https://miaokatze.com/en/guide/gtswn">Wiki</a> ·
+  <a href="#wireless">Wireless Links</a> ·
+  <a href="#quantum">ME Quantum &amp; Matrix</a> ·
+  <a href="#factory">Factory Mode</a> ·
+  <a href="#dashboard">Dashboards</a>
 </p>
 
-## 基本信息
+## Basic Information
 
-| 项目 | 说明 |
+| Item | Details |
 | --- | --- |
-| **当前版本** | `v2.2.15`（[最新发布版](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest)） |
-| **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
-| **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
-| **安装位置** | **客户端与服务端均需安装**（请使用普通运行包，切勿安装 `-dev` / `-sources`） |
-| **必需前置** | **[MIAOKATZE Core 1.0.22](https://github.com/MIAOKATZE/MIAOKATZE-Core)**（最低）、GregTech、Applied Energistics 2 |
-| **可选联动** | Ender IO、Baubles、NEI、WAILA、BetterQuesting（内置 **28 题双语任务线**）、MatterManipulator |
-| **操作指南** | 详细搭建与操作步骤见 [中文 Wiki](https://miaokatze.com/guide/gtswn) |
-| **网络仪表盘** | [挂载、离线刷新与 Web 分享配置](DASHBOARD.md) |
+| **Source version** | [`v2.2.15`](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/tree/v2.2.15) |
+| **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
+| **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
+| **Environment** | Client and server |
+| **Required Dependencies** | **[MIAOKATZE Core 1.0.22+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**, GregTech, Applied Energistics 2 |
+| **Optional Integrations** | Ender IO, Baubles, NEI, WAILA, BetterQuesting (**28 bilingual quests**), MatterManipulator |
 
 ---
 
 <a id="wireless"></a>
 
-## 无线网络链路与电网可视化
+## Wireless Network Links &amp; Grid Visualization
 
 <p align="center">
-  <a href="images/Wireless_Link_Nodes_Showcase.png"><img src="images/Wireless_Link_Nodes_Showcase.png" width="760" alt="金色能源节点与紫色动力节点"></a><br>
-  <em>金色能源节点与紫色动力节点，两侧为无线网络链路终端</em>
+  <a href="images/Wireless_Link_Nodes_Showcase.png"><img src="images/Wireless_Link_Nodes_Showcase.png" width="760" alt="Gold Energy Nodes and Purple Dynamo Nodes"></a><br>
+  <em>Gold Energy Nodes and Purple Dynamo Nodes flanked by Wireless Network Link Terminals</em>
 </p>
 
 <p align="center">
-  <a href="images/Wireless_Link_Nodes_Voltage_Colors.png"><img src="images/Wireless_Link_Nodes_Voltage_Colors.png" width="760" alt="电压配色与粒子"></a><br>
-  <em>两排不同电压等级的链路节点 · 蜂窝中心随 GT 电压自动变色</em>
+  <a href="images/Wireless_Link_Nodes_Voltage_Colors.png"><img src="images/Wireless_Link_Nodes_Voltage_Colors.png" width="760" alt="Voltage-Colored Link Nodes"></a><br>
+  <em>Two rows of link nodes across GT voltage tiers · Honeycomb cores color-coded automatically</em>
 </p>
 
-**金色能源节点**从无线电网取电供给机器，**紫色动力节点**将发电机的 EU 上传至无线电网，支持跨距离与跨维度传输。节点蜂窝中心随 GT 电压等级自动变色，兼容配置复制与 MatterManipulator。
+**Gold Energy Nodes** draw power from the wireless EU grid for machines, while **Purple Dynamo Nodes** upload generator output across distances and dimensions. Honeycomb cores automatically reflect GT voltage tiers and support config copying and MatterManipulator.
 
 <p align="center">
-  <a href="images/ui/energy-cover-zh.png"><img src="images/ui/energy-cover-zh.png" width="520" alt="能源节点界面"></a><br>
-  <em>链路节点（能源）面板 · 实时显示电压、缓冲容量与当前储能</em>
+  <a href="images/ui/energy-cover-zh.png"><img src="images/ui/energy-cover-zh.png" width="520" alt="Link Node Energy UI"></a><br>
+  <em>Link Node (Energy) Panel · Live voltage, buffer capacity, and stored energy</em>
 </p>
 
-链路节点面板可实时查看当前电压、电流档位、缓冲容量、已存能量及下次电网交互倒计时。
+The Link Node panel displays real-time voltage, amperage limit, buffer capacity, stored EU, and next grid sync countdown.
 
-### 电网可视化
+### Grid Visualization
 
 <p align="center">
-  <a href="images/Wireless_Tap_Grid_Energy.png"><img src="images/Wireless_Tap_Grid_Energy.png" height="400" alt="电网可视化：能源"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/Wireless_Tap_Grid_Power.png"><img src="images/Wireless_Tap_Grid_Power.png" height="400" alt="电网可视化：功率"></a><br>
-  <em>左：电网可视化（能源）· 节点连接与储能分布 &nbsp;|&nbsp; 右：电网可视化（功率）· 实时输入与输出流向</em>
+  <a href="images/Wireless_Tap_Grid_Energy.png"><img src="images/Wireless_Tap_Grid_Energy.png" height="400" alt="Grid Visualization: Energy"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/Wireless_Tap_Grid_Power.png"><img src="images/Wireless_Tap_Grid_Power.png" height="400" alt="Grid Visualization: Power"></a><br>
+  <em>Left: Grid Visualization (Energy) &nbsp;|&nbsp; Right: Grid Visualization (Power)</em>
 </p>
 
-直接透视无线电网的**能源分布**与**实时功率流向**，清晰呈现各节点连接与供耗电状态。
+Inspect wireless **energy distribution** and **live power flow direction** directly in-world across connected nodes.
 
-### 无线链路动力仓与储能设备
+### Wireless Dynamo Hatch &amp; Energy Storage
 
 <p align="center">
-  <a href="images/renders/wireless-link-dynamo-hatch.png"><img src="images/renders/wireless-link-dynamo-hatch.png" height="120" alt="无线链路动力仓"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/wireless-cell.png"><img src="images/renders/wireless-cell.png" height="120" alt="无线链路能量元件"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/wireless-dense-cell.png"><img src="images/renders/wireless-dense-cell.png" height="120" alt="无线链路致密能量元件"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/capacitor-bank.png"><img src="images/renders/capacitor-bank.png" height="120" alt="无线链路电容库"></a><br>
-  <em>无线链路动力仓 · 能量元件 · 致密能量元件 · 无线电容库 / 谐振电容库</em>
+  <a href="images/renders/wireless-link-dynamo-hatch.png"><img src="images/renders/wireless-link-dynamo-hatch.png" height="120" alt="Wireless Link Dynamo Hatch"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/wireless-cell.png"><img src="images/renders/wireless-cell.png" height="120" alt="Wireless Link Energy Cell"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/wireless-dense-cell.png"><img src="images/renders/wireless-dense-cell.png" height="120" alt="Wireless Link Dense Energy Cell"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/capacitor-bank.png"><img src="images/renders/capacitor-bank.png" height="120" alt="Wireless Link Capacitor Bank"></a><br>
+  <em>Wireless Link Dynamo Hatch · Energy Cell · Dense Energy Cell · Capacitor / Vibrant Capacitor Bank</em>
 </p>
 
-- **无线链路动力仓**：独立仓室，专用于将发电 EU 上传至无线电网。
-- **无线链路能量元件 / 致密能量元件**：直接为 ME 网络供电，致密版容量为普通版的 **8 倍**。
-- **无线链路电容库 / 谐振电容库**：接入 Ender IO 线缆，沿线缆为周边设备供电。
+- **Wireless Link Dynamo Hatch**: Dedicated multiblock hatch uploading generator EU directly to the wireless grid.
+- **Wireless Link Energy Cell / Dense Energy Cell**: Powers ME networks directly, with the dense variant offering **8×** capacity.
+- **Wireless Link Capacitor Bank / Vibrant Capacitor Bank**: Feeds Ender IO conduits directly from the wireless EU grid.
 
 ---
 
 <a id="quantum"></a>
 
-## ME 量子网络与矩阵编组
+## ME Quantum Network &amp; Matrix Grouping
 
-### ME 网络量子节点
+### ME Network Quantum Node
 
 <p align="center">
-  <a href="images/ME_Network_Quantum_Node.png"><img src="images/ME_Network_Quantum_Node.png" width="620" alt="ME 网络量子节点实景"></a><br>
-  <em>ME 网络量子节点 · 两组接入不同配色量子网络的 AE2 设备</em>
+  <a href="images/ME_Network_Quantum_Node.png"><img src="images/ME_Network_Quantum_Node.png" width="620" alt="ME Network Quantum Nodes"></a><br>
+  <em>ME Network Quantum Nodes · Two groups of AE2 devices linked to different color-coded quantum networks</em>
 </p>
 
 <p align="center">
-  <a href="images/renders/me-quantum-node.png"><img src="images/renders/me-quantum-node.png" height="96" alt="ME 网络量子节点"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/items/Quantum_Incorporation_Anchor.webp"><img src="images/items/Quantum_Incorporation_Anchor.webp" height="72" alt="量子并入锚点"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/items/Network_Teleport_Anchor.webp"><img src="images/items/Network_Teleport_Anchor.webp" height="72" alt="网络传送锚点"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/items/Wireless_Link_Anchor.webp"><img src="images/items/Wireless_Link_Anchor.webp" height="72" alt="无线链路锚点"></a><br>
-  <em>ME 网络量子节点 · 量子并入锚点 · 网络传送锚点 · 无线链路锚点</em>
+  <a href="images/renders/me-quantum-node.png"><img src="images/renders/me-quantum-node.png" height="96" alt="ME Network Quantum Node"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/items/Quantum_Incorporation_Anchor.webp"><img src="images/items/Quantum_Incorporation_Anchor.webp" height="72" alt="Quantum Incorporation Anchor"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/items/Network_Teleport_Anchor.webp"><img src="images/items/Network_Teleport_Anchor.webp" height="72" alt="Network Teleport Anchor"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/items/Wireless_Link_Anchor.webp"><img src="images/items/Wireless_Link_Anchor.webp" height="72" alt="Wireless Link Anchor"></a><br>
+  <em>ME Network Quantum Node · Quantum Incorporation Anchor · Network Teleport Anchor · Wireless Link Anchor</em>
 </p>
 
-让远端 AE2 设备无线并入同一个 ME 控制器，提供 **16 种网络配色**、网络权限安全与整组搬迁能力，并配套量子并入、网络传送与无线链路三类锚点。
+Wirelessly link remote AE2 setups to a shared ME Controller with **16 network colors**, permission security, bulk relocation, and three specialized anchor items.
 
-### 矩阵编组输入与镜像（LuV / ZPM）
+### Matrix Grouped Inputs & Mirrors (LuV / ZPM)
 
 <p align="center">
-  <a href="images/renders/matrix-item-input.png"><img src="images/renders/matrix-item-input.png" height="180" alt="矩阵编组物品输入总线 (ME)"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/matrix-fluid-input.png"><img src="images/renders/matrix-fluid-input.png" height="180" alt="矩阵编组流体输入总线 (ME)"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/matrix-item-mirror.png"><img src="images/renders/matrix-item-mirror.png" height="180" alt="矩阵编组物品输入镜像 (ME)"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/renders/matrix-fluid-mirror.png"><img src="images/renders/matrix-fluid-mirror.png" height="180" alt="矩阵编组流体输入镜像 (ME)"></a><br>
-  <em>矩阵编组物品输入总线 (LuV) · 矩阵编组流体输入总线 (LuV) · 矩阵编组物品输入镜像 (ZPM) · 矩阵编组流体输入镜像 (ZPM)</em>
+  <a href="images/renders/matrix-item-input.png"><img src="images/renders/matrix-item-input.png" height="180" alt="Matrix Grouped Item Input Bus (ME)"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/matrix-fluid-input.png"><img src="images/renders/matrix-fluid-input.png" height="180" alt="Matrix Grouped Fluid Input Hatch (ME)"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/matrix-item-mirror.png"><img src="images/renders/matrix-item-mirror.png" height="180" alt="Matrix Grouped Item Input Mirror (ME)"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/renders/matrix-fluid-mirror.png"><img src="images/renders/matrix-fluid-mirror.png" height="180" alt="Matrix Grouped Fluid Input Mirror (ME)"></a><br>
+  <em>Matrix Grouped Item Input Bus (LuV) · Matrix Grouped Fluid Input Hatch (LuV) · Matrix Grouped Item Input Mirror (ZPM) · Matrix Grouped Fluid Input Mirror (ZPM)</em>
 </p>
 
-- **矩阵编组物品输入总线 (ME)（LuV）** / **矩阵编组流体输入总线 (ME)（LuV）**：专为装配线设计的顺序发料仓室，每组最多 16 个物品仓 + 4 个流体仓，全组共享 **360 格 ME 加工样板槽** 且 **仅占用 1 个 ME 频道**，严格按样板槽位顺序收料，相邻同种材料也不会错位。
-- **矩阵编组物品输入镜像 (ME)（ZPM）** / **矩阵编组流体输入镜像 (ME)（ZPM）**：同维度装配线镜像仓室，无需接入 ME 网络即可直接共享源编组的加工样板与真实库存，支持多条装配线并行共用一套编组。
+- **Matrix Grouped Item Input Bus (ME) (LuV)** / **Matrix Grouped Fluid Input Hatch (ME) (LuV)**: Ordered Assembly Line input hatches supporting up to 16 item buses + 4 fluid hatches per group, sharing **360 ME processing pattern slots** on **just 1 ME channel** while feeding ingredients strictly in slot order even with adjacent duplicate materials.
+- **Matrix Grouped Item Input Mirror (ME) (ZPM)** / **Matrix Grouped Fluid Input Mirror (ME) (ZPM)**: Same-dimension mirror hatches that share the source group's patterns and live inventory without needing their own ME connection, letting multiple Assembly Lines run in parallel from one source group.
 
 <p align="center">
-  <a href="images/matrix-assembly-lines-v2.1.11.png"><img src="images/matrix-assembly-lines-v2.1.11.png" width="740" alt="矩阵编组仓室装配线实景展示"></a><br>
-  <em>矩阵编组输入仓与镜像仓在装配线集群中的实际部署效果</em>
+  <a href="images/matrix-assembly-lines-v2.1.11.png"><img src="images/matrix-assembly-lines-v2.1.11.png" width="740" alt="Matrix Grouped Hatches on Assembly Lines"></a><br>
+  <em>Matrix grouped input hatches and mirror hatches deployed across an Assembly Line cluster</em>
 </p>
 
-源编组与多条镜像装配线同维度联动，彻底省去繁杂的逐槽子网与冗余 ME 频道占用。
+Source groups and mirrored Assembly Lines operate together in the same dimension, eliminating complex per-slot subnets and excess ME channel usage.
 
 ---
 
-## 饰品终端与轮盘
+## Baubles Terminals &amp; Quick Wheel
 
 <p align="center">
-  <a href="images/items/Portable_Wireless_Network_Monitor.webp"><img src="images/items/Portable_Wireless_Network_Monitor.webp" height="68" alt="便携式无线网络监测终端"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/items/wireless_energy_tap_input.webp"><img src="images/items/wireless_energy_tap_input.webp" height="68" alt="无线网络链路终端（能源）"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/items/Device_Info_Terminal.webp"><img src="images/items/Device_Info_Terminal.webp" height="68" alt="设备信息终端"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="images/items/ME_Network_Quantum_Terminal.webp"><img src="images/items/ME_Network_Quantum_Terminal.webp" height="68" alt="ME 网络量子终端"></a><br>
-  <em>便携监测终端 · 无线网络链路终端 · 设备信息终端 · ME 网络量子终端</em>
+  <a href="images/items/Portable_Wireless_Network_Monitor.webp"><img src="images/items/Portable_Wireless_Network_Monitor.webp" height="68" alt="Portable Wireless Network Monitor"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/items/wireless_energy_tap_input.webp"><img src="images/items/wireless_energy_tap_input.webp" height="68" alt="Wireless Network Link Terminal"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/items/Device_Info_Terminal.webp"><img src="images/items/Device_Info_Terminal.webp" height="68" alt="Device Info Terminal"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="images/items/ME_Network_Quantum_Terminal.webp"><img src="images/items/ME_Network_Quantum_Terminal.webp" height="68" alt="ME Network Quantum Terminal"></a><br>
+  <em>Portable Monitor · Wireless Link Terminal · Device Info Terminal · ME Quantum Terminal</em>
 </p>
 
 <p align="center">
-  <a href="images/Terminal_Baubles_Wheel_Showcase.png"><img src="images/Terminal_Baubles_Wheel_Showcase.png" width="480" alt="Baubles 饰品槽与终端轮盘"></a><br>
-  <em>8 格专属 Baubles 饰品槽与快捷终端轮盘</em>
+  <a href="images/Terminal_Baubles_Wheel_Showcase.png"><img src="images/Terminal_Baubles_Wheel_Showcase.png" width="480" alt="Baubles Slots and Terminal Wheel"></a><br>
+  <em>8 Dedicated Baubles Slots &amp; Quick Terminal Radial Wheel</em>
 </p>
 
-新增 **8 格专属 Baubles 饰品槽**：监测终端、链路终端、设备信息终端各占 1 格，余下 5 格可同时佩戴不同配色与命名的 ME 量子终端，并配套快捷切换轮盘。
+Adds **8 dedicated Baubles slots**—one each for the Monitor, Link, and Device Info Terminals, plus 5 slots for color-coded ME Quantum Terminals—accessible via a quick radial wheel.
 
 ---
 
-## 便携监测、信息屏与设备终端
+## Portable Monitoring, Info Screens &amp; Device Terminal
 
 <p align="center">
-  <a href="images/ui/portable-history-zh.png"><img src="images/ui/portable-history-zh.png" width="680" alt="便携监测终端五分钟 EU 曲线"></a><br>
-  <em>便携式无线网络监测终端 · 5 分钟 EU 储量与充电速率曲线</em>
+  <a href="images/ui/portable-history-zh.png"><img src="images/ui/portable-history-zh.png" width="680" alt="Portable Monitor 5-Minute EU History"></a><br>
+  <em>Portable Wireless Network Monitor · 5-Minute EU Storage &amp; Charge Rate Graph</em>
 </p>
 
-- **便携式无线网络监测终端**：在 HUD 实时显示电网储量与净变化速率，并可随身浏览最多 **16 块**网络信息屏。
-- **无线能量监视器**：按高/低水位阈值输出红石信号，用于自动启停发电。
-- **网络信息屏 / 拓展屏**：可拼接展示无线 EU 储量曲线与 AE 库存走势。
+- **Portable Wireless Network Monitor**: Live HUD grid storage and net EU/t readout, plus remote browsing for up to **16** network info screens.
+- **Wireless Energy Monitor**: Emits redstone signals on configurable high/low EU thresholds for automated power control.
+- **Network Info Screen &amp; Extensions**: Tiled wall displays for wireless EU trends and AE inventory curves.
 
 <p align="center">
-  <a href="images/ui/device-info-zh.png"><img src="images/ui/device-info-zh.png" width="680" alt="设备信息终端"></a><br>
-  <em>设备信息终端 · 耗电、发电与待机设备状态一览</em>
+  <a href="images/ui/device-info-zh.png"><img src="images/ui/device-info-zh.png" width="680" alt="Device Info Terminal"></a><br>
+  <em>Device Info Terminal · Consolidated Consumption, Generation &amp; Idle Status</em>
 </p>
 
-- **设备信息终端**：集中汇总多台机器的耗电、发电与待机运行状态，并支持玩家监测档案保存与多人共享。
+- **Device Info Terminal**: Aggregates machine draw, generation, and idle states with saveable and shareable monitoring profiles.
 
 ---
 
 <a id="factory"></a>
 
-## 工厂模式与自定义仪表盘
+## Factory Mode &amp; Custom Dashboards
 
-### 工厂模式：全景俯瞰、自由视角与能源热图
+### Factory Mode: Overview, Free Camera &amp; Thermal Overlay
 
 <p align="center">
-  <a href="images/v2.0.25/factory-mode.png"><img src="images/v2.0.25/factory-mode.png" width="760" alt="工厂模式全景"></a><br>
-  <em>工厂模式 · 全局俯瞰产线并即时查看每台设备的运行状态与实时功率</em>
+  <a href="images/v2.0.25/factory-mode.png"><img src="images/v2.0.25/factory-mode.png" width="760" alt="Factory Mode"></a><br>
+  <em>Factory Mode · Bird's-eye overview of live machine status and power draw</em>
 </p>
 
 <p align="center">
-  <a href="images/v2.0.25/factory-overview.png"><img src="images/v2.0.25/factory-overview.png" width="760" alt="工厂总览"></a><br>
-  <em>工厂总览 · 汇总整片厂区内的在线机器、耗电排行与发电分布</em>
+  <a href="images/v2.0.25/factory-overview.png"><img src="images/v2.0.25/factory-overview.png" width="760" alt="Factory Overview"></a><br>
+  <em>Factory Overview · Online machine counts, top consumers, and generation breakdown</em>
 </p>
 
 <p align="center">
-  <a href="images/v2.0.25/factory-camera.png"><img src="images/v2.0.25/factory-camera.png" width="760" alt="自由移动视角"></a><br>
-  <em>自由视角 · 脱离角色位置自由巡视、定位异常设备</em>
+  <a href="images/v2.0.25/factory-camera.png"><img src="images/v2.0.25/factory-camera.png" width="760" alt="Free Camera"></a><br>
+  <em>Free Camera · Inspect any corner of your base and pinpoint stalled machines</em>
 </p>
 
 <p align="center">
-  <a href="images/world/factory.png"><img src="images/world/factory.png" width="760" alt="工厂模式世界实景"></a><br>
-  <em>世界实景 · 设备状态标记直接叠加在真实厂房中</em>
+  <a href="images/world/factory.png"><img src="images/world/factory.png" width="760" alt="In-World Factory Overlay"></a><br>
+  <em>In-World Overlay · Live machine status markers directly over your factory</em>
 </p>
 
 <p align="center">
-  <a href="images/world/thermal.png"><img src="images/world/thermal.png" width="760" alt="热图模式"></a><br>
-  <em>热图模式 · 用颜色深浅一眼看出高耗电区与发电集中区</em>
+  <a href="images/world/thermal.png"><img src="images/world/thermal.png" width="760" alt="Thermal Heatmap Mode"></a><br>
+  <em>Thermal Mode · Spot power hotspots and generation clusters at a glance</em>
 </p>
 
-**工厂模式**提供整片厂区的全景俯瞰、自由视角与实时能源热图，无需逐台靠近机器即可总览耗电、发电、停机与运行异常。
+**Factory Mode** delivers panoramic base inspection, free-camera roaming, and live energy heatmaps without walking up to individual machines.
 
 <a id="dashboard"></a>
 
-### 自定义仪表盘与预设分享
+### Custom Dashboards &amp; Preset Sharing
 
 <p align="center">
-  <a href="images/v2.0.25/dashboard.png"><img src="images/v2.0.25/dashboard.png" width="760" alt="自定义仪表盘"></a><br>
-  <em>自定义仪表盘 · 自由组合电网、产能、设备状态与库存组件</em>
+  <a href="images/v2.0.25/dashboard.png"><img src="images/v2.0.25/dashboard.png" width="760" alt="Custom Dashboard"></a><br>
+  <em>Custom Dashboard · Combine power, production, machine, and inventory widgets</em>
 </p>
 
 <p align="center">
-  <a href="images/v2.0.25/dashboard-themes.png"><img src="images/v2.0.25/dashboard-themes.png" width="760" alt="四种外观主题"></a><br>
-  <em>四种外观主题 · 标准、复古、工业、简约自由切换</em>
+  <a href="images/v2.0.25/dashboard-themes.png"><img src="images/v2.0.25/dashboard-themes.png" width="760" alt="Four Dashboard Themes"></a><br>
+  <em>Four Themes · Standard, Retro, Industrial, and Minimal</em>
 </p>
 
 <p align="center">
-  <a href="images/v2.0.25/dashboard-expandability.png"><img src="images/v2.0.25/dashboard-expandability.png" width="720" alt="自由扩展布局"></a><br>
-  <em>自由扩展 · 支持大屏多组件混排与实时读数刷新</em>
+  <a href="images/v2.0.25/dashboard-expandability.png"><img src="images/v2.0.25/dashboard-expandability.png" width="720" alt="Expandable Dashboard Layout"></a><br>
+  <em>Expandable Canvas · Multi-widget layouts with live telemetry</em>
 </p>
 
 <p align="center">
-  <a href="images/v2.0.25/widget-editor.png"><img src="images/v2.0.25/widget-editor.png" width="760" alt="组件编辑器"></a><br>
-  <em>组件编辑器 · 自定义数据来源、样式与显示精度</em>
+  <a href="images/v2.0.25/widget-editor.png"><img src="images/v2.0.25/widget-editor.png" width="760" alt="Widget Editor"></a><br>
+  <em>Widget Editor · Customize data sources, formatting, and styling</em>
 </p>
 
 <p align="center">
-  <a href="images/v2.0.25/preset-placement.png"><img src="images/v2.0.25/preset-placement.png" width="480" alt="组件库与预设摆放"></a><br>
-  <em>组件库与预设 · 拖拽式摆放，快速搭建个人监控台</em>
+  <a href="images/v2.0.25/preset-placement.png"><img src="images/v2.0.25/preset-placement.png" width="480" alt="Widget Library and Presets"></a><br>
+  <em>Widget Library &amp; Presets · Drag-and-drop custom layouts</em>
 </p>
 
 <p align="center">
-  <a href="images/v2.0.25/preset-sharing.png"><img src="images/v2.0.25/preset-sharing.png" width="680" alt="预设导入与分享"></a><br>
-  <em>预设分享 · 一键导出/导入布局代码分享给队友</em>
+  <a href="images/v2.0.25/preset-sharing.png"><img src="images/v2.0.25/preset-sharing.png" width="680" alt="Preset Sharing"></a><br>
+  <em>Preset Sharing · Export and import dashboard layouts with teammates</em>
 </p>
 
 <p align="center">
-  <a href="images/ui/power-dashboard-zh.png"><img src="images/ui/power-dashboard-zh.png" width="760" alt="电力仪表盘"></a><br>
-  <em>内置电力仪表盘 · 电网走势、总储能与设备功率监控</em>
+  <a href="images/ui/power-dashboard-zh.png"><img src="images/ui/power-dashboard-zh.png" width="760" alt="Power Dashboard"></a><br>
+  <em>Built-In Power Dashboard · Grid trends, total storage, and machine power</em>
 </p>
 
 <p align="center">
-  <a href="images/ui/production-dashboard-zh.png"><img src="images/ui/production-dashboard-zh.png" width="760" alt="生产仪表盘"></a><br>
-  <em>内置生产仪表盘 · 产线运行总览与生产目标进度</em>
+  <a href="images/ui/production-dashboard-zh.png"><img src="images/ui/production-dashboard-zh.png" width="760" alt="Production Dashboard"></a><br>
+  <em>Built-In Production Dashboard · Factory overview and production targets</em>
 </p>
 
-**自定义仪表盘**内置四套主题、组件编辑器、自由布局画布及电力/生产开箱即用模板，并支持将整套布局导出为代码分享给队友。
+**Custom Dashboards** include four visual themes, a full widget editor, ready-to-use Power and Production templates, and one-click preset code sharing.
+
+### Network Dashboard
+
+<p align="center">
+  <a href="images/renders/network-dashboard.webp"><img src="images/renders/network-dashboard.webp" width="18%" alt="Network Dashboard"></a>
+</p>
+
+Wall, floor and ceiling displays support rectangular layouts up to **64 × 64 blocks**. Each display can show a complete dashboard or one widget. Offline refresh and read-only web sharing keep factory data available outside the game.
 
 ---
 
-## BetterQuesting 任务线
+## BetterQuesting Questline
 
 <p align="center">
-  <a href="images/BetterQuest.png"><img src="images/BetterQuest.png" width="760" alt="GTSWN BetterQuesting 任务线"></a><br>
-  <em>BetterQuesting 内置 28 题双语任务线</em>
+  <a href="images/BetterQuest.png"><img src="images/BetterQuest.png" width="760" alt="GTSWN BetterQuesting Questline"></a><br>
+  <em>28 Built-In Bilingual BetterQuesting Quests</em>
 </p>
 
-随模组附带 **28 题中英双语任务线**，串联无线电网入门、能量元件、ME 量子网络、矩阵编组输入、工厂模式与自定义仪表盘全部核心内容。
+Ships with **28 bilingual quests** covering wireless EU basics, energy cells, ME quantum links, matrix grouping, Factory Mode, and Custom Dashboards.
 
 ---
 
-## 许可证与致谢
+## License &amp; Credits
 
-代码采用 [AGPLv3](LICENSE) 及[合理附加条款](AGPL-ADDITIONAL-TERMS.zh-CN.md)，指定独立素材采用 [CC BY-NC-ND 4.0](ASSET-LICENSE.zh-CN.md)。两项许可自 v2.1.23 起分别适用，既有有效授权不受影响。[署名、第三方例外与合规声明](NOTICE.zh-CN.md) · [素材范围](LICENSES/asset-scope.json)
+Code is licensed under [AGPLv3](LICENSE) with [reasonable additional terms](AGPL-ADDITIONAL-TERMS.md); designated standalone assets are licensed under [CC BY-NC-ND 4.0](ASSET-LICENSE.md). Both licenses apply separately starting from v2.1.23; existing valid grants remain unaffected. [Attribution, Third-Party Exceptions &amp; Compliance Notice](NOTICE.md) · [Asset Scope](LICENSES/asset-scope.json)
 
-感谢 GTNH 开发团队、Applied Energistics 2 与 Ender IO 社区，以及所有反馈和参与测试的玩家。
+Thanks to the GTNH team, Applied Energistics 2 &amp; Ender IO communities, and all playtesters.
