@@ -33,7 +33,7 @@
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **运行环境** | 客户端与服务端 |
 | **必需前置** | **[MIAOKATZE Core 1.0.22+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**、GregTech、Applied Energistics 2 |
-| **可选联动** | Ender IO、Baubles、NEI、WAILA、BetterQuesting（内置 **28 题双语任务线**）、MatterManipulator |
+| **可选联动** | Ender IO、Baubles、NEI、WAILA、BetterQuesting（内置 **32 个双语任务节点**）、MatterManipulator |
 
 ---
 
@@ -260,11 +260,11 @@
 ## BetterQuesting 任务线
 
 <p align="center">
-  <a href="images/BetterQuest.png"><img src="images/BetterQuest.png" width="760" alt="GTSWN BetterQuesting 任务线"></a><br>
-  <em>BetterQuesting 内置 28 题双语任务线</em>
+  <a href="images/BetterQuest.png"><img src="images/BetterQuest.png" width="900" alt="GTSWN BetterQuesting 任务线"></a><br>
+  <em>32 个双语任务节点，30 项计入章节完成度</em>
 </p>
 
-随模组附带 **28 题中英双语任务线**，串联无线电网入门、能量元件、ME 量子网络、矩阵编组输入、工厂模式与自定义仪表盘全部核心内容。
+任务线涵盖发电机并网、无线储能、ME 量子网络、矩阵编组输入、工厂模式和墙面仪表盘。
 
 ---
 

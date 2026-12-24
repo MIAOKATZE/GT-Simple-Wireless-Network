@@ -33,7 +33,7 @@ English · [简体中文](./README.zh-CN.md)
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
 | **Required Dependencies** | **[MIAOKATZE Core 1.0.22+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**, GregTech, Applied Energistics 2 |
-| **Optional Integrations** | Ender IO, Baubles, NEI, WAILA, BetterQuesting (**28 bilingual quests**), MatterManipulator |
+| **Optional Integrations** | Ender IO, Baubles, NEI, WAILA, BetterQuesting (**32 bilingual quest nodes**), MatterManipulator |
 
 ---
 
@@ -260,11 +260,11 @@ Wall, floor and ceiling displays support rectangular layouts up to **64 × 64 bl
 ## BetterQuesting Questline
 
 <p align="center">
-  <a href="images/BetterQuest.png"><img src="images/BetterQuest.png" width="760" alt="GTSWN BetterQuesting Questline"></a><br>
-  <em>28 Built-In Bilingual BetterQuesting Quests</em>
+  <a href="images/BetterQuest.png"><img src="images/BetterQuest.png" width="900" alt="GTSWN BetterQuesting Questline"></a><br>
+  <em>32 bilingual quest nodes · 30 count toward chapter completion</em>
 </p>
 
-Ships with **28 bilingual quests** covering wireless EU basics, energy cells, ME quantum links, matrix grouping, Factory Mode, and Custom Dashboards.
+The quest line covers generator connections, wireless energy storage, quantum ME networks, grouped matrix inputs, Factory Mode and wall dashboards.
 
 ---
 
