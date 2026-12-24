@@ -2313,3 +2313,13 @@ gtswn.factory.desktop.web.copy=复制当前链接
 gtswn.factory.desktop.web.stop=关闭分享并撤销密钥
 gtswn.wall.started=已开启 Web 仪表盘，可在 F10 分享页复制链接。
 gtswn.factory.desktop.web.share=分享
+
+# GTSWN incremental BQ additions
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAHg.name=无线链路锚点
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAHg.desc=发电机的电要送回无线电网，还是想让 ME 网络从电网补电？这两条路都用得上§3无线链路锚点§r。%n%n发电端用它制作§3无线链路动力仓§r，用电端则可以用它改造 AE2 能量元件或 Ender IO 电容库。
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAHw.name=让发电机直接并网
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAHw.desc=给多方块发电机换上§3无线链路动力仓§r，发出的 EU 就会存入动力仓拥有者的无线电网。%n%n它可以装在普通动力仓或多安动力仓的位置。和队友共用发电机时，记得先确认电会存到谁的电网里。
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAIA.name=给储能设备无线补电
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAIA.desc=ME 网络缺电时，§3无线链路能量元件§r可以从拥有者的无线电网补电。使用 Ender IO 的厂区也有对应的§3无线链路电容库§r。%n%n能量元件和电容库都只从电网取电。要把发电机的余电送回去，用无线链路动力仓。
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAIQ.name=把仪表盘挂上墙
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAIQ.desc=想让路过中控室的队友也能看到电网余量？把§6F10§r 里保存的布局挂到§3网络仪表盘§r上，大家就能一起看。%n%n整面墙可以显示一套仪表盘，也可以只放一个组件，比如把电网余额单独放大。只有放置者能更改显示内容。

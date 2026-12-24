@@ -28,7 +28,7 @@ English · [简体中文](./README.zh-CN.md)
 
 | Item | Details |
 | --- | --- |
-| **Source version** | [`v2.2.15`](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/tree/v2.2.15) |
+| **Source version** | [`v2.2.16`](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/tree/v2.2.16) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |

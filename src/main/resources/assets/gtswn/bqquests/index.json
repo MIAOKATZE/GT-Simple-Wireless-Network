@@ -113,6 +113,22 @@
         {
           "entryFile": "assets/gtswn/bqquests/QuestLines/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/MoveQuantumNet-R1RXTgAAAAAAAAAAAAAAHQ==.json",
           "questFile": "assets/gtswn/bqquests/Quests/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/MoveQuantumNet-R1RXTgAAAAAAAAAAAAAAHQ==.json"
+        },
+        {
+          "entryFile": "assets/gtswn/bqquests/QuestLines/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/WirelessLinkAnch-R1RXTgAAAAAAAAAAAAAAHg==.json",
+          "questFile": "assets/gtswn/bqquests/Quests/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/WirelessLinkAnch-R1RXTgAAAAAAAAAAAAAAHg==.json"
+        },
+        {
+          "entryFile": "assets/gtswn/bqquests/QuestLines/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/WirelessLinkDyna-R1RXTgAAAAAAAAAAAAAAHw==.json",
+          "questFile": "assets/gtswn/bqquests/Quests/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/WirelessLinkDyna-R1RXTgAAAAAAAAAAAAAAHw==.json"
+        },
+        {
+          "entryFile": "assets/gtswn/bqquests/QuestLines/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/WirelessLinkStor-R1RXTgAAAAAAAAAAAAAAIA==.json",
+          "questFile": "assets/gtswn/bqquests/Quests/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/WirelessLinkStor-R1RXTgAAAAAAAAAAAAAAIA==.json"
+        },
+        {
+          "entryFile": "assets/gtswn/bqquests/QuestLines/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/NetworkDashboard-R1RXTgAAAAAAAAAAAAAAIQ==.json",
+          "questFile": "assets/gtswn/bqquests/Quests/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/NetworkDashboard-R1RXTgAAAAAAAAAAAAAAIQ==.json"
         }
       ],
       "idHigh": 5139829067255644160,

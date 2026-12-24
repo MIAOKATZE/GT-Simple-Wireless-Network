@@ -1,10 +1,5 @@
 {
-  "preRequisites:9": {
-    "0:10": {
-      "questIDHigh:4": 5139829067255644160,
-      "questIDLow:4": 5
-    }
-  },
+  "preRequisites:9": {"0:10": {"questIDHigh:4": 5139829067255644160, "questIDLow:4": 6}},
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,

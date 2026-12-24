@@ -161,8 +161,9 @@ public final class BqProgressRecoveryRegression {
         writeProgress(legacy ? "QuestProgress.json" : playerFile());
         current().resetUser(PLAYER, true);
         nativeLoadProgress();
-        check(name + " native disk load restores completion and serialized claim", completeAndClaimed(current()));
-        check(name + " native disk load restores native checkbox progress", checkbox(current()).isComplete(PLAYER));
+        // BQ 3.8.96 loads per-player files on demand. Core migrates aggregate files during injection.
+        check(name + " initial native completion and claim", completeAndClaimed(current()) == !legacy);
+        check(name + " initial native checkbox progress", checkbox(current()).isComplete(PLAYER) == !legacy);
         nativeDefaultReload(false);
         check(name + " definition really absent during defaults window", QuestDatabase.INSTANCE.get(QUEST) == null);
         Map<Path, byte[]> disk = snapshotDisk();
@@ -414,7 +415,7 @@ public final class BqProgressRecoveryRegression {
         SaveLoadHandler handler = nativeLoadProgress();
         Field dirty = SaveLoadHandler.class.getDeclaredField("dirtyPlayers"); dirty.setAccessible(true);
         java.util.Set<UUID> dirtyUsers = (java.util.Set<UUID>) dirty.get(handler);
-        check(name + " native load restores partial state without a completion entry", partialState(family));
+        check(name + " legacy partial progress awaits migration", !partialState(family));
         check(name + " native initial legacy migration does not discover task-only user", !dirtyUsers.contains(PLAYER));
         nativeDefaultReload(false);
         Map<Path, byte[]> disk = snapshotDisk();
@@ -453,7 +454,7 @@ public final class BqProgressRecoveryRegression {
         Field dirty = SaveLoadHandler.class.getDeclaredField("dirtyPlayers");
         dirty.setAccessible(true);
         java.util.Set<UUID> dirtyUsers = (java.util.Set<UUID>) dirty.get(handler);
-        check(name + " initial native dirty-user behavior", dirtyUsers.contains(PLAYER) == definitionAtInitialLoad);
+        check(name + " legacy aggregate awaits injection", !dirtyUsers.contains(PLAYER));
         UUID alreadyDirty = new UUID(901, 902);
         handler.addDirtyPlayers(alreadyDirty);
         nativeDefaultReload(false);
@@ -480,15 +481,10 @@ public final class BqProgressRecoveryRegression {
     private static SaveLoadHandler nativeLoadProgress() throws Exception {
         SaveLoadHandler handler = new SaveLoadHandler();
         SaveLoadHandler.INSTANCE = handler;
-        for (String name : new String[] { "fileProgress", "dirProgress" }) {
-            Field field = SaveLoadHandler.class.getDeclaredField(name);
-            field.setAccessible(true);
-            field.set(handler, new File(BQ_Settings.curWorldDir,
-                name.equals("fileProgress") ? "QuestProgress.json" : "QuestProgress"));
-        }
-        Method load = SaveLoadHandler.class.getDeclaredMethod("loadProgress");
-        load.setAccessible(true);
-        load.invoke(handler);
+        Field dir = SaveLoadHandler.class.getDeclaredField("dirProgress");
+        dir.setAccessible(true);
+        dir.set(handler, new File(BQ_Settings.curWorldDir, "QuestProgress"));
+        check("native player file is readable", handler.ensurePlayerProgressLoaded(PLAYER));
         return handler;
     }
 

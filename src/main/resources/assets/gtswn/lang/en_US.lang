@@ -2313,3 +2313,13 @@ gtswn.factory.desktop.web.copy=Copy current link
 gtswn.factory.desktop.web.stop=Stop sharing and revoke key
 gtswn.wall.started=Web dashboard enabled. Copy the link from the F10 sharing panel.
 gtswn.factory.desktop.web.share=Share
+
+# GTSWN incremental BQ additions
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAHg.name=Wireless Link Anchor
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAHg.desc=Want to send power from a generator to your wireless grid, or draw from the grid to keep your ME network running? Both routes start with a §3Wireless Link Anchor§r.%n%nUse it to make a §3Wireless Link Dynamo Hatch§r or upgrade an AE2 energy cell or Ender IO capacitor bank.
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAHw.name=Straight from the Generator
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAHw.desc=A §3Wireless Link Dynamo Hatch§r sends EU from a multiblock generator to the wireless grid of the hatch owner.%n%nIt fits in a standard or multi-amp dynamo slot. If you share a generator, check who owns the hatch before starting it.
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAIA.name=Wireless Charging for Energy Storage
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAIA.desc=A §3Wireless Link Energy Cell§r draws power from its owner’s wireless grid to keep an ME network running. For Ender IO, use a §3Wireless Link Capacitor Bank§r.%n%nBoth draw from the grid. To send power back from a generator, use a Wireless Link Dynamo Hatch.
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAIQ.name=A Dashboard for the Control Room
+betterquesting.quest.R1RXTgAAAAAAAAAAAAAAIQ.desc=Want everyone in the control room to see how much power is left? Display a layout saved in §6F10§r on a §3Network Dashboard§r.%n%nThe wall can show the entire dashboard or just one large widget, such as your grid balance. Only the player who placed it can change the display.
