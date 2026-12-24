@@ -487,24 +487,18 @@ public final class BqQuestInjector {
     /** 前排有序规则收尾（BQ任务整合规范 §6 条款10）：按 {@link #FRONT_ROW_HIGH_PREFIXES} */
     private static int applyFrontRowOrder() {
         int applied = 0;
-        for (long prefix : FRONT_ROW_HIGH_PREFIXES) {
-            UUID lineId = findLineIdByHighPrefix(prefix);
-            if (lineId != null) {
-                QuestLineDatabase.INSTANCE.setOrderIndex(lineId, applied);
-                applied++;
+        // Chapter IDs share a pack namespace. Their low bits follow the chapter order in index.json.
+        for (long high : FRONT_ROW_HIGH_PREFIXES) {
+            List<UUID> chapters = QuestLineDatabase.INSTANCE.keySet()
+                .stream()
+                .filter(id -> id.getMostSignificantBits() == (high << 32))
+                .sorted()
+                .collect(Collectors.toList());
+            for (UUID chapter : chapters) {
+                QuestLineDatabase.INSTANCE.setOrderIndex(chapter, applied++);
             }
         }
         return applied;
-    }
-
-    /** 在任务线库中查找高 32 位等于指定 pack 标识的线 */
-    private static UUID findLineIdByHighPrefix(long highPrefix) {
-        for (UUID id : QuestLineDatabase.INSTANCE.keySet()) {
-            if ((id.getMostSignificantBits() >>> 32) == highPrefix) {
-                return id;
-            }
-        }
-        return null;
     }
 
     /** 从 classloader 资源读 JSON 并转为 NBTTagCompound。 */
