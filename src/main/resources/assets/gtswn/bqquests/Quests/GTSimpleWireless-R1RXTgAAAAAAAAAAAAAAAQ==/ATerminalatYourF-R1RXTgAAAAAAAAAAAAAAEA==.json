@@ -17,7 +17,7 @@
         "OreDict:8": "",
         "id:8": "gtswn:PortableWirelessNetworkMonitor_GTswn"
       },
-      "isMain:1": 1,
+      "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
       "name:8": "Use Terminal Wheel",
