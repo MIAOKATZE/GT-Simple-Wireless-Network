@@ -220,6 +220,8 @@ public class ClientProxy extends CommonProxy {
         QuantumIncorporationClientHandler incorporation = new QuantumIncorporationClientHandler();
         MinecraftForge.EVENT_BUS.register(incorporation);
         MinecraftForge.EVENT_BUS.register(new QuantumIncorporationClientState());
+        if (Loader.isModLoaded("cubicchunks"))
+            com.miaokatze.gtswn.crossmod.cubicchunks.QuantumClientCubeEvents.register();
         MinecraftForge.EVENT_BUS.register(QuantumVoxelParticleHandler.INSTANCE);
         MinecraftForge.EVENT_BUS.register(LinkNodeVisualHandler.INSTANCE);
         FMLCommonHandler.instance()

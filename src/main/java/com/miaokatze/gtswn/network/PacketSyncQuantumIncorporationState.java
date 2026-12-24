@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkColor;
+import com.miaokatze.gtswn.common.util.PackedBlockPosition;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -19,8 +20,9 @@ import io.netty.buffer.ByteBuf;
 /** S2C chunk snapshot. An empty snapshot removes every incorporation in that chunk. */
 public final class PacketSyncQuantumIncorporationState implements IMessage {
 
-    // A vanilla chunk has at most 16 * 256 * 16 different block positions.
-    private static final int MAX_ENTRIES = 65536;
+    // Preserve the existing count budget and exact wire format for all low snapshots.
+    static final int MAX_ENTRIES = 65536;
+    private static final int WIDE = 1 << 30;
     private int dimension, chunkX, chunkZ;
     private boolean valid;
     private final List<Position> positions = new ArrayList<>();
@@ -41,13 +43,9 @@ public final class PacketSyncQuantumIncorporationState implements IMessage {
         buf.writeInt(dimension);
         buf.writeInt(chunkX);
         buf.writeInt(chunkZ);
-        buf.writeInt(positions.size());
-        for (Position position : positions) {
-            buf.writeShort(position.local);
-            buf.writeLong(position.identityMost);
-            buf.writeLong(position.identityLeast);
-            buf.writeByte(position.color);
-        }
+        boolean wide = Position.needsWide(positions);
+        buf.writeInt(positions.size() | (wide ? WIDE : 0));
+        for (Position position : positions) position.write(buf, wide);
     }
 
     @Override
@@ -59,16 +57,16 @@ public final class PacketSyncQuantumIncorporationState implements IMessage {
         chunkX = buf.readInt();
         chunkZ = buf.readInt();
         int count = buf.readInt();
-        if (count < 0 || count > MAX_ENTRIES || buf.readableBytes() != count * 19) return;
+        boolean wide = (count & WIDE) != 0;
+        count &= ~WIDE;
+        if (count < 0 || count > MAX_ENTRIES || buf.readableBytes() != count * (wide ? 20 : 19)) return;
         for (int i = 0; i < count; i++) {
-            int local = buf.readUnsignedShort();
-            long most = buf.readLong(), least = buf.readLong();
-            int color = buf.readUnsignedByte();
-            if (!QuantumNetworkColor.isValid(color)) {
+            Position position = Position.read(buf, wide);
+            if (position == null) {
                 positions.clear();
                 return;
             }
-            positions.add(new Position(local, most, least, color));
+            positions.add(position);
         }
         valid = true;
     }
@@ -89,7 +87,7 @@ public final class PacketSyncQuantumIncorporationState implements IMessage {
         return chunkZ;
     }
 
-    /** Each entry packs local coordinates (y:8, z:4, x:4) and its persistent UUID. */
+    /** Each entry packs local coordinates (y:8 or 12, z:4, x:4) and its persistent UUID. */
     public List<Position> getPositions() {
         return Collections.unmodifiableList(positions);
     }
@@ -100,6 +98,31 @@ public final class PacketSyncQuantumIncorporationState implements IMessage {
         public final int color;
         public final long identityMost, identityLeast;
 
+        static boolean validLocal(int local) {
+            return local >= 0 && local < (PackedBlockPosition.HEIGHT_LIMIT << 8);
+        }
+
+        static boolean needsWide(List<Position> positions) {
+            for (Position position : positions) if (position.local > 0xffff) return true;
+            return false;
+        }
+
+        void write(ByteBuf buf, boolean wide) {
+            if (wide) buf.writeMedium(local);
+            else buf.writeShort(local);
+            buf.writeLong(identityMost);
+            buf.writeLong(identityLeast);
+            buf.writeByte(color);
+        }
+
+        static Position read(ByteBuf buf, boolean wide) {
+            int local = wide ? buf.readUnsignedMedium() : buf.readUnsignedShort();
+            long most = buf.readLong(), least = buf.readLong();
+            int color = buf.readUnsignedByte();
+            return validLocal(local) && QuantumNetworkColor.isValid(color) ? new Position(local, most, least, color)
+                : null;
+        }
+
         public Position(int local, UUID identity) {
             this(local, identity, QuantumNetworkColor.DEFAULT);
         }
@@ -109,6 +132,7 @@ public final class PacketSyncQuantumIncorporationState implements IMessage {
         }
 
         private Position(int local, long identityMost, long identityLeast, int color) {
+            if (!validLocal(local)) throw new IllegalArgumentException("Invalid incorporation position");
             this.color = QuantumNetworkColor.normalize(color);
             this.local = local;
             this.identityMost = identityMost;

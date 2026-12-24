@@ -3,6 +3,11 @@
 
 package com.miaokatze.gtswn.common.tile.screen;
 
+import static com.miaokatze.gtswn.common.util.PackedBlockPosition.pack;
+import static com.miaokatze.gtswn.common.util.PackedBlockPosition.unpackX;
+import static com.miaokatze.gtswn.common.util.PackedBlockPosition.unpackY;
+import static com.miaokatze.gtswn.common.util.PackedBlockPosition.unpackZ;
+
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -350,21 +355,5 @@ public final class ScreenStructure {
             addPlaneNeighbors(queue, px, py, pz, facing);
         }
         for (TileEntityNetworkInfoPanel panel : cores) panel.rebuildScreen();
-    }
-
-    private static long pack(int x, int y, int z) {
-        return (((long) x & 0x3FFFFFFL) << 38) | (((long) y & 0xFFFL) << 26) | ((long) z & 0x3FFFFFFL);
-    }
-
-    private static int unpackX(long packed) {
-        return (int) (packed >> 38);
-    }
-
-    private static int unpackY(long packed) {
-        return (int) ((packed << 26) >> 52);
-    }
-
-    private static int unpackZ(long packed) {
-        return (int) ((packed << 38) >> 38);
     }
 }

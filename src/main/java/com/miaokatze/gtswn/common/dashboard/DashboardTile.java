@@ -100,7 +100,7 @@ public final class DashboardTile extends TileEntity {
         boolean[] incomplete = { false };
         shape = WallShape.scan((u, v) -> {
             int x = xCoord + u * RIGHT_X[f], y = yCoord + v * DOWN_Y[f], z = zCoord + u * RIGHT_Z[f] + v * DOWN_Z[f];
-            if (y < 0 || y >= 256) return null;
+            if (y < 0 || y >= worldObj.getHeight()) return null;
             if (!worldObj.blockExists(x, y, z)) {
                 unloadedEdge = true;
                 incomplete[0] = true;

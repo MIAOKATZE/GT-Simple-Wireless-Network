@@ -915,9 +915,7 @@ public final class MonitoringProfiles extends WorldSavedData {
         int[] pos = KeyFormat.parse(locator);
         if (pos == null) return MonitorProfile.Status.SOURCE_REPLACED;
         World loaded = DimensionManager.getWorld(pos[0]);
-        if (loaded == null || loaded.getChunkProvider() == null
-            || !loaded.getChunkProvider()
-                .chunkExists(pos[1] >> 4, pos[3] >> 4))
+        if (loaded == null || !loaded.blockExists(pos[1], pos[2], pos[3]))
             return owner.equals(entry.owner) ? MonitorProfile.Status.SOURCE_UNLOADED
                 : MonitorProfile.Status.NO_PERMISSION;
         TileEntity tile = loaded.getTileEntity(pos[1], pos[2], pos[3]);

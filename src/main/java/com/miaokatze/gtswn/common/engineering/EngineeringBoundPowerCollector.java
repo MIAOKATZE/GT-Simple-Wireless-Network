@@ -104,8 +104,8 @@ public final class EngineeringBoundPowerCollector {
         if (record == null || world == null
             || world.getChunkProvider() == null
             || !world.getChunkProvider()
-                .chunkExists(x >> 4, z >> 4))
-            return null;
+                .chunkExists(x >> 4, z >> 4)
+            || !world.blockExists(x, y, z)) return null;
         TileEntity tile = world.getTileEntity(x, y, z);
         if (!(tile instanceof IGregTechTileEntity gt) || tile.isInvalid()
             || !record.sampledFrom(tile)

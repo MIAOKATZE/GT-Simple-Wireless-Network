@@ -23,6 +23,71 @@ public class QuantumIncorporationDeltaTest {
     }
 
     @Test
+    public void highAndLowPositionsWithEqualLowBitsRemainIndependentAcrossFullAndDeltaFrames() {
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            Position low = new Position(0xffff, new UUID(1, 2), 3);
+            Position high = new Position((3583 << 8) | 255, new UUID(3, 4), 15);
+            snapshot(low).toBytes(buf);
+            assertEquals(16 + 19, buf.readableBytes());
+            assertEquals(1, buf.getInt(12));
+            buf.clear();
+            snapshot(low, high).toBytes(buf);
+            PacketSyncQuantumIncorporationState full = new PacketSyncQuantumIncorporationState();
+            full.fromBytes(buf);
+            assertTrue(full.isValid());
+            assertEquals(
+                high.local,
+                full.getPositions()
+                    .get(1).local);
+            assertEquals(
+                high.color,
+                full.getPositions()
+                    .get(1).color);
+
+            buf.clear();
+            new PacketQuantumIncorporationDelta(full, snapshot(low), 1, 2).toBytes(buf);
+            PacketQuantumIncorporationDelta update = new PacketQuantumIncorporationDelta();
+            update.fromBytes(buf);
+            assertTrue(update.valid);
+            assertEquals(high.local, update.upserts.get(0).local);
+            assertEquals(high.identityMost, update.upserts.get(0).identityMost);
+            PacketSyncQuantumIncorporationState joined = update.apply(snapshot(low));
+            assertEquals(
+                2,
+                joined.getPositions()
+                    .size());
+
+            buf.clear();
+            new PacketQuantumIncorporationDelta(snapshot(low), joined, 2, 3).toBytes(buf);
+            update.fromBytes(buf);
+            assertTrue(update.valid);
+            assertEquals(Collections.singletonList(high.local), update.removals);
+            PacketSyncQuantumIncorporationState result = update.apply(joined);
+            assertEquals(
+                1,
+                result.getPositions()
+                    .size());
+            assertEquals(
+                low.local,
+                result.getPositions()
+                    .get(0).local);
+            buf.setMedium(38, 1 << 20);
+            buf.readerIndex(0);
+            update.fromBytes(buf);
+            assertFalse(update.valid);
+
+            buf.clear();
+            snapshot(high).toBytes(buf);
+            buf.setMedium(16, 1 << 20);
+            full.fromBytes(buf);
+            assertFalse(full.isValid());
+        } finally {
+            buf.release();
+        }
+    }
+
+    @Test
     public void acknowledgedDeltaAddsUpdatesRemovesAndClears() {
         Position old = new Position(1, new UUID(1, 2)), kept = new Position(2, new UUID(3, 4));
         Position changed = new Position(2, new UUID(5, 6)), added = new Position(3, new UUID(7, 8));

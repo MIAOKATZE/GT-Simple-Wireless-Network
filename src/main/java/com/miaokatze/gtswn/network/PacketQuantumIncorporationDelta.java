@@ -3,15 +3,15 @@
 
 package com.miaokatze.gtswn.network;
 
+import static com.miaokatze.gtswn.network.PacketSyncQuantumIncorporationState.MAX_ENTRIES;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 
-import com.miaokatze.gtswn.common.quantum.QuantumNetworkColor;
 import com.miaokatze.gtswn.network.PacketSyncQuantumIncorporationState.Position;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -58,12 +58,17 @@ public final class PacketQuantumIncorporationDelta implements IMessage {
         if (!full) for (Position position : previous.getPositions()) result.put(position.local, position);
         for (int local : removals) result.remove(local);
         for (Position position : upserts) result.put(position.local, position);
-        if (result.size() > 65536) return null;
+        if (result.size() > MAX_ENTRIES) return null;
         return new PacketSyncQuantumIncorporationState(dimension, chunkX, chunkZ, new ArrayList<>(result.values()));
     }
 
     public void toBytes(ByteBuf out) {
-        out.writeByte(1);
+        boolean wide = Position.needsWide(upserts);
+        if (!wide) for (int local : removals) if (local > 0xffff) {
+            wide = true;
+            break;
+        }
+        out.writeByte(wide ? 2 : 1);
         out.writeInt(dimension);
         out.writeInt(chunkX);
         out.writeInt(chunkZ);
@@ -72,13 +77,11 @@ public final class PacketQuantumIncorporationDelta implements IMessage {
         out.writeBoolean(full);
         out.writeInt(upserts.size());
         out.writeInt(removals.size());
-        for (Position p : upserts) {
-            out.writeShort(p.local);
-            out.writeLong(p.identityMost);
-            out.writeLong(p.identityLeast);
-            out.writeByte(p.color);
+        for (Position p : upserts) p.write(out, wide);
+        for (int local : removals) {
+            if (wide) out.writeMedium(local);
+            else out.writeShort(local);
         }
-        for (int local : removals) out.writeShort(local);
     }
 
     public void fromBytes(ByteBuf in) {
@@ -86,7 +89,10 @@ public final class PacketQuantumIncorporationDelta implements IMessage {
         upserts.clear();
         removals.clear();
         try {
-            if (in.readableBytes() < 38 || in.readableBytes() > 1_400_000 || in.readUnsignedByte() != 1) return;
+            if (in.readableBytes() < 38) return;
+            int version = in.readUnsignedByte();
+            if (version != 1 && version != 2) return;
+            boolean wide = version == 2;
             dimension = in.readInt();
             chunkX = in.readInt();
             chunkZ = in.readInt();
@@ -100,21 +106,19 @@ public final class PacketQuantumIncorporationDelta implements IMessage {
                 || full && (base != 0 || removed != 0)
                 || !full && base == 0
                 || count < 0
-                || count > 65536
+                || count > MAX_ENTRIES
                 || removed < 0
-                || removed > 65536
-                || in.readableBytes() != count * 19 + removed * 2) return;
+                || removed > MAX_ENTRIES
+                || in.readableBytes() != count * (wide ? 20 : 19) + removed * (wide ? 3 : 2)) return;
             Set<Integer> seen = new HashSet<>();
             for (int i = 0; i < count; i++) {
-                int local = in.readUnsignedShort();
-                long most = in.readLong(), least = in.readLong();
-                int color = in.readUnsignedByte();
-                if (!seen.add(local) || !QuantumNetworkColor.isValid(color)) return;
-                upserts.add(new Position(local, new UUID(most, least), color));
+                Position position = Position.read(in, wide);
+                if (position == null || !seen.add(position.local)) return;
+                upserts.add(position);
             }
             for (int i = 0; i < removed; i++) {
-                int local = in.readUnsignedShort();
-                if (!seen.add(local)) return;
+                int local = wide ? in.readUnsignedMedium() : in.readUnsignedShort();
+                if (!Position.validLocal(local) || !seen.add(local)) return;
                 removals.add(local);
             }
             valid = true;

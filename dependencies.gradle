@@ -34,6 +34,8 @@
  * For more details, see https://docs.gradle.org/8.0.1/userguide/java_library_plugin.html#sec:java_library_configurations_graph
  */
 dependencies {
+    // Observe vertical tile lifecycles only when Cubic Chunks is installed.
+    compileOnly("com.cardinalstar.cubicchunks:CubicChunks1710:v0.2.0:dev") { transitive = false }
     // Optional MM integration; never bundled or required when running GTSWN.
     compileOnly("com.github.GTNewHorizons:MatterManipulator:0.1.79-GTNH:dev") { transitive = false }
     compileOnly("com.github.GTNewHorizons:EnderIO:2.10.56:dev") { transitive = false }

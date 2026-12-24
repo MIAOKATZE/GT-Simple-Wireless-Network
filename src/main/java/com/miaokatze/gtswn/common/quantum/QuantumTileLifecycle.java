@@ -168,6 +168,15 @@ public final class QuantumTileLifecycle {
         return !UNLOADED_TILES.isEmpty() && UNLOADED_TILES.contains(tile);
     }
 
+    /** A chunk or a single vertical cube may announce a tile after validate() has already run. */
+    public static void loaded(TileEntity tile) {
+        if (tile instanceof LifecycleTrackable trackable) {
+            if (trackable.gtswn$isLifecycleValidated()) return;
+            if (tile.getWorldObj() != null) trackable.gtswn$setLifecycleValidated(true);
+        }
+        validated(tile);
+    }
+
     public static void validated(TileEntity tile) {
         boolean isController = tile instanceof TileController;
         if (isController) {

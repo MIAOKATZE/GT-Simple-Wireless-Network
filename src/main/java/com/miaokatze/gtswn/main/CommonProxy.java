@@ -215,6 +215,7 @@ public class CommonProxy {
         // 同一实例注册两条总线，内部冷却表/巡检 tick 计数状态共享
         QuantumControllerEventHandler quantumHandler = new QuantumControllerEventHandler();
         MinecraftForge.EVENT_BUS.register(quantumHandler);
+        if (Loader.isModLoaded("cubicchunks")) com.miaokatze.gtswn.crossmod.cubicchunks.QuantumCubeEvents.register();
         FMLCommonHandler.instance()
             .bus()
             .register(quantumHandler);

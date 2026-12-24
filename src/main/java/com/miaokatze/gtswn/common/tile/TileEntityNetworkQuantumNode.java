@@ -553,18 +553,9 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             || QuantumNodePart.centerOf(host) != nativePart
             || center != getCoreGridNode()) return null;
         World world = host.getWorldObj();
-        if (!(world instanceof net.minecraft.world.WorldServer) || world == excluded
+        if (world == null || world == excluded
             || world.isRemote
-            || QuantumTileLifecycle.isWorldUnloading(world)
-            || DimensionManager.getWorld(world.provider.dimensionId) != world) return null;
-        net.minecraft.world.gen.ChunkProviderServer provider = ((net.minecraft.world.WorldServer) world).theChunkProviderServer;
-        if (provider == null) return null;
-        net.minecraft.world.chunk.Chunk chunk = (net.minecraft.world.chunk.Chunk) provider.loadedChunkHashMap
-            .getValueByKey(net.minecraft.world.ChunkCoordIntPair.chunkXZ2Int(host.xCoord >> 4, host.zCoord >> 4));
-        if (chunk == null || !chunk.isChunkLoaded
-            || chunk.chunkTileEntityMap
-                .get(new net.minecraft.world.ChunkPosition(host.xCoord & 15, host.yCoord, host.zCoord & 15)) != host)
-            return null;
+            || QuantumSharedColdAdmission.loadedTile(world, host.xCoord, host.yCoord, host.zCoord) != host) return null;
         return new appeng.api.util.DimensionalCoord(host);
     }
 

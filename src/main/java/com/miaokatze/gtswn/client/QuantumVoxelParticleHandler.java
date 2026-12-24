@@ -238,7 +238,7 @@ public final class QuantumVoxelParticleHandler {
         int x = tile.xCoord + direction.offsetX;
         int y = tile.yCoord + direction.offsetY;
         int z = tile.zCoord + direction.offsetZ;
-        return y >= 0 && y < 256
+        return y >= 0 && y < world.getHeight()
             && world.getChunkProvider()
                 .chunkExists(x >> 4, z >> 4)
             && world.isAirBlock(x, y, z);

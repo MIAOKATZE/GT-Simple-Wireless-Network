@@ -12,7 +12,9 @@ public class QuantumProfileAdapterTest {
     @Test
     public void locatorsAreFixedCoordinatesNotCredentialsOrQueries() {
         assertArrayEquals(new int[] { -1, -20, 64, 0 }, QuantumProfileAdapter.parse("quantum:-1:-20:64:0"));
-        assertNull(QuantumProfileAdapter.parse("quantum:0:1:256:2"));
+        assertArrayEquals(new int[] { 117, 1, 3583, 2 }, QuantumProfileAdapter.parse("quantum:117:1:3583:2"));
+        assertNull(QuantumProfileAdapter.parse("quantum:117:1:3583:1500001"));
+        assertNull(QuantumProfileAdapter.parse("quantum:0:1:4096:2"));
         assertNull(QuantumProfileAdapter.parse("quantum:0:1:-1:2"));
         assertNull(QuantumProfileAdapter.parse("quantum:0:1:64:2:key"));
         assertNull(QuantumProfileAdapter.parse("quantum:0:99999999999999:64:2"));

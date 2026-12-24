@@ -43,6 +43,20 @@ public class FactoryXrayStateTest {
     }
 
     @Test
+    public void highSlicesOnlyRestoreWithinTheActiveWorld() {
+        FactoryXrayState state = new FactoryXrayState();
+        state.toggle(3583.75, 3584);
+        String encoded = FactoryDisplayPreferences.encode(state.requested());
+        assertEquals(
+            3584,
+            FactoryDisplayPreferences.decode(encoded, 3584)
+                .maximumY());
+        assertFalse(
+            FactoryDisplayPreferences.decode(encoded, 256)
+                .enabled());
+    }
+
+    @Test
     public void togglingAfterToolbarEditsRestoresTheWholeRequestedPolicy() {
         FactoryXrayState state = new FactoryXrayState();
         HeightSlice edited = HeightSlice.above(42, 1.5)

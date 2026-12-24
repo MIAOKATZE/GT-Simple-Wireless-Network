@@ -43,6 +43,9 @@ public class QuantumConnectionMetadataTest {
     public void nodePlacementMetadataSurvivesSaveWithoutReplacingNativeOwner() {
         net.minecraft.tileentity.TileEntity.addMapping(TileEntityNetworkQuantumNode.class, "gtswn.test.metadata_node");
         NBTTagCompound saved = new NBTTagCompound(), nativeProxy = new NBTTagCompound();
+        saved.setInteger("y", 3583);
+        saved.setInteger("anchorDim", 117);
+        saved.setInteger("anchorY", 2048);
         saved.setString("placerUUID", "owner-uuid");
         saved.setString("placerName", "placing-player");
         nativeProxy.setInteger("p", 42);
@@ -62,6 +65,8 @@ public class QuantumConnectionMetadataTest {
         assertNotSame(nativeProxy, output.getCompoundTag("proxy"));
         TileEntityNetworkQuantumNode reloaded = new TileEntityNetworkQuantumNode();
         reloaded.readFromNBT(output);
+        assertEquals(3583, reloaded.yCoord);
+        assertEquals(2048, reloaded.getAnchorY());
         assertEquals("owner-uuid", reloaded.getPlacerUUID());
         assertEquals("placing-player", reloaded.getPlacerName());
         assertEquals(42, reloaded.getNativeOwnerID());

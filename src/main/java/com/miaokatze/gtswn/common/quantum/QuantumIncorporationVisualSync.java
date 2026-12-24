@@ -17,6 +17,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.event.world.ChunkWatchEvent;
 import net.minecraftforge.event.world.WorldEvent;
 
+import com.miaokatze.gtswn.common.util.PackedBlockPosition;
 import com.miaokatze.gtswn.network.PacketQuantumIncorporationDelta;
 import com.miaokatze.gtswn.network.PacketSyncQuantumIncorporationState;
 import com.miaokatze.gtswn.network.PacketSyncQuantumIncorporationState.Position;
@@ -244,7 +245,9 @@ public final class QuantumIncorporationVisualSync {
             int x = QuantumControllerRegistry.unpackX(entry.position);
             int y = QuantumControllerRegistry.unpackY(entry.position);
             int z = QuantumControllerRegistry.unpackZ(entry.position);
-            if (y >= 0 && y < 256 && QuantumIncorporationRegistry.isIncorporated(watchers.world, x, y, z)) {
+            if (y >= 0 && y < watchers.world.getHeight()
+                && y < PackedBlockPosition.HEIGHT_LIMIT
+                && QuantumIncorporationRegistry.isIncorporated(watchers.world, x, y, z)) {
                 positions.add(
                     new Position(
                         (y << 8) | ((z & 15) << 4) | (x & 15),

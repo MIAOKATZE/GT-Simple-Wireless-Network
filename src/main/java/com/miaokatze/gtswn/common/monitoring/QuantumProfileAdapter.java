@@ -27,6 +27,7 @@ import com.miaokatze.gtswn.common.quantum.AnchorReachability;
 import com.miaokatze.gtswn.common.quantum.QuantumControllerRegistry;
 import com.miaokatze.gtswn.common.quantum.QuantumNetworkStatsCache;
 import com.miaokatze.gtswn.common.quantum.QuantumTerminalAccess;
+import com.miaokatze.gtswn.common.util.PackedBlockPosition;
 import com.mojang.authlib.GameProfile;
 
 import appeng.api.AEApi;
@@ -290,7 +291,7 @@ public final class QuantumProfileAdapter {
         try {
             int[] result = { Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), Integer.parseInt(parts[3]),
                 Integer.parseInt(parts[4]) };
-            return result[2] < 0 || result[2] >= 256 ? null : result;
+            return PackedBlockPosition.validLocator(result[1], result[2], result[3]) ? result : null;
         } catch (NumberFormatException invalid) {
             return null;
         }

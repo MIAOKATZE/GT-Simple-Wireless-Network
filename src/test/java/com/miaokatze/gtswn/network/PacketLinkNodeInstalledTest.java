@@ -41,6 +41,20 @@ public class PacketLinkNodeInstalledTest {
     }
 
     @Test
+    public void tallWorldInstallationHasAnIntHeight() {
+        ByteBuf buffer = Unpooled.buffer();
+        try {
+            new PacketLinkNodeInstalled(117, -17, 3583, 30, 1, true, 123).toBytes(buffer);
+            PacketLinkNodeInstalled packet = new PacketLinkNodeInstalled();
+            packet.fromBytes(buffer);
+            assertTrue(packet.valid);
+            assertEquals(3583, packet.y);
+        } finally {
+            buffer.release();
+        }
+    }
+
+    @Test
     public void truncatedAndInvalidFieldsCannotTriggerAnAnimation() {
         ByteBuf buffer = Unpooled.buffer();
         try {
@@ -51,7 +65,7 @@ public class PacketLinkNodeInstalledTest {
                 packet.fromBytes(buffer);
                 assertFalse(packet.valid);
             }
-            for (int[] invalid : new int[][] { { -1, 0, 1 }, { 256, 0, 1 }, { 42, 6, 1 }, { 42, 0, 0 } }) {
+            for (int[] invalid : new int[][] { { -1, 0, 1 }, { 4096, 0, 1 }, { 42, 6, 1 }, { 42, 0, 0 } }) {
                 buffer.clear();
                 new PacketLinkNodeInstalled(0, 1, invalid[0], 2, invalid[1], true, invalid[2]).toBytes(buffer);
                 PacketLinkNodeInstalled packet = new PacketLinkNodeInstalled();

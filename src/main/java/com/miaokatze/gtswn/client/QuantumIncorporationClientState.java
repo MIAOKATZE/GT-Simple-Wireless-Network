@@ -63,6 +63,7 @@ public final class QuantumIncorporationClientState {
         Map<Integer, State> replacement = new HashMap<>();
         for (Position position : packet.getPositions()) {
             int local = position.local;
+            if (local >>> 8 >= world.getHeight()) continue;
             State state = previous == null ? null : previous.get(local);
             // Preserve object identity (including invalidated entries) across unrelated changes in this chunk.
             if (state == null || !state.sameIdentity(position)) state = new State(
@@ -126,7 +127,7 @@ public final class QuantumIncorporationClientState {
 
     public static boolean registered(World world, int x, int y, int z) {
         useWorld(world);
-        if (world == null || !world.isRemote || y < 0 || y >= 256) return false;
+        if (world == null || !world.isRemote || y < 0 || y >= world.getHeight()) return false;
         Map<Integer, State> chunk = CHUNKS.get(chunkKey(x >> 4, z >> 4));
         if (chunk == null) return false;
         State state = chunk.get((y << 8) | ((z & 15) << 4) | (x & 15));
@@ -135,11 +136,24 @@ public final class QuantumIncorporationClientState {
 
     public static int colorIndex(World world, int x, int y, int z) {
         useWorld(world);
-        if (world == null || !world.isRemote || y < 0 || y >= 256) return 0;
+        if (world == null || !world.isRemote || y < 0 || y >= world.getHeight()) return 0;
         Map<Integer, State> chunk = CHUNKS.get(chunkKey(x >> 4, z >> 4));
         if (chunk == null) return 0;
         State state = chunk.get((y << 8) | ((z & 15) << 4) | (x & 15));
         return state == null || state.tile(world) == null ? 0 : state.color;
+    }
+
+    /** A vertical watch can end without the column stream or its acknowledged baseline changing. */
+    public static void cubePresence(World world, int cx, int cy, int cz, boolean loaded) {
+        if (world != currentWorld) return;
+        Map<Integer, State> chunk = CHUNKS.get(chunkKey(cx, cz));
+        if (chunk == null) return;
+        for (State state : chunk.values()) {
+            if ((state.y >> 4) != cy) continue;
+            state.bound = null;
+            state.invalid = !loaded;
+            state.receivedTick = world.getTotalWorldTime();
+        }
     }
 
     @SubscribeEvent
@@ -160,7 +174,7 @@ public final class QuantumIncorporationClientState {
     private static final class State {
 
         private final int x, y, z;
-        private final long receivedTick;
+        private long receivedTick;
         private final long identityMost, identityLeast;
         private int color;
         private TileEntity bound;

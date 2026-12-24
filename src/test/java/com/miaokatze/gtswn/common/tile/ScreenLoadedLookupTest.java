@@ -77,6 +77,22 @@ public class ScreenLoadedLookupTest {
     }
 
     @Test
+    public void highScreensJoinAcrossTheSignBitAndStopAtTheActualBuildLimit() throws Exception {
+        for (int y : new int[] { 255, 2047, 3582 }) {
+            FixtureWorld world = world();
+            world.height = 3584;
+            CountingPanel core = panel(world, 8, y);
+            TileEntityNetworkInfoPanelExtender part = extender(world, 8, y + 1);
+            ScreenStructure structure = new ScreenStructure(core);
+            structure.rebuild();
+            assertTrue(structure.isInitialized());
+            assertEquals(y, structure.getScreen().minY);
+            assertEquals(y + 1, structure.getScreen().maxY);
+            assertSame(structure.getScreen(), part.getScreen());
+        }
+    }
+
+    @Test
     public void buildHeightBoundaryIsKnownAirNotAnUnloadedChunk() throws Exception {
         FixtureWorld world = world();
         CountingPanel core = panel(world, 8, 0);
@@ -196,6 +212,7 @@ public class ScreenLoadedLookupTest {
         structure.rebuild();
         assertTrue(structure.isInitialized());
         NetworkScreen first = structure.getScreen();
+        world.height = 256;
         world.loadedMaxX = 15;
         structure.rebuild();
         assertSame(first, structure.getScreen());
@@ -282,6 +299,7 @@ public class ScreenLoadedLookupTest {
             .invoke(singleton.get(null), FixtureWorld.class);
         world.tiles = new HashMap<>();
         world.unloadedX = new java.util.HashSet<>();
+        world.height = 256;
         world.loadedMaxX = 15;
         return world;
     }
@@ -290,7 +308,7 @@ public class ScreenLoadedLookupTest {
 
         Map<String, TileEntity> tiles;
         java.util.Set<Integer> unloadedX;
-        int loadedMaxX, reads;
+        int loadedMaxX, reads, height;
 
         private FixtureWorld() {
             super((ISaveHandler) null, "fixture", (WorldProvider) null, (WorldSettings) null, (Profiler) null);
@@ -298,7 +316,7 @@ public class ScreenLoadedLookupTest {
 
         @Override
         public boolean blockExists(int x, int y, int z) {
-            return x >= 0 && x <= loadedMaxX && !unloadedX.contains(x) && y >= 0 && y < 256;
+            return x >= 0 && x <= loadedMaxX && !unloadedX.contains(x) && y >= 0 && y < height;
         }
 
         @Override
@@ -320,7 +338,7 @@ public class ScreenLoadedLookupTest {
 
         @Override
         public int getHeight() {
-            return 256;
+            return height;
         }
 
         @Override

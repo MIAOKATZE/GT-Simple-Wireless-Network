@@ -55,7 +55,8 @@ public final class DeviceTerminalRecognitionMode {
         World world = DimensionManager.getWorld(pos[0]);
         boolean loaded = world != null && world.getChunkProvider() != null
             && world.getChunkProvider()
-                .chunkExists(pos[1] >> 4, pos[3] >> 4);
+                .chunkExists(pos[1] >> 4, pos[3] >> 4)
+            && world.blockExists(pos[1], pos[2], pos[3]);
         IMetaTileEntity machine;
         int metaTileId;
         if (loaded) {

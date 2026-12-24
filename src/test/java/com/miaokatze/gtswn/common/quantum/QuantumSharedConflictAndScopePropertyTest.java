@@ -11,6 +11,8 @@ import static com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.wor
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -216,7 +218,8 @@ public class QuantumSharedConflictAndScopePropertyTest {
     void uplinkRevocationBlocksInventoryImmediatelyWithoutTearingDownAuthorizedAdjacentCables(
         @ForAll boolean uplinkActive, @ForAll boolean cuttingUplink, @ForAll boolean branchLeaving,
         @ForAll boolean actorGrantedBuild, @ForAll boolean adjacentIsQuantumPeer,
-        @ForAll boolean adjacentMatchesDirection, @ForAll ForgeDirection rawDirection) throws Exception {
+        @ForAll boolean adjacentMatchesDirection, @ForAll ForgeDirection rawDirection, @ForAll boolean high)
+        throws Exception {
         ForgeDirection direction = rawDirection == ForgeDirection.UNKNOWN ? ForgeDirection.EAST : rawDirection;
         boolean previousSafety = Config.quantumSafetyEnabled;
         Config.quantumSafetyEnabled = true;
@@ -303,7 +306,7 @@ public class QuantumSharedConflictAndScopePropertyTest {
             provider.granted = actorGrantedBuild;
             anchorGrid.add(provider.host);
 
-            int cx = 4, cy = 64, cz = 4;
+            int cx = 4, cy = high ? 2048 : 64, cz = 4;
             int ax = cx + direction.offsetX, ay = cy + direction.offsetY, az = cz + direction.offsetZ;
 
             AdjBus localBus = new AdjBus();
@@ -366,6 +369,12 @@ public class QuantumSharedConflictAndScopePropertyTest {
             world.theChunkProviderServer = (ChunkProviderServer) allocate(ChunkProviderServer.class);
             world.theChunkProviderServer.loadedChunkHashMap = new LongHashMap();
             world.theChunkProviderServer.loadedChunkHashMap.add(ChunkCoordIntPair.chunkXZ2Int(0, 0), chunk);
+
+            // A loaded column alone cannot authorize access to a dormant vertical neighbor.
+            world.tiles.put(QuantumControllerRegistry.pack(cx, cy, cz), localBus);
+            assertNull(QuantumSharedColdAdmission.loadedTile(world, ax, ay, az));
+            world.tiles.put(QuantumControllerRegistry.pack(ax, ay, az), adjacentTile);
+            assertSame(adjacentTile, QuantumSharedColdAdmission.loadedTile(world, ax, ay, az));
 
             boolean expectedAdjacentPermitted = !adjacentIsQuantumPeer && adjacentMatchesDirection && actorGrantedBuild;
             assertEquals(

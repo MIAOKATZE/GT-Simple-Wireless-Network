@@ -21,9 +21,13 @@ final class FactoryXrayState {
     }
 
     void toggle(double anchorY) {
+        toggle(anchorY, 256);
+    }
+
+    void toggle(double anchorY, int height) {
         if (requested.enabled()) request(HeightSlice.disabled());
         else if (remembered != null) request(remembered);
-        else request(HeightSlice.below((int) Math.max(0, Math.min(255, Math.floor(anchorY))) + 1, .25));
+        else request(HeightSlice.below((int) Math.max(0, Math.min(height - 1, Math.floor(anchorY))) + 1, .25));
     }
 
     HeightSlice remembered() {

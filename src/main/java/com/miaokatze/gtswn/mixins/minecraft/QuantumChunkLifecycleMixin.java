@@ -35,13 +35,7 @@ public abstract class QuantumChunkLifecycleMixin {
     @Inject(method = "onChunkLoad", at = @At("HEAD"))
     private void gtswn$loadTiles(CallbackInfo callback) {
         if (chunkTileEntityMap == null || chunkTileEntityMap.isEmpty()) return;
-        for (TileEntity tile : chunkTileEntityMap.values()) {
-            if (tile instanceof QuantumTileLifecycle.LifecycleTrackable trackable) {
-                if (trackable.gtswn$isLifecycleValidated()) continue;
-                if (tile.getWorldObj() != null) trackable.gtswn$setLifecycleValidated(true);
-            }
-            QuantumTileLifecycle.validated(tile);
-        }
+        for (TileEntity tile : chunkTileEntityMap.values()) QuantumTileLifecycle.loaded(tile);
     }
 
     @Inject(

@@ -103,6 +103,11 @@ final class EngineeringInputPolicy {
     }
 
     static CameraSettings.Navigation navigation(boolean following, double rotation, double wheel, boolean desktop) {
+        return navigation(following, rotation, wheel, desktop, 256);
+    }
+
+    static CameraSettings.Navigation navigation(boolean following, double rotation, double wheel, boolean desktop,
+        int height) {
         return CameraSettings.Navigation.builder()
             .pan(!desktop && !following)
             .yaw(!desktop)
@@ -117,7 +122,7 @@ final class EngineeringInputPolicy {
             .pitchRange(15, 85)
             .scaleRange(.4, 128)
             .basePixelsPerWorldUnit(16)
-            .sliceRange(0, 256)
+            .sliceRange(0, height)
             .build();
     }
 }

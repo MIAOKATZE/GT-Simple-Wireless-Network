@@ -224,7 +224,9 @@ public final class LinkNodeVisualHandler {
     /** Called only on the client thread by the installation event packet. */
     public void acceptInstallation(PacketLinkNodeInstalled message) {
         World current = Minecraft.getMinecraft().theWorld;
-        if (!message.valid || current == null || current.provider.dimensionId != message.dimension) return;
+        if (!message.valid || current == null
+            || current.provider.dimensionId != message.dimension
+            || message.y >= current.getHeight()) return;
         if (world != current) {
             clear();
             world = current;
@@ -275,7 +277,7 @@ public final class LinkNodeVisualHandler {
         ForgeDirection direction = ForgeDirection.getOrientation(side);
         int x = host.xCoord + direction.offsetX, y = host.yCoord + direction.offsetY;
         int z = host.zCoord + direction.offsetZ;
-        return y >= 0 && y < 256
+        return y >= 0 && y < world.getHeight()
             && world.getChunkProvider()
                 .chunkExists(x >> 4, z >> 4)
             && world.isAirBlock(x, y, z);

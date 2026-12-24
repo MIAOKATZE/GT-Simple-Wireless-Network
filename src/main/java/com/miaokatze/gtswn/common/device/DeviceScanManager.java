@@ -224,7 +224,7 @@ public final class DeviceScanManager {
                 int liveMeta = -1;
                 World loaded = net.minecraftforge.common.DimensionManager.getWorld(pos[0]);
                 if (loaded != null && loaded.getChunkProvider()
-                    .chunkExists(pos[1] >> 4, pos[3] >> 4)) {
+                    .chunkExists(pos[1] >> 4, pos[3] >> 4) && loaded.blockExists(pos[1], pos[2], pos[3])) {
                     TileEntity tile = loaded.getTileEntity(pos[1], pos[2], pos[3]);
                     if (tile instanceof IGregTechTileEntity) liveMeta = ((IGregTechTileEntity) tile).getMetaTileID();
                 }
@@ -467,7 +467,8 @@ public final class DeviceScanManager {
                     World world = net.minecraftforge.common.DimensionManager.getWorld(candidate.dim);
                     boolean loaded = world != null && world.getChunkProvider() != null
                         && world.getChunkProvider()
-                            .chunkExists(candidate.x >> 4, candidate.z >> 4);
+                            .chunkExists(candidate.x >> 4, candidate.z >> 4)
+                        && world.blockExists(candidate.x, candidate.y, candidate.z);
                     if (loaded) {
                         TileEntity te = world.getTileEntity(candidate.x, candidate.y, candidate.z);
                         IGregTechTileEntity gtTE = te instanceof IGregTechTileEntity ? (IGregTechTileEntity) te : null;

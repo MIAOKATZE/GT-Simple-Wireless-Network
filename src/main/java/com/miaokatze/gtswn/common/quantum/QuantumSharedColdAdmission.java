@@ -104,7 +104,7 @@ public final class QuantumSharedColdAdmission {
         long position = QuantumControllerRegistry.pack(key.getX(), key.getY(), key.getZ());
         QuantumControllerRegistry registry = QuantumControllerRegistry.get(world);
         if (!registry.isStoredCanonical(position, owner.getAnchorGeneration())) return null;
-        Chunk chunk = loadedChunk(world, key.getX(), key.getZ());
+        Chunk chunk = loadedChunk(world, key.getX(), key.getY(), key.getZ());
         if (chunk == null) return new Anchor(key, null);
         if (!alsoActive && !registry.isSuspendedController(position)) return null;
         TileEntity current = rawTile(chunk, key.getX(), key.getY(), key.getZ());
@@ -131,17 +131,18 @@ public final class QuantumSharedColdAdmission {
 
     /** Read only an existing tile from the live server chunk, without creating a chunk or a tile. */
     public static TileEntity loadedTile(World world, int x, int y, int z) {
-        Chunk chunk = loadedChunk(world, x, z);
+        Chunk chunk = loadedChunk(world, x, y, z);
         return chunk == null ? null : rawTile(chunk, x, y, z);
     }
 
-    private static Chunk loadedChunk(World world, int x, int z) {
+    private static Chunk loadedChunk(World world, int x, int y, int z) {
         if (!(world instanceof WorldServer) || QuantumTileLifecycle.isWorldUnloading(world)
             || DimensionManager.getWorld(world.provider.dimensionId) != world) return null;
         ChunkProviderServer provider = ((WorldServer) world).theChunkProviderServer;
         if (provider == null) return null;
         Chunk chunk = (Chunk) provider.loadedChunkHashMap.getValueByKey(ChunkCoordIntPair.chunkXZ2Int(x >> 4, z >> 4));
-        return chunk != null && chunk.isChunkLoaded ? chunk : null;
+        // A live column may contain an unloaded cube. Its tile map would load that cube on get().
+        return chunk != null && chunk.isChunkLoaded && world.blockExists(x, y, z) ? chunk : null;
     }
 
     private static TileEntity rawTile(Chunk chunk, int x, int y, int z) {

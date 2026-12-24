@@ -26,10 +26,6 @@ public final class WirelessNodeIndexCodec {
 
     private WirelessNodeIndexCodec() {}
 
-    // 位布局仿 1.8+ BlockPos：x 占高 26bit | y 占中 12bit | z 占低 26bit。
-    // 1.7.10 世界边界 ±30,000,000 < 2^25，26bit（含 1 符号位）足够；y ∈ [0,255]，12bit 足够。
-    // 负数处理：打包时按掩码取低 N 位（补码含符号位），解包时左移把符号位顶到 long 最高位后算术右移还原。
-
     /** 打包方块坐标为 long */
     public static long pack(int x, int y, int z) {
         return PackedBlockPosition.pack(x, y, z);
@@ -40,12 +36,12 @@ public final class WirelessNodeIndexCodec {
         return PackedBlockPosition.unpackX(packed);
     }
 
-    /** 解包 Y（先左移 26 位把符号位顶到最高位，再算术右移 52 位） */
+    /** 解包 Y，保留旧负坐标和高层位置 */
     public static int unpackY(long packed) {
         return PackedBlockPosition.unpackY(packed);
     }
 
-    /** 解包 Z（先左移 38 位把符号位顶到最高位，再算术右移 38 位） */
+    /** 解包 Z */
     public static int unpackZ(long packed) {
         return PackedBlockPosition.unpackZ(packed);
     }

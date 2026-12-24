@@ -245,8 +245,10 @@ public final class EngineeringModeController implements WorldCameras.Source, Cam
         cameraPanel = FactoryDisplayPreferences.flag(FactoryDisplayPreferences.Key.CAMERA_PANEL);
         xray.reset();
         if (!sliceProfile.isEmpty()) xray.restore(
-            FactoryDisplayPreferences.decode(FactoryDisplayPreferences.text(sliceProfile + "_current")),
-            FactoryDisplayPreferences.decode(FactoryDisplayPreferences.text(sliceProfile + "_remembered")));
+            FactoryDisplayPreferences
+                .decode(FactoryDisplayPreferences.text(sliceProfile + "_current"), world.getHeight()),
+            FactoryDisplayPreferences
+                .decode(FactoryDisplayPreferences.text(sliceProfile + "_remembered"), world.getHeight()));
         settings = null;
     }
 
@@ -313,7 +315,7 @@ public final class EngineeringModeController implements WorldCameras.Source, Cam
     }
 
     public void toggleXray() {
-        xray.toggle(y);
+        xray.toggle(y, world.getHeight());
         settings = null;
     }
 
@@ -594,7 +596,8 @@ public final class EngineeringModeController implements WorldCameras.Source, Cam
                     following,
                     FactoryControlSettings.value(FactoryControlSettings.Setting.ROTATION),
                     FactoryControlSettings.value(FactoryControlSettings.Setting.WHEEL_ZOOM),
-                    desktop))
+                    desktop,
+                    world.getHeight()))
             .guiPolicy(WorldCameras.GuiPolicy.KEEP)
             .slice(xray.requested())
             .build();

@@ -10,6 +10,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import com.miaokatze.gtswn.common.covers.GTswnCoverWirelessBase;
 import com.miaokatze.gtswn.common.covers.GTswn_Cover_EnergyWireless;
+import com.miaokatze.gtswn.common.util.PackedBlockPosition;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 
 import cpw.mods.fml.common.network.NetworkRegistry;
@@ -38,13 +39,13 @@ public final class PacketLinkNodeInstalled implements IMessage {
         this.side = side;
         this.energy = energy;
         this.nonce = nonce;
-        valid = side >= 0 && side < 6 && y >= 0 && y < 256 && nonce > 0;
+        valid = side >= 0 && side < 6 && PackedBlockPosition.validLocator(x, y, z) && nonce > 0;
     }
 
     public static void broadcast(ICoverable host, ForgeDirection side, boolean energy) {
         if (host == null || side == null || side == ForgeDirection.UNKNOWN) return;
         World world = host.getWorld();
-        if (world == null || world.isRemote) return;
+        if (world == null || world.isRemote || host.getYCoord() >= world.getHeight()) return;
         Object cover = host.getCoverAtSide(side);
         if (!(cover instanceof GTswnCoverWirelessBase) || !((GTswnCoverWirelessBase) cover).isValid()
             || (cover instanceof GTswn_Cover_EnergyWireless) != energy) return;
@@ -88,7 +89,7 @@ public final class PacketLinkNodeInstalled implements IMessage {
         int type = buf.readUnsignedByte();
         energy = type == 1;
         nonce = buf.readLong();
-        valid = side < 6 && type <= 1 && y >= 0 && y < 256 && nonce > 0;
+        valid = side < 6 && type <= 1 && PackedBlockPosition.validLocator(x, y, z) && nonce > 0;
     }
 
     public static final class Handler implements IMessageHandler<PacketLinkNodeInstalled, IMessage> {

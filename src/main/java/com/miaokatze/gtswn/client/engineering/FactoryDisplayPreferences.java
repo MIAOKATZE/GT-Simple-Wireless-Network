@@ -204,15 +204,19 @@ public final class FactoryDisplayPreferences {
     }
 
     static HeightSlice decode(String value) {
+        return decode(value, 256);
+    }
+
+    static HeightSlice decode(String value, int height) {
         try {
             String[] fields = value.split(",", -1);
             if (fields.length != 7) return HeightSlice.disabled();
             boolean lower = "1".equals(fields[0]), upper = "1".equals(fields[1]);
             int min = Integer.parseInt(fields[2]), max = Integer.parseInt(fields[3]);
             double feather = Double.parseDouble(fields[4]);
-            if (min < 0 || min > 256
+            if (min < 0 || min > height
                 || max < 0
-                || max > 256
+                || max > height
                 || !Double.isFinite(feather)
                 || feather < 0
                 || feather > 256

@@ -325,7 +325,8 @@ public class DeviceSampleScheduler {
                 World world = DimensionManager.getWorld(pos[0]);
                 if (world == null || world.getChunkProvider() == null
                     || !world.getChunkProvider()
-                        .chunkExists(pos[1] >> 4, pos[3] >> 4)) {
+                        .chunkExists(pos[1] >> 4, pos[3] >> 4)
+                    || !world.blockExists(pos[1], pos[2], pos[3])) {
                     for (Map.Entry<UUID, DeviceTerminalDataStore.TerminalData> terminal : terminalIndex.lookup(key)) {
                         DeviceTerminalDataStore.MachineRecord record = terminal.getValue().records.get(key);
                         if (record != null && record.applyLinkSummary(DeviceLinkSummary.UNVERIFIED)) {
