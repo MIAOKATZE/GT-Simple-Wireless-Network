@@ -16,6 +16,7 @@ final class FactoryXrayState {
     }
 
     void request(HeightSlice slice) {
+        if (slice.automatic()) return;
         requested = slice;
         if (slice.enabled()) remembered = slice;
     }
@@ -35,8 +36,8 @@ final class FactoryXrayState {
     }
 
     void restore(HeightSlice requested, HeightSlice remembered) {
-        this.remembered = remembered != null && remembered.enabled() ? remembered : null;
-        request(requested == null ? HeightSlice.disabled() : requested);
+        this.remembered = remembered != null && remembered.enabled() && !remembered.automatic() ? remembered : null;
+        request(requested == null || requested.automatic() ? HeightSlice.disabled() : requested);
     }
 
     void reset() {

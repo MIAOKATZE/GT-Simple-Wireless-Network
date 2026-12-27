@@ -58,6 +58,8 @@ public class FactoryDisplayPreferencesTest {
         File file = new File(temporary.getRoot(), "display.cfg");
         FactoryDisplayPreferences.Store first = new FactoryDisplayPreferences.Store(file);
         assertFalse(file.exists());
+        assertEquals(1, first.number(Key.AUTOMATIC_TERRAIN), 0);
+        first.put(Key.AUTOMATIC_TERRAIN, 0);
         first.put(Key.SELECTED_SLOT, 5);
         first.put(Key.PAGE, 3);
         first.put(Key.SETTINGS_PAGE, 2);

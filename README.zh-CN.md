@@ -32,7 +32,7 @@
 | **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **运行环境** | 客户端与服务端 |
-| **必需前置** | **[MIAOKATZE Core 1.0.22+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**、GregTech、Applied Energistics 2 |
+| **必需前置** | **[MIAOKATZE Core 1.0.28+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**、GregTech、Applied Energistics 2 |
 | **可选联动** | Ender IO、Baubles、NEI、WAILA、BetterQuesting（内置 **32 个双语任务节点**）、MatterManipulator |
 
 ---
@@ -173,6 +173,8 @@
 ## 工厂模式与自定义仪表盘
 
 ### 工厂模式：全景俯瞰、自由视角与能源热图
+
+点击工厂模式**右上角的齿轮**，在「操作」里可以开关「自动移开山体」。当山体或大片顶板挡住玩家和周围区域时，默认会在整个画面中按高度移开上方的方块。小屋的屋顶保持原样。开启手动透视时暂停自动避挡，关闭后恢复原来的偏好。
 
 <p align="center">
   <a href="images/v2.0.25/factory-mode.png"><img src="images/v2.0.25/factory-mode.png" width="760" alt="工厂模式全景"></a><br>

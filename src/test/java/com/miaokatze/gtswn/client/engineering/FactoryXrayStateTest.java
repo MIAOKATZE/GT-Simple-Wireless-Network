@@ -5,11 +5,13 @@ package com.miaokatze.gtswn.client.engineering;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import com.miaokatze.miaokatzecore.api.camera.Cutaway;
 import com.miaokatze.miaokatzecore.api.camera.HeightSlice;
 
 public class FactoryXrayStateTest {
@@ -40,6 +42,30 @@ public class FactoryXrayStateTest {
             1,
             state.requested()
                 .maximumY());
+    }
+
+    @Test
+    public void automaticCeilingsCannotLeakIntoManualPreferences() {
+        HeightSlice automatic = HeightSlice.automatic(60, Cutaway.NONE);
+        assertEquals("", FactoryDisplayPreferences.encode(automatic));
+        FactoryXrayState state = new FactoryXrayState();
+        state.toggle(75);
+        HeightSlice manual = state.requested();
+        state.request(automatic);
+        assertSame(manual, state.requested());
+        assertSame(manual, state.remembered());
+        state.toggle(75);
+        state.request(automatic);
+        assertFalse(
+            state.requested()
+                .enabled());
+        assertSame(manual, state.remembered());
+        state.request(manual);
+        state.restore(automatic, automatic);
+        assertFalse(
+            state.requested()
+                .enabled());
+        assertNull(state.remembered());
     }
 
     @Test

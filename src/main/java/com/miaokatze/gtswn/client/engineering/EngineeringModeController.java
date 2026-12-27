@@ -9,7 +9,6 @@ import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.MovingObjectPosition;
-import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraftforge.client.event.MouseEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -31,8 +30,10 @@ import com.miaokatze.miaokatzecore.api.camera.HeightSlice;
 import com.miaokatze.miaokatzecore.api.camera.OrthographicProjection;
 import com.miaokatze.miaokatzecore.api.camera.RayInterval;
 import com.miaokatze.miaokatzecore.api.camera.ZoomMotion;
+import com.miaokatze.miaokatzecore.client.camera.CameraBlockPick;
 import com.miaokatze.miaokatzecore.client.camera.CameraControl;
 import com.miaokatze.miaokatzecore.client.camera.CameraControls;
+import com.miaokatze.miaokatzecore.client.camera.CameraFrame;
 import com.miaokatze.miaokatzecore.client.camera.CameraSettings;
 import com.miaokatze.miaokatzecore.client.camera.WorldCameraHooks;
 import com.miaokatze.miaokatzecore.client.camera.WorldCameras;
@@ -482,60 +483,43 @@ public final class EngineeringModeController implements WorldCameras.Source, Cam
         RayInterval interval = WorldCameraHooks.pixelRayInterval(OWNER, world, displayX, displayY);
         if (interval == null) return null;
         double min = interval.minDistance(), max = interval.maxDistance();
-        Vec3 start = point(interval, min + .0001), end = point(interval, max);
-        MovingObjectPosition hit = world.func_147447_a(start, end, false, true, false);
+        CameraFrame frame = WorldCameraHooks.frame(OWNER, world);
+        if (frame == null) return null;
+        HeightSlice visible = frame.displayedSlice();
         Target result = null;
         double nearest = max;
-        if (hit != null) {
-            TileEntity te = world.getTileEntity(hit.blockX, hit.blockY, hit.blockZ);
-            if (te instanceof IGregTechTileEntity) {
-                result = new Target(
-                    hit.blockX,
-                    hit.blockY,
-                    hit.blockZ,
-                    ((IGregTechTileEntity) te).getMetaTileEntity() == null ? "GT"
-                        : ((IGregTechTileEntity) te).getMetaTileEntity()
-                            .getLocalName());
-                nearest = start.distanceTo(hit.hitVec) + min;
-            }
-        }
         // Bound controllers remain selectable from the existing terminal snapshot; no world-wide TE scan.
         for (Entry entry : EngineeringTerminalHudSnapshot.capture(Minecraft.getMinecraft().thePlayer).device.devices) {
-            if (entry.dim != world.provider.dimensionId) continue;
+            if (entry.dim != world.provider.dimensionId || !visible.containsBlock(entry.x, entry.y, entry.z)) continue;
             double distance = CameraIntersections
                 .aabb(interval.ray(), entry.x, entry.y, entry.z, entry.x + 1, entry.y + 1, entry.z + 1, min, nearest);
-            if (Double.isFinite(distance)) {
+            if (Double.isFinite(distance) && world.blockExists(entry.x, entry.y, entry.z)) {
                 nearest = distance;
                 result = new Target(entry.x, entry.y, entry.z, DeviceTerminalNames.plainName(entry));
             }
         }
         EngineeringSnapshot snapshot = EngineeringDashboardCache.snapshot();
         if (snapshot != null) for (Node node : snapshot.nodes) {
-            if (node.dim != world.provider.dimensionId) continue;
+            if (node.dim != world.provider.dimensionId || !visible.containsBlock(node.x, node.y, node.z)) continue;
             double distance = CameraIntersections
                 .aabb(interval.ray(), node.x, node.y, node.z, node.x + 1, node.y + 1, node.z + 1, min, nearest);
-            if (Double.isFinite(distance)) {
+            if (Double.isFinite(distance) && world.blockExists(node.x, node.y, node.z)) {
                 nearest = distance;
                 result = new Target(node.x, node.y, node.z, node.name);
             }
         }
-        return result;
-    }
-
-    private static Vec3 point(RayInterval interval, double distance) {
-        return Vec3.createVectorHelper(
-            interval.ray()
-                .originX()
-                + interval.ray()
-                    .directionX() * distance,
-            interval.ray()
-                .originY()
-                + interval.ray()
-                    .directionY() * distance,
-            interval.ray()
-                .originZ()
-                + interval.ray()
-                    .directionZ() * distance);
+        // Stop just inside the nearest loaded marker. An unloaded gap beyond it is irrelevant,
+        // while a real wall or an unloaded gap in front of it still fences the choice.
+        if (result != null) interval = new RayInterval(interval.ray(), min, Math.min(max, nearest + .0001));
+        var trace = CameraBlockPick.trace(world, interval, visible, displayX, displayY);
+        if (trace == null || !trace.available) return null;
+        MovingObjectPosition hit = trace.hit;
+        if (hit == null || result != null && result.x == hit.blockX && result.y == hit.blockY && result.z == hit.blockZ)
+            return result;
+        TileEntity te = world.getTileEntity(hit.blockX, hit.blockY, hit.blockZ);
+        if (!(te instanceof IGregTechTileEntity)) return null;
+        var meta = ((IGregTechTileEntity) te).getMetaTileEntity();
+        return new Target(hit.blockX, hit.blockY, hit.blockZ, meta == null ? "GT" : meta.getLocalName());
     }
 
     @Override
@@ -599,6 +583,10 @@ public final class EngineeringModeController implements WorldCameras.Source, Cam
                     desktop,
                     world.getHeight()))
             .guiPolicy(WorldCameras.GuiPolicy.KEEP)
+            .automatic(
+                FactoryDisplayPreferences.flag(FactoryDisplayPreferences.Key.AUTOMATIC_TERRAIN)
+                    ? CameraSettings.Automatic.TERRAIN
+                    : CameraSettings.Automatic.OFF)
             .slice(xray.requested())
             .build();
         return settings;
@@ -751,6 +739,30 @@ public final class EngineeringModeController implements WorldCameras.Source, Cam
         yaw = 45;
         pitch = 60;
         zoom.snap(1);
+    }
+
+    @Override
+    public boolean supportsSettings() {
+        return !WorkbenchHud.dashboardVisible() && !FactoryShortcuts.isBinding();
+    }
+
+    @Override
+    public void openSettings() {
+        if (supportsSettings()) WorkbenchHud.toggleSettings();
+    }
+
+    @Override
+    public boolean supportsAutomatic() {
+        return true;
+    }
+
+    @Override
+    public void toggleAutomatic() {
+        if (WorkbenchHud.dashboardVisible()) return;
+        FactoryDisplayPreferences.Key key = FactoryDisplayPreferences.Key.AUTOMATIC_TERRAIN;
+        FactoryDisplayPreferences.put(key, !FactoryDisplayPreferences.flag(key));
+        settings = null;
+        FactoryDisplayPreferences.saveIfDue();
     }
 
     @Override

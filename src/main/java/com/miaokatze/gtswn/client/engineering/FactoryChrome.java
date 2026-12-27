@@ -7,7 +7,6 @@ import java.util.function.Consumer;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.util.StatCollector;
 
 import org.lwjgl.input.Keyboard;
 
@@ -30,9 +29,8 @@ final class FactoryChrome {
 
     private FactoryChrome() {}
 
-    static void render(FontRenderer font, int width, int height, WorkbenchLayout l, boolean settings,
-        Consumer<Action> action, Runnable toggleSettings) {
-        prepare(width, height, l, settings, action, toggleSettings, tr("settings"));
+    static void render(FontRenderer font, int width, int height, WorkbenchLayout l, Consumer<Action> action) {
+        prepare(width, height, l, action);
         scene.find("command-FOLLOW")
             .selected(EngineeringModeController.INSTANCE.following());
         scene.find("command-CAMERA")
@@ -42,8 +40,7 @@ final class FactoryChrome {
     }
 
     /** Shared retained tree for rendering and headless input-lifecycle checks. No client state is read here. */
-    static void prepare(int width, int height, WorkbenchLayout l, boolean settings, Consumer<Action> action,
-        Runnable toggleSettings, String settingsLabel) {
+    static void prepare(int width, int height, WorkbenchLayout l, Consumer<Action> action) {
         DashboardTheme theme = FactoryDisplayPreferences.theme();
         if (styledTheme != theme) {
             styledTheme = theme;
@@ -55,7 +52,7 @@ final class FactoryChrome {
                 new UiStyle.Paint(theme.cardBottom, theme.edge, theme.muted));
         }
         UiStyle style = styledPalette;
-        String next = width + ":" + height + ":" + settings + ":" + theme;
+        String next = width + ":" + height + ":" + theme;
         if (scene == null || !signature.equals(next) && scene.captured() == null) {
             if (scene != null) scene.close();
             signature = next;
@@ -78,11 +75,6 @@ final class FactoryChrome {
                             }
                         }));
             }
-            root.add(
-                UiNode.button("settings", settingsLabel, toggleSettings)
-                    .bounds(l.shortcuts.x, l.shortcuts.y, l.shortcuts.w, l.shortcuts.h)
-                    .style(style)
-                    .selected(settings));
             scene = new UiScene(root);
         }
         scene.layout(width, height);
@@ -129,7 +121,4 @@ final class FactoryChrome {
         return false;
     }
 
-    private static String tr(String key) {
-        return StatCollector.translateToLocal("gtswn.factory." + key);
-    }
 }

@@ -21,7 +21,7 @@ public final class WorkbenchLayout {
     public final Rect[] tools = new Rect[5];
     public final Rect[] tasks = new Rect[4];
     public final Rect sources;
-    public final Rect sidebar, rail, power, dashboard, alerts, shortcuts, cameraHints, inspector;
+    public final Rect sidebar, rail, power, dashboard, alerts, cameraHints, inspector;
     public final Rect worldViewport;
 
     public WorkbenchLayout(int width, int height, boolean sidebarOpen, boolean railOpen, boolean powerOpen,
@@ -88,7 +88,6 @@ public final class WorkbenchLayout {
         boolean objectsPage, boolean inspectorOpen) {
         // Floating controls own only their painted bounds; the space between them remains world input.
         cameraHints = new Rect(0, 0, 0, 0);
-        shortcuts = dashboardOpen ? new Rect(0, 0, 0, 0) : new Rect(width - 64, 9, 56, 24);
         int terminalStep = Math.min(33, Math.max(28, (height - 48) / 8));
         for (int i = 0; i < terminals.length; i++) terminals[i] = new Rect(8, 42 + i * terminalStep, 28, 28);
         modes[0] = new Rect(8, 9, 92, 24);
@@ -138,8 +137,7 @@ public final class WorkbenchLayout {
         for (Rect r : tools) if (r.contains(x, y)) return true;
         for (Rect r : tasks) if (r.contains(x, y)) return true;
         if (sources.contains(x, y)) return true;
-        return cameraHints.contains(x, y) || shortcuts.contains(x, y)
-            || inside(sidebar, x, y)
+        return cameraHints.contains(x, y) || inside(sidebar, x, y)
             || inside(rail, x, y)
             || inside(inspector, x, y)
             || inside(power, x, y)

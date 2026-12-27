@@ -32,7 +32,7 @@ English · [简体中文](./README.zh-CN.md)
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
-| **Required Dependencies** | **[MIAOKATZE Core 1.0.22+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**, GregTech, Applied Energistics 2 |
+| **Required Dependencies** | **[MIAOKATZE Core 1.0.28+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**, GregTech, Applied Energistics 2 |
 | **Optional Integrations** | Ender IO, Baubles, NEI, WAILA, BetterQuesting (**32 bilingual quest nodes**), MatterManipulator |
 
 ---
@@ -174,6 +174,8 @@ Adds **8 dedicated Baubles slots**—one each for the Monitor, Link, and Device 
 
 ### Factory Mode: Overview, Free Camera &amp; Thermal Overlay
 
+Open the **gear in the upper right** and choose **Controls** to change automatic terrain clearing. When terrain or a broad ceiling blocks the player and the surrounding area, the camera cuts across the entire view at one height. Small roofs stay visible. Manual X-ray takes priority until you switch it off.
+
 <p align="center">
   <a href="images/v2.0.25/factory-mode.png"><img src="images/v2.0.25/factory-mode.png" width="760" alt="Factory Mode"></a><br>
   <em>Factory Mode · Bird's-eye overview of live machine status and power draw</em>
@@ -199,7 +201,7 @@ Adds **8 dedicated Baubles slots**—one each for the Monitor, Link, and Device 
   <em>Thermal Mode · Spot power hotspots and generation clusters at a glance</em>
 </p>
 
-**Factory Mode** delivers panoramic base inspection, free-camera roaming, and live energy heatmaps without walking up to individual machines.
+**Factory Mode** delivers panoramic base inspection, free-camera roaming, and live energy heatmaps without walking up to individual machines. In caves, the camera can lift the ceiling across the whole view. Use the gear to switch this off, or press **X** for a manual world slice.
 
 <a id="dashboard"></a>
 

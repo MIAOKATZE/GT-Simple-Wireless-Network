@@ -29,7 +29,7 @@ public class FactoryChromeInputTest {
 
     private WorkbenchLayout prepare(int width, int height) {
         WorkbenchLayout layout = new WorkbenchLayout(width, height, false, false, false, false);
-        FactoryChrome.prepare(width, height, layout, false, actions::add, () -> {}, "Settings");
+        FactoryChrome.prepare(width, height, layout, actions::add);
         return layout;
     }
 
@@ -138,12 +138,12 @@ public class FactoryChromeInputTest {
     @Test
     public void successfulReleaseCanClearChromeWhileOpeningTheDashboard() {
         WorkbenchLayout layout = new WorkbenchLayout(640, 400, false, false, false, false);
-        FactoryChrome.prepare(640, 400, layout, false, action -> {
+        FactoryChrome.prepare(640, 400, layout, action -> {
             actions.add(action);
             // WorkbenchHud.openDashboard releases the old world scene from inside the click callback.
             FactoryChrome.blur();
             FactoryChrome.clear();
-        }, () -> {}, "Settings");
+        });
         assertTrue(FactoryChrome.mouse(28, 21, 0, true, 0));
         worldTick(true, false, false, true);
         assertTrue(FactoryChrome.mouse(28, 21, 0, false, 0));

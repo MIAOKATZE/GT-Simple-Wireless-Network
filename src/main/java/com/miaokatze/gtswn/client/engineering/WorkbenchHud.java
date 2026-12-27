@@ -254,7 +254,7 @@ final class WorkbenchHud extends Gui {
         controls.clear();
     }
 
-    private static void toggleSettings() {
+    static void toggleSettings() {
         if (settingsOpen) closeSettings();
         else {
             leaveCamera();
@@ -312,7 +312,7 @@ final class WorkbenchHud extends Gui {
                 bindingTooltip(tooltip, terminalAction(i));
             }
         }
-        FactoryChrome.render(f, width, height, l, settingsOpen, WorkbenchHud::shortcut, WorkbenchHud::toggleSettings);
+        FactoryChrome.render(f, width, height, l, WorkbenchHud::shortcut);
         String[] modeKeys = { "dashboard", "camera", "return", "following", "exit" };
         for (int i = 0; i < MODES.length; i++) icon(
             l.modes[i],
@@ -370,6 +370,16 @@ final class WorkbenchHud extends Gui {
     }
 
     private static void drawControlSettings(FontRenderer f, Rect r, int y) {
+        boolean enabled = FactoryDisplayPreferences.flag(FactoryDisplayPreferences.Key.AUTOMATIC_TERRAIN);
+        Rect automatic = new Rect(r.x + 6, y, r.w - 12, 21);
+        box(automatic, HEADER);
+        stateEdge(automatic, enabled);
+        control(
+            automatic,
+            tr(enabled ? "controls.terrain.on" : "controls.terrain.off"),
+            tr(EngineeringModeController.INSTANCE.xrayEnabled() ? "controls.terrain.paused" : "controls.terrain.hint"),
+            EngineeringModeController.INSTANCE::toggleAutomatic);
+        y += 26;
         text(f, tr("controls.hint"), r.x + 8, y, MUTED, r.w - 16);
         y += 18;
         for (Setting setting : Setting.values()) {

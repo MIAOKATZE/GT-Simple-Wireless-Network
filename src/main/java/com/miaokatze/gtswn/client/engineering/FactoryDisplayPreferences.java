@@ -60,6 +60,7 @@ public final class FactoryDisplayPreferences {
         ZOOM(1, .025, 8),
         FOLLOWING(0),
         CAMERA_PANEL(0),
+        AUTOMATIC_TERRAIN(1),
         DEVICE_VISUALIZATION(0),
         FACTORY_THEME(0, 0, 3),
         WHEEL_MAINTAIN(0);
@@ -188,7 +189,7 @@ public final class FactoryDisplayPreferences {
     }
 
     static String encode(HeightSlice slice) {
-        if (slice == null || !slice.enabled()) return "";
+        if (slice == null || !slice.enabled() || slice.automatic()) return "";
         return (slice.hasLower() ? "1" : "0") + ","
             + (slice.hasUpper() ? "1" : "0")
             + ","

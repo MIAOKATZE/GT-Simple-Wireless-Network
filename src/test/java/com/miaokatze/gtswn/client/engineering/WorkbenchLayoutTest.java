@@ -92,11 +92,11 @@ public class WorkbenchLayoutTest {
         for (int width : new int[] { 640, 800, 1280 }) {
             WorkbenchLayout layout = new WorkbenchLayout(width, 400, true, true, true, false);
             WorkbenchLayout.Rect lastMode = layout.modes[layout.modes.length - 1];
-            assertTrue(lastMode.x + lastMode.w < layout.shortcuts.x);
+            assertTrue(lastMode.x + lastMode.w < width - 32);
             assertEquals(0, layout.cameraHints.w);
             assertFalse(layout.contains(width / 2, 12));
             assertFalse(layout.contains(width / 2, 38));
-            assertTrue(layout.contains(layout.shortcuts.x + 1, layout.shortcuts.y + 1));
+            assertFalse(layout.contains(width - 24, 16)); // Core owns the settings button.
         }
     }
 
@@ -108,7 +108,7 @@ public class WorkbenchLayoutTest {
         assertTrue(layout.rail.y + layout.rail.h < layout.power.y);
         assertTrue(layout.power.y + layout.power.h <= 400);
         assertTrue(layout.terminals[7].y + layout.terminals[7].h <= 400);
-        assertTrue(layout.contains(layout.shortcuts.x + 4, layout.shortcuts.y + 4));
+        assertFalse(layout.contains(620, 20));
     }
 
     @Test
