@@ -32,7 +32,7 @@ English · [简体中文](./README.zh-CN.md)
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
-| **Required Dependencies** | **[MIAOKATZE Core 1.0.28+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**, GregTech, Applied Energistics 2 |
+| **Required Dependencies** | **[MIAOKATZE Core 1.0.29+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**, GregTech, Applied Energistics 2 |
 | **Optional Integrations** | Ender IO, Baubles, NEI, WAILA, BetterQuesting (**32 bilingual quest nodes**), MatterManipulator |
 
 ---
