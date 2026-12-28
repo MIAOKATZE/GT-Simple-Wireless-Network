@@ -11,6 +11,8 @@
     "baubles.BaubleExpandedSlotsMixin",
     "baubles.ContainerPlayerExpandedMixin",
     "ae2.PathingCalculationMixin",
+    "ae2.MatrixTerminalAccessor",
+    "ae2.MatrixTerminalVisibilityMixin",
     "ae2.WirelessEnergyCellMixin",
     "forge.WirelessStoragePlacementMixin",
     "enderio.WirelessCapBankNetworkMixin",

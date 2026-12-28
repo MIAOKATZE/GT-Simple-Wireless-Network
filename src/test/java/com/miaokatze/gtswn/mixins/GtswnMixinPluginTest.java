@@ -57,6 +57,20 @@ public class GtswnMixinPluginTest {
     }
 
     @Test
+    public void matrixTerminalHooksAreSelectedTogetherOnlyWhenAeHasTheAltButton() {
+        String packet = "appeng.core.sync.packets.PacketToggleInterfaceVisibility";
+        for (String hook : new String[] { "MatrixTerminalVisibilityMixin", "MatrixTerminalAccessor" }) {
+            String target = hook.endsWith("Accessor") ? "appeng.container.implementations.ContainerInterfaceTerminal"
+                : packet;
+            String mixin = PREFIX + "ae2." + hook;
+            assertTrue(plugin.shouldApplyMixin(target, mixin));
+            assertFalse(
+                GtswnMixinPlugin
+                    .shouldApplyMixin(target, mixin, path -> !path.equals(packet.replace('.', '/') + ".class")));
+        }
+    }
+
+    @Test
     public void matterManipulatorStaticRemovalRetainsTheVirtualPartFilter() throws Exception {
         assertTrue(
             Modifier.isStatic(

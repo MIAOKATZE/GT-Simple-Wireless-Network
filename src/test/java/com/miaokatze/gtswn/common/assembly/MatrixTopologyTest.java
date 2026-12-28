@@ -54,6 +54,65 @@ public class MatrixTopologyTest {
     }
 
     @Test
+    public void interfaceVisibilityFollowsOnlyTheSourceBankAcrossReloads() throws Exception {
+        for (boolean fluid : new boolean[] { false, true }) {
+            Fixture fixture = new Fixture();
+            MatrixAssemblyHatch source = (MatrixAssemblyHatch) fixture.add(fluid, 0, 64, 0);
+            MatrixAssemblyHatch other = (MatrixAssemblyHatch) fixture.add(fluid, 1, 64, 0);
+            MatrixAssemblyPort port = source.matrixPort();
+            assertFalse(port.setTerminalVisible(false));
+            OrderedAssemblyGroup group = formed(source);
+            assertSame(source, group.master());
+            assertTrue(source.shouldDisplay());
+            assertFalse(other.shouldDisplay());
+            assertFalse(
+                other.matrixPort()
+                    .setTerminalVisible(true));
+            NBTTagCompound original = new NBTTagCompound();
+            port.save(original);
+            assertFalse(
+                original.getCompoundTag("gtswnMatrix")
+                    .hasKey("terminalHidden"));
+            NBTTagCompound ledger = group.saveLedger();
+            field(MatrixAssemblyPort.class, "patternChange").setBoolean(port, false);
+            assertTrue(port.setTerminalVisible(false));
+            assertFalse(port.setTerminalVisible(false));
+            assertFalse(source.shouldDisplay());
+            assertFalse(other.shouldDisplay());
+            assertFalse(field(MatrixAssemblyPort.class, "patternChange").getBoolean(port));
+            assertEquals(ledger, group.saveLedger());
+
+            NBTTagCompound hidden = new NBTTagCompound();
+            port.save(hidden);
+            assertTrue(port.setTerminalVisible(true));
+            assertTrue(source.shouldDisplay());
+            port.load(hidden);
+            assertFalse(source.shouldDisplay());
+            port.load(original);
+            assertTrue(source.shouldDisplay());
+            assertFalse(other.shouldDisplay());
+        }
+    }
+
+    @Test
+    public void aMirrorCannotBecomeATerminalSource() throws Exception {
+        for (boolean fluid : new boolean[] { false, true }) {
+            Fixture fixture = new Fixture();
+            MatrixAssemblyHatch mirror = (MatrixAssemblyHatch) fixture.add(fluid, 0, 64, 0, true);
+            MatrixAssemblyHatch other = (MatrixAssemblyHatch) fixture.add(fluid, 1, 64, 0);
+            assertTrue(formed(mirror).isMirror());
+            assertFalse(
+                mirror.matrixPort()
+                    .setTerminalVisible(false));
+            assertFalse(
+                mirror.matrixPort()
+                    .setTerminalVisible(true));
+            assertFalse(mirror.shouldDisplay());
+            assertFalse(other.shouldDisplay());
+        }
+    }
+
+    @Test
     public void stableInventoryReadsShareTopologyAndKeepRealAmountsLive() throws Exception {
         for (int count : new int[] { 5, 16 }) {
             Fixture fixture = new Fixture();

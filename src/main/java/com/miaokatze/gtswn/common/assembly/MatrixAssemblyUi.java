@@ -22,6 +22,7 @@ import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.ListWidget;
+import com.cleanroommc.modularui.widgets.ToggleButton;
 import com.cleanroommc.modularui.widgets.layout.Flow;
 import com.cleanroommc.modularui.widgets.layout.Grid;
 import com.cleanroommc.modularui.widgets.slot.ModularSlot;
@@ -236,6 +237,7 @@ public final class MatrixAssemblyUi extends MTEHatchBaseGui<MTEHatch> {
                         return true;
                     })
                     .addTooltipLine(tr("gtswn.matrix.overview")))
+            .child(terminalButton(sync))
             .child(
                 new ButtonWidget<>().size(18)
                     .overlay(GTGuiTextures.OVERLAY_BUTTON_X2)
@@ -246,6 +248,33 @@ public final class MatrixAssemblyUi extends MTEHatchBaseGui<MTEHatch> {
                             () -> tr(
                                 mirrorRole.getBoolValue() ? "gtswn.matrix.mirror_unbind"
                                     : "gtswn.matrix.fixed_blocking"))));
+    }
+
+    private boolean canSetTerminalVisibility() {
+        OrderedAssemblyGroup group = currentGroup();
+        return group != null && !group.isMirror()
+            && !anchor.matrixPort()
+                .quarantined()
+            && !member.matrixPort()
+                .quarantined();
+    }
+
+    private ToggleButton terminalButton(PanelSyncManager sync) {
+        BooleanSyncValue available = new BooleanSyncValue(this::canSetTerminalVisibility);
+        sync.syncValue("matrix_terminal_available", available);
+        BooleanSyncValue visible = new BooleanSyncValue(
+            member.matrixPort()::terminalVisible,
+            value -> {
+                if (canSetTerminalVisibility()) member.matrixPort()
+                    .setTerminalVisible(value);
+            }).allowC2S();
+        return new ToggleButton().size(18)
+            .value(visible)
+            .setEnabledIf(widget -> available.getBoolValue())
+            .overlay(true, GTGuiTextures.OVERLAY_BUTTON_WHITELIST)
+            .overlay(false, GTGuiTextures.OVERLAY_BUTTON_BLACKLIST)
+            .addTooltip(true, tr("gtswn.matrix.terminal.visible"))
+            .addTooltip(false, tr("gtswn.matrix.terminal.hidden"));
     }
 
     private ModularPanel overview(PanelSyncManager sync) {

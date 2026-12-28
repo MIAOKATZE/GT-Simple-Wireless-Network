@@ -64,6 +64,7 @@ public final class MatrixAssemblyPort {
     private boolean dropped;
     private MatrixMirrorLink mirrorLink;
     private String customName;
+    private boolean terminalHidden;
 
     public MatrixAssemblyPort(MatrixAssemblyMember member) {
         this.member = member;
@@ -71,6 +72,24 @@ public final class MatrixAssemblyPort {
 
     public MatrixAssemblyMember member() {
         return member;
+    }
+
+    private boolean terminalSource() {
+        return !member.matrixMirror() && group != null && !group.isMirror() && group.master() == member;
+    }
+
+    boolean terminalVisible() {
+        return terminalSource() && !terminalHidden;
+    }
+
+    // The preference belongs to the physical pattern bank. Changing it must not invalidate crafting or wake a batch.
+    public boolean setTerminalVisible(boolean visible) {
+        boolean hidden = !visible;
+        if (!terminalSource() || preservedRoot != null || terminalHidden == hidden) return false;
+        terminalHidden = hidden;
+        if (member.getBaseMetaTileEntity() != null) member.getBaseMetaTileEntity()
+            .markDirty();
+        return true;
     }
 
     public String customName() {
@@ -521,6 +540,7 @@ public final class MatrixAssemblyPort {
     public void load(NBTTagCompound root) {
         preservedRoot = (NBTTagCompound) root.copy();
         customName = null;
+        terminalHidden = false;
         restoredLedger = null;
         mirrorLink = null;
         fault = "";
@@ -556,6 +576,7 @@ public final class MatrixAssemblyPort {
                 }
                 if (data.hasKey("fault") && !data.hasKey("fault", 8)) throw new IllegalArgumentException("fault_type");
                 fault = data.getString("fault");
+                terminalHidden = data.getBoolean("terminalHidden");
                 if (data.hasKey("customName")) {
                     if (!data.hasKey("customName", 8)) throw new IllegalArgumentException("custom_name_type");
                     String name = data.getString("customName");
@@ -592,6 +613,7 @@ public final class MatrixAssemblyPort {
         data.setInteger("schema", 1);
         data.setString("member", memberId.toString());
         data.setString("fault", fault);
+        if (terminalHidden) data.setBoolean("terminalHidden", true);
         if (customName != null) data.setString("customName", customName);
         data.setTag("patterns", patterns.save());
         if (mirrorLink != null) data.setTag("mirror", mirrorLink.save());

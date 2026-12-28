@@ -34,6 +34,10 @@ public class GtswnMixinPlugin implements IMixinConfigPlugin {
     /** Pure, initialization-free mixin selection rule shared with offline platform contracts. */
     public static boolean shouldApplyMixin(String targetClassName, String mixinClassName,
         Predicate<String> resourceExists) {
+        if (mixinClassName.equals("com.miaokatze.gtswn.mixins.ae2.MatrixTerminalVisibilityMixin")
+            || mixinClassName.equals("com.miaokatze.gtswn.mixins.ae2.MatrixTerminalAccessor")) {
+            return resourceExists.test("appeng/core/sync/packets/PacketToggleInterfaceVisibility.class");
+        }
         if (mixinClassName.equals("com.miaokatze.gtswn.mixins.hodgepodge.AEGridIdentitySafeWriteMixin")) {
             return resourceExists.test("com/mitchej123/hodgepodge/mixins/interfaces/SafeWriteNBT.class");
         }

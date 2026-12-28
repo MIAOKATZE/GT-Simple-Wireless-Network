@@ -100,12 +100,7 @@ interface MatrixAssemblyHatch extends MatrixAssemblyMember, IGridProxyable, ICra
 
     @Override
     default boolean shouldDisplay() {
-        MatrixAssemblyPort port = matrixPort();
-        return !matrixMirror() && port.group() != null
-            && !port.group()
-                .isMirror()
-            && port.group()
-                .master() == this;
+        return matrixPort().terminalVisible();
     }
 
     @Override
