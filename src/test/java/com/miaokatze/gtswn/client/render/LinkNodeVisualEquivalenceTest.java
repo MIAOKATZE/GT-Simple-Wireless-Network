@@ -5,11 +5,75 @@ package com.miaokatze.gtswn.client.render;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Arrays;
+import java.util.Random;
 
 import org.junit.Test;
 
 /** Reference formulas deliberately retain the uncached renderer's arithmetic and first-cell ownership. */
 public class LinkNodeVisualEquivalenceTest {
+
+    @Test
+    public void flatFacesRemainOutsideTheMachineAfterFloatConversionAtBothWorldLimits() {
+        assertEquals((float) 35000, (float) (35000 + .001), 0);
+        for (int block : new int[] { -29999900, -35000, -65, -1, 0, 63, 64, 35000, 29999900 }) {
+            for (int distance : new int[] { -256, -64, -1, 1, 64, 256 }) {
+                int local = block - LinkNodeVisuals.renderOrigin(block + distance + .125);
+                for (int side = 0; side < 6; side++) {
+                    double[] normal = LinkNodeVisuals.normal(side);
+                    for (int axis = 0; axis < 3; axis++) {
+                        float host = (float) (local + LinkNodeVisuals.pointCoordinate(side, axis, .5, -.5, 0));
+                        float face = (float) (local
+                            + LinkNodeVisuals.pointCoordinate(side, axis, .5, -.5, LinkNodeVisuals.FLAT_DEPTH));
+                        assertEquals(normal[axis] * LinkNodeVisuals.FLAT_DEPTH, face - host, 0);
+                    }
+                }
+            }
+        }
+        assertTrue(LinkNodeVisuals.FLAT_DEPTH > 0 && LinkNodeVisuals.FLAT_DEPTH < .01);
+    }
+
+    @Test
+    public void animatedUploadsPreserveBaseAndSkipExactlyTheTransparentGlowFrames() {
+        for (int size : new int[] { 32, 64 }) {
+            for (boolean energy : new boolean[] { false, true }) {
+                int[] base = new int[size * size], glow = new int[size * size];
+                int[] initial = referencePixels(size, 0, energy, false, 0x50A030, 75);
+                for (double t : new double[] { 0, .45, 1.25, 4.9, 6.7, 7.01, 8, 10.45, 12.01 }) {
+                    boolean lit = LinkNodeVisuals.writeFrame(size, t, energy, 0x50A030, 75, t == 0 ? base : null, glow);
+                    assertArrayEquals(initial, base);
+                    assertArrayEquals(referencePixels(size, t, energy, true, 0x50A030, 75), glow);
+                    assertEquals(
+                        Arrays.stream(glow)
+                            .anyMatch(pixel -> (pixel >>> 24) != 0),
+                        lit);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void cachedParticleCellTracksDepthAndQualityChangesWithoutChangingTheTrajectory() {
+        Random random = new Random(19107);
+        for (int i = 0; i < 300; i++) {
+            double[] xy = LinkNodeVisuals.sampleColumn(random);
+            LinkNodeVisuals.Cell nearest = LinkNodeVisuals.nearestCell(xy[0], xy[1]);
+            for (double relief : new double[] { -1, -.3, 0, .65, 1 }) {
+                for (boolean energy : new boolean[] { false, true }) {
+                    for (double progress : new double[] { 0, .125, .75, 1 }) {
+                        double offset = (energy ? 1 - progress : progress) * .5;
+                        double depth = Math.max(.001, LinkNodeVisuals.surfaceDepth(nearest, .125, relief));
+                        assertBits(
+                            .01 + depth + offset,
+                            LinkNodeVisuals.particleDepth(nearest, .125, relief, energy, progress));
+                        assertBits(.01 + offset, LinkNodeVisuals.particleDepth(null, .125, relief, energy, progress));
+                    }
+                }
+            }
+        }
+    }
 
     @Test
     public void cachedRasterIsPixelExactAcrossPhasesColorsAndReusableBuffers() {

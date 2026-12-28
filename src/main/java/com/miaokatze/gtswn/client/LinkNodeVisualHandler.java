@@ -39,6 +39,8 @@ import com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.network.PacketLinkNodeInstalled;
 import com.miaokatze.miaokatzecore.client.fx.VoxelGeometry;
+import com.miaokatze.miaokatzecore.client.miaovisonlite.MiaoVisonLiteMaterialBatch;
+import com.miaokatze.miaokatzecore.client.miaovisonlite.MiaoVisonLiteMesh;
 import com.miaokatze.miaokatzecore.client.render.PackedVertexStream;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -58,6 +60,7 @@ public final class LinkNodeVisualHandler {
     private final Set<TileEntity> hosts = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Set<TileEntity> dynamos = Collections.newSetFromMap(new IdentityHashMap<>());
     private final List<Source> visible = new ArrayList<>();
+    private final Map<Object, Source> previousSources = new IdentityHashMap<>();
     private final List<Source> eligible = new ArrayList<>();
     private final List<Source> eligibleCandidates = new ArrayList<>();
     private final List<Source> emitterScratch = new ArrayList<>();
@@ -65,6 +68,7 @@ public final class LinkNodeVisualHandler {
     private final double[][] cellLight = new double[2][LinkNodeVisuals.CELLS.size()];
     private final double[] cellDepth = new double[LinkNodeVisuals.CELLS.size()];
     private PackedVertexStream packed;
+    private final SurfaceCache surfaces = new SurfaceCache();
     private Frustrum frustum;
     private LinkNodeVisuals.Geometry geometry;
     private double geometryDepth, geometryRelief;
@@ -79,8 +83,8 @@ public final class LinkNodeVisualHandler {
     private int discoveryCooldown;
     private int lastLoadedTileCount = -1;
     private double lastDiscoveryX = Double.NaN, lastDiscoveryY = Double.NaN, lastDiscoveryZ = Double.NaN;
-    private int visibleVersion;
-    private int lastSortVisibleVersion = -1;
+    private long renderFrame;
+    private int originX, originY, originZ;
     private double lastSortX = Double.NaN, lastSortY = Double.NaN, lastSortZ = Double.NaN;
     private double sortCameraX, sortCameraY, sortCameraZ;
     private final Comparator<TileEntity> hostDistanceComparator = (a, b) -> Double.compare(
@@ -107,8 +111,8 @@ public final class LinkNodeVisualHandler {
             world = mc.theWorld;
         }
         if (world != null) {
-            if (observedMaterial != null && !observedMaterial.equals(Config.tapMaterial)) {
-                // Native cover textures are baked into chunk geometry. All setting entry points converge here.
+            if (LinkNodeVisuals.changesBakedFace(observedMaterial, Config.tapMaterial)) {
+                // The enhanced settings all share the same transparent GT cover in chunk geometry.
                 mc.renderGlobal.loadRenderers();
             }
             observedMaterial = Config.tapMaterial;
@@ -138,6 +142,7 @@ public final class LinkNodeVisualHandler {
             lastLoadedTileCount = 0;
         }
         hosts.removeIf(host -> !present(host) || !hasNode(host));
+        for (Source source : visible) previousSources.put(source.emitter, source);
         visible.clear();
         candidateScratch.clear();
         candidateScratch.addAll(hosts);
@@ -152,14 +157,19 @@ public final class LinkNodeVisualHandler {
                 Object cover = ((ICoverable) host).getCoverAtSide(side);
                 if (cover instanceof GTswnCoverWirelessBase && ((GTswnCoverWirelessBase) cover).isValid()
                     && air(host, side.ordinal())) {
-                    visible.add(new Source(host, side.ordinal(), cover));
+                    Source source = previousSources.get(cover);
+                    if (source == null || !source.matches(host, side.ordinal())) {
+                        source = new Source(host, side.ordinal(), cover);
+                    }
+                    visible.add(source);
                     if (visible.size() >= 128) break;
                 }
             }
             if (visible.size() >= 128) break;
         }
         candidateScratch.clear();
-        visibleVersion++;
+        previousSources.clear();
+        if (visible.isEmpty() || !"high".equals(Config.tapMaterial)) surfaces.clear();
         dynamos.removeIf(
             host -> !present(host)
                 || !(((IGregTechTileEntity) host).getMetaTileEntity() instanceof WirelessLinkDynamoHatch));
@@ -289,6 +299,7 @@ public final class LinkNodeVisualHandler {
     }
 
     private void clear() {
+        surfaces.clear();
         if (packed != null) {
             packed.close();
             packed = null;
@@ -296,6 +307,7 @@ public final class LinkNodeVisualHandler {
         hosts.clear();
         dynamos.clear();
         visible.clear();
+        previousSources.clear();
         eligible.clear();
         eligibleCandidates.clear();
         emitterScratch.clear();
@@ -307,8 +319,6 @@ public final class LinkNodeVisualHandler {
         discoveryCooldown = 0;
         lastLoadedTileCount = -1;
         lastDiscoveryX = lastDiscoveryY = lastDiscoveryZ = Double.NaN;
-        visibleVersion++;
-        lastSortVisibleVersion = -1;
         lastSortX = lastSortY = lastSortZ = Double.NaN;
         emissionTick = Long.MIN_VALUE;
         emittedThisTick = 0;
@@ -334,33 +344,34 @@ public final class LinkNodeVisualHandler {
         double z = camera.lastTickPosZ + (camera.posZ - camera.lastTickPosZ) * event.partialTicks;
         String material = Config.tapMaterial;
         boolean legacy = LinkNodeVisuals.legacyMaterial(material);
+        if (legacy && particles.isEmpty()) return;
+        renderFrame++;
+        originX = LinkNodeVisuals.renderOrigin(x);
+        originY = LinkNodeVisuals.renderOrigin(y);
+        originZ = LinkNodeVisuals.renderOrigin(z);
         double seconds = (world.getTotalWorldTime() + event.partialTicks) / 20D;
         if (frustum == null) frustum = new Frustrum();
         else ClippingHelperImpl.getInstance();
         frustum.setPosition(x, y, z);
         eligibleCandidates.clear();
         for (Source source : visible) {
-            if (!source.valid() || !withinDistance(source.host, x, y, z)
+            if (legacy || !withinDistance(source.host, x, y, z)
                 || !front(source, camera)
-                || !inView(source, frustum)) {
-                source.frameEligible = false;
-                continue;
-            }
-            source.frameEligible = true;
+                || !source.visibleThisFrame(frustum)) continue;
             source.prepareFrame(event.partialTicks);
             eligibleCandidates.add(source);
         }
         if (eligibleCandidates.isEmpty() && particles.isEmpty()) {
             eligible.clear();
-            lastSortVisibleVersion = -1;
+            surfaces.clear();
             return;
         }
-        boolean reuseSorted = lastSortVisibleVersion == visibleVersion && !Double.isNaN(lastSortX)
+        boolean reuseSorted = !Double.isNaN(lastSortX)
             && distanceSquared(x, y, z, lastSortX, lastSortY, lastSortZ) < SORT_MOVE_SQ
             && eligibleCandidates.size() == eligible.size();
         if (reuseSorted) {
             for (int i = 0, size = eligible.size(); i < size; i++) {
-                if (!eligible.get(i).frameEligible) {
+                if (eligible.get(i).preparedFrame != renderFrame) {
                     reuseSorted = false;
                     break;
                 }
@@ -376,7 +387,6 @@ public final class LinkNodeVisualHandler {
             lastSortX = x;
             lastSortY = y;
             lastSortZ = z;
-            lastSortVisibleVersion = visibleVersion;
         }
         eligibleCandidates.clear();
         boolean high = !eligible.isEmpty() && "high".equals(material);
@@ -397,11 +407,13 @@ public final class LinkNodeVisualHandler {
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
                 | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_POLYGON_BIT
                 | GL11.GL_CURRENT_BIT
                 | GL11.GL_TEXTURE_BIT);
         GL11.glPushMatrix();
         try {
-            GL11.glTranslated(-x, -y, -z);
+            // Subtract the integer origin before either vertex path converts positions to floats.
+            GL11.glTranslated(originX - x, originY - y, originZ - z);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_ALPHA_TEST);
             GL11.glDisable(GL11.GL_CULL_FACE);
@@ -409,20 +421,41 @@ public final class LinkNodeVisualHandler {
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glDepthMask(false);
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
-            if (!legacy) {
-                for (Source source : eligible) texture(source, material).update(seconds);
+            boolean flat = !eligible.isEmpty() && !high;
+            if (flat) {
+                // One depth unit also separates the face at long range. No slope bias through adjacent blocks.
+                GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
+                GL11.glPolygonOffset(0, -1);
             }
+            boolean anyGlow = false;
+            for (Source source : eligible) {
+                TextureSet selected = texture(source, material);
+                if (source.texture != selected) {
+                    surfaces.clear();
+                    source.texture = selected;
+                }
+                source.texture.update(seconds);
+                anyGlow |= source.texture.lit;
+            }
+            if (high) GL11.glEnable(GL11.GL_TEXTURE_2D);
+            else surfaces.clear();
+            boolean resident = high && surfaces.prepare();
             // Legacy faces belong solely to GT's block renderer; only enhanced materials draw these passes.
             // Keep back-to-front order across all types and tiers. Adjacent matching textures share a batch.
-            for (int pass = 0; !legacy && !eligible.isEmpty() && pass < 2; pass++) {
+            for (int pass = 0; !eligible.isEmpty() && pass < (anyGlow ? 2 : 1); pass++) {
                 GL11.glEnable(GL11.GL_TEXTURE_2D);
                 GL11.glBlendFunc(GL11.GL_SRC_ALPHA, pass == 0 ? GL11.GL_ONE_MINUS_SRC_ALPHA : GL11.GL_ONE);
-                if (high && packedSurface(mc, material, pass)) continue;
+                if (resident) {
+                    surfaces.draw(mc, pass);
+                    continue;
+                }
+                if (high && packedSurface(mc, pass)) continue;
                 Tessellator tess = Tessellator.instance;
                 TextureSet previousTexture = null;
                 int sourcesInBatch = 0;
                 for (Source source : eligible) {
-                    TextureSet texture = texture(source, material);
+                    TextureSet texture = source.texture;
+                    if (pass == 1 && !texture.lit) continue;
                     if (texture != previousTexture || high && sourcesInBatch == SOURCE_BATCH_LIMIT) {
                         if (previousTexture != null) tess.draw();
                         if (texture != previousTexture) {
@@ -434,16 +467,18 @@ public final class LinkNodeVisualHandler {
                         previousTexture = texture;
                         sourcesInBatch = 0;
                     }
-                    surface(source, high, pass == 0 ? Config.linkNodeOpacity : 1, event.partialTicks);
+                    surface(source, high, pass == 0 ? Config.linkNodeOpacity : 1);
                     sourcesInBatch++;
                 }
                 if (previousTexture != null) tess.draw();
             }
+            if (flat) GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             if (high && !packedRelief()) relief(eligible);
-            if (Config.tapParticleDensity() > 0 && mc.gameSettings.particleSetting < 2) {
-                prepareParticles(event.partialTicks, frustum, x, y, z);
+            if (!particles.isEmpty() && Config.tapParticleDensity() > 0
+                && mc.gameSettings.particleSetting < 2
+                && prepareParticles(event.partialTicks, frustum, x, y, z)) {
                 drawParticles(false);
                 GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
                 drawParticles(true);
@@ -457,6 +492,10 @@ public final class LinkNodeVisualHandler {
 
     private TextureSet texture(Source source, String material) {
         int rgb = source.voltageRgb();
+        TextureSet cached = source.texture;
+        if (cached != null && cached.size == LinkNodeVisuals.resolution(material)
+            && cached.voltageRgb == rgb
+            && (rgb < 0 || cached.voltagePercent == Config.tapVoltageColorPercent)) return cached;
         int type = source.energy ? 0 : 1;
         if (rgb >= 0) {
             // RGB comes solely from the finite GT tier palette. Never allocate textures per host or face.
@@ -471,11 +510,11 @@ public final class LinkNodeVisualHandler {
         return texture;
     }
 
-    private void surface(Source source, boolean high, float opacity, float partial) {
+    private void surface(Source source, boolean high, float opacity) {
         double elapsed = source.frameElapsed;
         if (!high && elapsed >= LinkNodeInstallAnimation.DURATION_TICKS) {
             Tessellator.instance.setColorRGBA_F(1, 1, 1, opacity);
-            quad(source, .001, -.5, -.5, .5, .5);
+            quad(source, LinkNodeVisuals.FLAT_DEPTH, -.5, -.5, .5, .5);
             return;
         }
         for (int i = 0; i < LinkNodeVisuals.CELLS.size(); i++) {
@@ -483,7 +522,7 @@ public final class LinkNodeVisualHandler {
             float alpha = (float) source.frameAlpha[cell.ring];
             if (alpha <= 0) continue;
             Tessellator.instance.setColorRGBA_F(1, 1, 1, opacity * alpha);
-            double depth = high ? cellDepth[i] : .001;
+            double depth = high ? cellDepth[i] : LinkNodeVisuals.FLAT_DEPTH;
             for (int edge = 0; edge < 6; edge++) {
                 double u = cell.surfaceU(edge), v = cell.surfaceV(edge);
                 double nu = cell.surfaceU(edge + 1), nv = cell.surfaceV(edge + 1);
@@ -496,15 +535,17 @@ public final class LinkNodeVisualHandler {
     }
 
     /** A declined begin leaves the entire pass to the original Tessellator path. */
-    private boolean packedSurface(Minecraft mc, String material, int pass) {
+    private boolean packedSurface(Minecraft mc, int pass) {
         if (packed == null) packed = new PackedVertexStream();
         if (!packed.begin(Tessellator.instance, PackedVertexStream.Layout.TEXTURED_QUADS)) return false;
         try {
+            LinkNodeVisuals.Geometry.Vertex sink = packed::vertex;
             TextureSet previousTexture = null;
             int sourcesInBatch = 0;
             float opacity = pass == 0 ? Config.linkNodeOpacity : 1;
             for (Source source : eligible) {
-                TextureSet texture = texture(source, material);
+                TextureSet texture = source.texture;
+                if (pass == 1 && !texture.lit) continue;
                 if (texture != previousTexture || sourcesInBatch == SOURCE_BATCH_LIMIT) {
                     packed.flush();
                     if (texture != previousTexture) {
@@ -519,15 +560,7 @@ public final class LinkNodeVisualHandler {
                     float alpha = (float) source.frameAlpha[cell.ring];
                     if (alpha <= 0) continue;
                     packed.color(1, 1, 1, opacity * alpha);
-                    double[] points = geometry.surface(source.side, i);
-                    // Angelica's 013/123 split gives precisely the original six fan triangles.
-                    // Keep corner six: its original sin(2*pi) rounding is observable in UVs.
-                    for (int edge = 0; edge < 6; edge += 2) {
-                        packedSurfaceVertex(source, cell, points, edge + 1);
-                        packedSurfaceVertex(source, cell, points, edge + 2);
-                        packedSurfaceVertex(source, cell, points, edge + 3);
-                        packedSurfaceVertex(source, cell, points, 0);
-                    }
+                    geometry.emitSurface(sink, source.side, i, source.localX, source.localY, source.localZ);
                 }
                 sourcesInBatch++;
             }
@@ -537,14 +570,115 @@ public final class LinkNodeVisualHandler {
         }
     }
 
-    private void packedSurfaceVertex(Source source, Cell cell, double[] points, int vertex) {
-        int offset = vertex * 3;
-        packed.vertex(
-            source.host.xCoord + points[offset],
-            source.host.yCoord + points[offset + 1],
-            source.host.zCoord + points[offset + 2],
-            cell.textureU(vertex),
-            cell.textureV(vertex));
+    /** Cache only ordered, settled High caps. The animated walls and particles remain streamed. */
+    private final class SurfaceCache {
+
+        private static final int MAX_BATCHES = 16;
+        private static final int SETTLE_FRAMES = 12;
+        private final List<Source> order = new ArrayList<>();
+        private final TextureSet[] materials = new TextureSet[MAX_BATCHES];
+        private final int[] ends = new int[MAX_BATCHES];
+        private final MiaoVisonLiteMesh[][] meshes = new MiaoVisonLiteMesh[2][MAX_BATCHES];
+        private LinkNodeVisuals.Geometry model;
+        private int x, y, z, batches, stable;
+        private float opacity;
+
+        private boolean prepare() {
+            for (Source source : eligible) {
+                if (source.frameElapsed < LinkNodeInstallAnimation.DURATION_TICKS) {
+                    clear();
+                    return false;
+                }
+            }
+            if (model != geometry || x != originX
+                || y != originY
+                || z != originZ
+                || opacity != Config.linkNodeOpacity
+                || !order.equals(eligible)) {
+                clear();
+                model = geometry;
+                x = originX;
+                y = originY;
+                z = originZ;
+                opacity = Config.linkNodeOpacity;
+                for (Source source : eligible) order.add(source);
+                return false;
+            }
+            // Avoid rebuilding GPU objects while panning through overlapping machines or mixed tiers.
+            if (stable < SETTLE_FRAMES) {
+                stable++;
+                return false;
+            }
+            if (batches < 0) return false;
+            MiaoVisonLiteMaterialBatch.Frame frame = MiaoVisonLiteMesh.currentFrame(Tessellator.instance);
+            if (frame == null) return false;
+            if (batches != 0) {
+                if (meshes[0][0].matches(frame)) return true;
+                clear();
+                return false;
+            }
+            int limit = MiaoVisonLiteMesh.MAX_VERTICES / LinkNodeVisuals.Geometry.SURFACE_VERTICES;
+            for (int start = 0; start < order.size();) {
+                if (batches == MAX_BATCHES) {
+                    batches = -1;
+                    return false;
+                }
+                TextureSet texture = order.get(start).texture;
+                int end = start + 1;
+                while (end < order.size() && end - start < limit && order.get(end).texture == texture) end++;
+                materials[batches] = texture;
+                ends[batches++] = end;
+                start = end;
+            }
+            try {
+                for (int pass = 0; pass < 2; pass++) {
+                    int start = 0;
+                    for (int batch = 0; batch < batches; batch++) {
+                        int end = ends[batch];
+                        MiaoVisonLiteMesh.Builder data = new MiaoVisonLiteMesh.Builder(
+                            (end - start) * LinkNodeVisuals.Geometry.SURFACE_VERTICES);
+                        data.color(1, 1, 1, pass == 0 ? opacity : 1);
+                        LinkNodeVisuals.Geometry.Vertex sink = data::vertex;
+                        for (int j = start; j < end; j++) {
+                            Source source = order.get(j);
+                            for (int i = 0; i < LinkNodeVisuals.CELLS.size(); i++) {
+                                model.emitSurface(sink, source.side, i, source.localX, source.localY, source.localZ);
+                            }
+                        }
+                        meshes[pass][batch] = MiaoVisonLiteMesh.upload(frame, data, MiaoVisonLiteMesh.Quads.LIVE);
+                        start = end;
+                    }
+                }
+                return true;
+            } catch (RuntimeException | Error failure) {
+                clear();
+                throw failure;
+            }
+        }
+
+        private void draw(Minecraft mc, int pass) {
+            for (int i = 0; i < batches; i++) {
+                TextureSet texture = materials[i];
+                if (pass == 1 && !texture.lit) continue;
+                mc.getTextureManager()
+                    .bindTexture(pass == 0 ? texture.baseLocation : texture.glowLocation);
+                meshes[pass][i].draw();
+            }
+        }
+
+        private void clear() {
+            if (model == null) return;
+            for (int i = 0; i < MAX_BATCHES; i++) {
+                for (MiaoVisonLiteMesh[] pass : meshes) {
+                    if (pass[i] != null) pass[i].close();
+                    pass[i] = null;
+                }
+                materials[i] = null;
+            }
+            model = null;
+            batches = stable = 0;
+            order.clear();
+        }
     }
 
     private boolean packedRelief() {
@@ -578,9 +712,9 @@ public final class LinkNodeVisualHandler {
                     // The first duplicate sets strip parity. Later pairs join cells only with degenerates.
                     packedWallVertex(source, points, 0);
                     for (int vertex = 0; vertex < 14; vertex++) packedWallVertex(source, points, vertex * 3);
-                    previousX = source.host.xCoord + points[39];
-                    previousY = source.host.yCoord + points[40];
-                    previousZ = source.host.zCoord + points[41];
+                    previousX = source.localX + points[39];
+                    previousY = source.localY + points[40];
+                    previousZ = source.localZ + points[41];
                     first = false;
                 }
             }
@@ -592,9 +726,9 @@ public final class LinkNodeVisualHandler {
 
     private void packedWallVertex(Source source, double[] points, int offset) {
         packed.vertex(
-            source.host.xCoord + points[offset],
-            source.host.yCoord + points[offset + 1],
-            source.host.zCoord + points[offset + 2]);
+            source.localX + points[offset],
+            source.localY + points[offset + 1],
+            source.localZ + points[offset + 2]);
     }
 
     private static double distanceSquared(double x0, double y0, double z0, double x1, double y1, double z1) {
@@ -662,24 +796,24 @@ public final class LinkNodeVisualHandler {
 
     private static void vertex(Source source, double u, double v, double depth, double tu, double tv) {
         Tessellator.instance.addVertexWithUV(
-            source.host.xCoord + LinkNodeVisuals.pointCoordinate(source.side, 0, u, v, depth),
-            source.host.yCoord + LinkNodeVisuals.pointCoordinate(source.side, 1, u, v, depth),
-            source.host.zCoord + LinkNodeVisuals.pointCoordinate(source.side, 2, u, v, depth),
+            source.localX + LinkNodeVisuals.pointCoordinate(source.side, 0, u, v, depth),
+            source.localY + LinkNodeVisuals.pointCoordinate(source.side, 1, u, v, depth),
+            source.localZ + LinkNodeVisuals.pointCoordinate(source.side, 2, u, v, depth),
             tu,
             tv);
     }
 
-    private void prepareParticles(float partial, Frustrum frustum, double cameraX, double cameraY, double cameraZ) {
+    private boolean prepareParticles(float partial, Frustrum frustum, double cameraX, double cameraY, double cameraZ) {
+        boolean any = false;
+        boolean high = "high".equals(Config.tapMaterial);
         for (Particle particle : particles) {
             particle.render = false;
-            if (!particle.source.valid() || !particle.source.particlesReady(partial)
-                || !inView(particle.source, frustum)) continue;
+            if (!particle.source.visibleThisFrame(frustum) || !particle.source.particlesReady(partial)) continue;
             double age = particle.age + partial;
             double progress = age / particle.life;
+            if (high && particle.cell == null) particle.cell = LinkNodeVisuals.nearestCell(particle.u, particle.v);
             double depth = LinkNodeVisuals.particleDepth(
-                Config.tapMaterial,
-                particle.u,
-                particle.v,
+                high ? particle.cell : null,
                 Config.linkNodeDepth,
                 Config.linkNodeRelief,
                 particle.source.energy,
@@ -692,6 +826,7 @@ public final class LinkNodeVisualHandler {
                 + LinkNodeVisuals.pointCoordinate(particle.source.side, 2, particle.u, particle.v, depth);
             double dx = particle.x - cameraX, dy = particle.y - cameraY, dz = particle.z - cameraZ;
             if (dx * dx + dy * dy + dz * dz > (double) Config.tapRenderDistance * Config.tapRenderDistance) continue;
+            any = true;
             particle.render = true;
             int rgb = LinkNodeVisuals.particleVoltageRgb(
                 particle.u,
@@ -706,6 +841,7 @@ public final class LinkNodeVisualHandler {
             particle.glowAlpha = (float) LinkNodeVisuals.particleOpacity(age, particle.life, true);
             particle.renderRadius = particle.radius * 1.5 * Config.tapParticleSizePercent / 100D;
         }
+        return any;
     }
 
     private void drawParticles(boolean glow) {
@@ -715,9 +851,9 @@ public final class LinkNodeVisualHandler {
             if (!particle.render) continue;
             VoxelGeometry.tessellatedCube(
                 tess,
-                particle.x,
-                particle.y,
-                particle.z,
+                particle.x - originX,
+                particle.y - originY,
+                particle.z - originZ,
                 particle.renderRadius * (glow ? 1.85 : 1),
                 particle.red,
                 particle.green,
@@ -738,10 +874,33 @@ public final class LinkNodeVisualHandler {
         private final String installationKey;
         private final AxisAlignedBB viewBounds;
         private final double[] frameAlpha = new double[4];
+        private int localX, localY, localZ;
         private double frameElapsed;
-        private boolean frameEligible;
+        private long preparedFrame, visibilityFrame;
+        private boolean frameVisible;
+        private TextureSet texture;
+
+        private boolean matches(TileEntity tile, int face) {
+            return host == tile && side == face
+                && viewBounds.minX == tile.xCoord - 1
+                && viewBounds.minY == tile.yCoord - 1
+                && viewBounds.minZ == tile.zCoord - 1
+                && machineRgb == LinkNodeVoltageTier.rgb(tile);
+        }
+
+        private boolean visibleThisFrame(Frustrum view) {
+            if (visibilityFrame != renderFrame) {
+                visibilityFrame = renderFrame;
+                frameVisible = inView(this, view) && valid();
+            }
+            return frameVisible;
+        }
 
         private void prepareFrame(float partial) {
+            preparedFrame = renderFrame;
+            localX = host.xCoord - originX;
+            localY = host.yCoord - originY;
+            localZ = host.zCoord - originZ;
             frameElapsed = installElapsed(partial);
             for (int ring = 0; ring < frameAlpha.length; ring++) {
                 frameAlpha[ring] = LinkNodeInstallAnimation.alpha(ring, frameElapsed);
@@ -796,6 +955,7 @@ public final class LinkNodeVisualHandler {
         private final Source source;
         private final double u, v, radius;
         private final int life;
+        private Cell cell;
         private int age;
         private boolean render;
         private double x, y, z, renderRadius;
@@ -820,6 +980,7 @@ public final class LinkNodeVisualHandler {
         private final DynamicTexture base, glow;
         private final ResourceLocation baseLocation, glowLocation;
         private long frame = Long.MIN_VALUE;
+        private boolean lit;
 
         private TextureSet(String material, boolean energy, int voltageRgb, int voltagePercent) {
             this.size = LinkNodeVisuals.resolution(material);
@@ -845,17 +1006,18 @@ public final class LinkNodeVisualHandler {
         private void update(double seconds) {
             long next = (long) Math.floor(seconds * (size == 32 ? 3 : 10));
             if (next == frame) return;
-            frame = next;
-            LinkNodeVisuals.writePixels(
+            boolean initial = frame == Long.MIN_VALUE;
+            lit = LinkNodeVisuals.writeFrame(
                 size,
                 seconds,
                 energy,
                 voltageRgb,
                 voltagePercent,
-                base.getTextureData(),
+                initial ? base.getTextureData() : null,
                 glow.getTextureData());
-            base.updateDynamicTexture();
-            glow.updateDynamicTexture();
+            if (initial) base.updateDynamicTexture();
+            if (lit) glow.updateDynamicTexture();
+            frame = next;
         }
 
         private void delete() {

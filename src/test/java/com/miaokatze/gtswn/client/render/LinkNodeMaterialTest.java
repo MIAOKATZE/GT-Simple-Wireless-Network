@@ -18,6 +18,17 @@ import org.junit.Test;
 public class LinkNodeMaterialTest {
 
     @Test
+    public void onlyAChangeToTheNativeCoverFaceRequiresAChunkRebuild() {
+        String[] materials = { "old", "oldplus", "low", "medium", "high" };
+        for (int i = 0; i < materials.length; i++) {
+            assertEquals(false, LinkNodeVisuals.changesBakedFace(null, materials[i]));
+            for (int j = 0; j < materials.length; j++) {
+                assertEquals(i != j && (i < 2 || j < 2), LinkNodeVisuals.changesBakedFace(materials[i], materials[j]));
+            }
+        }
+    }
+
+    @Test
     public void textureIdentityReusesEquivalentMaterialsAndQuantizedColorSettings() {
         assertEquals(
             LinkNodeVisuals.texturePath("medium", true, 0xABCDEF, 51),

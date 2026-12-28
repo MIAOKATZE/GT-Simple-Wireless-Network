@@ -92,6 +92,43 @@ public class LinkNodePackedGeometryTest {
     }
 
     @Test
+    public void residentAndStreamedCapsHaveTheSameLocalVerticesAndUvsAsTheOriginalFans() {
+        Geometry geometry = new Geometry(.125, .65);
+        for (int side = 0; side < 6; side++) {
+            for (int block : new int[] { -29999900, -1, 0, 1, 29999900 }) {
+                int local = block - LinkNodeVisuals.renderOrigin(block + 24.5);
+                List<Vertex> expected = new ArrayList<>(), actual = new ArrayList<>();
+                for (int index = 0; index < LinkNodeVisuals.CELLS.size(); index++) {
+                    Cell cell = LinkNodeVisuals.CELLS.get(index);
+                    double[] points = geometry.surface(side, index);
+                    int tint = color(index);
+                    Vertex[] corners = new Vertex[8];
+                    for (int v = 0; v < 8; v++) {
+                        corners[v] = new Vertex(
+                            (float) (local + points[v * 3]),
+                            (float) (local + points[v * 3 + 1]),
+                            (float) (local + points[v * 3 + 2]),
+                            (float) cell.textureU(v),
+                            (float) cell.textureV(v),
+                            tint);
+                    }
+                    for (int edge = 0; edge < 6; edge++) add(expected, corners, 0, edge + 1, edge + 2, 0);
+                    geometry.emitSurface(
+                        (x, y, z, u, v) -> actual
+                            .add(new Vertex((float) x, (float) y, (float) z, (float) u, (float) v, tint)),
+                        side,
+                        index,
+                        local,
+                        local,
+                        local);
+                }
+                assertEquals(Geometry.SURFACE_VERTICES, actual.size());
+                assertTriangles(quads(expected), quads(actual));
+            }
+        }
+    }
+
+    @Test
     public void wallStripPreservesDiagonalWindingColorAndOrderWithoutBridgesAcrossCellsAndBatches() {
         for (double relief : new double[] { -1, -.5, 0, .5, 1 }) {
             Geometry geometry = new Geometry(.08, relief);

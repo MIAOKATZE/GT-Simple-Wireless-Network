@@ -12,6 +12,8 @@ public final class LinkNodeVisuals {
 
     public static final double CELL_RADIUS = .078;
     public static final double COLUMN_RADIUS = .36;
+    // Above the machine face and below the .01 particle endpoint, including the installation animation.
+    public static final double FLAT_DEPTH = 1D / 128;
     public static final List<Cell> CELLS = cells();
     private static final int[][] NORMALS = { { 0, -1, 0 }, { 0, 1, 0 }, { 0, 0, -1 }, { 0, 0, 1 }, { -1, 0, 0 },
         { 1, 0, 0 } };
@@ -26,6 +28,15 @@ public final class LinkNodeVisuals {
 
     public static boolean legacyMaterial(String material) {
         return "old".equals(material) || "oldplus".equals(material);
+    }
+
+    public static boolean changesBakedFace(String previous, String material) {
+        return previous != null && !previous.equals(material) && (legacyMaterial(previous) || legacyMaterial(material));
+    }
+
+    /** Keep the same local mesh across small camera movements, before vertices narrow to floats. */
+    public static int renderOrigin(double camera) {
+        return (int) Math.floor(camera) & ~63;
     }
 
     public static int voltageRgb(String material, boolean enabled, int rgb) {
@@ -135,6 +146,14 @@ public final class LinkNodeVisuals {
     /** Finite face-local double geometry, shared by every source and both texture passes. */
     public static final class Geometry {
 
+        public static final int SURFACE_VERTICES = CELLS.size() * 12;
+
+        @FunctionalInterface
+        public interface Vertex {
+
+            void add(double x, double y, double z, double u, double v);
+        }
+
         private final double[][][] surfaces = new double[6][CELLS.size()][24];
         private final double[][][] walls = new double[6][CELLS.size()][42];
         private final double[] depths = new double[CELLS.size()];
@@ -171,6 +190,24 @@ public final class LinkNodeVisuals {
             return surfaces[side][cell];
         }
 
+        /** The 013/123 split gives the same six fan triangles for streamed and resident quads. */
+        public void emitSurface(Vertex sink, int side, int index, int x, int y, int z) {
+            Cell cell = CELLS.get(index);
+            double[] points = surfaces[side][index];
+            for (int edge = 0; edge < 6; edge += 2) {
+                for (int vertex = edge + 1; vertex <= edge + 3; vertex++) {
+                    int offset = vertex * 3;
+                    sink.add(
+                        x + points[offset],
+                        y + points[offset + 1],
+                        z + points[offset + 2],
+                        cell.textureU(vertex),
+                        cell.textureV(vertex));
+                }
+                sink.add(x + points[0], y + points[1], z + points[2], cell.textureU(0), cell.textureV(0));
+            }
+        }
+
         /** Read-only xyz triples: bottom/top pairs for corners zero through six. */
         public double[] wall(int side, int cell) {
             return walls[side][cell];
@@ -180,20 +217,26 @@ public final class LinkNodeVisuals {
     /** A column terminates at its local model surface; the flat quality has no shell offset. */
     public static double particleDepth(String quality, double u, double v, double depth, double relief, boolean energy,
         double progress) {
-        double surface = 0;
-        if ("high".equals(quality)) {
-            Cell nearest = CELLS.get(0);
-            double distance = Double.MAX_VALUE;
-            for (Cell cell : CELLS) {
-                double du = u - cell.u, dv = v - cell.v;
-                double candidate = du * du + dv * dv;
-                if (candidate < distance) {
-                    distance = candidate;
-                    nearest = cell;
-                }
+        return particleDepth("high".equals(quality) ? nearestCell(u, v) : null, depth, relief, energy, progress);
+    }
+
+    /** Particles travel along a face normal, so their nearest cell never changes. */
+    public static Cell nearestCell(double u, double v) {
+        Cell nearest = CELLS.get(0);
+        double distance = Double.MAX_VALUE;
+        for (Cell cell : CELLS) {
+            double du = u - cell.u, dv = v - cell.v;
+            double candidate = du * du + dv * dv;
+            if (candidate < distance) {
+                distance = candidate;
+                nearest = cell;
             }
-            surface = Math.max(.001, surfaceDepth(nearest, depth, relief));
         }
+        return nearest;
+    }
+
+    public static double particleDepth(Cell cell, double depth, double relief, boolean energy, double progress) {
+        double surface = cell == null ? 0 : Math.max(.001, surfaceDepth(cell, depth, relief));
         return .01 + surface + (energy ? 1 - progress : progress) * .5;
     }
 
@@ -256,12 +299,19 @@ public final class LinkNodeVisuals {
         return pixels;
     }
 
-    /** Fill existing texture buffers; only pixel ownership is cached, never colors or animation time. */
+    /** Fill existing texture buffers. Supplying just the glow leaves the immutable base untouched. */
     public static void writePixels(int size, double seconds, boolean energy, int voltageRgb, int percent, int[] base,
+        int[] glow) {
+        writeFrame(size, seconds, energy, voltageRgb, percent, base, glow);
+    }
+
+    /** Fully transparent additive frames can skip both the upload and the draw. */
+    public static boolean writeFrame(int size, double seconds, boolean energy, int voltageRgb, int percent, int[] base,
         int[] glow) {
         Raster raster = size == 64 ? RASTER_64 : size == 32 ? RASTER_32 : size == 16 ? RASTER_16 : new Raster(size);
         if (base != null) java.util.Arrays.fill(base, 0);
         if (glow != null) java.util.Arrays.fill(glow, 0);
+        boolean lit = false;
         for (int i = 0; i < CELLS.size(); i++) {
             Cell cell = CELLS.get(i);
             double light = brightness(cell, seconds, size == 32, energy);
@@ -274,12 +324,14 @@ public final class LinkNodeVisuals {
             for (int edge = 0; edge < 2; edge++) {
                 int basePixel = (edge == 1 ? 125 : 38) << 24 | rgb;
                 int glowPixel = (int) (light * (edge == 1 ? 245 : 160)) << 24 | glowRgb;
+                if (glowPixel >>> 24 != 0 && raster.pixels[i][edge].length > 0) lit = true;
                 for (int pixel : raster.pixels[i][edge]) {
                     if (base != null) base[pixel] = basePixel;
                     if (glow != null) glow[pixel] = glowPixel;
                 }
             }
         }
+        return lit;
     }
 
     private static final class Raster {
