@@ -17,7 +17,7 @@ public class FactoryEntryHintLayoutTest {
         assertTrue(wide.x == 8 && wide.y == 8 && wide.width == 148);
         Bounds terminal = new Bounds(10, 8, 300, 39);
         Bounds narrow = FactoryEntryHintLayout.topLeft(320, 240, 208, terminal, true);
-        assertTrue(narrow.y > 84);
+        assertTrue(narrow.y > 94);
         assertTrue(narrow.x == 8 && narrow.y >= terminal.bottom() + 6);
         assertTrue(narrow.right() <= 320 - 144 - 8);
         assertOnScreen(narrow, 320, 240);
