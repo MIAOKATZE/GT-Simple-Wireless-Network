@@ -114,6 +114,7 @@ public class Config {
     public static boolean tapVoltageColorsEnabled = true;
     /** 配色比例为 25/50/75/100%；25% 对应一层，默认 75% 对应三层；粒子半径按同一比例联动。 */
     public static int tapVoltageColorPercent = 75;
+    public static boolean honeycombShaders = true;
     public static float linkNodeOpacity = .48F;
     public static double linkNodeDepth = 1 / 8D;
     public static double linkNodeRelief = .65D;
@@ -546,6 +547,11 @@ public class Config {
         Configuration configuration = new Configuration(configFile);
         synchronizeMonitoringConfiguration(configuration);
         readParticleConfiguration(configuration);
+        honeycombShaders = configuration.getBoolean(
+            "HoneycombShaders",
+            CATEGORY_CLIENT,
+            true,
+            "Use GLSL for Honeycomb on supported clients. Disable to use the original renderer.");
         linkNodeOpacity = configuration
             .getFloat("LinkNodeOpacity", CATEGORY_CLIENT, .48F, .05F, 1F, "Transparent link node shell opacity");
         double configuredDepth = configuration

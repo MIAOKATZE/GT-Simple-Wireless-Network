@@ -5,6 +5,7 @@ package com.miaokatze.gtswn.main;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -221,6 +222,10 @@ public class ClientProxy extends CommonProxy {
             com.miaokatze.gtswn.crossmod.cubicchunks.QuantumClientCubeEvents.register();
         MinecraftForge.EVENT_BUS.register(QuantumVoxelParticleHandler.INSTANCE);
         MinecraftForge.EVENT_BUS.register(LinkNodeVisualHandler.INSTANCE);
+        if (Minecraft.getMinecraft()
+            .getResourceManager() instanceof IReloadableResourceManager resources) {
+            resources.registerReloadListener(manager -> LinkNodeVisualHandler.INSTANCE.reloadShaders());
+        }
         FMLCommonHandler.instance()
             .bus()
             .register(LinkNodeVisualHandler.INSTANCE);
