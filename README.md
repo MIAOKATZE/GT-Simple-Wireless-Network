@@ -41,17 +41,36 @@ English · [简体中文](./README.zh-CN.md)
 
 ## Wireless Network Links &amp; Grid Visualization
 
+### Wireless Link Covers
+
+Hold the **Wireless Network Link Terminal** and **Alt-right-click the air**. Under **Effects**, left-click **Material** for the next style or right-click for the previous one.
+
+#### Honeycomb
+
+The default style shows the direction of power flow. Gold particles fly into the **Energy Hatch** on the left as it draws EU from the grid. Purple particles fly out of the **Dynamo Hatch** on the right as it sends EU back.
+
 <p align="center">
-  <a href="images/Wireless_Link_Nodes_Showcase.png"><img src="images/Wireless_Link_Nodes_Showcase.png" width="760" alt="Gold Energy Nodes and Purple Dynamo Nodes"></a><br>
-  <em>Gold Energy Nodes and Purple Dynamo Nodes flanked by Wireless Network Link Terminals</em>
+  <a href="images/covers/honeycomb.webp"><img src="images/covers/honeycomb.webp" width="640" alt="Honeycomb on the front of a ZPM Energy Hatch and a ZPM Dynamo Hatch"></a>
 </p>
+
+#### Six animated textures
+
+Each pair shows the Energy Hatch on the left and the Dynamo Hatch on the right. These textures advance one frame every **3 ticks** without extra particles or glow.
+
+| Orbit | Circuit | Dot Matrix |
+| :---: | :---: | :---: |
+| [![Orbit on energy and dynamo hatches](images/covers/orbit.webp)](images/covers/orbit.webp) | [![Circuit on energy and dynamo hatches](images/covers/circuit.webp)](images/covers/circuit.webp) | [![Dot Matrix on energy and dynamo hatches](images/covers/matrix.webp)](images/covers/matrix.webp) |
+| **Prism** | **Pulse Coil** | **Lightning Plate** |
+| [![Prism on energy and dynamo hatches](images/covers/prism.webp)](images/covers/prism.webp) | [![Pulse Coil on energy and dynamo hatches](images/covers/coil.webp)](images/covers/coil.webp) | [![Lightning Plate on energy and dynamo hatches](images/covers/bolt.webp)](images/covers/bolt.webp) |
+
+### Voltage Colors and Link Details
 
 <p align="center">
   <a href="images/Wireless_Link_Nodes_Voltage_Colors.png"><img src="images/Wireless_Link_Nodes_Voltage_Colors.png" width="760" alt="Voltage-Colored Link Nodes"></a><br>
   <em>Two rows of link nodes across GT voltage tiers · Honeycomb cores color-coded automatically</em>
 </p>
 
-**Gold Energy Nodes** draw power from the wireless EU grid for machines, while **Purple Dynamo Nodes** upload generator output across distances and dimensions. Honeycomb cores automatically reflect GT voltage tiers and support config copying and MatterManipulator.
+Enable voltage colors to match the Honeycomb core to the machine’s GT voltage tier. [Energy and Dynamo Nodes](images/Wireless_Link_Nodes_Showcase.png) transfer EU across dimensions and support configuration copying and MatterManipulator.
 
 <p align="center">
   <a href="images/ui/energy-cover-zh.png"><img src="images/ui/energy-cover-zh.png" width="520" alt="Link Node Energy UI"></a><br>

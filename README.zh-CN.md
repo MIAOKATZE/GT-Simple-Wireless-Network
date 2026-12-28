@@ -41,17 +41,36 @@
 
 ## 无线网络链路与电网可视化
 
+### 链路节点覆盖板
+
+手持**无线网络链路终端**，对空按 **Alt + 右击**，打开「特效」页。左击「材质」切到下一款，右击切回上一款。
+
+#### 蜂巢
+
+默认样式。左侧**能源仓**从电网取电，金色粒子飞向仓面。右侧**动力仓**向电网送电，紫色粒子从仓面飞出。
+
 <p align="center">
-  <a href="images/Wireless_Link_Nodes_Showcase.png"><img src="images/Wireless_Link_Nodes_Showcase.png" width="760" alt="金色能源节点与紫色动力节点"></a><br>
-  <em>金色能源节点与紫色动力节点，两侧为无线网络链路终端</em>
+  <a href="images/covers/honeycomb.webp"><img src="images/covers/honeycomb.webp" width="640" alt="ZPM 能源仓和动力仓正面的蜂巢覆盖板"></a>
 </p>
+
+#### 六款动态材质
+
+同样是左侧取电、右侧送电。六款材质每 **3 刻**换一帧，没有额外的粒子或辉光。
+
+| 星环 | 电路 | 点阵 |
+| :---: | :---: | :---: |
+| [![星环 · 左能源仓，右动力仓](images/covers/orbit.webp)](images/covers/orbit.webp) | [![电路 · 左能源仓，右动力仓](images/covers/circuit.webp)](images/covers/circuit.webp) | [![点阵 · 左能源仓，右动力仓](images/covers/matrix.webp)](images/covers/matrix.webp) |
+| **棱晶** | **脉冲线圈** | **闪电铭牌** |
+| [![棱晶 · 左能源仓，右动力仓](images/covers/prism.webp)](images/covers/prism.webp) | [![脉冲线圈 · 左能源仓，右动力仓](images/covers/coil.webp)](images/covers/coil.webp) | [![闪电铭牌 · 左能源仓，右动力仓](images/covers/bolt.webp)](images/covers/bolt.webp) |
+
+### 电压配色与节点面板
 
 <p align="center">
   <a href="images/Wireless_Link_Nodes_Voltage_Colors.png"><img src="images/Wireless_Link_Nodes_Voltage_Colors.png" width="760" alt="电压配色与粒子"></a><br>
   <em>两排不同电压等级的链路节点 · 蜂窝中心随 GT 电压自动变色</em>
 </p>
 
-**金色能源节点**从无线电网取电供给机器，**紫色动力节点**将发电机的 EU 上传至无线电网，支持跨距离与跨维度传输。节点蜂窝中心随 GT 电压等级自动变色，兼容配置复制与 MatterManipulator。
+打开「电压配色」后，蜂巢中心会随机器的 GT 电压等级变色。[能源节点与动力节点](images/Wireless_Link_Nodes_Showcase.png)可跨维度传输 EU，支持配置复制和 MatterManipulator。
 
 <p align="center">
   <a href="images/ui/energy-cover-zh.png"><img src="images/ui/energy-cover-zh.png" width="520" alt="能源节点界面"></a><br>
