@@ -13,6 +13,7 @@ public final class QualityHintCounter {
         NODE("node"),
         INCORPORATION("incorporation"),
         LINK("link"),
+        TEAM_OPEN("teamOpen"),
         OPEN_NETWORK("openNetwork");
 
         final String key;

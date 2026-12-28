@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtswn.common.baubles;
 
+import static com.miaokatze.gtswn.network.PacketTerminalBaubleState.send;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -26,7 +28,6 @@ import com.miaokatze.gtswn.common.items.PortableWirelessNetworkMonitor;
 import com.miaokatze.gtswn.common.items.WirelessEnergyTap;
 import com.miaokatze.gtswn.common.util.PlayerRequestQueue;
 import com.miaokatze.gtswn.network.DeviceTerminalVisualActionQueue;
-import com.miaokatze.gtswn.network.GTSWNPacketHandler;
 import com.miaokatze.gtswn.network.NodeRevealRequestQueue;
 import com.miaokatze.gtswn.network.PacketDeviceTerminalVisualAction;
 import com.miaokatze.gtswn.network.PacketRequestQuantumReveal;
@@ -377,12 +378,6 @@ public final class TerminalBaubles {
         baubles.markDirty();
         player.inventory.markDirty();
         player.inventoryContainer.detectAndSendChanges();
-    }
-
-    private static void send(EntityPlayerMP player, int action, int selection, int held, ItemStack stack) {
-        // Fake players and disconnected actors can own inventories without an open FML transport.
-        if (player.playerNetServerHandler == null || !player.playerNetServerHandler.netManager.isChannelOpen()) return;
-        GTSWNPacketHandler.NETWORK.sendTo(new PacketTerminalBaubleState(action, selection, held, stack), player);
     }
 
     private static TerminalInventoryRules.Inventory<ItemStack> adapt(final IInventory inventory) {

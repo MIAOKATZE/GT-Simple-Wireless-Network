@@ -12,6 +12,18 @@ import com.miaokatze.gtswn.client.engineering.FactoryEntryHintLayout.Bounds;
 public class FactoryEntryHintLayoutTest {
 
     @Test
+    public void gridTeamHintKeepsTopLeftOrMovesBelowTheHeldTerminal() {
+        Bounds wide = FactoryEntryHintLayout.topLeft(1280, 720, 148, new Bounds(350, 8, 500, 39));
+        assertTrue(wide.x == 8 && wide.y == 8 && wide.width == 148);
+        Bounds terminal = new Bounds(10, 8, 300, 39);
+        Bounds narrow = FactoryEntryHintLayout.topLeft(320, 240, 208, terminal);
+        assertTrue(narrow.x == 8 && narrow.y >= terminal.bottom() + 6);
+        assertTrue(narrow.right() <= 320 - 144 - 8);
+        assertOnScreen(narrow, 320, 240);
+        assertOnScreen(FactoryEntryHintLayout.topLeft(180, 160, 2000, null), 180, 160);
+    }
+
+    @Test
     public void wideScreenUsesGapBetweenActualTerminalAndReservedMap() {
         Bounds terminal = new Bounds(350, 8, 500, 39);
         Bounds hint = FactoryEntryHintLayout.place(1280, 720, 190, terminal);

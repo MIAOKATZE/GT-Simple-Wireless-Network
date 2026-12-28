@@ -13,6 +13,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IChatComponent;
 
+import com.miaokatze.gtswn.network.PacketTerminalBaubleState;
+
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -25,12 +27,17 @@ public final class AnimationQualityHints {
         AnimationQualityHints::advancePending,
         () -> !PENDING.isEmpty());
 
-    public static void show(EntityPlayer player, QualityHintCounter.Kind kind) {
-        if (player.worldObj.isRemote) return;
+    private static int consume(EntityPlayer player, QualityHintCounter.Kind kind) {
         NBTTagCompound data = player.getEntityData();
         NBTTagCompound persisted = data.getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG);
         int remaining = QualityHintCounter.consume(persisted, kind);
-        data.setTag(EntityPlayer.PERSISTED_NBT_TAG, persisted);
+        if (remaining >= 0) data.setTag(EntityPlayer.PERSISTED_NBT_TAG, persisted);
+        return remaining;
+    }
+
+    public static void show(EntityPlayer player, QualityHintCounter.Kind kind) {
+        if (player.worldObj.isRemote) return;
+        int remaining = consume(player, kind);
         if (remaining >= 0) {
             player.addChatMessage(new ChatComponentTranslation("gtswn.chat.quality_hint." + kind.key, remaining));
         }
@@ -55,9 +62,14 @@ public final class AnimationQualityHints {
             if (server == null || server.getConfigurationManager() == null) return;
             for (Object online : server.getConfigurationManager().playerEntityList) {
                 EntityPlayerMP player = (EntityPlayerMP) online;
-                if (!id.equals(player.getUniqueID()) || player.playerNetServerHandler == null) continue;
+                if (!id.equals(player.getUniqueID()) || player.playerNetServerHandler == null
+                    || !player.playerNetServerHandler.netManager.isChannelOpen()) continue;
                 for (IChatComponent message : messages) player.addChatMessage(message);
                 show(player, QualityHintCounter.Kind.LINK);
+                int remaining = consume(player, QualityHintCounter.Kind.TEAM_OPEN);
+                if (remaining >= 0) {
+                    PacketTerminalBaubleState.send(player, PacketTerminalBaubleState.TEAM_LINK, remaining, -1, null);
+                }
                 return;
             }
         });

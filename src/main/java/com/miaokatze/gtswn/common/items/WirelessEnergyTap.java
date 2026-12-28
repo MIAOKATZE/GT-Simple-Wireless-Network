@@ -48,12 +48,6 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
     /** NBT 键名：存储当前输出模式(true=动力, false=能源) */
     private static final String NBT_OUTPUT_MODE = "OutputMode";
 
-    /** NBT 键名：绑定提示已显示次数(达到上限后不再提示) / Bind notify count (stops after reaching max) */
-    private static final String NBT_BIND_NOTIFY_COUNT = "BindNotifyCount";
-
-    /** 绑定提示最大显示次数 / Max bind notify times */
-    private static final int MAX_BIND_NOTIFY = 10;
-
     /** 两个材质图标 */
     private net.minecraft.util.IIcon[] icons = new net.minecraft.util.IIcon[2];
 
@@ -123,16 +117,6 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         boolean newMode = !current;
         aStack.stackTagCompound.setBoolean(NBT_OUTPUT_MODE, newMode);
         return newMode;
-    }
-
-    /** 绑定成功后提示玩家:覆盖板绑定的是机器拥有者的电网,请确认团队已共享电网。 */
-    private void notifyBindOwner(ItemStack stack, List<IChatComponent> messages) {
-        ensureNBT(stack);
-        int count = stack.stackTagCompound.getInteger(NBT_BIND_NOTIFY_COUNT);
-        if (count >= MAX_BIND_NOTIFY) return;
-        int remaining = MAX_BIND_NOTIFY - count;
-        messages.add(new ChatComponentTranslation("gtswn.chat.tap.bind_notify", remaining));
-        stack.stackTagCompound.setInteger(NBT_BIND_NOTIFY_COUNT, count + 1);
     }
 
     /**
@@ -215,7 +199,6 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
             // 本 mod 覆盖板已在上方分支被移除，能走到这里说明 targetSide 上的覆盖板必为外来覆盖板
             // 必须检测 targetSide（九宫格换算的预计附加面）而非原始 side，与下方 placeCover 严格同面
             installCover(
-                stack,
                 player,
                 world,
                 x,
@@ -232,9 +215,9 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         }
     }
 
-    private void installCover(ItemStack stack, EntityPlayer player, World world, int x, int y, int z,
-        ICoverable coverable, IBasicEnergyContainer container, IMetaTileEntity laserMte, ForgeDirection targetSide,
-        boolean outputMode, boolean notify) {
+    private void installCover(EntityPlayer player, World world, int x, int y, int z, ICoverable coverable,
+        IBasicEnergyContainer container, IMetaTileEntity laserMte, ForgeDirection targetSide, boolean outputMode,
+        boolean notify) {
         boolean laserHatch = laserMte != null && LaserHatchUtil.isLaserHatch(laserMte);
         if (coverable.hasCoverAtSide(targetSide)) {
             message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.cover_exists"));
@@ -253,7 +236,7 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         if (outputMode) {
             // === 动力模式:虚拟导线,读取机器输出 V/A 取电 ===
             // Dynamo cover reads machine output V/A per tick, drains into capacity buffer
-            attachDynamoCoverForFullTake(stack, player, world, x, y, z, coverable, targetSide, notify);
+            attachDynamoCoverForFullTake(player, world, x, y, z, coverable, targetSide, notify);
             return;
         }
 
@@ -387,8 +370,6 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
             messages.add(
                 new ChatComponentTranslation("gtswn.chat.tap.cover_capacity")
                     .appendSibling(coloredText(coverCapacity + " EU", EnumChatFormatting.AQUA)));
-            // 6. 绑定提示(前 MAX_BIND_NOTIFY 次)
-            if (notify) notifyBindOwner(stack, messages);
             if (notify) AnimationQualityHints.linkSuccess(player, messages);
         } else {
             message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.cannot_get_cover"));
@@ -445,7 +426,6 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
             return LinkResult.APPLIED;
         }
         installCover(
-            stack,
             player,
             world,
             tile.getXCoord(),
@@ -465,7 +445,7 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
     }
 
     /** 动力模式附着覆盖板（来着全收） */
-    private void attachDynamoCoverForFullTake(ItemStack stack, EntityPlayer player, World world, int x, int y, int z,
+    private void attachDynamoCoverForFullTake(EntityPlayer player, World world, int x, int y, int z,
         ICoverable coverable, ForgeDirection targetSide, boolean notify) {
         ItemStack coverStack = GTSWNItemList.GTswn_Cover_Dynamo_Wireless.get(1);
         if (coverStack == null) {
@@ -525,8 +505,6 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         messages.add(
             new ChatComponentTranslation("gtswn.chat.tap.mode_text")
                 .appendSibling(new ChatComponentTranslation("gtswn.chat.tap.mode_power")));
-        // 绑定提示(前 MAX_BIND_NOTIFY 次)
-        if (notify) notifyBindOwner(stack, messages);
         if (notify) AnimationQualityHints.linkSuccess(player, messages);
     }
 

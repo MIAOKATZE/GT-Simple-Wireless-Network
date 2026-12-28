@@ -114,21 +114,29 @@ public final class FactoryEntryHint {
             || mc.currentScreen != null
             || mc.gameSettings.hideGUI
             || EngineeringModeController.isActive()) return;
-        ScaledResolution resolution = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
-        FontRenderer font = mc.fontRenderer;
         int code = EngineeringModeController.TOGGLE.getKeyCode();
         String key = code == 0 ? text("unbound") : FactoryShortcuts.hint(FactoryShortcuts.Action.TOGGLE);
-        String title = text("title", key);
-        String detail = text("first");
+        card(mc, terminal, text("title", key), text("first"), false);
+    }
+
+    public static void drawLeft(Minecraft mc, FactoryEntryHintLayout.Bounds terminal, String title, String detail) {
+        card(mc, terminal, title, detail, true);
+    }
+
+    private static void card(Minecraft mc, FactoryEntryHintLayout.Bounds terminal, String title, String detail,
+        boolean left) {
+        ScaledResolution resolution = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        FontRenderer font = mc.fontRenderer;
         int desiredWidth = Math.min(208, Math.max(font.getStringWidth(title), font.getStringWidth(detail)) + 20);
-        FactoryEntryHintLayout.Bounds box = FactoryEntryHintLayout
-            .place(resolution.getScaledWidth(), resolution.getScaledHeight(), desiredWidth, terminal);
+        int width = resolution.getScaledWidth(), height = resolution.getScaledHeight();
+        FactoryEntryHintLayout.Bounds box = left ? FactoryEntryHintLayout.topLeft(width, height, desiredWidth, terminal)
+            : FactoryEntryHintLayout.place(width, height, desiredWidth, terminal);
         MinecraftGuidanceRenderer.card(
             mc,
             FactoryGuidanceStyle.PALETTE,
             new UiRect(box.x, box.y, box.width, box.height),
-            resolution.getScaledWidth(),
-            resolution.getScaledHeight(),
+            width,
+            height,
             title,
             detail,
             now());

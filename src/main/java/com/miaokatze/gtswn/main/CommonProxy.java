@@ -439,6 +439,8 @@ public class CommonProxy {
     public void handleSyncDeviceTerminalSettings(
         com.miaokatze.gtswn.network.PacketSyncDeviceTerminalSettings message) {}
 
+    public void team(com.miaokatze.gtswn.network.TeamPacket.Reply reply, Object handler) {}
+
     public void dashboard(com.miaokatze.gtswn.network.DashboardPacket.Reply reply, Object handler) {}
 
     public void openNetworkInfoPanelGui(TileEntityNetworkInfoPanel panel) {}

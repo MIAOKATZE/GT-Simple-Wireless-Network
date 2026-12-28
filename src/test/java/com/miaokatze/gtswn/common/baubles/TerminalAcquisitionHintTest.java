@@ -134,6 +134,17 @@ public class TerminalAcquisitionHintTest {
     }
 
     @Test
+    public void disconnectedTerminalOwnersDoNotSpendTheTeamHintBeforeDelivery() throws Exception {
+        FixturePlayer owner = player();
+        TerminalAcquisitionHint.observe(terminals()[0], owner, true);
+        TerminalAcquisitionHint.observe(terminals()[1], owner, true);
+        NBTTagCompound data = owner.data.getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG);
+        assertTrue(data.getBoolean("GTSWNTerminalAcquisitionHint"));
+        assertFalse(data.hasKey("GTSWNTeamEntryHint"));
+        assertEquals(1, owner.messages.size());
+    }
+
+    @Test
     public void fakePlayersAndNonPlayerCallbacksAreIgnored() throws Exception {
         TerminalAcquisitionHint.observe(terminals()[0], null, true);
         TerminalAcquisitionHint.observe(terminals()[0], (FakePlayer) allocate(FakePlayer.class), true);

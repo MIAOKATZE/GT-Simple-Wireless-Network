@@ -11,10 +11,13 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraftforge.common.util.FakePlayer;
 
-/** One acquisition hint per player, shared by every terminal and retained by Forge across death. */
+import com.miaokatze.gtswn.network.PacketTerminalBaubleState;
+
+/** Independent one-time discovery for accessories and grid teams, retained by Forge across death. */
 public final class TerminalAcquisitionHint {
 
     private static final String SEEN = "GTSWNTerminalAcquisitionHint";
+    private static final String TEAM_SEEN = "GTSWNTeamEntryHint";
 
     private TerminalAcquisitionHint() {}
 
@@ -25,12 +28,17 @@ public final class TerminalAcquisitionHint {
     }
 
     static void observe(ItemStack stack, Entity entity, boolean baublesAvailable) {
-        if (!baublesAvailable || !(entity instanceof EntityPlayerMP player)
-            || entity instanceof FakePlayer
-            || !TerminalBaubles.isTerminal(stack)) return;
+        if (!(entity instanceof EntityPlayerMP player) || entity instanceof FakePlayer) return;
+        int category = TerminalBaubles.category(stack);
+        if (category < 0 || (!baublesAvailable && category != 1)) return;
         NBTTagCompound root = player.getEntityData();
         NBTTagCompound persisted = root.getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG);
-        if (persisted.getBoolean(SEEN)) return;
+        if (category == 1 && !persisted.getBoolean(TEAM_SEEN)
+            && PacketTerminalBaubleState.send(player, PacketTerminalBaubleState.TEAM_ENTRY, 0, -1, null)) {
+            persisted.setBoolean(TEAM_SEEN, true);
+            root.setTag(EntityPlayer.PERSISTED_NBT_TAG, persisted);
+        }
+        if (!baublesAvailable || persisted.getBoolean(SEEN)) return;
         persisted.setBoolean(SEEN, true);
         root.setTag(EntityPlayer.PERSISTED_NBT_TAG, persisted);
         player.addChatMessage(new ChatComponentTranslation("gtswn.chat.terminal.baubles_hint"));

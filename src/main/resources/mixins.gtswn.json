@@ -16,6 +16,7 @@
     "ae2.WirelessEnergyCellMixin",
     "forge.WirelessStoragePlacementMixin",
     "enderio.WirelessCapBankNetworkMixin",
+    "gregtech.WirelessTeamMixin",
     "gregtech.WirelessStorageAssemblerMixin",
     "gregtech.WirelessStorageRecipeCacheMixin",
     "ae2.QuantumSharedConflictPathGridMixin",

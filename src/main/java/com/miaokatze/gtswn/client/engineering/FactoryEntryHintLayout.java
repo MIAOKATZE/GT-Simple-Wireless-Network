@@ -8,6 +8,18 @@ public final class FactoryEntryHintLayout {
 
     private FactoryEntryHintLayout() {}
 
+    public static Bounds topLeft(int screenWidth, int screenHeight, int desiredWidth, Bounds terminal) {
+        int mapReserve = Math.min(144, screenWidth / 2);
+        int width = Math.min(desiredWidth, screenWidth - 16);
+        int height = Math.min(34, screenHeight - 16);
+        int y = terminal != null && terminal.x < width + 16 ? terminal.bottom() + 6 : 8;
+        if (width + 16 > screenWidth - mapReserve) {
+            if (screenWidth - mapReserve >= 128) width = screenWidth - mapReserve - 16;
+            else y = Math.max(y, mapReserve + 16);
+        }
+        return new Bounds(8, Math.min(y, screenHeight - height - 8), width, height);
+    }
+
     public static Bounds place(int screenWidth, int screenHeight, int desiredWidth, Bounds terminal) {
         int margin = 8;
         int mapReserve = Math.min(144, screenWidth / 2);

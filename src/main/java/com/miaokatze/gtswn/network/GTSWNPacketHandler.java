@@ -259,6 +259,8 @@ public class GTSWNPacketHandler {
             Side.CLIENT);
         NETWORK.registerMessage(DashboardPacket.Server.class, DashboardPacket.Request.class, 56, Side.SERVER);
         NETWORK.registerMessage(DashboardPacket.Client.class, DashboardPacket.Reply.class, 57, Side.CLIENT);
+        NETWORK.registerMessage(TeamPacket.Server.class, TeamPacket.Request.class, 58, Side.SERVER);
+        NETWORK.registerMessage(TeamPacket.Client.class, TeamPacket.Reply.class, 59, Side.CLIENT);
         PacketDeviceTeleportRequest.Drain deviceTeleportDrain = new PacketDeviceTeleportRequest.Drain();
         cpw.mods.fml.common.FMLCommonHandler.instance()
             .bus()

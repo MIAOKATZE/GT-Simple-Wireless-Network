@@ -26,6 +26,8 @@ public final class TerminalKeyNames {
         if (code == Keyboard.KEY_LCONTROL || code == Keyboard.KEY_RCONTROL) return "Ctrl";
         if (code == Keyboard.KEY_LMENU || code == Keyboard.KEY_RMENU) return "Alt";
         if (code == Keyboard.KEY_ESCAPE) return "Esc";
+        if (code == Keyboard.KEY_RBRACKET) return "]";
+        if (code == Keyboard.KEY_LBRACKET) return "[";
         if (code == Keyboard.KEY_SPACE) return StatCollector.translateToLocal("gtswn.input.key.space");
         if (code == Keyboard.KEY_RETURN || code == Keyboard.KEY_NUMPADENTER)
             return StatCollector.translateToLocal("gtswn.input.key.enter");

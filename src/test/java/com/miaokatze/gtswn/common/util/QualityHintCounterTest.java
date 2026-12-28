@@ -28,6 +28,18 @@ public class QualityHintCounterTest {
     }
 
     @Test
+    public void existingLinkPlayersGetExactlyTenTeamHintsAcrossRespawns() {
+        NBTTagCompound persisted = new NBTTagCompound();
+        for (int count = 0; count < 10; count++) QualityHintCounter.consume(persisted, QualityHintCounter.Kind.LINK);
+        persisted.setBoolean("GTSWNTeamEntryHint", true);
+        for (int remaining = 9; remaining >= -1; remaining--) {
+            persisted = (NBTTagCompound) persisted.copy();
+            assertEquals(-1, QualityHintCounter.consume(persisted, QualityHintCounter.Kind.LINK));
+            assertEquals(remaining, QualityHintCounter.consume(persisted, QualityHintCounter.Kind.TEAM_OPEN));
+        }
+    }
+
+    @Test
     public void copiedPersistentDataKeepsCountersWithoutChangingOtherPlayerData() {
         NBTTagCompound persisted = new NBTTagCompound();
         NBTTagCompound namespace = new NBTTagCompound();

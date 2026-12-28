@@ -480,6 +480,11 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void team(com.miaokatze.gtswn.network.TeamPacket.Reply reply, Object handler) {
+        com.miaokatze.gtswn.client.team.TeamScreen.enqueue(reply, handler);
+    }
+
+    @Override
     public void dashboard(com.miaokatze.gtswn.network.DashboardPacket.Reply reply, Object handler) {
         com.miaokatze.gtswn.client.engineering.DashboardClient.enqueue(reply, handler);
     }

@@ -31,6 +31,7 @@ import com.miaokatze.gtswn.client.engineering.FactoryEntryHintLayout;
 import com.miaokatze.gtswn.client.gui.GuiDeviceInfoTerminal;
 import com.miaokatze.gtswn.client.gui.GuiPortableMonitor;
 import com.miaokatze.gtswn.client.gui.GuiTerminalWheel;
+import com.miaokatze.gtswn.client.team.TeamShortcut;
 import com.miaokatze.gtswn.common.baubles.TerminalBaubles;
 import com.miaokatze.gtswn.common.device.DeviceMachineTypes;
 import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
@@ -79,6 +80,7 @@ public final class TerminalBaubleController {
 
     public static void register() {
         ClientRegistry.registerKeyBinding(KEY);
+        TeamShortcut.register();
         MinecraftForge.EVENT_BUS.register(INSTANCE);
         FMLCommonHandler.instance()
             .bus()
@@ -119,6 +121,7 @@ public final class TerminalBaubleController {
     }
 
     private void press() {
+        TeamShortcut.press();
         while (KEY.isPressed()) {
             Minecraft mc = Minecraft.getMinecraft();
             if (mc.thePlayer == null || mc.theWorld == null || mc.currentScreen != null) continue;
@@ -138,6 +141,7 @@ public final class TerminalBaubleController {
         TerminalWheelInput.poll();
         Minecraft mc = Minecraft.getMinecraft();
         FactoryEntryHint.tick(mc);
+        TeamShortcut.tick(mc);
         if (sessionPlayer != mc.thePlayer || sessionWorld != mc.theWorld) {
             sessionPlayer = mc.thePlayer;
             sessionWorld = mc.theWorld;
@@ -165,6 +169,10 @@ public final class TerminalBaubleController {
             ClientGUI.open(new GuiDeviceInfoTerminal(ItemDeviceInfoTerminal.readTerminalId(stack), stack));
         } else if (action == PacketTerminalBaubleState.EQUIPPED_HINT) {
             mc.thePlayer.addChatMessage(new ChatComponentText(text("gtswn.terminal_wheel.open_hint", keyName())));
+        } else if (action == PacketTerminalBaubleState.TEAM_ENTRY) {
+            TeamShortcut.acquired(mc);
+        } else if (action == PacketTerminalBaubleState.TEAM_LINK) {
+            TeamShortcut.linked(mc, selection);
         } else if (action == PacketTerminalBaubleState.SESSION) {
             sessionPlayer = mc.thePlayer;
             sessionWorld = mc.theWorld;
@@ -213,7 +221,7 @@ public final class TerminalBaubleController {
         ItemStack held = mc.thePlayer.getHeldItem();
         int category = TerminalBaubles.category(held);
         if (category < 0) {
-            FactoryEntryHint.draw(mc, null);
+            discovery(mc, null);
             return;
         }
         HudContext context = new HudContext(mc, held);
@@ -237,7 +245,11 @@ public final class TerminalBaubleController {
                 "\u00a7e" + keyName(),
                 "\u00a7b"
                     + text(canReturn(mc.thePlayer) ? "gtswn.terminal_action.return" : "gtswn.terminal_action.equip")));
-        FactoryEntryHint.draw(mc, drawHud(mc, lines));
+        discovery(mc, drawHud(mc, lines));
+    }
+
+    private static void discovery(Minecraft mc, FactoryEntryHintLayout.Bounds terminal) {
+        if (!TeamShortcut.draw(mc, terminal)) FactoryEntryHint.draw(mc, terminal);
     }
 
     private static void hint(List<String> controls, boolean preferred, String key, String label) {

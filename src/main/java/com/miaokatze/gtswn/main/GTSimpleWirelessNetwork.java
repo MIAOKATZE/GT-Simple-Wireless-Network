@@ -37,6 +37,8 @@ import cpw.mods.fml.common.event.FMLServerStoppingEvent;
     dependencies = "required-after:miaokatzecore@[1.0.29,);required-before:gregtech;required-after:appliedenergistics2;after:betterquesting;after:Baubles;")
 public class GTSimpleWirelessNetwork {
 
+    public static volatile Thread teamServerThread;
+
     // 模组唯一标识符 (Mod ID)
     public static final String MODID = "gtswn";
 
@@ -90,12 +92,15 @@ public class GTSimpleWirelessNetwork {
 
     @Mod.EventHandler
     public void serverStopping(FMLServerStoppingEvent event) {
+        teamServerThread = null;
         com.miaokatze.gtswn.common.monitoring.ae.AEGridIdentityData.beginShutdown();
         com.miaokatze.gtswn.common.util.SavedDataUtil.clearAll();
     }
 
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
+        teamServerThread = null;
+        com.miaokatze.gtswn.network.TeamPacket.Server.QUEUE.clear();
         com.miaokatze.gtswn.common.util.SavedDataUtil.clearAll();
         com.miaokatze.gtswn.common.util.ServerTickTaskQueue.clearTasks();
         com.miaokatze.gtswn.common.machine.WirelessEnergyMonitorScheduler.clear();
@@ -139,6 +144,7 @@ public class GTSimpleWirelessNetwork {
      */
     @Mod.EventHandler
     public void serverStarted(FMLServerStartedEvent event) {
+        teamServerThread = Thread.currentThread();
         if (proxy != null) {
             try {
                 proxy.serverStarted(event);

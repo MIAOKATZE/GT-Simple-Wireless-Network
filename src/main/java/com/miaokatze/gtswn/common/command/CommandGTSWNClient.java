@@ -13,6 +13,7 @@ import net.minecraft.network.play.client.C01PacketChatMessage;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.StatCollector;
 
+import com.miaokatze.gtswn.client.team.TeamScreen;
 import com.miaokatze.gtswn.config.Config;
 
 /** 客户端 HUD 调整命令。 */
@@ -40,7 +41,7 @@ public class CommandGTSWNClient extends CommandBase {
             + " | /gtswn tap ratio <25|50|75|100>"
             + " | /gtswn <HudXOffset|HudYOffset|HudScale> [value]"
             + " | /gtswn hud <charge|eu|instant|average> <on|off> | /gtswn <help|status|reset>"
-            + " | /gtswn safety <on|off> (server OP)";
+            + " | /gtswn team | /gtswn safety <on|off> (server OP)";
     }
 
     @Override
@@ -54,6 +55,7 @@ public class CommandGTSWNClient extends CommandBase {
             return getListOfStringsMatchingLastWord(
                 args,
                 "tap",
+                "team",
                 "quantum",
                 "help",
                 "status",
@@ -129,6 +131,11 @@ public class CommandGTSWNClient extends CommandBase {
         }
         if (args.length == 0) {
             message(sender, "gtswn.command.effects.guide");
+            return;
+        }
+        if ("team".equalsIgnoreCase(args[0])) {
+            if (args.length != 1) throw new WrongUsageException("/gtswn team");
+            TeamScreen.requestOpen();
             return;
         }
         if (isGroup(args[0])) {
