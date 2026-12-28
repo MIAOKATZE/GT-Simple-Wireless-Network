@@ -36,7 +36,6 @@ import com.miaokatze.gtswn.common.storage.WirelessStorageSettings;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.common.util.AnimationQualityHints;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.common.util.LinkLossRates;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.crossmod.bq.BqCompat;
@@ -106,9 +105,6 @@ public class CommonProxy {
         File networkConfigFile = new File(configDir, "gtswn_network.cfg");
         File aeConfigFile = new File(configDir, "gtswn_ae.cfg");
         Config.synchronizeConfiguration(mainConfigFile);
-        DebugTestGate.latchAtStartup(Config.testDimensionEnabled);
-        if (DebugTestGate.isEnabled()) DebugTestGate.harness()
-            .preInit(configDir);
         Config.synchronizeNetworkConfiguration(networkConfigFile);
         Config.synchronizeAEConfiguration(new net.minecraftforge.common.config.Configuration(aeConfigFile));
         // v1.6.19：性能审计开关（preInit 配置读取后设置，重启生效；关闭时完全静默）
@@ -186,8 +182,6 @@ public class CommonProxy {
             .registerGridCache(
                 com.miaokatze.gtswn.common.monitoring.ae.IMonitorIdentityCache.class,
                 com.miaokatze.gtswn.common.monitoring.ae.MonitorIdentityGridCache.class);
-        if (DebugTestGate.isEnabled()) DebugTestGate.harness()
-            .init();
         // 1. 确保机器注册任务已执行（通过 GregTech 队列在 preInit 结束时触发）
         // 2. 初始化创造模式物品栏（此时 GTSWNItemList 应已被 set() 填充）
         GTSimpleWirelessNetwork.LOG.info("[2/3] 开始初始化创造模式物品栏...");
@@ -314,8 +308,6 @@ public class CommonProxy {
     @SuppressWarnings({ "unused" })
     public void serverStarting(FMLServerStartingEvent event) {
         com.miaokatze.gtswn.common.quantum.QuantumTerminalSyncEpoch.beginSession();
-        if (DebugTestGate.isEnabled()) DebugTestGate.harness()
-            .serverStarting();
         event.registerServerCommand(new CommandGTSWN());
         event.registerServerCommand(new com.miaokatze.gtswn.common.command.CommandMonitorProfile());
         event.registerServerCommand(new com.miaokatze.gtswn.common.monitoring.web.CommandWebDashboard());

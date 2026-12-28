@@ -21,7 +21,6 @@ import net.minecraft.world.World;
 
 import com.miaokatze.gtswn.common.monitoring.ae.AEGridIdentityData;
 import com.miaokatze.gtswn.common.panel.NetworkInfoDataStore;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.config.Config;
 
 import gregtech.common.misc.WirelessNetworkManager;
@@ -50,40 +49,30 @@ public class CommandGTSWN extends CommandBase {
             + " <memberUUID> <leaderUUID>"
             + " | /gtswn "
             + SUBCMD_CLEANUP_INFO
-            + " <all|player> | /gtswn safety <on|off> | /gtswn export_ae_identity_legacy | /gtswn test help";
+            + " <all|player> | /gtswn safety <on|off> | /gtswn export_ae_identity_legacy";
     }
 
     @Override
     public int getRequiredPermissionLevel() {
-        return 2;
+        return 4;
     }
 
     @Override
     public boolean canCommandSenderUseCommand(ICommandSender sender) {
-        return sender.canCommandSenderUseCommand(2, getCommandName());
+        return sender.canCommandSenderUseCommand(getRequiredPermissionLevel(), getCommandName());
     }
 
     @Override
     public List<String> addTabCompletionOptions(ICommandSender sender, String[] args) {
         if (args.length == 1) {
-            if (!DebugTestGate.isEnabled()) return getListOfStringsMatchingLastWord(
-                args,
-                SUBCMD_TRANSFER,
-                SUBCMD_JOIN,
-                SUBCMD_CLEANUP_INFO,
-                SUBCMD_SAFETY,
-                SUBCMD_EXPORT_IDENTITIES);
             return getListOfStringsMatchingLastWord(
                 args,
                 SUBCMD_TRANSFER,
                 SUBCMD_JOIN,
                 SUBCMD_CLEANUP_INFO,
                 SUBCMD_SAFETY,
-                SUBCMD_EXPORT_IDENTITIES,
-                "test");
+                SUBCMD_EXPORT_IDENTITIES);
         }
-        if (args.length >= 2 && "test".equals(args[0])) return DebugTestGate.isEnabled() ? DebugTestGate.harness()
-            .complete(args) : null;
         if (args.length == 2 && SUBCMD_SAFETY.equals(args[0])) {
             return getListOfStringsMatchingLastWord(args, "on", "off");
         }
@@ -104,16 +93,9 @@ public class CommandGTSWN extends CommandBase {
         if (args.length < 1) {
             throw new WrongUsageException(getCommandUsage(sender));
         }
-        if (!sender.canCommandSenderUseCommand("test".equals(args[0]) ? 2 : 4, getCommandName()))
+        if (!canCommandSenderUseCommand(sender))
             throw new net.minecraft.command.CommandException("commands.generic.permission");
-        if ("test".equals(args[0])) {
-            if (!DebugTestGate.isEnabled()) {
-                sender.addChatMessage(new ChatComponentText(DebugTestGate.DISABLED_MESSAGE));
-                return;
-            }
-            DebugTestGate.harness()
-                .execute(sender, args);
-        } else if (SUBCMD_TRANSFER.equals(args[0])) {
+        if (SUBCMD_TRANSFER.equals(args[0])) {
             processTransfer(sender, args);
         } else if (SUBCMD_JOIN.equals(args[0])) {
             processJoin(sender, args);

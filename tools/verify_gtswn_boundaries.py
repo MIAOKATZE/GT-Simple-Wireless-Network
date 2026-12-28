@@ -21,7 +21,6 @@ ALLOWED_REFLECTION_FILES = frozenset(
         "com/miaokatze/gtswn/client/DeviceNameSearch.java",
         "com/miaokatze/gtswn/common/device/DeviceMachineTypes.java",
         "com/miaokatze/gtswn/common/device/DeviceSpecialPowerProvider.java",
-        "com/miaokatze/gtswn/common/util/DebugTestGate.java",
     }
 )
 
@@ -89,15 +88,29 @@ def _extract_method_body(source: str, method_name: str) -> str | None:
     return None
 
 
-def _check_reflection_whitelist(repo: Path, findings: list[GtswnFinding]) -> None:
+_TEST_BRIDGE = re.compile(
+    r"DebugTestGate|BusinessDiagnostics|SlotDiagnostics|testDimension(?:Enabled|Id)|"
+    r"enableAgentTestHarness|\btestworld\b|testlab|/gtswn\s+test\b|\bprobeToken\b",
+    re.IGNORECASE,
+)
+
+
+def _check_production_boundary(repo: Path, findings: list[GtswnFinding]) -> None:
+    for path in (repo / "build.gradle.kts", repo / "dependencies.gradle", *sorted((repo / "gradle").glob("*.gradle*"))):
+        if path.is_file() and _TEST_BRIDGE.search(_strip_java_comments(path.read_text(encoding="utf-8"))):
+            findings.append(GtswnFinding("production.test_dependency", path.relative_to(repo).as_posix(),
+                                         "Keep external test dependencies and variants out of Gradle"))
     java_root = repo / "src/main/java"
     if not java_root.is_dir():
         return
     for java_file in sorted(java_root.rglob("*.java")):
         rel_posix = java_file.relative_to(java_root).as_posix()
+        code = _strip_java_comments(java_file.read_text(encoding="utf-8", errors="replace"))
+        if _TEST_BRIDGE.search(code):
+            findings.append(GtswnFinding("production.test_hook", f"src/main/java/{rel_posix}",
+                                         "Move controlled test hooks to the independent suite"))
         if rel_posix in ALLOWED_REFLECTION_FILES:
             continue
-        code = _strip_java_comments(java_file.read_text(encoding="utf-8", errors="replace"))
         apis = sorted(set(REFLECTION_CALL_RE.findall(code)))
         if apis:
             findings.append(
@@ -198,7 +211,7 @@ def verify_gtswn_repo(repo: Path) -> list[GtswnFinding]:
         if not re.search(r"required-after:appliedenergistics2\b", mod_src):
             findings.append(GtswnFinding("mod_annotation.missing_ae2_dep", mod_j_rel, "@Mod dependencies missing required-after:appliedenergistics2"))
         _check_server_stopped_cleanups(mod_src, mod_j_rel, findings)
-    _check_reflection_whitelist(repo, findings)
+    _check_production_boundary(repo, findings)
     _check_c2s_packet_guards(repo, findings)
     if core_ver:
         readme = repo / "README.md"

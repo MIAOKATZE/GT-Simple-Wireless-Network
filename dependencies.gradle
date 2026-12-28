@@ -137,30 +137,11 @@ def coreDevJar = resolveLocalCoreJar(
     "miaokatzeCoreDevJar",
     "miaokatzecore-v${coreVersion}-dev.jar"
 )
-def coreTestlabDevJar = resolveLocalCoreJar(
-    "miaokatzeCoreTestlabDevJar",
-    "miaokatzecore-v${coreVersion}-testlab-dev.jar"
-)
 
 dependencies {
     if (coreDevJar != null) {
         api(files(coreDevJar))
     } else {
         api("com.miaokatze.miaokatzecore:miaokatzecore:${coreVersion}:dev") { transitive = false }
-    }
-    // Original JVM contracts also exercise the optional driver and world policy.
-    if (coreTestlabDevJar != null) {
-        testImplementation(files(coreTestlabDevJar))
-    } else {
-        testImplementation("com.miaokatze.miaokatzecore:miaokatzecore:${coreVersion}:testlab-dev") { transitive = false }
-    }
-}
-configurations.matching { it.name == "testlabImplementation" }.configureEach {
-    if (coreTestlabDevJar != null) {
-        project.dependencies.add("testlabImplementation", project.files(coreTestlabDevJar))
-    } else {
-        project.dependencies.add("testlabImplementation", "com.miaokatze.miaokatzecore:miaokatzecore:${coreVersion}:testlab-dev") {
-            transitive = false
-        }
     }
 }

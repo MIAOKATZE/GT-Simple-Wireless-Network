@@ -6,12 +6,9 @@ val legalFiles = listOf(
 )
 
 tasks.withType<Jar>().configureEach {
-    // The complete testlab replacement already inherits the ordinary jar CopySpec.
-    if (name != "testlabJar") {
-        from(rootProject.projectDir) {
-            include(legalFiles)
-            include("LICENSES/**")
-        }
+    from(rootProject.projectDir) {
+        include(legalFiles)
+        include("LICENSES/**")
     }
 }
 

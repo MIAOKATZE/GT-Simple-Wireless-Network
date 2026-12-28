@@ -6,21 +6,16 @@ package com.miaokatze.gtswn.common.covers;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.NoSuchElementException;
-import java.util.Set;
 import java.util.TreeMap;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics.Type;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.common.util.SavedDataUtil;
 
 /** 无线节点注册表（WorldSavedData，每世界一份）。 */
@@ -73,8 +68,6 @@ public class WirelessNodeRegistry extends WorldSavedData {
         index(packed, type);
         cachedSnapshot = null;
         markDirty();
-        if (DebugTestGate.probesActive())
-            BusinessDiagnostics.at(world, x, y, z, Type.WIRELESS_NODE_ADD, "nodeType=" + type);
     }
 
     /**
@@ -86,7 +79,6 @@ public class WirelessNodeRegistry extends WorldSavedData {
             unindex(packed);
             cachedSnapshot = null;
             markDirty();
-            if (DebugTestGate.probesActive()) BusinessDiagnostics.at(world, x, y, z, Type.WIRELESS_NODE_REMOVE, "");
         }
     }
 
@@ -98,11 +90,6 @@ public class WirelessNodeRegistry extends WorldSavedData {
         if (packedPositions == null || packedPositions.isEmpty()) {
             return;
         }
-        Set<Long> removed = null;
-        if (DebugTestGate.probesActive()) {
-            removed = new HashSet<>(packedPositions);
-            removed.retainAll(this.nodes.keySet());
-        }
         boolean changed = false;
         for (Long packed : packedPositions) {
             if (packed != null && this.nodes.remove(packed) != null) {
@@ -113,13 +100,6 @@ public class WirelessNodeRegistry extends WorldSavedData {
         if (changed) {
             cachedSnapshot = null;
             markDirty();
-            if (removed != null) for (long packed : removed) BusinessDiagnostics.at(
-                world,
-                WirelessNodeIndexCodec.unpackX(packed),
-                WirelessNodeIndexCodec.unpackY(packed),
-                WirelessNodeIndexCodec.unpackZ(packed),
-                Type.WIRELESS_NODE_PRUNE,
-                "");
         }
     }
 

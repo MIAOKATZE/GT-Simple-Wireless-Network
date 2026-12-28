@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 import com.miaokatze.gtswn.common.baubles.TerminalBaubleSlotPolicy;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.LoaderState;
@@ -25,8 +24,6 @@ public abstract class BaubleExpandedSlotsMixin {
         if (Loader.instance()
             .getLoaderState() != LoaderState.INITIALIZATION) return assignments;
         String[] merged = TerminalBaubleSlotPolicy.withRequiredSlots(assignments);
-        if (DebugTestGate.isEnabled())
-            com.miaokatze.gtswn.common.diagnostics.SlotDiagnostics.observe(assignments, merged);
         LogManager.getLogger("GTSWN")
             .debug(
                 "[GTSWN] Baubles INIT manual/slot override applied: retained {} existing slots; append count {} (terminal minimum 1/1/1/5)",

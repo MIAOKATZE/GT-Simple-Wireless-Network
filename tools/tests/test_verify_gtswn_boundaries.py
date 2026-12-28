@@ -47,6 +47,21 @@ def _run_main(argv: list[str]) -> tuple[int, str, str]:
 
 
 class Tests(unittest.TestCase):
+    def test_no_optional_driver_or_hidden_probe_in_production(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _mk(repo)
+            source = repo / "src/main/java/com/miaokatze/gtswn/client/DeviceNameSearch.java"
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_text('class TestCoin { /* DebugTestGate */ String probe = "safety"; }', encoding="utf-8")
+            self.assertEqual(v.verify_gtswn_repo(repo), [])
+            for value in ('DebugTestGate.probesActive()', 'Class.forName("mod.testworld.Driver")',
+                          '"enableAgentTestHarness"', 'SlotDiagnostics.observe(a, b)', 'BusinessDiagnostics.eu()'):
+                source.write_text(value, encoding="utf-8")
+                self.assertIn("production.test_hook", {f.rule for f in v.verify_gtswn_repo(repo)})
+            (repo / "build.gradle.kts").write_text('testImplementation("core:testlab-dev")', encoding="utf-8")
+            self.assertIn("production.test_dependency", {f.rule for f in v.verify_gtswn_repo(repo)})
+
     def test_ok(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             _mk(Path(td))

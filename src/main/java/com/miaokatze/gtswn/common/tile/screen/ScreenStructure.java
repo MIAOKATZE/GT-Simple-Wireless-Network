@@ -15,12 +15,9 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics.Type;
 import com.miaokatze.gtswn.common.panel.NetworkScreen;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanelExtender;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongIterator;
@@ -138,20 +135,6 @@ public final class ScreenStructure {
         core.markDirty();
         core.getWorldObj()
             .markBlockForUpdate(core.xCoord, core.yCoord, core.zCoord);
-        if (DebugTestGate.probesActive()) BusinessDiagnostics.at(
-            core,
-            Type.PANEL_REBUILD,
-            "min=" + next.minX
-                + ":"
-                + next.minY
-                + ":"
-                + next.minZ
-                + ";max="
-                + next.maxX
-                + ":"
-                + next.maxY
-                + ":"
-                + next.maxZ);
     }
 
     /** 在已连通的屏幕方块集合中，找出包含 core 位置的、完全被填满的最大子矩形。 */

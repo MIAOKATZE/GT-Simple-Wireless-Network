@@ -33,11 +33,8 @@ import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.ToggleButton;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.google.common.io.ByteArrayDataInput;
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics.Type;
 import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.common.util.CoverMaths;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.network.NodeRevealRequestQueue;
 import com.miaokatze.gtswn.network.PacketLinkNodeInstalled;
@@ -537,15 +534,7 @@ public abstract class GTswnCoverWirelessBase extends Cover {
             if (owner != null) {
                 long actualAdded = CoverMaths.afterUplinkLoss(this.storedEU, Config.uplinkLossEU);
                 if (actualAdded > 0) {
-                    boolean committed = addEUToGlobalEnergyMap(owner, actualAdded);
-                    if (DebugTestGate.probesActive() && host instanceof TileEntity) BusinessDiagnostics.at(
-                        (TileEntity) host,
-                        Type.EU_UPLINK,
-                        "source=removal;bufferEU=" + storedEU
-                            + ";networkEU="
-                            + actualAdded
-                            + ";committed="
-                            + committed);
+                    addEUToGlobalEnergyMap(owner, actualAdded);
                 }
             }
             this.storedEU = 0;

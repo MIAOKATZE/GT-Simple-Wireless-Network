@@ -92,16 +92,10 @@ public class GTSimpleWirelessNetwork {
     public void serverStopping(FMLServerStoppingEvent event) {
         com.miaokatze.gtswn.common.monitoring.ae.AEGridIdentityData.beginShutdown();
         com.miaokatze.gtswn.common.util.SavedDataUtil.clearAll();
-        if (com.miaokatze.gtswn.common.util.DebugTestGate.isEnabled())
-            com.miaokatze.gtswn.common.util.DebugTestGate.harness()
-                .shutdown();
     }
 
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
-        if (com.miaokatze.gtswn.common.util.DebugTestGate.isEnabled())
-            com.miaokatze.gtswn.common.util.DebugTestGate.harness()
-                .shutdown();
         com.miaokatze.gtswn.common.util.SavedDataUtil.clearAll();
         com.miaokatze.gtswn.common.util.ServerTickTaskQueue.clearTasks();
         com.miaokatze.gtswn.common.machine.WirelessEnergyMonitorScheduler.clear();

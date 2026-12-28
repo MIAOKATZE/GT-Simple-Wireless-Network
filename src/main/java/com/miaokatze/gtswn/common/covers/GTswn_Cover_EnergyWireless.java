@@ -12,11 +12,8 @@ import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 
 import com.google.common.io.ByteArrayDataInput;
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics.Type;
 import com.miaokatze.gtswn.common.performance.PerformanceAudit;
 import com.miaokatze.gtswn.common.util.CoverMaths;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.config.Config;
 
 import gregtech.api.covers.CoverContext;
@@ -200,12 +197,8 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
             bmte.markDirty();
             // v1.6.19：性能审计——下行补满成功计数
             if (PerformanceAudit.enabled()) PerformanceAudit.recordWirelessDraw();
-            if (DebugTestGate.probesActive()) BusinessDiagnostics
-                .at(bmte, Type.EU_DOWNLINK, "bufferEU=" + needed + ";networkEU=" + totalDeducted + ";committed=true");
             return true;
         } else {
-            if (DebugTestGate.probesActive()) BusinessDiagnostics
-                .at(bmte, Type.EU_DOWNLINK, "bufferEU=" + needed + ";networkEU=" + totalDeducted + ";committed=false");
             return false;
         }
     }

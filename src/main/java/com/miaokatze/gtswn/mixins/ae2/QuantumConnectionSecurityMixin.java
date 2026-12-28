@@ -12,12 +12,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
 import com.miaokatze.gtswn.common.quantum.QuantumConnectionMembership;
 import com.miaokatze.gtswn.common.quantum.QuantumConnectionSecurity;
 import com.miaokatze.gtswn.common.quantum.QuantumPhysicalConnection;
 import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
@@ -72,7 +70,6 @@ public abstract class QuantumConnectionSecurityMixin implements QuantumConnectio
         require = 1)
     private boolean gtswn$checkQuantumConnection(GridNode first, GridNode second, IGridNode aNode, IGridNode bNode,
         ForgeDirection fromAtoB) throws QuantumPhysicalConnection.ColdMergeDenied {
-        if (DebugTestGate.probesActive()) BusinessDiagnostics.aeConnectionAttempt(first, second);
         // Native true means rejection. An already authorized physical connection survives a local policy change.
         if (!QuantumSharedBridgeHub.permitsColdNativeMerge(first, second)) {
             if (fromAtoB != null && fromAtoB != ForgeDirection.UNKNOWN && !Platform.securityCheck(first, second))

@@ -22,10 +22,7 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics.Type;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.common.util.SavedDataUtil;
 import com.miaokatze.gtswn.config.Config;
 import com.mojang.authlib.GameProfile;
@@ -351,7 +348,6 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
         disconnectExternal(tile, null);
         maintain(world, entry);
         rescheduleAfterInspect(entry, world.getTotalWorldTime());
-        if (DebugTestGate.probesActive()) BusinessDiagnostics.at(world, x, y, z, Type.INCORPORATION_ADD, "");
         return true;
     }
 
@@ -644,7 +640,6 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
             y = QuantumControllerRegistry.unpackY(entry.position),
             z = QuantumControllerRegistry.unpackZ(entry.position);
         QuantumIncorporationVisualSync.changed(world, x, y, z);
-        if (DebugTestGate.probesActive()) BusinessDiagnostics.at(world, x, y, z, Type.INCORPORATION_REMOVE, "");
         if (!world.blockExists(x, y, z)) return;
         TileEntity tile = world.getTileEntity(x, y, z);
         if (tile != null
@@ -739,8 +734,6 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
         if (entry.securityFailure != QuantumSecurityFailure.NONE) {
             entry.disconnect();
             entry.deferReconnect(isolationTick);
-            if (DebugTestGate.probesActive()) BusinessDiagnostics
-                .at(world, x, y, z, Type.INCORPORATION_REJECT, "reason=" + entry.securityFailure.name());
             return;
         }
         if (entry.local == node && entry.target == target && entry.hasLiveConnections()) {
@@ -776,21 +769,12 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
                 .add(entry);
             invalidateStats();
             connected = true;
-            if (DebugTestGate.probesActive()) BusinessDiagnostics.at(world, x, y, z, Type.INCORPORATION_CONNECT, "");
         } catch (appeng.api.exceptions.FailedConnection failure) {
             entry.securityFailure = failure instanceof appeng.api.exceptions.SecurityConnectionException
                 ? QuantumSecurityFailure.BUILD_REQUIRED
                 : QuantumSecurityFailure.NETWORK_NOT_READY;
             // Security failures remain isolated and offline with bounded exponential retry.
             entry.deferReconnect(isolationTick);
-            if (DebugTestGate.probesActive()) BusinessDiagnostics.at(
-                world,
-                x,
-                y,
-                z,
-                Type.INCORPORATION_REJECT,
-                "reason=" + failure.getClass()
-                    .getSimpleName());
         } finally {
             if (!connected) entry.disconnect();
         }
@@ -1186,8 +1170,6 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
             if (billingConnection != null && (containsConnection(billingNode, billingConnection)
                 || containsConnection(target, billingConnection))) billingConnection.destroy();
             if (billingNode != null) billingNode.destroy();
-            if (changed && DebugTestGate.probesActive())
-                BusinessDiagnostics.at(loadedTile, Type.INCORPORATION_DISCONNECT, "");
             connection = null;
             billingConnection = null;
             billingNode = null;

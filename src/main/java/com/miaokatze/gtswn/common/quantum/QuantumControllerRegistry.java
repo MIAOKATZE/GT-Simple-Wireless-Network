@@ -22,9 +22,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics.Type;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.common.util.PackedBlockPosition;
 import com.miaokatze.gtswn.common.util.SavedDataUtil;
 
@@ -452,8 +449,6 @@ public class QuantumControllerRegistry extends WorldSavedData {
             this.revision++;
             markDirty();
             QuantumTerminalSyncEpoch.bindingsChanged();
-            if (DebugTestGate.probesActive()) for (long packed : added) BusinessDiagnostics
-                .at(world, unpackX(packed), unpackY(packed), unpackZ(packed), Type.QUANTUM_CONTROLLER_ADD, "");
         }
         if (!canonicalAnchors.containsKey(generation)) {
             canonicalAnchors.put(generation, new CanonicalAnchor(electAnchor(packedCoords), generation));
@@ -714,8 +709,6 @@ public class QuantumControllerRegistry extends WorldSavedData {
                 QuantumControllerEventHandler
                     .markDirtyWithNeighbors(world, unpackX(packed), unpackY(packed), unpackZ(packed));
             }
-            if (DebugTestGate.probesActive()) BusinessDiagnostics
-                .at(world, unpackX(packed), unpackY(packed), unpackZ(packed), Type.QUANTUM_CONTROLLER_REMOVE, "");
         }
     }
 

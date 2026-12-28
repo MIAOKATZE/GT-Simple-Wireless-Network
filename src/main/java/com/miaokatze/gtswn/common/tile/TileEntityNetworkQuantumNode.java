@@ -28,8 +28,6 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics.Type;
 import com.miaokatze.gtswn.common.performance.PerformanceAudit;
 import com.miaokatze.gtswn.common.quantum.AnchorKey;
 import com.miaokatze.gtswn.common.quantum.AnchorReachability;
@@ -52,7 +50,6 @@ import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
 import com.miaokatze.gtswn.common.quantum.QuantumSharedColdAdmission;
 import com.miaokatze.gtswn.common.quantum.QuantumSharedConflict;
 import com.miaokatze.gtswn.common.quantum.QuantumTileLifecycle;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 import com.miaokatze.gtswn.mixins.ae2.GridPivotAccessor;
@@ -731,8 +728,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         this.anchorGeneration = generation;
         if (legacyLoadData != null) writeAnchorState(legacyLoadData);
         com.miaokatze.gtswn.common.quantum.QuantumSecurityScopeIndex.anchorChanged(this);
-        if (DebugTestGate.probesActive())
-            BusinessDiagnostics.at(this, Type.QUANTUM_NODE_ANCHOR, "anchor=" + dim + ":" + x + ":" + y + ":" + z);
         if (nativePart == null || aeProxyReady) {
             QuantumNetworkColorSync.track(this);
             colorTracked = worldObj != null && !worldObj.isRemote;
@@ -1684,7 +1679,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
 
     private static boolean hasConnectionBudget() {
         if (remainingConnectionBudget() == 0) {
-            if (DebugTestGate.probesActive()) BusinessDiagnostics.coldConnectionBudget(false);
             PerformanceAudit.recordConnectBudgetDeferred();
             return false;
         }
@@ -1694,7 +1688,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private static boolean reserveConnectionAttempt() {
         if (!hasConnectionBudget()) return false;
         connectsThisTick++;
-        if (DebugTestGate.probesActive()) BusinessDiagnostics.coldConnectionBudget(true);
         return true;
     }
 
@@ -2117,8 +2110,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     private void failReconnect(OfflineReason reason) {
         this.offlineReason = reason;
         this.reconnectBackoff = Math.min(this.reconnectBackoff * 2, MAX_RECONNECT_BACKOFF_TICKS);
-        if (DebugTestGate.probesActive())
-            BusinessDiagnostics.at(this, Type.QUANTUM_NODE_REJECT, "reason=" + reason.name());
     }
 
     /** 尝试向锚点控制器建立桥接连接，失败时记录离线原因 */
@@ -2280,7 +2271,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
         }
         if (connected) {
             if (nativePart != null) rediscoverNativeNeighbors(myNode, connection);
-            if (DebugTestGate.probesActive()) BusinessDiagnostics.at(this, Type.QUANTUM_NODE_CONNECT, "");
         }
     }
 
@@ -2300,7 +2290,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             reconnectBackoff = (int) MAINTENANCE_INTERVAL_TICKS;
             PerformanceAudit.recordQuantumBridgeSuccess();
             rediscoverNativeNeighbors(center, connection);
-            if (DebugTestGate.probesActive()) BusinessDiagnostics.at(this, Type.QUANTUM_NODE_CONNECT, "");
             return true;
         } catch (SecurityConnectionException failure) {
             if (!firstColdJoin) {
@@ -2382,8 +2371,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
             sharedBranch = null;
             connection = null;
             PerformanceAudit.recordBridgeDestroyed();
-            if (DebugTestGate.probesActive())
-                BusinessDiagnostics.at(this, Type.QUANTUM_NODE_DISCONNECT, "connection=shared_branch_released");
         }
         if (bridgeRelayNode != null) {
             // Let native relay teardown choose retained-peer pivots before splitting the bridge.
@@ -2418,8 +2405,6 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
                 }
             }
             this.connection = null;
-            if (DebugTestGate.probesActive())
-                BusinessDiagnostics.at(this, Type.QUANTUM_NODE_DISCONNECT, "connection=released");
         }
         if (anchorConnection != null) {
             if (QuantumConnectionMembership.contains(anchorConnection.a(), anchorConnection)

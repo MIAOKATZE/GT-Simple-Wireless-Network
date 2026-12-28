@@ -13,9 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.miaokatze.gtswn.common.device.DeviceFlowMonitor;
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
 import com.miaokatze.gtswn.common.monitoring.WirelessAccountVersions;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 
 import gregtech.common.misc.WirelessNetworkManager;
 
@@ -27,7 +25,6 @@ public abstract class DeviceWirelessTransactionMixin {
     private static void gtswn$committedControllerTransaction(UUID owner, BigInteger amount,
         CallbackInfoReturnable<Boolean> cir) {
         boolean committed = cir.getReturnValueZ();
-        if (DebugTestGate.probesActive()) BusinessDiagnostics.eu(owner, amount, committed);
         if (!committed) return;
         DeviceFlowMonitor.wirelessTransaction(amount, true);
         WirelessAccountVersions.bump(owner);

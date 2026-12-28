@@ -12,9 +12,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.FluidStack;
 
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.common.util.PlayerRequestQueue;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -50,7 +48,7 @@ public final class PanelActionQueue {
     public static void enqueueConfig(EntityPlayerMP player, int x, int y, int z, int action, String chartConfig) {
         if (player == null) return;
         ConfigAction pending = new ConfigAction(player, x, y, z, action, chartConfig);
-        if (QUEUE.offer(pending)) pending.trace(false);
+        QUEUE.offer(pending);
     }
 
     /** Netty 线程入队：包 3 AE 标签页切换与监视列表操作 */
@@ -58,7 +56,7 @@ public final class PanelActionQueue {
         NBTTagCompound stackData) {
         if (player == null) return;
         AETabAction pending = new AETabAction(player, x, y, z, actionType, tabIndex, stackData);
-        if (QUEUE.offer(pending)) pending.trace(false);
+        QUEUE.offer(pending);
     }
 
     /**
@@ -79,7 +77,6 @@ public final class PanelActionQueue {
         TileEntity tile = world.getTileEntity(action.x, action.y, action.z);
         if (!(tile instanceof TileEntityNetworkInfoPanel)) return;
         action.apply((TileEntityNetworkInfoPanel) tile);
-        action.trace(true);
     }
 
     /** ServerTickEvent END phase 主线程排空（由 ServerTickTaskQueue 统一调度） */
@@ -113,23 +110,12 @@ public final class PanelActionQueue {
         protected final int y;
         protected final int z;
 
-        /** Observation-only scenario provenance, captured on enqueue and never used for authorization. */
-        private final long probeToken;
-
         PanelAction(EntityPlayerMP player, int x, int y, int z) {
             this.player = player;
             this.dimension = player.dimension;
             this.x = x;
             this.y = y;
             this.z = z;
-            this.probeToken = DebugTestGate.probesActive()
-                ? BusinessDiagnostics.queueToken(player == null ? null : player.worldObj, x, y, z)
-                : 0L;
-        }
-
-        void trace(boolean executed) {
-            if (!DebugTestGate.probesActive()) return;
-            BusinessDiagnostics.queue(probeToken, player == null ? null : player.worldObj, x, y, z, executed);
         }
 
         /** 主线程复验通过后对目标信息屏应用操作（自包 2/3 Handler 逐字搬迁） */

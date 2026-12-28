@@ -22,10 +22,8 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.config.Config;
 
 import appeng.api.config.SecurityPermissions;
@@ -243,7 +241,6 @@ public final class QuantumConnectionSecurity {
     static boolean permitsProvider(ISecurityProvider provider, int actor) {
         if (provider == null || actor < 0 || provider.getOwner() < 0) return false;
         HashMap<Integer, EnumSet<SecurityPermissions>> permissions = new HashMap<>();
-        if (DebugTestGate.probesActive()) BusinessDiagnostics.coldPermissionRead();
         provider.readPermissions(permissions);
         EnumSet<SecurityPermissions> grants = permissions.get(actor);
         if (grants == null) grants = permissions.get(-1);

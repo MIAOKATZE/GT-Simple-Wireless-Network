@@ -11,11 +11,8 @@ import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 
 import com.google.common.io.ByteArrayDataInput;
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics.Type;
 import com.miaokatze.gtswn.common.performance.PerformanceAudit;
 import com.miaokatze.gtswn.common.util.CoverMaths;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.common.util.LaserHatchUtil;
 import com.miaokatze.gtswn.config.Config;
 
@@ -154,21 +151,12 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
                 if (owner != null) {
                     long actualAdded = CoverMaths.afterUplinkLoss(this.storedEU, Config.uplinkLossEU);
                     if (actualAdded > 0 && addEUToGlobalEnergyMap(owner, actualAdded)) {
-                        if (DebugTestGate.probesActive()) BusinessDiagnostics.at(
-                            bmte,
-                            Type.EU_UPLINK,
-                            "bufferEU=" + storedEU + ";networkEU=" + actualAdded + ";committed=true");
                         this.storedEU = 0;
                         // The generator may have stopped since the previous save; persist the debit
                         // even when no machine-energy mutation dirtied the chunk this tick.
                         bmte.markDirty();
                         // v1.6.19：性能审计——上行上传成功计数
                         if (audit) PerformanceAudit.recordWirelessUpload();
-                    } else {
-                        if (DebugTestGate.probesActive()) BusinessDiagnostics.at(
-                            bmte,
-                            Type.EU_UPLINK,
-                            "bufferEU=" + storedEU + ";networkEU=" + actualAdded + ";committed=false");
                     }
                 }
             }

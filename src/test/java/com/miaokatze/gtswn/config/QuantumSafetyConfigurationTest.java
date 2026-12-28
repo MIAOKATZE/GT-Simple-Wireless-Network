@@ -111,7 +111,13 @@ public class QuantumSafetyConfigurationTest {
 
     @Test
     public void dispatcherEnforcesLevelFourAndAcceptsConsoleWithoutAPlayer() {
-        assertEquals(2, command.getRequiredPermissionLevel());
+        assertEquals(4, command.getRequiredPermissionLevel());
+        assertFalse(
+            command.getCommandUsage(sender(true))
+                .contains("test"));
+        assertFalse(
+            command.addTabCompletionOptions(sender(true), new String[] { "" })
+                .contains("test"));
         CommandHandler handler = new CommandHandler();
         handler.registerCommand(command);
         assertFalse(command.canCommandSenderUseCommand(sender(false)));

@@ -18,11 +18,8 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics;
-import com.miaokatze.gtswn.common.diagnostics.BusinessDiagnostics.Type;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.monitoring.QuantumProfileAdapter;
-import com.miaokatze.gtswn.common.util.DebugTestGate;
 import com.miaokatze.gtswn.common.util.QuantumTerminalSecurityHints;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
@@ -53,8 +50,6 @@ public final class QuantumNetworkMigration {
     public static boolean migrate(EntityPlayerMP player, ItemStack terminal, World targetWorld, int x, int y, int z) {
         Plan plan = validate(player, terminal, targetWorld, x, y, z);
         if (plan == null) {
-            if (DebugTestGate.probesActive())
-                BusinessDiagnostics.at(targetWorld, x, y, z, Type.QUANTUM_MIGRATE_REJECT, "");
             return false;
         }
         boolean wasOpen = QuantumTerminalSecurityHints
@@ -153,7 +148,6 @@ public final class QuantumNetworkMigration {
                     y,
                     z));
         QuantumTerminalSecurityHints.show(player, wasOpen);
-        if (DebugTestGate.probesActive()) BusinessDiagnostics.at(targetWorld, x, y, z, Type.QUANTUM_MIGRATE, "");
         return true;
     }
 
