@@ -17,6 +17,7 @@ import org.junit.Test;
 
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
+import appeng.api.implementations.parts.IPartCable;
 import appeng.api.parts.IPart;
 import appeng.tile.networking.TileCableBus;
 
@@ -25,14 +26,15 @@ public class QuantumBusTargetTest {
     private static class Bus extends TileCableBus {
 
         boolean center;
+        ForgeDirection attachment;
         IPart part = (IPart) Proxy.newProxyInstance(
             IPart.class.getClassLoader(),
-            new Class<?>[] { IPart.class },
+            new Class<?>[] { IPartCable.class },
             (proxy, method, args) -> null);
 
         @Override
         public IPart getPart(ForgeDirection side) {
-            return side == ForgeDirection.UNKNOWN && center ? part : null;
+            return (side == ForgeDirection.UNKNOWN ? center : side == attachment) ? part : null;
         }
 
     }
@@ -73,6 +75,26 @@ public class QuantumBusTargetTest {
             assertEquals(face.offsetX, target.x);
             assertEquals(face.offsetY, target.y);
             assertEquals(face.offsetZ, target.z);
+        }
+    }
+
+    @Test
+    public void cableOnlySupportsPlacementThroughTheClickedFreeFace() {
+        for (ForgeDirection face : ForgeDirection.VALID_DIRECTIONS) {
+            Map<String, TileEntity> tiles = new HashMap<>();
+            Bus cable = new Bus();
+            cable.center = true;
+            Bus adjacent = new Bus();
+            tiles.put("0,0,0", cable);
+            tiles.put(face.offsetX + "," + face.offsetY + "," + face.offsetZ, adjacent);
+            for (ForgeDirection attachment : ForgeDirection.VALID_DIRECTIONS) {
+                cable.attachment = attachment;
+                QuantumBusTarget result = QuantumBusTarget.resolve(world(tiles), 0, 0, 0, face.ordinal());
+                if (face == attachment) assertNull(result);
+                else assertSame(adjacent, result.bus);
+                assertSame(cable.part, cable.getPart(ForgeDirection.UNKNOWN));
+                assertSame(cable.part, cable.getPart(attachment));
+            }
         }
     }
 

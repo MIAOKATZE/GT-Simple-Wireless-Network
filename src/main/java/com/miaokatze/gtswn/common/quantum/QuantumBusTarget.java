@@ -10,6 +10,7 @@ import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import appeng.api.implementations.parts.IPartCable;
 import appeng.api.parts.BusSupport;
 import appeng.api.parts.IPart;
 import appeng.tile.networking.TileCableBus;
@@ -53,6 +54,14 @@ public final class QuantumBusTarget {
             return target;
         }
         ForgeDirection face = ForgeDirection.getOrientation(side);
+        // An ordinary cable can support a neighboring node only through a free face.
+        if (clicked instanceof TileCableBus bus
+            && (bus.isInvalid() || !(bus.getPart(ForgeDirection.UNKNOWN) instanceof IPartCable)
+                || bus.getPart(face) != null
+                || bus.getFacadeContainer()
+                    .getFacade(face) != null
+                || bus.isBlocked(face)))
+            return null;
         int nx = x + face.offsetX;
         int ny = y + face.offsetY;
         int nz = z + face.offsetZ;
@@ -60,8 +69,7 @@ public final class QuantumBusTarget {
         TileEntity adjacent = world.getTileEntity(nx, ny, nz);
         target = at(adjacent, nx, ny, nz);
         if (target != null) return target;
-        return allowNewHost && !(clicked instanceof TileCableBus)
-            && adjacent == null
+        return allowNewHost && adjacent == null
             && world.getBlock(nx, ny, nz)
                 .isReplaceable(world, nx, ny, nz) ? new QuantumBusTarget(nx, ny, nz, null) : null;
     }
