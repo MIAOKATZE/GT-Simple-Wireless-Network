@@ -15,39 +15,35 @@ import javax.imageio.ImageIO;
 
 import org.junit.Test;
 
+import com.miaokatze.gtswn.config.Config;
+
 public class LinkNodeMaterialTest {
 
     @Test
-    public void onlyAChangeToTheNativeCoverFaceRequiresAChunkRebuild() {
-        String[] materials = { "old", "oldplus", "low", "medium", "high" };
-        for (int i = 0; i < materials.length; i++) {
-            assertEquals(false, LinkNodeVisuals.changesBakedFace(null, materials[i]));
-            for (int j = 0; j < materials.length; j++) {
-                assertEquals(i != j && (i < 2 || j < 2), LinkNodeVisuals.changesBakedFace(materials[i], materials[j]));
+    public void eachMaterialTransitionRebuildsTheChunkExactlyOnce() {
+        for (String material : Config.TAP_MATERIALS) {
+            assertEquals(false, LinkNodeVisuals.changesBakedFace(null, material));
+            for (String next : Config.TAP_MATERIALS) {
+                assertEquals(!material.equals(next), LinkNodeVisuals.changesBakedFace(material, next));
             }
         }
     }
 
     @Test
-    public void textureIdentityReusesEquivalentMaterialsAndQuantizedColorSettings() {
-        assertEquals(
-            LinkNodeVisuals.texturePath("medium", true, 0xABCDEF, 51),
-            LinkNodeVisuals.texturePath("high", true, 0xABCDEF, 75));
-        assertTrue(
-            !LinkNodeVisuals.texturePath("old", true, -1, 75)
-                .equals(LinkNodeVisuals.texturePath("oldplus", true, -1, 75)));
-        assertTrue(
-            !LinkNodeVisuals.texturePath("high", true, 0xABCDEF, 75)
-                .equals(LinkNodeVisuals.texturePath("high", false, 0xABCDEF, 75)));
+    public void onlyHoneycombAndLegacyCoversHaveExtraEffects() {
+        for (String material : Config.TAP_MATERIALS) {
+            assertEquals(material, !Config.TAP_SPRITES.contains(material), LinkNodeVisuals.usesEffects(material));
+        }
+        assertEquals(false, LinkNodeVisuals.usesEffects("unknown"));
     }
 
     @Test
-    public void materialCachesAndResolutionsKeepLegacyAndHoneycombDistinct() {
-        assertEquals(16, LinkNodeVisuals.resolution("old"));
-        assertEquals(16, LinkNodeVisuals.resolution("oldplus"));
-        assertEquals(LinkNodeVisuals.textureIndex("medium"), LinkNodeVisuals.textureIndex("high"));
-        assertTrue(LinkNodeVisuals.textureIndex("old") != LinkNodeVisuals.textureIndex("oldplus"));
-        assertTrue(LinkNodeVisuals.textureIndex("old") != LinkNodeVisuals.textureIndex("high"));
+    public void honeycombTextureIdentityDependsOnDirectionAndQuantizedColorSettings() {
+        String path = LinkNodeVisuals.texturePath(true, 0xABCDEF, 75);
+        assertEquals(path, LinkNodeVisuals.texturePath(true, 0xABCDEF, 51));
+        assertTrue(!path.equals(LinkNodeVisuals.texturePath(true, 0xABCDEF, 50)));
+        assertTrue(!path.equals(LinkNodeVisuals.texturePath(true, -1, 75)));
+        assertTrue(!path.equals(LinkNodeVisuals.texturePath(false, 0xABCDEF, 75)));
     }
 
     @Test

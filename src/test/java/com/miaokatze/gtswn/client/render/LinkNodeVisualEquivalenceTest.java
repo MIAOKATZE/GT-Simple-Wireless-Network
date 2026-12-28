@@ -5,7 +5,6 @@ package com.miaokatze.gtswn.client.render;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import java.util.Random;
@@ -16,7 +15,7 @@ import org.junit.Test;
 public class LinkNodeVisualEquivalenceTest {
 
     @Test
-    public void flatFacesRemainOutsideTheMachineAfterFloatConversionAtBothWorldLimits() {
+    public void honeycombWallBasesRemainOutsideTheMachineAfterFloatConversionAtBothWorldLimits() {
         assertEquals((float) 35000, (float) (35000 + .001), 0);
         for (int block : new int[] { -29999900, -35000, -65, -1, 0, 63, 64, 35000, 29999900 }) {
             for (int distance : new int[] { -256, -64, -1, 1, 64, 256 }) {
@@ -25,31 +24,28 @@ public class LinkNodeVisualEquivalenceTest {
                     double[] normal = LinkNodeVisuals.normal(side);
                     for (int axis = 0; axis < 3; axis++) {
                         float host = (float) (local + LinkNodeVisuals.pointCoordinate(side, axis, .5, -.5, 0));
-                        float face = (float) (local
-                            + LinkNodeVisuals.pointCoordinate(side, axis, .5, -.5, LinkNodeVisuals.FLAT_DEPTH));
-                        assertEquals(normal[axis] * LinkNodeVisuals.FLAT_DEPTH, face - host, 0);
+                        float face = (float) (local + LinkNodeVisuals.pointCoordinate(side, axis, .5, -.5, .001));
+                        assertEquals(normal[axis] * .001, face - host, 2e-5);
                     }
                 }
             }
         }
-        assertTrue(LinkNodeVisuals.FLAT_DEPTH > 0 && LinkNodeVisuals.FLAT_DEPTH < .01);
     }
 
     @Test
     public void animatedUploadsPreserveBaseAndSkipExactlyTheTransparentGlowFrames() {
-        for (int size : new int[] { 32, 64 }) {
-            for (boolean energy : new boolean[] { false, true }) {
-                int[] base = new int[size * size], glow = new int[size * size];
-                int[] initial = referencePixels(size, 0, energy, false, 0x50A030, 75);
-                for (double t : new double[] { 0, .45, 1.25, 4.9, 6.7, 7.01, 8, 10.45, 12.01 }) {
-                    boolean lit = LinkNodeVisuals.writeFrame(size, t, energy, 0x50A030, 75, t == 0 ? base : null, glow);
-                    assertArrayEquals(initial, base);
-                    assertArrayEquals(referencePixels(size, t, energy, true, 0x50A030, 75), glow);
-                    assertEquals(
-                        Arrays.stream(glow)
-                            .anyMatch(pixel -> (pixel >>> 24) != 0),
-                        lit);
-                }
+        int size = LinkNodeVisuals.SIZE;
+        for (boolean energy : new boolean[] { false, true }) {
+            int[] base = new int[size * size], glow = new int[size * size];
+            int[] initial = referencePixels(size, 0, energy, false, 0x50A030, 75);
+            for (double t : new double[] { 0, .45, 1.25, 4.9, 6.7, 7.01, 8, 10.45, 12.01 }) {
+                boolean lit = LinkNodeVisuals.writeFrame(t, energy, 0x50A030, 75, t == 0 ? base : null, glow);
+                assertArrayEquals(initial, base);
+                assertArrayEquals(referencePixels(size, t, energy, true, 0x50A030, 75), glow);
+                assertEquals(
+                    Arrays.stream(glow)
+                        .anyMatch(pixel -> (pixel >>> 24) != 0),
+                    lit);
             }
         }
     }
@@ -77,16 +73,15 @@ public class LinkNodeVisualEquivalenceTest {
 
     @Test
     public void cachedRasterIsPixelExactAcrossPhasesColorsAndReusableBuffers() {
-        for (int size : new int[] { 16, 32, 64 }) {
-            int[] base = new int[size * size], glow = new int[size * size];
-            for (double seconds : new double[] { 0, .45, 4.999, 5.01, 7.9, 10.45, 12345.67 }) {
-                for (boolean energy : new boolean[] { false, true }) {
-                    for (int rgb : new int[] { -1, 0, 0x12ABEF }) {
-                        for (int percent : new int[] { 25, 50, 75, 100 }) {
-                            LinkNodeVisuals.writePixels(size, seconds, energy, rgb, percent, base, glow);
-                            assertArrayEquals(referencePixels(size, seconds, energy, false, rgb, percent), base);
-                            assertArrayEquals(referencePixels(size, seconds, energy, true, rgb, percent), glow);
-                        }
+        int size = LinkNodeVisuals.SIZE;
+        int[] base = new int[size * size], glow = new int[size * size];
+        for (double seconds : new double[] { 0, .45, 4.999, 5.01, 7.9, 10.45, 12345.67 }) {
+            for (boolean energy : new boolean[] { false, true }) {
+                for (int rgb : new int[] { -1, 0, 0x12ABEF }) {
+                    for (int percent : new int[] { 25, 50, 75, 100 }) {
+                        LinkNodeVisuals.writeFrame(seconds, energy, rgb, percent, base, glow);
+                        assertArrayEquals(referencePixels(size, seconds, energy, false, rgb, percent), base);
+                        assertArrayEquals(referencePixels(size, seconds, energy, true, rgb, percent), glow);
                     }
                 }
             }
@@ -145,9 +140,9 @@ public class LinkNodeVisualEquivalenceTest {
                     double distance = Math.max(dy, (Math.sqrt(3) * dx + dy) / 2);
                     if (distance > LinkNodeVisuals.CELL_RADIUS * .866) continue;
                     boolean edge = distance > LinkNodeVisuals.CELL_RADIUS * .866 - 1.1 / size;
-                    double light = LinkNodeVisuals.brightness(cell, seconds, size == 32, energy);
+                    double light = LinkNodeVisuals.brightness(cell, seconds, energy);
                     int alpha = emissive ? (int) (light * (edge ? 245 : 160)) : edge ? 125 : 38;
-                    int rgb = LinkNodeVisuals.cellRgb(cell.ring, energy, size == 64 ? voltageRgb : -1, percent);
+                    int rgb = LinkNodeVisuals.cellRgb(cell.ring, energy, voltageRgb, percent);
                     int red = rgb >> 16 & 255, green = rgb >> 8 & 255, blue = rgb & 255;
                     if (emissive) {
                         red += (int) ((255 - red) * light * .65);

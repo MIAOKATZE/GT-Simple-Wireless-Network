@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtswn.config;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -59,8 +60,25 @@ public class ClientEffectsLocalizationTest {
             String voltage = String
                 .format(Locale.ROOT, messages.getProperty("gtswn.command.effects.voltage"), "off", 75);
             assertTrue(voltage.contains("off"));
-            assertTrue(voltage.contains("high/medium"));
-            String tapUsage = messages.getProperty("gtswn.command.effects.tap_usage");
+            String honeycomb = "zh_CN".equals(language) ? "蜂巢" : "Honeycomb";
+            assertTrue(voltage.contains(honeycomb));
+            assertTrue(
+                messages.getProperty("gtswn.chat.quality_hint.link")
+                    .contains(honeycomb));
+            for (String key : Config.TAP_MATERIALS) {
+                String name = messages.getProperty("gtswn.tap.material." + key);
+                assertNotNull(key, name);
+                assertFalse(
+                    name.trim()
+                        .isEmpty());
+            }
+            assertEquals(honeycomb, messages.getProperty("gtswn.tap.material.high"));
+            String tapUsage = messages.getProperty("gtswn.command.effects.tap_usage")
+                + messages.getProperty("gtswn.command.effects.tap_voltage_usage");
+            assertTrue(tapUsage.contains(honeycomb));
+            assertFalse(tapUsage.contains("medium"));
+            assertFalse(tapUsage.contains("high"));
+            assertFalse(tapUsage.contains("low"));
             assertTrue(tapUsage.contains("voltage <on|off>"));
             assertTrue(tapUsage.contains("ratio <25|50|75|100>"));
             assertNotNull(messages.getProperty("gtswn.gui.terminal.voltage_colors"));

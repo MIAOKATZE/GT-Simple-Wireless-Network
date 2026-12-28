@@ -6,6 +6,9 @@ package com.miaokatze.gtswn.config;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 
 import net.minecraftforge.common.config.ConfigCategory;
 import net.minecraftforge.common.config.Configuration;
@@ -101,8 +104,13 @@ public class Config {
     public static int quantumParticleSizePercent = 100;
     public static int tapRenderDistance = 64;
     public static int quantumRenderDistance = 64;
-    public static String tapMaterial = "high";
-    /** high/medium 可调内圈及联动粒子半径使用机器 GT 电压等级色；关闭恢复能源/动力色。 */
+    /** Keep the original Honeycomb key in saved files. The middle entries are animated atlas sprites. */
+    public static final String HONEYCOMB = "high";
+    public static final List<String> TAP_MATERIALS = Collections.unmodifiableList(
+        Arrays.asList("old", "oldplus", "orbit", "circuit", "matrix", "prism", "coil", "bolt", HONEYCOMB));
+    public static final List<String> TAP_SPRITES = TAP_MATERIALS.subList(2, TAP_MATERIALS.size() - 1);
+    public static String tapMaterial = HONEYCOMB;
+    /** 蜂巢内圈及中心粒子使用机器 GT 电压等级色。 */
     public static boolean tapVoltageColorsEnabled = true;
     /** 配色比例为 25/50/75/100%；25% 对应一层，默认 75% 对应三层；粒子半径按同一比例联动。 */
     public static int tapVoltageColorPercent = 75;
@@ -126,8 +134,11 @@ public class Config {
     }
 
     public static boolean validTapMaterial(String material) {
-        return Arrays.asList("old", "oldplus", "low", "medium", "high")
-            .contains(material);
+        return TAP_MATERIALS.contains(material);
+    }
+
+    public static String tapMaterialNameKey() {
+        return "gtswn.tap.material." + tapMaterial;
     }
 
     /** Save all independent visual options while retaining unrelated categories and properties. */
@@ -161,7 +172,7 @@ public class Config {
             .set(tapRenderDistance);
         configuration.get(CATEGORY_CLIENT, "QuantumRenderDistance", 64)
             .set(quantumRenderDistance);
-        configuration.get(CATEGORY_CLIENT, "TapMaterial", "high")
+        configuration.get(CATEGORY_CLIENT, "TapMaterial", HONEYCOMB)
             .set(tapMaterial);
         configuration.get(CATEGORY_CLIENT, "TapVoltageColorsEnabled", true)
             .set(tapVoltageColorsEnabled);
@@ -175,7 +186,7 @@ public class Config {
             tapParticleDensityPercent = 100;
             tapParticleSizePercent = 100;
             tapRenderDistance = 64;
-            tapMaterial = "high";
+            tapMaterial = HONEYCOMB;
             tapVoltageColorsEnabled = true;
             tapVoltageColorPercent = 75;
         } else {
@@ -193,12 +204,11 @@ public class Config {
             || configuration.get(CATEGORY_CLIENT, "ParticlesEnabled", true)
                 .getBoolean();
         String quality = configuration.hasKey(CATEGORY_CLIENT, "QuantumParticleQuality")
-            ? configuration.get(CATEGORY_CLIENT, "QuantumParticleQuality", "high")
+            ? configuration.get(CATEGORY_CLIENT, "QuantumParticleQuality", HONEYCOMB)
                 .getString()
-                .toLowerCase(java.util.Locale.ROOT)
-            : "high";
-        if (!Arrays.asList("low", "medium", "high")
-            .contains(quality)) quality = "high";
+                .trim()
+                .toLowerCase(Locale.ROOT)
+            : HONEYCOMB;
         int density = "low".equals(quality) ? 0 : "medium".equals(quality) ? 50 : 100;
         tapParticlesEnabled = configuration
             .getBoolean("TapParticlesEnabled", CATEGORY_CLIENT, legacyEnabled, "Enable link node decorative particles");
@@ -229,24 +239,26 @@ public class Config {
             .getInt("TapRenderDistance", CATEGORY_CLIENT, 64, 1, 256, "Link node effect render distance (blocks)");
         quantumRenderDistance = configuration
             .getInt("QuantumRenderDistance", CATEGORY_CLIENT, 64, 1, 256, "Quantum particle render distance (blocks)");
-        tapMaterial = configuration.get(CATEGORY_CLIENT, "TapMaterial", quality)
+        // A new installation starts on Honeycomb. Preserve the old quality fallback only for missing material keys.
+        tapMaterial = configuration.get(CATEGORY_CLIENT, "TapMaterial", HONEYCOMB.equals(quality) ? HONEYCOMB : "bolt")
             .getString()
-            .toLowerCase(java.util.Locale.ROOT);
-        if (!validTapMaterial(tapMaterial)) tapMaterial = "high";
+            .trim()
+            .toLowerCase(Locale.ROOT);
+        if (!validTapMaterial(tapMaterial)) tapMaterial = "bolt";
         tapVoltageColorsEnabled = configuration.getBoolean(
             "TapVoltageColorsEnabled",
             CATEGORY_CLIENT,
             true,
-            "high/medium 材质及中心粒子按识别机器的 GT 电压等级着色；配色比例可选 25/50/75/100%，粒子半径按同一比例联动；关闭恢复能源/动力色。\n"
-                + "Color high/medium materials and central particles by the recognized machine's GT voltage tier; choose 25/50/75/100% coverage with the same particle radius ratio; disable to restore energy/dynamo colors.");
+            "蜂巢内圈和中心粒子按机器的 GT 电压等级着色。关闭后恢复能源或动力配色。\n"
+                + "Tint the Honeycomb rings and central particles by GT voltage tier. Turn off to restore energy or dynamo colors.");
         tapVoltageColorPercent = configuration.getInt(
             "TapVoltageColorPercent",
             CATEGORY_CLIENT,
             75,
             25,
             100,
-            "电压配色比例 25/50/75/100%，25% 对应一层，默认 75% 对应三层；粒子半径按同一比例联动。先限幅再向上取 25% 档。\n"
-                + "Voltage color coverage 25/50/75/100%; 25% is one layer, default 75% is three layers; particle radius follows the same ratio. Clamp, then round up to a 25% step.");
+            "蜂巢电压配色比例可选 25/50/75/100%，默认 75% 覆盖内三圈。中心粒子配色半径同步调整。\n"
+                + "Honeycomb voltage color coverage is 25/50/75/100%. The default 75% colors the inner three rings. The particle tint radius follows this setting.");
         tapVoltageColorPercent = (tapVoltageColorPercent + 24) / 25 * 25;
         writeParticleConfiguration(configuration);
     }

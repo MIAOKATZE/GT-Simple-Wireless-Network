@@ -12,6 +12,7 @@ import java.util.Random;
 import org.junit.Test;
 
 import com.miaokatze.gtswn.client.render.LinkNodeVisuals.Cell;
+import com.miaokatze.gtswn.config.Config;
 
 public class LinkNodeVoltageColorsTest {
 
@@ -38,9 +39,9 @@ public class LinkNodeVoltageColorsTest {
         for (boolean energy : new boolean[] { false, true }) {
             for (boolean glow : new boolean[] { false, true }) {
                 for (double seconds : new double[] { .45, 1.6, 2.8, 3.95, 6.2 }) {
-                    int[] old = LinkNodeVisuals.pixels(64, seconds, energy, glow);
-                    int[] green = LinkNodeVisuals.pixels(64, seconds, energy, glow, 0x55FF55);
-                    int[] blue = LinkNodeVisuals.pixels(64, seconds, energy, glow, 0x5555FF);
+                    int[] old = LinkNodeVisuals.pixels(seconds, energy, glow);
+                    int[] green = LinkNodeVisuals.pixels(seconds, energy, glow, 0x55FF55);
+                    int[] blue = LinkNodeVisuals.pixels(seconds, energy, glow, 0x5555FF);
                     for (int pixel = 0; pixel < old.length; pixel++) {
                         assertEquals(old[pixel] >>> 24, green[pixel] >>> 24);
                         assertEquals(old[pixel] >>> 24, blue[pixel] >>> 24);
@@ -52,8 +53,7 @@ public class LinkNodeVoltageColorsTest {
                             assertEquals(old[pixel], blue[pixel]);
                         } else {
                             // Glow retains the existing light-dependent move towards white.
-                            int base = glow
-                                ? 85 + (int) (170 * LinkNodeVisuals.brightness(cell, seconds, false, energy) * .65)
+                            int base = glow ? 85 + (int) (170 * LinkNodeVisuals.brightness(cell, seconds, energy) * .65)
                                 : 85;
                             assertEquals(base << 16 | 255 << 8 | base, green[pixel] & 0xFFFFFF);
                             assertEquals(base << 16 | base << 8 | 255, blue[pixel] & 0xFFFFFF);
@@ -61,7 +61,7 @@ public class LinkNodeVoltageColorsTest {
                         }
                     }
                     // Generating another node's palette must not mutate this node's pixels.
-                    assertArrayEquals(green, LinkNodeVisuals.pixels(64, seconds, energy, glow, 0x55FF55));
+                    assertArrayEquals(green, LinkNodeVisuals.pixels(seconds, energy, glow, 0x55FF55));
                 }
             }
         }
@@ -93,11 +93,11 @@ public class LinkNodeVoltageColorsTest {
         }
         // 75% of the radius colors 56.25% of a uniformly sampled circular cross-section.
         assertTrue(colored > 5400 && colored < 5850);
-        for (String material : new String[] { "high", "medium", "low", "old", "oldplus" }) {
+        for (String material : Config.TAP_MATERIALS) {
             assertEquals(
                 -1,
                 LinkNodeVisuals.particleVoltageRgb(0, 0, LinkNodeVisuals.voltageRgb(material, false, 0x00AA00)));
-            if (!"high".equals(material) && !"medium".equals(material)) {
+            if (!Config.HONEYCOMB.equals(material)) {
                 assertEquals(
                     -1,
                     LinkNodeVisuals.particleVoltageRgb(0, 0, LinkNodeVisuals.voltageRgb(material, true, 0x00AA00)));
@@ -138,8 +138,8 @@ public class LinkNodeVoltageColorsTest {
             }
             for (boolean energy : new boolean[] { false, true }) {
                 for (boolean glow : new boolean[] { false, true }) {
-                    int[] original = LinkNodeVisuals.pixels(64, 2.8, energy, glow);
-                    int[] tinted = LinkNodeVisuals.pixels(64, 2.8, energy, glow, 0x00AA00, percent);
+                    int[] original = LinkNodeVisuals.pixels(2.8, energy, glow);
+                    int[] tinted = LinkNodeVisuals.pixels(2.8, energy, glow, 0x00AA00, percent);
                     for (int pixel = 0; pixel < original.length; pixel++) {
                         assertEquals(original[pixel] >>> 24, tinted[pixel] >>> 24);
                     }
@@ -148,12 +148,9 @@ public class LinkNodeVoltageColorsTest {
                         if (cell.ring >= option + 1) assertEquals(original[pixel], tinted[pixel]);
                         else assertTrue(original[pixel] != tinted[pixel]);
                     }
-                    LinkNodeVisuals.pixels(64, 2.8, energy, glow, 0x5555FF, 100 - option * 25);
-                    assertArrayEquals(tinted, LinkNodeVisuals.pixels(64, 2.8, energy, glow, 0x00AA00, percent));
-                    assertArrayEquals(original, LinkNodeVisuals.pixels(64, 2.8, energy, glow, -1, percent));
-                    assertArrayEquals(
-                        LinkNodeVisuals.pixels(32, 2.8, energy, glow),
-                        LinkNodeVisuals.pixels(32, 2.8, energy, glow, 0x00AA00, percent));
+                    LinkNodeVisuals.pixels(2.8, energy, glow, 0x5555FF, 100 - option * 25);
+                    assertArrayEquals(tinted, LinkNodeVisuals.pixels(2.8, energy, glow, 0x00AA00, percent));
+                    assertArrayEquals(original, LinkNodeVisuals.pixels(2.8, energy, glow, -1, percent));
                 }
             }
         }
@@ -164,23 +161,19 @@ public class LinkNodeVoltageColorsTest {
     }
 
     @Test
-    public void onlyHighAndMediumEnableVoltageAndTheSwitchRestoresEveryOriginalPixel() {
-        for (String material : new String[] { "high", "medium", "low", "old", "oldplus" }) {
+    public void onlyHoneycombEnablesVoltageAndTheSwitchRestoresEveryOriginalPixel() {
+        for (String material : Config.TAP_MATERIALS) {
             assertEquals(-1, LinkNodeVisuals.voltageRgb(material, false, 0x55FF55));
-            boolean enhanced = "high".equals(material) || "medium".equals(material);
-            assertEquals(enhanced ? 0x55FF55 : -1, LinkNodeVisuals.voltageRgb(material, true, 0x55FF55));
+            int expected = Config.HONEYCOMB.equals(material) ? 0x55FF55 : -1;
+            assertEquals(expected, LinkNodeVisuals.voltageRgb(material, true, 0x55FF55));
             assertEquals(-1, LinkNodeVisuals.voltageRgb(material, true, -1));
-            for (boolean energy : new boolean[] { false, true }) {
-                for (boolean glow : new boolean[] { false, true }) {
-                    int size = LinkNodeVisuals.resolution(material);
-                    assertArrayEquals(
-                        LinkNodeVisuals.pixels(size, 2.3, energy, glow),
-                        LinkNodeVisuals
-                            .pixels(size, 2.3, energy, glow, LinkNodeVisuals.voltageRgb(material, false, 0x55FF55)));
-                    if (!enhanced) assertArrayEquals(
-                        LinkNodeVisuals.pixels(size, 2.3, energy, glow),
-                        LinkNodeVisuals.pixels(size, 2.3, energy, glow, 0x55FF55));
-                }
+        }
+        int disabled = LinkNodeVisuals.voltageRgb(Config.HONEYCOMB, false, 0x55FF55);
+        for (boolean energy : new boolean[] { false, true }) {
+            for (boolean glow : new boolean[] { false, true }) {
+                assertArrayEquals(
+                    LinkNodeVisuals.pixels(2.3, energy, glow),
+                    LinkNodeVisuals.pixels(2.3, energy, glow, disabled));
             }
         }
     }

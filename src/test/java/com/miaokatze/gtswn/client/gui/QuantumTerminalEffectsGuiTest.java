@@ -180,15 +180,45 @@ public class QuantumTerminalEffectsGuiTest {
         assertEquals(100, Config.tapParticleDensityPercent);
         assertTrue(Config.tapVoltageColorsEnabled);
         boolean enabled = Config.tapParticlesEnabled;
-        String material = Config.tapMaterial;
         activate(gui, 0, true);
-        activate(gui, 4, true);
         activate(gui, 5, true);
         activate(gui, 6, true);
         assertEquals(enabled, Config.tapParticlesEnabled);
-        assertEquals(material, Config.tapMaterial);
+        assertEquals("high", Config.tapMaterial);
         assertEquals(100, Config.tapParticleDensityPercent);
         assertTrue(Config.tapVoltageColorsEnabled);
+    }
+
+    @Test
+    public void linkMaterialButtonCyclesInBothDirectionsAndDisablesUnrelatedControls() throws Exception {
+        ParentWidget<?> gui = effects(false);
+        assertEquals("high", Config.tapMaterial);
+        for (boolean reverse : new boolean[] { false, true }) {
+            int count = Config.TAP_MATERIALS.size();
+            for (int i = 1; i <= count; i++) {
+                activate(gui, 4, reverse);
+                Config.synchronizeNetworkConfiguration(configFile);
+                String key = Config.TAP_MATERIALS.get(Math.floorMod(count - 1 + (reverse ? -i : i), count));
+                assertEquals(key, Config.tapMaterial);
+                if (!"high".equals(key)) {
+                    activate(gui, 6, false);
+                    activate(gui, 7, true);
+                    assertTrue(Config.tapVoltageColorsEnabled);
+                    assertEquals(75, Config.tapVoltageColorPercent);
+                }
+                if (Config.TAP_SPRITES.contains(key)) {
+                    for (int setting = 0; setting <= 3; setting++) activate(gui, setting, false);
+                    assertTrue(Config.tapParticlesEnabled);
+                    assertEquals(100, Config.tapParticleDensityPercent);
+                    assertEquals(100, Config.tapParticleSizePercent);
+                    assertEquals(64, Config.tapRenderDistance);
+                } else {
+                    activate(gui, 0, false);
+                    assertFalse(Config.tapParticlesEnabled);
+                    activate(gui, 0, false);
+                }
+            }
+        }
     }
 
     @Test

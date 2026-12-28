@@ -328,7 +328,8 @@ public abstract class GTswnCoverWirelessBase extends Cover {
     @Override
     @SideOnly(Side.CLIENT)
     public ITexture getOverlayTexture() {
-        return TextureManager.getLinkNodeCoverTexture(Config.tapMaterial, nodeTypeId() == 0);
+        return TextureManager
+            .getLinkNodeCoverTexture(Config.tapMaterial, nodeTypeId() == WirelessNodeRegistry.TYPE_ENERGY);
     }
 
     @Override

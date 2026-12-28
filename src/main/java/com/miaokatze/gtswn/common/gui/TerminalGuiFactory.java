@@ -473,17 +473,22 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
             final int setting = id;
             int position = !quantum && id >= 5 ? id == 5 ? 7 : id - 1 : id;
             int rows = quantum ? 3 : 4;
+            boolean reversible = id >= 1 && id <= 4 || id == 7;
             body.child(
                 new ButtonWidget<>().name((quantum ? "quantum" : "link") + ".effects." + id)
                     .pos(8 + (position / rows) * 208, 7 + (position % rows) * (quantum ? 42 : 32))
                     .size(202, quantum ? 34 : 26)
-                    .background(GtswnV9.BUTTON)
-                    .hoverBackground(GtswnV9.BUTTON_HOVER)
+                    .background(
+                        new DynamicDrawable(
+                            () -> effectAvailable(quantum, setting) ? GtswnV9.BUTTON : GtswnV9.BUTTON_DISABLED))
+                    .hoverBackground(
+                        new DynamicDrawable(
+                            () -> effectAvailable(quantum, setting) ? GtswnV9.BUTTON_HOVER : GtswnV9.BUTTON_DISABLED))
                     .overlay(IKey.dynamic(() -> effectLabel(quantum, setting)))
-                    .tooltip(t -> t.addLine(IKey.lang("gtswn.gui.terminal.numeric_hint")))
+                    .tooltip(t -> t.addLine(IKey.dynamic(() -> effectHint(quantum, setting))))
                     .onMousePressed(mouse -> {
-                        if (mouse != 0 && mouse != 1) return false;
-                        if (mouse == 1 && !(setting >= 1 && setting <= 3 || setting == 7 && !quantum)) return false;
+                        if (!effectAvailable(quantum, setting) || mouse != 0 && !(mouse == 1 && reversible))
+                            return false;
                         if (!changeEffect(quantum, setting, mouse == 1))
                             player.addChatMessage(new ChatComponentTranslation("gtswn.command.effects.save_failed"));
                         return true;
@@ -492,15 +497,42 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
         return body;
     }
 
+    private static boolean effectAvailable(boolean quantum, int setting) {
+        if (quantum || setting == 4 || setting == 5) return true;
+        return setting >= 6 ? Config.HONEYCOMB.equals(Config.tapMaterial)
+            : !Config.TAP_SPRITES.contains(Config.tapMaterial);
+    }
+
+    private static String effectHint(boolean quantum, int setting) {
+        if (!effectAvailable(quantum, setting))
+            return tr(setting >= 6 ? "gtswn.gui.terminal.honeycomb_hint" : "gtswn.gui.terminal.sprite_hint");
+        if (setting == 4) return tr("gtswn.gui.terminal.material_hint");
+        if (setting == 5) return tr("gtswn.gui.terminal.reset");
+        if (setting == 0 || setting == 6) return tr("gtswn.gui.terminal.toggle_hint");
+        return tr("gtswn.gui.terminal.numeric_hint");
+    }
+
+    private static final String[] EFFECT_KEYS = { "enabled", "density", "size", "distance", "material", "reset",
+        "voltage_colors", "voltage_ratio" };
+
     static String effectLabel(boolean quantum, int setting) {
-        String[] keys = { "enabled", "density", "size", "distance", "material", "reset", "voltage_colors",
-            "voltage_ratio" };
-        Object[] values = { (quantum ? Config.quantumParticlesEnabled : Config.tapParticlesEnabled) ? "ON" : "OFF",
-            (quantum ? Config.quantumParticleDensityPercent : Config.tapParticleDensityPercent) + "%",
-            (quantum ? Config.quantumParticleSizePercent : Config.tapParticleSizePercent) + "%",
-            quantum ? Config.quantumRenderDistance : Config.tapRenderDistance, Config.tapMaterial, "",
-            Config.tapVoltageColorsEnabled ? "ON" : "OFF", Config.tapVoltageColorPercent + "%" };
-        return tr("gtswn.gui.terminal." + keys[setting]) + (setting == 5 ? "" : ": " + values[setting]);
+        String label = tr("gtswn.gui.terminal." + EFFECT_KEYS[setting]);
+        if (!effectAvailable(quantum, setting)) return label + ": —";
+        return switch (setting) {
+            case 0 -> label
+                + ((quantum ? Config.quantumParticlesEnabled : Config.tapParticlesEnabled) ? ": ON" : ": OFF");
+            case 1 -> label + ": "
+                + (quantum ? Config.quantumParticleDensityPercent : Config.tapParticleDensityPercent)
+                + "%";
+            case 2 -> label + ": "
+                + (quantum ? Config.quantumParticleSizePercent : Config.tapParticleSizePercent)
+                + "%";
+            case 3 -> label + ": " + (quantum ? Config.quantumRenderDistance : Config.tapRenderDistance);
+            case 4 -> label + ": " + tr(Config.tapMaterialNameKey());
+            case 6 -> label + (Config.tapVoltageColorsEnabled ? ": ON" : ": OFF");
+            case 7 -> label + ": " + Config.tapVoltageColorPercent + "%";
+            default -> label;
+        };
     }
 
     public static boolean changeEffect(boolean quantum, int setting, boolean decrease) {
@@ -529,9 +561,9 @@ public final class TerminalGuiFactory implements UIFactory<GuiData> {
                 break;
             case 4:
                 if (quantum) return true;
-                String[] materials = { "old", "oldplus", "low", "medium", "high" };
-                Config.tapMaterial = materials[(java.util.Arrays.asList(materials)
-                    .indexOf(Config.tapMaterial) + 1) % materials.length];
+                int current = Config.TAP_MATERIALS.indexOf(Config.tapMaterial);
+                Config.tapMaterial = Config.TAP_MATERIALS
+                    .get(Math.floorMod(current + (decrease ? -1 : 1), Config.TAP_MATERIALS.size()));
                 break;
             case 6:
                 if (quantum) return true;

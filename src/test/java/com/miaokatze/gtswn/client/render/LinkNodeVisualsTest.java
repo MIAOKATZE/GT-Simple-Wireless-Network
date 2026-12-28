@@ -60,10 +60,8 @@ public class LinkNodeVisualsTest {
     }
 
     @Test
-    public void highAndMediumShareProfileWhileLowAddsThirdRing() {
-        assertEquals(64, LinkNodeVisuals.resolution("high"));
-        assertEquals(64, LinkNodeVisuals.resolution("medium"));
-        assertEquals(32, LinkNodeVisuals.resolution("low"));
+    public void honeycombPreservesOuterRingAndResolution() {
+        assertEquals(64, LinkNodeVisuals.SIZE);
         assertEquals(37, LinkNodeVisuals.CELLS.size());
         assertEquals(
             18,
@@ -73,66 +71,53 @@ public class LinkNodeVisualsTest {
     }
 
     @Test
-    public void pulseIsSynchronousWithinRingsAndLowRestsWithoutRandomFlashes() {
-        for (boolean low : new boolean[] { false, true }) {
-            double active = low ? 7 : 5;
-            for (double seconds = 0; seconds < active; seconds += .13) {
-                double[] bands = { -1, -1, -1, -1 };
-                for (LinkNodeVisuals.Cell cell : LinkNodeVisuals.CELLS) {
-                    double brightness = LinkNodeVisuals.brightness(cell, seconds, low, true);
-                    if (bands[cell.ring] < 0) bands[cell.ring] = brightness;
-                    assertEquals(bands[cell.ring], brightness, 0);
-                }
-            }
-        }
-        assertFalse(LinkNodeVisuals.pulseActive(6, false));
-        assertFalse(LinkNodeVisuals.pulseActive(10, true));
-        assertTrue(LinkNodeVisuals.pulseActive(12, true));
-        for (double t = 7; t < 12; t += .11) {
+    public void pulseIsSynchronousWithinRings() {
+        for (double seconds = 0; seconds < 5; seconds += .13) {
+            double[] bands = { -1, -1, -1, -1 };
             for (LinkNodeVisuals.Cell cell : LinkNodeVisuals.CELLS) {
-                assertEquals(0, LinkNodeVisuals.brightness(cell, t, true, false), 0);
+                double brightness = LinkNodeVisuals.brightness(cell, seconds, true);
+                if (bands[cell.ring] < 0) bands[cell.ring] = brightness;
+                assertEquals(bands[cell.ring], brightness, 0);
             }
         }
     }
 
     @Test
     public void energyPulseMovesInwardAndDynamoPulseMovesOutwardWithAQuietGap() {
-        for (boolean low : new boolean[] { false, true }) {
-            for (boolean energy : new boolean[] { false, true }) {
-                double[] peaks = new double[4];
-                for (int ring = 0; ring < 4; ring++) {
-                    final int band = ring;
-                    LinkNodeVisuals.Cell cell = LinkNodeVisuals.CELLS.stream()
-                        .filter(candidate -> candidate.ring == band)
-                        .findFirst()
-                        .get();
-                    double best = -1;
-                    for (int frame = 0; frame < (low ? 700 : 500); frame++) {
-                        double t = frame / 100D;
-                        double value = LinkNodeVisuals.brightness(cell, t, low, energy);
-                        if (value > best) {
-                            best = value;
-                            peaks[ring] = t;
-                        }
+        for (boolean energy : new boolean[] { false, true }) {
+            double[] peaks = new double[4];
+            for (int ring = 0; ring < 4; ring++) {
+                final int band = ring;
+                LinkNodeVisuals.Cell cell = LinkNodeVisuals.CELLS.stream()
+                    .filter(candidate -> candidate.ring == band)
+                    .findFirst()
+                    .get();
+                double best = -1;
+                for (int frame = 0; frame < 500; frame++) {
+                    double t = frame / 100D;
+                    double value = LinkNodeVisuals.brightness(cell, t, energy);
+                    if (value > best) {
+                        best = value;
+                        peaks[ring] = t;
                     }
-                    assertTrue(best > .99);
                 }
-                for (int ring = 0; ring < 3; ring++) {
-                    assertTrue(energy ? peaks[ring] > peaks[ring + 1] : peaks[ring] < peaks[ring + 1]);
-                }
-                for (LinkNodeVisuals.Cell cell : LinkNodeVisuals.CELLS) {
-                    // All traveling bands have finished but the pulse gate is still active:
-                    // any random contribution leaking through would spoil this dark window.
-                    assertTrue(LinkNodeVisuals.pulseActive(low ? 6.9 : 4.8, low));
-                    assertEquals(0, LinkNodeVisuals.brightness(cell, low ? 6.9 : 4.8, low, energy), 0);
-                }
+                assertTrue(best > .99);
+            }
+            for (int ring = 0; ring < 3; ring++) {
+                assertTrue(energy ? peaks[ring] > peaks[ring + 1] : peaks[ring] < peaks[ring + 1]);
+            }
+            for (LinkNodeVisuals.Cell cell : LinkNodeVisuals.CELLS) {
+                // All traveling bands have finished but the pulse gate is still active:
+                // any random contribution leaking through would spoil this dark window.
+                assertTrue(LinkNodeVisuals.pulseActive(4.8));
+                assertEquals(0, LinkNodeVisuals.brightness(cell, 4.8, energy), 0);
             }
         }
         boolean idleFlash = false, idleVariety = false;
         for (double t = 5; t < 10; t += .05) {
-            double first = LinkNodeVisuals.brightness(LinkNodeVisuals.CELLS.get(0), t, false, true);
+            double first = LinkNodeVisuals.brightness(LinkNodeVisuals.CELLS.get(0), t, true);
             for (LinkNodeVisuals.Cell cell : LinkNodeVisuals.CELLS) {
-                double brightness = LinkNodeVisuals.brightness(cell, t, false, true);
+                double brightness = LinkNodeVisuals.brightness(cell, t, true);
                 idleFlash |= brightness > .5;
                 idleVariety |= Math.abs(first - brightness) > .1;
             }
@@ -141,17 +126,17 @@ public class LinkNodeVisualsTest {
     }
 
     @Test
-    public void highAndMediumIdleLastsFiveSecondsAndResamplesBetweenCycles() {
-        assertFalse(LinkNodeVisuals.pulseActive(5, false));
-        assertFalse(LinkNodeVisuals.pulseActive(8, false));
-        assertFalse(LinkNodeVisuals.pulseActive(9.999, false));
-        assertTrue(LinkNodeVisuals.pulseActive(10, false));
+    public void honeycombIdleLastsFiveSecondsAndResamplesBetweenCycles() {
+        assertFalse(LinkNodeVisuals.pulseActive(5));
+        assertFalse(LinkNodeVisuals.pulseActive(8));
+        assertFalse(LinkNodeVisuals.pulseActive(9.999));
+        assertTrue(LinkNodeVisuals.pulseActive(10));
         int changed = 0;
         boolean extendedIntervalLit = false;
         for (double t = 5.1; t < 10; t += .13) {
             for (LinkNodeVisuals.Cell cell : LinkNodeVisuals.CELLS) {
-                double first = LinkNodeVisuals.brightness(cell, t, false, true);
-                double next = LinkNodeVisuals.brightness(cell, t + 10, false, true);
+                double first = LinkNodeVisuals.brightness(cell, t, true);
+                double next = LinkNodeVisuals.brightness(cell, t + 10, true);
                 if (Math.abs(first - next) > .25) changed++;
                 if (t >= 8 && first > .8) extendedIntervalLit = true;
             }
@@ -173,8 +158,8 @@ public class LinkNodeVisualsTest {
                     for (int cycle = 0; cycle < 80; cycle++) {
                         for (double idle = .1; idle < 4.9; idle += .2) {
                             double t = cycle * 10 + 5 + idle;
-                            double x = LinkNodeVisuals.brightness(first, t, false, true);
-                            double y = LinkNodeVisuals.brightness(second, t, false, true);
+                            double x = LinkNodeVisuals.brightness(first, t, true);
+                            double y = LinkNodeVisuals.brightness(second, t, true);
                             sx += x;
                             sy += y;
                             sxx += x * x;
@@ -192,24 +177,24 @@ public class LinkNodeVisualsTest {
     }
 
     @Test
-    public void mediumParticleEndpointsTouchThePlaneWhileHighTracksLocalRelief() {
+    public void legacyParticleEndpointsTouchThePlaneWhileHighTracksLocalRelief() {
         for (boolean energy : new boolean[] { false, true }) {
             double end = energy ? 1 : 0;
-            assertEquals(.01, LinkNodeVisuals.particleDepth("medium", 0, 0, .125, .65, energy, end), 0);
+            assertEquals(.01, LinkNodeVisuals.particleDepth("old", 0, 0, .125, .65, energy, end), 0);
             assertEquals(.135, LinkNodeVisuals.particleDepth("high", 0, 0, .125, .65, energy, end), 1e-12);
             assertEquals(.05375, LinkNodeVisuals.particleDepth("high", 0, 0, .125, -.65, energy, end), 1e-12);
         }
         assertTrue(
-            LinkNodeVisuals.particleDepth("medium", .1, -.1, .125, .65, true, .1)
-                > LinkNodeVisuals.particleDepth("medium", .1, -.1, .125, .65, true, .9));
+            LinkNodeVisuals.particleDepth("old", .1, -.1, .125, .65, true, .1)
+                > LinkNodeVisuals.particleDepth("old", .1, -.1, .125, .65, true, .9));
         assertTrue(
-            LinkNodeVisuals.particleDepth("medium", .1, -.1, .125, .65, false, .1)
-                < LinkNodeVisuals.particleDepth("medium", .1, -.1, .125, .65, false, .9));
+            LinkNodeVisuals.particleDepth("old", .1, -.1, .125, .65, false, .1)
+                < LinkNodeVisuals.particleDepth("old", .1, -.1, .125, .65, false, .9));
     }
 
     @Test
     public void particlesTravelHalfABlockFromTheirLocalSurfaceOnEveryFace() {
-        for (String quality : new String[] { "medium", "high" }) {
+        for (String quality : new String[] { "old", "oldplus", "high" }) {
             for (boolean energy : new boolean[] { false, true }) {
                 double surface = LinkNodeVisuals.particleDepth(quality, .1, -.1, .125, .65, energy, energy ? 1 : 0);
                 double far = LinkNodeVisuals.particleDepth(quality, .1, -.1, .125, .65, energy, energy ? 0 : 1);
@@ -264,14 +249,12 @@ public class LinkNodeVisualsTest {
     }
 
     @Test
-    public void texturesContainTransparentAndBrightPixelsAtBothResolutions() {
-        for (int size : new int[] { 32, 64 }) {
-            int[] base = LinkNodeVisuals.pixels(size, .45, false, false);
-            int[] glow = LinkNodeVisuals.pixels(size, .45, false, true);
-            int transparent = 0, lit = 0;
-            for (int pixel : base) if ((pixel >>> 24) == 0) transparent++;
-            for (int pixel : glow) if ((pixel >>> 24) > 150) lit++;
-            assertTrue(transparent > 0 && lit > 0);
-        }
+    public void honeycombTexturesContainTransparentAndBrightPixels() {
+        int[] base = LinkNodeVisuals.pixels(.45, false, false);
+        int[] glow = LinkNodeVisuals.pixels(.45, false, true);
+        int transparent = 0, lit = 0;
+        for (int pixel : base) if ((pixel >>> 24) == 0) transparent++;
+        for (int pixel : glow) if ((pixel >>> 24) > 150) lit++;
+        assertTrue(transparent > 0 && lit > 0);
     }
 }

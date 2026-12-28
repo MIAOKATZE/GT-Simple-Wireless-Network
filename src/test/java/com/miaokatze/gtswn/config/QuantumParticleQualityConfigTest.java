@@ -154,7 +154,7 @@ public class QuantumParticleQualityConfigTest {
             Config.synchronizeNetworkConfiguration(file);
             assertEquals(density[i], Config.tapParticleDensityPercent);
             assertEquals(density[i], Config.quantumParticleDensityPercent);
-            assertEquals(quality[i], Config.tapMaterial);
+            assertEquals("high".equals(quality[i]) ? "high" : "bolt", Config.tapMaterial);
             assertFalse(Config.tapParticlesEnabled);
             assertFalse(Config.quantumParticlesEnabled);
             command.processCommand(sender, new String[] { "tap", "on" });
@@ -175,6 +175,66 @@ public class QuantumParticleQualityConfigTest {
             assertEquals(180, Config.quantumParticleDensityPercent);
             assertEquals("oldplus", Config.tapMaterial);
         }
+    }
+
+    @Test
+    public void missingMaterialUsesHoneycombButEveryUnrecognizedStoredValueMigratesToBolt() throws Exception {
+        File file = temporaryFolder.newFile("material.cfg");
+        Config.synchronizeNetworkConfiguration(file);
+        assertEquals("high", Config.tapMaterial);
+        for (String value : new String[] { "Low", "MEDIUM", "", "  ", "retired", "oldultra" }) {
+            Configuration saved = new Configuration(file);
+            saved.get("client", "TapMaterial", "high")
+                .set(value);
+            saved.get("client", "TapParticleDensityPercent", 100)
+                .set(125);
+            saved.get("client", "QuantumParticleQuality", "high")
+                .set("high");
+            saved.save();
+            Config.synchronizeNetworkConfiguration(file);
+            assertEquals(value, "bolt", Config.tapMaterial);
+            assertEquals(
+                value,
+                "bolt",
+                new Configuration(file).get("client", "TapMaterial", "missing")
+                    .getString());
+            assertEquals(125, Config.tapParticleDensityPercent);
+        }
+        command.processCommand(sender, new String[] { "tap", "reset" });
+        Config.synchronizeNetworkConfiguration(file);
+        assertEquals("high", Config.tapMaterial);
+    }
+
+    @Test
+    public void materialCompletionAndCommandRoundTripEveryCurrentStyleIncludingTheOriginalHighKey() throws Exception {
+        File file = temporaryFolder.newFile("material-commands.cfg");
+        Config.synchronizeNetworkConfiguration(file);
+        java.util.List<String> names = java.util.Arrays
+            .asList("old", "oldplus", "orbit", "circuit", "matrix", "prism", "coil", "bolt", "honeycomb");
+        assertEquals(names, command.addTabCompletionOptions(sender, new String[] { "tap", "material", "" }));
+        assertTrue(
+            command.getCommandUsage(sender)
+                .contains("material <" + String.join("|", names) + ">"));
+        assertEquals(names.subList(2, 8), Config.TAP_SPRITES);
+        for (int index = 0; index < names.size(); index++) {
+            String key = Config.TAP_MATERIALS.get(index);
+            command.processCommand(
+                sender,
+                new String[] { "tap", "material", names.get(index)
+                    .toUpperCase(java.util.Locale.ROOT) });
+            assertEquals(
+                key,
+                new Configuration(file).get("client", "TapMaterial", "missing")
+                    .getString());
+            Configuration saved = new Configuration(file);
+            saved.get("client", "TapMaterial", "")
+                .set(key.toUpperCase(java.util.Locale.ROOT));
+            saved.save();
+            Config.synchronizeNetworkConfiguration(file);
+            assertEquals(key, Config.tapMaterial);
+        }
+        command.processCommand(sender, new String[] { "tap", "material", "high" });
+        assertEquals("high", Config.tapMaterial);
     }
 
     @Test
@@ -223,7 +283,7 @@ public class QuantumParticleQualityConfigTest {
             saved.get("client", "QuantumRenderDistance", -99)
                 .getInt());
         assertEquals(
-            "high",
+            "bolt",
             saved.get("client", "TapMaterial", "missing")
                 .getString());
     }
@@ -236,9 +296,10 @@ public class QuantumParticleQualityConfigTest {
             { "quantum", "size", "401" }, { "tap", "distance", "0" }, { "quantum", "distance", "257" },
             { "tap", "density", "NaN" }, { "tap", "size", "100.0" }, { "tap", "on", "extra" },
             { "tap", "reset", "extra" }, { "quantum", "material", "high" }, { "tap", "material", "unknown" },
-            { "tap", "material", "oldultra" }, { "tap", "density", "50", "extra" }, { "tap", "status", "extra" },
-            { "tap", "voltage" }, { "tap", "voltage", "true" }, { "tap", "voltage", "off", "extra" },
-            { "quantum", "voltage", "off" }, { "quality", "low" }, { "particle", "off" }, { "reset", "extra" } };
+            { "tap", "material", "Low" }, { "tap", "material", "MEDIUM" }, { "tap", "material", "oldultra" },
+            { "tap", "density", "50", "extra" }, { "tap", "status", "extra" }, { "tap", "voltage" },
+            { "tap", "voltage", "true" }, { "tap", "voltage", "off", "extra" }, { "quantum", "voltage", "off" },
+            { "quality", "low" }, { "particle", "off" }, { "reset", "extra" } };
         for (String[] args : invalid) {
             try {
                 command.processCommand(sender, args);

@@ -3,8 +3,11 @@
 
 package com.miaokatze.gtswn.register;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+
+import com.miaokatze.gtswn.config.Config;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -39,24 +42,35 @@ public class TextureManager {
     public static final IIconContainer TEX_WIRELESS_CONNECTOR_OUTPUT_OLDPLUS = Textures.BlockIcons
         .custom("gtswn:covers/wireless_connector_output_oldplus");
 
-    // 材质缓存表，用于存储已创建的 ITexture 实例以提高性能
     public static final IIconContainer TEX_LINK_NODE_CLEAR = Textures.BlockIcons
         .custom("gtswn", "covers/link_node_clear");
 
     private static final Map<String, ITexture> textureCache = new ConcurrentHashMap<>();
+    private static final Map<String, ITexture[]> LINK_NODE_COVERS = new HashMap<>();
 
-    /** Legacy materials use GT's normal cover face and the animated block atlas. */
+    // Register both directions before GT stitches the block atlas. Minecraft owns the animation clock.
+    static {
+        registerCover("old", TEX_WIRELESS_CONNECTOR_INPUT, TEX_WIRELESS_CONNECTOR_OUTPUT);
+        registerCover("oldplus", TEX_WIRELESS_CONNECTOR_INPUT_OLDPLUS, TEX_WIRELESS_CONNECTOR_OUTPUT_OLDPLUS);
+        for (String material : Config.TAP_SPRITES) {
+            registerCover(
+                material,
+                Textures.BlockIcons.custom("gtswn", "covers/" + material + "_energy"),
+                Textures.BlockIcons.custom("gtswn", "covers/" + material + "_dynamo"));
+        }
+    }
+
+    private static void registerCover(String material, IIconContainer energy, IIconContainer dynamo) {
+        LINK_NODE_COVERS.put(material, new ITexture[] { TextureFactory.of(energy), TextureFactory.of(dynamo) });
+    }
+
+    /** High uses the registered transparent cover underneath its honeycomb mesh. */
     @SideOnly(Side.CLIENT)
     public static ITexture getLinkNodeCoverTexture(String material, boolean energy) {
-        IIconContainer icon;
-        if ("old".equals(material)) {
-            icon = energy ? TEX_WIRELESS_CONNECTOR_INPUT : TEX_WIRELESS_CONNECTOR_OUTPUT;
-        } else if ("oldplus".equals(material)) {
-            icon = energy ? TEX_WIRELESS_CONNECTOR_INPUT_OLDPLUS : TEX_WIRELESS_CONNECTOR_OUTPUT_OLDPLUS;
-        } else {
-            return null; // Enhanced materials retain the registered transparent face.
-        }
-        return getOrCreateTexture("link_node_" + material + (energy ? "_input" : "_output"), icon);
+        if (Config.HONEYCOMB.equals(material)) return null;
+        ITexture[] faces = LINK_NODE_COVERS.get(material);
+        if (faces == null) faces = LINK_NODE_COVERS.get("bolt");
+        return faces[energy ? 0 : 1];
     }
 
     /** 获取或创建材质 */

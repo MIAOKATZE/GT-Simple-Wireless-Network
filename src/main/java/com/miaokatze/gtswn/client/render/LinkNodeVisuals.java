@@ -7,31 +7,26 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** Pure geometry and animation; shared by all covers and independent of OpenGL. */
+import com.miaokatze.gtswn.config.Config;
+
+/** Honeycomb geometry, animation and particle math, independent of OpenGL. */
 public final class LinkNodeVisuals {
 
     public static final double CELL_RADIUS = .078;
     public static final double COLUMN_RADIUS = .36;
-    // Above the machine face and below the .01 particle endpoint, including the installation animation.
-    public static final double FLAT_DEPTH = 1D / 128;
+    public static final int SIZE = 64;
     public static final List<Cell> CELLS = cells();
     private static final int[][] NORMALS = { { 0, -1, 0 }, { 0, 1, 0 }, { 0, 0, -1 }, { 0, 0, 1 }, { -1, 0, 0 },
         { 1, 0, 0 } };
-    private static final Raster RASTER_16 = new Raster(16), RASTER_32 = new Raster(32), RASTER_64 = new Raster(64);
 
     private LinkNodeVisuals() {}
 
-    public static int resolution(String quality) {
-        if ("old".equals(quality) || "oldplus".equals(quality)) return 16;
-        return "low".equals(quality) ? 32 : 64;
-    }
-
-    public static boolean legacyMaterial(String material) {
-        return "old".equals(material) || "oldplus".equals(material);
+    public static boolean usesEffects(String material) {
+        return Config.HONEYCOMB.equals(material) || "old".equals(material) || "oldplus".equals(material);
     }
 
     public static boolean changesBakedFace(String previous, String material) {
-        return previous != null && !previous.equals(material) && (legacyMaterial(previous) || legacyMaterial(material));
+        return previous != null && !previous.equals(material);
     }
 
     /** Keep the same local mesh across small camera movements, before vertices narrow to floats. */
@@ -40,7 +35,7 @@ public final class LinkNodeVisuals {
     }
 
     public static int voltageRgb(String material, boolean enabled, int rgb) {
-        return enabled && ("high".equals(material) || "medium".equals(material)) ? rgb : -1;
+        return enabled && Config.HONEYCOMB.equals(material) ? rgb : -1;
     }
 
     public static boolean voltageCell(int ring, int voltageRgb) {
@@ -78,42 +73,33 @@ public final class LinkNodeVisuals {
         return u * u + v * v <= radius * radius ? voltageRgb : -1;
     }
 
-    /** High and Medium share the same textures, with High adding geometry. */
-    public static int textureIndex(String material) {
-        return "old".equals(material) ? 2 : "oldplus".equals(material) ? 3 : "low".equals(material) ? 0 : 1;
-    }
-
     /** A bounded resource identity independent of world instances and texture allocation order. */
-    public static String texturePath(String material, boolean energy, int voltageRgb, int voltagePercent) {
-        return "dynamic/link_node/" + textureIndex(material)
-            + "/"
-            + (energy ? "energy" : "dynamo")
+    public static String texturePath(boolean energy, int voltageRgb, int voltagePercent) {
+        return "dynamic/link_node/high/" + (energy ? "energy" : "dynamo")
             + "/"
             + Integer.toHexString(voltageRgb)
             + "/"
             + voltageRings(voltagePercent);
     }
 
-    public static boolean pulseActive(double seconds, boolean low) {
-        return phase(seconds, low ? 12 : 10) < (low ? 7 : 5);
+    public static boolean pulseActive(double seconds) {
+        return phase(seconds) < 5;
     }
 
-    private static double phase(double seconds, double period) {
-        return seconds - Math.floor(seconds / period) * period;
+    private static double phase(double seconds) {
+        return seconds - Math.floor(seconds / 10) * 10;
     }
 
-    public static double brightness(Cell cell, double seconds, boolean low, boolean energy) {
-        double p = phase(seconds, low ? 12 : 10);
-        double active = low ? 7 : 5;
-        if (p < active) {
+    public static double brightness(Cell cell, double seconds, boolean energy) {
+        double p = phase(seconds);
+        if (p < 5) {
             double band = (energy ? 3 - cell.ring : cell.ring) / 3D;
-            double arrival = .45 + band * (active - 1.5);
+            double arrival = .45 + band * 3.5;
             return Math.max(0, 1 - Math.abs(p - arrival) / .65);
         }
-        if (low) return 0;
         // Independent per-cell flash schedules avoid the spatial bands produced by linear phases.
         int seed = ((cell.q + 3) * 7 + cell.r + 3) ^ (int) Math.floor(seconds / 10) * 0x9E3779B9;
-        double idle = p - active;
+        double idle = p - 5;
         double light = 0;
         for (int flash = 0; flash < 2; flash++) {
             int event = seed ^ (flash + 1) * 0x85EBCA6B;
@@ -214,10 +200,15 @@ public final class LinkNodeVisuals {
         }
     }
 
-    /** A column terminates at its local model surface; the flat quality has no shell offset. */
-    public static double particleDepth(String quality, double u, double v, double depth, double relief, boolean energy,
+    /** A column terminates at its local model surface; legacy covers have no shell offset. */
+    public static double particleDepth(String material, double u, double v, double depth, double relief, boolean energy,
         double progress) {
-        return particleDepth("high".equals(quality) ? nearestCell(u, v) : null, depth, relief, energy, progress);
+        return particleDepth(
+            Config.HONEYCOMB.equals(material) ? nearestCell(u, v) : null,
+            depth,
+            relief,
+            energy,
+            progress);
     }
 
     /** Particles travel along a face normal, so their nearest cell never changes. */
@@ -284,38 +275,31 @@ public final class LinkNodeVisuals {
         return t * t * (3 - 2 * t);
     }
 
-    public static int[] pixels(int size, double seconds, boolean energy, boolean emissive) {
-        return pixels(size, seconds, energy, emissive, -1);
+    public static int[] pixels(double seconds, boolean energy, boolean emissive) {
+        return pixels(seconds, energy, emissive, -1);
     }
 
-    public static int[] pixels(int size, double seconds, boolean energy, boolean emissive, int voltageRgb) {
-        return pixels(size, seconds, energy, emissive, voltageRgb, 75);
+    public static int[] pixels(double seconds, boolean energy, boolean emissive, int voltageRgb) {
+        return pixels(seconds, energy, emissive, voltageRgb, 75);
     }
 
-    public static int[] pixels(int size, double seconds, boolean energy, boolean emissive, int voltageRgb,
-        int percent) {
-        int[] pixels = new int[size * size];
-        writePixels(size, seconds, energy, voltageRgb, percent, emissive ? null : pixels, emissive ? pixels : null);
+    public static int[] pixels(double seconds, boolean energy, boolean emissive, int voltageRgb, int percent) {
+        int[] pixels = new int[SIZE * SIZE];
+        writeFrame(seconds, energy, voltageRgb, percent, emissive ? null : pixels, emissive ? pixels : null);
         return pixels;
     }
 
-    /** Fill existing texture buffers. Supplying just the glow leaves the immutable base untouched. */
-    public static void writePixels(int size, double seconds, boolean energy, int voltageRgb, int percent, int[] base,
-        int[] glow) {
-        writeFrame(size, seconds, energy, voltageRgb, percent, base, glow);
-    }
-
     /** Fully transparent additive frames can skip both the upload and the draw. */
-    public static boolean writeFrame(int size, double seconds, boolean energy, int voltageRgb, int percent, int[] base,
+    public static boolean writeFrame(double seconds, boolean energy, int voltageRgb, int percent, int[] base,
         int[] glow) {
-        Raster raster = size == 64 ? RASTER_64 : size == 32 ? RASTER_32 : size == 16 ? RASTER_16 : new Raster(size);
+        Raster raster = Raster.INSTANCE;
         if (base != null) java.util.Arrays.fill(base, 0);
         if (glow != null) java.util.Arrays.fill(glow, 0);
         boolean lit = false;
         for (int i = 0; i < CELLS.size(); i++) {
             Cell cell = CELLS.get(i);
-            double light = brightness(cell, seconds, size == 32, energy);
-            int rgb = cellRgb(cell.ring, energy, size == 64 ? voltageRgb : -1, percent);
+            double light = brightness(cell, seconds, energy);
+            int rgb = cellRgb(cell.ring, energy, voltageRgb, percent);
             int red = rgb >> 16 & 255, green = rgb >> 8 & 255, blue = rgb & 255;
             red += (int) ((255 - red) * light * .65);
             green += (int) ((255 - green) * light * .65);
@@ -336,6 +320,7 @@ public final class LinkNodeVisuals {
 
     private static final class Raster {
 
+        private static final Raster INSTANCE = new Raster(SIZE);
         private final int[][][] pixels = new int[CELLS.size()][2][];
 
         private Raster(int size) {

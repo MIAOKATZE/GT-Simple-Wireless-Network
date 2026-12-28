@@ -21,6 +21,9 @@ public class CommandGTSWNClient extends CommandBase {
     private static final String SUBCMD_X = "HudXOffset";
     private static final String SUBCMD_Y = "HudYOffset";
     private static final String SUBCMD_SCALE = "HudScale";
+    private static final String[] MATERIAL_NAMES = Config.TAP_MATERIALS.stream()
+        .map(key -> Config.HONEYCOMB.equals(key) ? "honeycomb" : key)
+        .toArray(String[]::new);
 
     @Override
     public String getCommandName() {
@@ -30,7 +33,9 @@ public class CommandGTSWNClient extends CommandBase {
     @Override
     public String getCommandUsage(ICommandSender sender) {
         return "/gtswn <tap|quantum> [on|off|density <0..200>|size <10..400>|distance <1..256>|help|status|reset]"
-            + " | /gtswn tap material <old|oldplus|low|medium|high>"
+            + " | /gtswn tap material <"
+            + String.join("|", MATERIAL_NAMES)
+            + ">"
             + " | /gtswn tap voltage <on|off>"
             + " | /gtswn tap ratio <25|50|75|100>"
             + " | /gtswn <HudXOffset|HudYOffset|HudScale> [value]"
@@ -90,7 +95,7 @@ public class CommandGTSWNClient extends CommandBase {
         }
         if (args.length == 3 && isGroup(args[0])) {
             if ("material".equalsIgnoreCase(args[1]) && "tap".equalsIgnoreCase(args[0])) {
-                return getListOfStringsMatchingLastWord(args, "old", "oldplus", "low", "medium", "high");
+                return getListOfStringsMatchingLastWord(args, MATERIAL_NAMES);
             }
             if ("voltage".equalsIgnoreCase(args[1]) && "tap".equalsIgnoreCase(args[0])) {
                 return getListOfStringsMatchingLastWord(args, "on", "off");
@@ -230,6 +235,16 @@ public class CommandGTSWNClient extends CommandBase {
     }
 
     private static void showEffects(ICommandSender sender, boolean tap) {
+        if (tap) {
+            message(
+                sender,
+                "gtswn.command.effects.material",
+                StatCollector.translateToLocal(Config.tapMaterialNameKey()));
+            if (Config.TAP_SPRITES.contains(Config.tapMaterial)) {
+                message(sender, "gtswn.gui.terminal.sprite_hint");
+                return;
+            }
+        }
         message(
             sender,
             "gtswn.command.effects.current",
@@ -238,8 +253,7 @@ public class CommandGTSWNClient extends CommandBase {
             tap ? Config.tapParticleDensityPercent : Config.quantumParticleDensityPercent,
             tap ? Config.tapParticleSizePercent : Config.quantumParticleSizePercent,
             tap ? Config.tapRenderDistance : Config.quantumRenderDistance);
-        if (tap) {
-            message(sender, "gtswn.command.effects.material", Config.tapMaterial);
+        if (tap && Config.HONEYCOMB.equals(Config.tapMaterial)) {
             message(
                 sender,
                 "gtswn.command.effects.voltage",
@@ -255,7 +269,8 @@ public class CommandGTSWNClient extends CommandBase {
         if ("help".equals(operation) || "status".equals(operation)) {
             if (args.length > 2) throw new WrongUsageException(usage);
             showEffects(sender, tap);
-            message(sender, tap ? "gtswn.command.effects.tap_usage" : "gtswn.command.effects.quantum_usage");
+            message(sender, usage);
+            if (tap) message(sender, "gtswn.command.effects.tap_voltage_usage");
             return;
         }
         if ("on".equals(operation) || "off".equals(operation) || "reset".equals(operation)) {
@@ -270,6 +285,7 @@ public class CommandGTSWNClient extends CommandBase {
         } else if ("material".equals(operation) && tap) {
             if (args.length != 3) throw new WrongUsageException(usage);
             String material = args[2].toLowerCase(java.util.Locale.ROOT);
+            if ("honeycomb".equals(material)) material = Config.HONEYCOMB;
             if (!Config.validTapMaterial(material)) throw new WrongUsageException(usage);
             Config.tapMaterial = material;
         } else if ("voltage".equals(operation) && tap) {
