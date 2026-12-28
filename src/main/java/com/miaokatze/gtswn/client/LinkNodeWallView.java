@@ -23,14 +23,17 @@ final class LinkNodeWallView {
     private int width, height, stable;
     private double minW;
 
-    boolean settled() {
+    boolean singleSampleFill() {
         if (GL11.glGetInteger(GL13.GL_SAMPLE_BUFFERS) != 0 || GL11.glIsEnabled(GL11.GL_POLYGON_SMOOTH)) {
-            stable = 0;
             return false;
         }
         integers.clear();
         GL11.glGetInteger(GL11.GL_POLYGON_MODE, integers);
-        if (integers.get(0) != GL11.GL_FILL || integers.get(1) != GL11.GL_FILL) {
+        return integers.get(0) == GL11.GL_FILL && integers.get(1) == GL11.GL_FILL;
+    }
+
+    boolean settled(boolean singleSampleFill) {
+        if (!singleSampleFill) {
             stable = 0;
             return false;
         }

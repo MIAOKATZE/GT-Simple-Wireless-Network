@@ -11,7 +11,6 @@ import net.minecraft.client.renderer.OpenGlHelper;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.ContextCapabilities;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
@@ -62,9 +61,7 @@ final class LinkNodeShaders {
             context = current;
             failed = false;
         }
-        if (failed || GL11.glGetInteger(GL13.GL_SAMPLE_BUFFERS) != 0
-            || GL11.glIsEnabled(GL11.GL_POLYGON_SMOOTH)
-            || GL11.glGetInteger(GL11.GL_POLYGON_MODE) != GL11.GL_FILL) return false;
+        if (failed) return false;
         for (int i = 0; i < 8; i++) if (GL11.glIsEnabled(GL11.GL_CLIP_PLANE0 + i)) return false;
         if (shader == null) {
             save();

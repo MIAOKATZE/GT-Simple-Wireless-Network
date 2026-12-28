@@ -606,10 +606,11 @@ public final class LinkNodeVisualHandler {
             }
             if (batches == 0 && !planBatches()) return false;
             try {
-                glsl = shaders.ready();
+                boolean fill = view.singleSampleFill();
+                glsl = fill && shaders.ready();
                 // Allocate the original two cap layers only on clients or frames that need them.
                 if (!glsl && meshes[0][0] == null) uploadOriginal(frame);
-                prepareWalls(frame);
+                prepareWalls(frame, view.settled(fill));
                 return true;
             } catch (RuntimeException | Error failure) {
                 clear();
@@ -676,8 +677,7 @@ public final class LinkNodeVisualHandler {
             }
         }
 
-        private void prepareWalls(MiaoVisonLiteMaterialBatch.Frame frame) {
-            boolean settled = view.settled();
+        private void prepareWalls(MiaoVisonLiteMaterialBatch.Frame frame, boolean settled) {
             if (!settled && filteredCount > 0) clearFiltered();
             // Amortize uploads. Full geometry remains available the instant the view changes.
             if (wallCount * SOURCE_BATCH_LIMIT < order.size()) {
