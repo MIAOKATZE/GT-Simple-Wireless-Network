@@ -1,67 +1,59 @@
-name: Bug 反馈 / Bug report
-description: 崩溃、显示异常或功能失效。 / Report a crash, visual glitch or broken feature.
+name: Bug report
+description: Report a crash, visual glitch or broken feature.
 labels:
   - bug
 body:
-  - type: markdown
-    attributes:
-      value: 中文或英文均可，无需双语填写。 / Write in English or Chinese. One language is enough.
   - type: dropdown
     id: gtnh
     attributes:
-      label: GTNH 版本 / GTNH version
+      label: GTNH version
       options:
         - 2.9.3
         - 2.9.2
         - 2.9.1
         - 2.9.0
-        - 其他 / Other
-        - 不适用 / N/A
+        - Other
+        - N/A
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Mod 或工具版本 / Mod or tool version
-      placeholder: 例 / e.g. GTSR 2.2.72
-      description: |-
-        请填具体版本号或提交号。上面选了“其他”时，请一并写明 GTNH 版本。
-
-        Enter the version or commit. If you chose “Other”, include your GTNH version here.
+      label: Mod or tool version
+      placeholder: e.g. GTSR 2.2.72
+      description: Enter the version or commit. If you chose “Other”, include your GTNH version here.
     validations:
       required: true
   - type: input
     id: core
     attributes:
-      label: MIAOKATZE Core 版本 / Core version
-      placeholder: 例 / e.g. 1.0.22
-      description: 未安装或不适用时填 N/A。 / Enter N/A if not installed or not applicable.
+      label: MIAOKATZE Core version
+      placeholder: e.g. 1.0.22
+      description: Enter N/A if not installed or not applicable.
     validations:
       required: true
   - type: dropdown
     id: environment
     attributes:
-      label: 运行环境 / Environment
+      label: Environment
       options:
-        - 单人游戏 / Singleplayer
-        - 多人游戏客户端 / Multiplayer client
-        - 独立服务器 / Dedicated server
-        - 其他或不适用 / Other or N/A
+        - Singleplayer
+        - Multiplayer client
+        - Dedicated server
+        - Other or N/A
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
-      label: 遇到了什么问题？ / What happened?
-      placeholder: |-
-        例：更改信道后，结构预览没有更新。
-        e.g. The structure preview stayed the same after I changed the channel.
+      label: What happened?
+      placeholder: For example, the structure preview stayed the same after I changed the channel.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: 复现步骤 / Steps to reproduce
+      label: Steps to reproduce
       placeholder: |-
         1. …
         2. …
@@ -71,69 +63,59 @@ body:
   - type: textarea
     id: expected
     attributes:
-      label: 预期表现 / Expected behavior
-      placeholder: 你希望看到什么结果？ / What did you expect to happen?
+      label: Expected behavior
+      placeholder: What did you expect to happen?
   - type: textarea
     id: mods
     attributes:
-      label: 其他社区 Mod / Additional community mods
-      description: |-
-        列出整合包之外加装的其他社区 Mod 及版本，每行一个。未加装请填“无”。
-
-        List each extra community mod and its version on a separate line. Enter “None” if you use none.
+      label: Additional community mods
+      description: List each extra community mod and its version on a separate line. Enter “None” if you use none.
       placeholder: GTNL 0.2.8
     validations:
       required: true
   - type: markdown
     attributes:
       value: |-
-        ### 游戏日志 / Game logs
+        ### Game logs
 
-        只有拿到本次运行的完整日志，我们才能核对实际加载的 Mod 和版本，排查其他社区 Mod 是否影响了游戏。
+        We need the full log from the affected session to verify which mods and versions loaded and check whether other community mods contributed to the issue. Remove tokens, private messages and other sensitive information before sharing.
 
-        We need the full log from this session to verify which mods and versions loaded and check whether other community mods contributed to the issue.
+        **Option 1 · Upload a file**
 
-        上传前请移除令牌、私聊等敏感信息。 / Remove tokens and private messages before sharing.
+        Save the log before restarting. Drop it into the log field below. You can bundle multiple files in a ZIP.
 
-        ### 上传文件 / Upload a file
-
-        重启前保存日志。多个文件可打包为 ZIP。 / Save logs before restarting. Bundle multiple files in a ZIP.
-
-        | 情况 / Situation | 文件位置 / File location |
+        | Situation | Which file to share |
         | --- | --- |
-        | 单机或联机客户端 / Client | 启动器 → 打开游戏目录 / Open the game folder → `logs/fml-client-latest.log` |
-        | 独立服务器 / Dedicated server | 服务端根目录 / Server root → `logs/fml-server-latest.log` |
-        | 崩溃 / Crash | 如有，请另附同一时间的报告 / Also include the matching report if available → `crash-reports/crash-*.txt` |
-        | 无 FML 日志 / No FML log | `logs/latest.log` 或启动器输出 / or launcher output |
-        | 独立工具 / Standalone tool | 工具日志或终端输出 / Tool log or console output (.txt) |
+        | Singleplayer or multiplayer client | Open the instance’s game folder in your launcher and select `logs/fml-client-latest.log` |
+        | Dedicated server | Select `logs/fml-server-latest.log` from the server root |
+        | Crash | Also include the matching `crash-*.txt` file in `crash-reports/` if available |
+        | No FML log | Share `logs/latest.log` or the launcher output |
+        | Standalone tool | Share the tool log or console output saved as a `.txt` file |
 
-        无法访问服务端日志时，请提供客户端日志。 / If server logs are unavailable, share the client log.
+        If you can’t access the server logs, share your client log.
 
-        ### Prism Launcher 链接 / Prism Launcher link
+        **Option 2 · Paste a Prism Launcher link**
 
-        1. 在 Prism 中选中出问题的实例，点击“编辑”。 / Select the affected instance in Prism and click Edit.
-        2. 打开“Minecraft 日志”。若已重启，在“其他日志”选择出问题时的日志。 / Open Minecraft Log. If you restarted, choose the affected session under Other Logs.
-        3. 点击“上传”并确认。复制生成的 `https://mclo.gs/…` 链接，粘贴到下方。 / Click Upload, confirm, then copy the resulting `https://mclo.gs/…` link and paste it below.
+        1. Select the affected instance in Prism Launcher and click **Edit**.
+        2. Open **Minecraft Log**. If you restarted, select the affected session under **Other Logs**.
+        3. Click **Upload**, confirm, then paste the resulting `https://mclo.gs/…` link below.
   - type: textarea
     id: logs
     attributes:
-      label: 日志文件或 Prism 链接 / Log file or Prism link
-      description: Bug 反馈必须提供日志。 / A log is required for bug reports.
-      placeholder: 拖入日志文件或粘贴 Prism 上传链接 / Drop a log file or paste a Prism link
+      label: Log file or Prism link
+      description: A log is required for bug reports.
+      placeholder: Drop a log file or paste a Prism link
     validations:
       required: true
   - type: textarea
     id: evidence
     attributes:
-      label: 截图或视频 / Screenshots or videos
-      description: |-
-        可拖入附件或粘贴链接。请先移除个人信息。
-
-        Drop files or paste links here. Remove personal information first.
+      label: Screenshots or videos
+      description: Drop files or paste links here. Remove personal information first.
   - type: checkboxes
     id: search
     attributes:
-      label: 提交前确认 / Before submitting
+      label: Before submitting
       options:
-        - label: 我已搜索现有议题，未找到重复内容。 / I searched existing issues and found no duplicate.
+        - label: I searched existing issues and found no duplicate.
           required: true

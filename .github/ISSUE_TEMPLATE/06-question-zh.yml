@@ -1,0 +1,109 @@
+name: 使用疑问
+description: 询问用法、配置或兼容性。
+labels:
+  - question
+body:
+  - type: dropdown
+    id: gtnh
+    attributes:
+      label: GTNH 版本
+      options:
+        - 2.9.3
+        - 2.9.2
+        - 2.9.1
+        - 2.9.0
+        - 其他
+        - 不适用
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Mod 或工具版本
+      placeholder: 例如 GTSR 2.2.72
+      description: 请填具体版本号或提交号。上面选了“其他”时，请一并写明 GTNH 版本。
+    validations:
+      required: true
+  - type: input
+    id: core
+    attributes:
+      label: MIAOKATZE Core 版本
+      placeholder: 例如 1.0.22
+      description: 未安装或不适用时填 N/A。
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: 运行环境
+      options:
+        - 单人游戏
+        - 多人游戏客户端
+        - 独立服务器
+        - 其他或不适用
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: 想了解什么？
+      placeholder: 请写明相关机器、物品或配置项。
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: 已尝试的方法
+      placeholder: 可附上查过的文档或试过的设置。
+  - type: textarea
+    id: mods
+    attributes:
+      label: 其他社区 Mod
+      description: 列出整合包之外加装的其他社区 Mod 及版本，每行一个。未加装请填“无”。
+      placeholder: GTNL 0.2.8
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |-
+        ### 游戏日志
+
+        请提供本次运行的完整日志，方便我们核对实际加载的 Mod 和版本，排查其他社区 Mod 是否影响了游戏。分享前请移除令牌、私聊等敏感信息。
+
+        **方式一 · 上传文件**
+
+        重启前保存日志。多个文件可打包成 ZIP，拖入下方日志栏。
+
+        | 情况 | 选择哪个文件 |
+        | --- | --- |
+        | 单机或联机客户端 | 用启动器打开实例的游戏目录，选择 `logs/fml-client-latest.log` |
+        | 独立服务器 | 在服务端根目录选择 `logs/fml-server-latest.log` |
+        | 游戏崩溃 | 如有，请一并附上 `crash-reports/` 中对应时间的 `crash-*.txt` |
+        | 找不到 FML 日志 | 提供 `logs/latest.log` 或启动器输出 |
+        | 独立工具 | 提供工具日志或保存为 `.txt` 的终端输出 |
+
+        联机玩家无法获取服务端日志时，提供客户端日志即可。
+
+        **方式二 · 粘贴 Prism Launcher 日志链接**
+
+        1. 在 Prism Launcher 中选中出问题的实例，点击“编辑”。
+        2. 打开“Minecraft 日志”。如果已经重启，在“其他日志”里选出问题时的日志。
+        3. 点击“上传”并确认，将生成的 `https://mclo.gs/…` 链接粘贴到下方。
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志文件或 Prism 链接
+      description: 加装其他社区 Mod 时必须提供日志，否则选填。
+      placeholder: 拖入日志文件或粘贴 Prism 上传链接
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 截图或视频
+      description: 可拖入附件或粘贴链接。请先移除个人信息。
+  - type: checkboxes
+    id: search
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索现有议题，未找到重复内容。
+          required: true
