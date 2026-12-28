@@ -50,6 +50,7 @@ import cpw.mods.fml.common.Loader;
 public final class TeamPanel {
 
     private static final int MEMBERS = 0, NETWORKS = 1, INVITE = 2, REQUESTS = 3;
+    private static final int ACTION_HEIGHT = 18, ACTION_GAP = 4;
     private static final int GOLD = 0xffffcc66, MINT = 0xff73e6ad, CYAN = 0xff6cdeff;
     private static final ResourceLocation STEVE = new ResourceLocation("textures/entity/steve.png");
     private static final boolean MODERN_SKINS = Loader.isModLoaded("simpleskinbackport");
@@ -75,7 +76,7 @@ public final class TeamPanel {
     private String feedback;
 
     private boolean small;
-    private int w, h, top, height, left, right, side, head, row, actionH, first, second;
+    private int w, h, top, height, left, right, side, head, row, first, second;
 
     public TeamPanel(TeamView view) {
         this(view, null);
@@ -187,7 +188,7 @@ public final class TeamPanel {
     private void arrange(int width, int available) {
         w = width;
         h = available;
-        small = w < 390 || h < 207;
+        small = w < 390 || h < 213;
         top = small ? 23 : 30;
         height = h - top;
         side = small ? 123 : 158;
@@ -199,9 +200,8 @@ public final class TeamPanel {
             .getScrollY()
             .setScrollSpeed(row);
         for (IWidget line : list.getChildren()) line.getArea().height = row - 2;
-        actionH = small ? 18 : 22;
-        second = h - actionH - 7;
-        first = second - actionH - 4;
+        second = h - ACTION_HEIGHT - 7;
+        first = second - ACTION_HEIGHT - ACTION_GAP;
         positions.forEach(Runnable::run);
     }
 
@@ -454,9 +454,11 @@ public final class TeamPanel {
 
     private void actions() {
         if (view.broken) return;
-        Supplier<int[]> upper = () -> new int[] { right + 6, first, side - 12, actionH };
-        Supplier<int[]> lower = () -> new int[] { right + 6, second, side - 12, actionH };
-        Supplier<int[]> corner = () -> new int[] { right + side - 56, top + 3, 51, 15 };
+        Supplier<int[]> upper = () -> new int[] { right + 6, first, side - 12, ACTION_HEIGHT };
+        Supplier<int[]> lower = () -> new int[] { right + 6, second, side - 12, ACTION_HEIGHT };
+        // Core owns the full card header, including the status lights and moving divider.
+        Supplier<int[]> danger = () -> new int[] { right + side - 72, first - ACTION_HEIGHT - ACTION_GAP, 66,
+            ACTION_HEIGHT };
         if (!view.listed && view.self.equals(view.root)) {
             action("create", Variant.PRIMARY, () -> tab == MEMBERS, () -> open(this::nameDialog), upper);
             action("browse", Variant.DEFAULT, () -> tab == MEMBERS, () -> show(NETWORKS), lower);
@@ -465,7 +467,7 @@ public final class TeamPanel {
             action("rename", Variant.DEFAULT, this::selectedSelf, () -> open(this::nameDialog), upper);
             action("icon", Variant.PRIMARY, this::selectedSelf, TeamScreen::editIcon, lower);
             if (view.members.size() == 1) {
-                action("disband", Variant.DANGER, this::selectedSelf, () -> confirm(TeamOp.DISBAND), corner);
+                action("disband", Variant.DANGER, this::selectedSelf, () -> confirm(TeamOp.DISBAND), danger);
             }
             action(
                 "promote",
@@ -489,7 +491,7 @@ public final class TeamPanel {
                 Variant.DANGER,
                 () -> otherMember() && !view.root.equals(picked.id) && (leader || !picked.person.admin),
                 () -> confirm(TeamOp.KICK),
-                leader ? corner : lower);
+                leader ? danger : lower);
             action(
                 "send",
                 Variant.PRIMARY,
