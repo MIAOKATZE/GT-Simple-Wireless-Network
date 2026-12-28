@@ -8,11 +8,13 @@ public final class FactoryEntryHintLayout {
 
     private FactoryEntryHintLayout() {}
 
-    public static Bounds topLeft(int screenWidth, int screenHeight, int desiredWidth, Bounds terminal) {
+    public static Bounds topLeft(int screenWidth, int screenHeight, int desiredWidth, Bounds terminal, boolean info) {
         int mapReserve = Math.min(144, screenWidth / 2);
         int width = Math.min(desiredWidth, screenWidth - 16);
         int height = Math.min(34, screenHeight - 16);
         int y = terminal != null && terminal.x < width + 16 ? terminal.bottom() + 6 : 8;
+        // GTNH's InGameInfoXML draws its stock text block through scaled row 84 after the TEXT overlay event.
+        if (info) y = Math.max(y, 90);
         if (width + 16 > screenWidth - mapReserve) {
             if (screenWidth - mapReserve >= 128) width = screenWidth - mapReserve - 16;
             else y = Math.max(y, mapReserve + 16);

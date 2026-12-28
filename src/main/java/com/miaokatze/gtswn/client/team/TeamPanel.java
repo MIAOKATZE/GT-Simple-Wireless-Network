@@ -44,12 +44,15 @@ import com.miaokatze.miaoui.widget.MiaoNavigation.MiaoFolderTabs;
 import com.miaokatze.miaoui.widget.MiaoNavigation.MiaoScrollList;
 import com.miaokatze.miaoui.widget.MiaoNavigation.MiaoTextField;
 
+import cpw.mods.fml.common.Loader;
+
 /** One immutable server snapshot per screen. Only navigation state survives a refresh. */
 public final class TeamPanel {
 
     private static final int MEMBERS = 0, NETWORKS = 1, INVITE = 2, REQUESTS = 3;
     private static final int GOLD = 0xffffcc66, MINT = 0xff73e6ad, CYAN = 0xff6cdeff;
     private static final ResourceLocation STEVE = new ResourceLocation("textures/entity/steve.png");
+    private static final boolean MODERN_SKINS = Loader.isModLoaded("simpleskinbackport");
 
     private final TeamView view;
     private final boolean leader, manager, canJoin;
@@ -321,8 +324,10 @@ public final class TeamPanel {
             TeamIcon.draw(item.grid.icon, x, y, size);
         } else {
             ResourceLocation skin = faces.getOrDefault(item.id, STEVE);
-            GuiDraw.drawTexture(skin, x, y, x + size, y + size, .125f, .25f, .25f, .50f);
-            GuiDraw.drawTexture(skin, x, y, x + size, y + size, .625f, .25f, .75f, .50f, true);
+            // The backport supplies square skins. The offline vanilla fallback is still 64 by 32.
+            float v = MODERN_SKINS && !STEVE.equals(skin) ? .125f : .25f;
+            GuiDraw.drawTexture(skin, x, y, x + size, y + size, .125f, v, .25f, 2 * v);
+            GuiDraw.drawTexture(skin, x, y, x + size, y + size, .625f, v, .75f, 2 * v, true);
         }
     }
 

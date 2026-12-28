@@ -129,7 +129,8 @@ public final class FactoryEntryHint {
         FontRenderer font = mc.fontRenderer;
         int desiredWidth = Math.min(208, Math.max(font.getStringWidth(title), font.getStringWidth(detail)) + 20);
         int width = resolution.getScaledWidth(), height = resolution.getScaledHeight();
-        FactoryEntryHintLayout.Bounds box = left ? FactoryEntryHintLayout.topLeft(width, height, desiredWidth, terminal)
+        FactoryEntryHintLayout.Bounds box = left
+            ? FactoryEntryHintLayout.topLeft(width, height, desiredWidth, terminal, Loader.isModLoaded("InGameInfoXML"))
             : FactoryEntryHintLayout.place(width, height, desiredWidth, terminal);
         MinecraftGuidanceRenderer.card(
             mc,
