@@ -15,6 +15,7 @@ public final class LinkNodeVisuals {
     public static final double CELL_RADIUS = .078;
     public static final double COLUMN_RADIUS = .36;
     public static final int SIZE = 64;
+    public static final int WALL_COLUMNS = 64;
     public static final List<Cell> CELLS = cells();
     private static final int[][] NORMALS = { { 0, -1, 0 }, { 0, 1, 0 }, { 0, 0, -1 }, { 0, 0, 1 }, { -1, 0, 0 },
         { 1, 0, 0 } };
@@ -90,29 +91,94 @@ public final class LinkNodeVisuals {
         return seconds - Math.floor(seconds / 10) * 10;
     }
 
+    private static final ThreadLocal<Lighting> LIGHTING = ThreadLocal.withInitial(Lighting::new);
+
     public static double brightness(Cell cell, double seconds, boolean energy) {
-        double p = phase(seconds);
-        if (p < 5) {
-            double band = (energy ? 3 - cell.ring : cell.ring) / 3D;
-            double arrival = .45 + band * 3.5;
-            return Math.max(0, 1 - Math.abs(p - arrival) / .65);
-        }
-        // Independent per-cell flash schedules avoid the spatial bands produced by linear phases.
-        int seed = ((cell.q + 3) * 7 + cell.r + 3) ^ (int) Math.floor(seconds / 10) * 0x9E3779B9;
-        double idle = p - 5;
-        double light = 0;
-        for (int flash = 0; flash < 2; flash++) {
-            int event = seed ^ (flash + 1) * 0x85EBCA6B;
-            if (randomUnit(event) >= .6) continue;
-            double duration = .75 + randomUnit(event ^ 0xC2B2AE35) * .4;
-            double start = randomUnit(event ^ 0x27D4EB2F) * (5 - duration);
-            double progress = (idle - start) / duration;
-            if (progress > 0 && progress < 1) {
-                double envelope = Math.sin(progress * Math.PI);
-                light = Math.max(light, envelope * envelope);
+        return LIGHTING.get()
+            .at(seconds)[energy ? 0 : 1][cell.index];
+    }
+
+    /** Copy both directions (energy, dynamo) into the renderer's reusable wall buffers. */
+    public static void fillBrightness(double seconds, double[][] target) {
+        double[][] light = LIGHTING.get()
+            .at(seconds);
+        System.arraycopy(light[0], 0, target[0], 0, CELLS.size());
+        System.arraycopy(light[1], 0, target[1], 0, CELLS.size());
+    }
+
+    /** Each white texel modulates the original vertex RGB by exactly the streamed 8-bit alpha. */
+    public static boolean writeWallAlpha(double[][] light, float opacity, int[] pixels) {
+        boolean changed = false;
+        for (int direction = 0; direction < 2; direction++) {
+            for (int i = 0; i < CELLS.size(); i++) {
+                int index = direction * WALL_COLUMNS + i;
+                float alpha = (float) (opacity * (.25 + light[direction][i] * .6));
+                int value = (int) (alpha * 255) << 24 | 0xFFFFFF;
+                changed |= pixels[index] != value;
+                pixels[index] = value;
             }
         }
-        return light;
+        return changed;
+    }
+
+    /** All voltage tiers and walls share the same exact sample time within a frame. */
+    private static final class Lighting {
+
+        private final double[][] light = new double[2][CELLS.size()];
+        private final double[] pulse = new double[4];
+        private final int[] owners = new int[CELLS.size() * 2];
+        private final double[] starts = new double[owners.length], durations = new double[owners.length];
+        private int flashes;
+        private long cycle = Long.MIN_VALUE;
+        private double lastTime = Double.NaN;
+
+        private double[][] at(double seconds) {
+            if (seconds == lastTime) return light;
+            double p = phase(seconds);
+            if (p < 5) {
+                for (int i = 0; i < pulse.length; i++) {
+                    double arrival = .45 + i / 3D * 3.5;
+                    pulse[i] = Math.max(0, 1 - Math.abs(p - arrival) / .65);
+                }
+                for (int i = 0; i < CELLS.size(); i++) {
+                    int ring = CELLS.get(i).ring;
+                    light[0][i] = pulse[3 - ring];
+                    light[1][i] = pulse[ring];
+                }
+            } else {
+                int next = (int) Math.floor(seconds / 10);
+                if (next != cycle) schedule(next);
+                java.util.Arrays.fill(light[0], 0);
+                for (int i = 0; i < flashes; i++) {
+                    double progress = (p - 5 - starts[i]) / durations[i];
+                    if (progress > 0 && progress < 1) {
+                        double envelope = Math.sin(progress * Math.PI);
+                        int cell = owners[i];
+                        light[0][cell] = Math.max(light[0][cell], envelope * envelope);
+                    }
+                }
+                System.arraycopy(light[0], 0, light[1], 0, CELLS.size());
+            }
+            lastTime = seconds;
+            return light;
+        }
+
+        private void schedule(int next) {
+            cycle = next;
+            flashes = 0;
+            for (int i = 0; i < CELLS.size(); i++) {
+                Cell cell = CELLS.get(i);
+                int seed = ((cell.q + 3) * 7 + cell.r + 3) ^ next * 0x9E3779B9;
+                for (int flash = 1; flash <= 2; flash++) {
+                    int event = seed ^ flash * 0x85EBCA6B;
+                    if (randomUnit(event) >= .6) continue;
+                    owners[flashes] = i;
+                    durations[flashes] = .75 + randomUnit(event ^ 0xC2B2AE35) * .4;
+                    starts[flashes] = randomUnit(event ^ 0x27D4EB2F) * (5 - durations[flashes]);
+                    flashes++;
+                }
+            }
+        }
     }
 
     private static double randomUnit(int seed) {
@@ -132,7 +198,7 @@ public final class LinkNodeVisuals {
     /** Finite face-local double geometry, shared by every source and both texture passes. */
     public static final class Geometry {
 
-        public static final int SURFACE_VERTICES = CELLS.size() * 12;
+        public static final int SURFACE_VERTICES = CELLS.size() * 8;
 
         @FunctionalInterface
         public interface Vertex {
@@ -176,12 +242,12 @@ public final class LinkNodeVisuals {
             return surfaces[side][cell];
         }
 
-        /** The 013/123 split gives the same six fan triangles for streamed and resident quads. */
+        /** The cap is planar with affine UVs. Split across opposite corners, keeping the six original edges. */
         public void emitSurface(Vertex sink, int side, int index, int x, int y, int z) {
             Cell cell = CELLS.get(index);
             double[] points = surfaces[side][index];
-            for (int edge = 0; edge < 6; edge += 2) {
-                for (int vertex = edge + 1; vertex <= edge + 3; vertex++) {
+            for (int edge = 0; edge < 6; edge += 3) {
+                for (int vertex = edge + 1; vertex <= edge + 4; vertex++) {
                     int offset = vertex * 3;
                     sink.add(
                         x + points[offset],
@@ -190,7 +256,6 @@ public final class LinkNodeVisuals {
                         cell.textureU(vertex),
                         cell.textureV(vertex));
                 }
-                sink.add(x + points[0], y + points[1], z + points[2], cell.textureU(0), cell.textureV(0));
             }
         }
 
@@ -296,9 +361,11 @@ public final class LinkNodeVisuals {
         if (base != null) java.util.Arrays.fill(base, 0);
         if (glow != null) java.util.Arrays.fill(glow, 0);
         boolean lit = false;
+        double[] lights = LIGHTING.get()
+            .at(seconds)[energy ? 0 : 1];
         for (int i = 0; i < CELLS.size(); i++) {
             Cell cell = CELLS.get(i);
-            double light = brightness(cell, seconds, energy);
+            double light = lights[i];
             int rgb = cellRgb(cell.ring, energy, voltageRgb, percent);
             int red = rgb >> 16 & 255, green = rgb >> 8 & 255, blue = rgb & 255;
             red += (int) ((255 - red) * light * .65);
@@ -357,7 +424,7 @@ public final class LinkNodeVisuals {
         for (int q = -3; q <= 3; q++) {
             for (int r = -3; r <= 3; r++) {
                 int ring = Math.max(Math.abs(q), Math.max(Math.abs(r), Math.abs(q + r)));
-                if (ring <= 3) cells.add(new Cell(q, r, ring));
+                if (ring <= 3) cells.add(new Cell(cells.size(), q, r, ring));
             }
         }
         return java.util.Collections.unmodifiableList(cells);
@@ -367,11 +434,13 @@ public final class LinkNodeVisuals {
 
         public final int q, r, ring;
         public final double u, v;
+        private final int index;
         private final double[] surfaceU = new double[7], surfaceV = new double[7], wallU = new double[7],
             wallV = new double[7];
         private final double[] textureU = new double[8], textureV = new double[8];
 
-        private Cell(int q, int r, int ring) {
+        private Cell(int index, int q, int r, int ring) {
+            this.index = index;
             this.q = q;
             this.r = r;
             this.ring = ring;

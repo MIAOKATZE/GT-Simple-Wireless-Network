@@ -55,6 +55,7 @@ public final class LinkNodeVisualHandler {
     public static final LinkNodeVisualHandler INSTANCE = new LinkNodeVisualHandler();
     // 18 * 37 cells * 24 vertices * 8 ints = 127872 ints, below Tessellator's 131072-int retention bound.
     private static final int SOURCE_BATCH_LIMIT = 18;
+    private static final int SOURCE_LIMIT = 128;
     private static final int STABLE_DISCOVERY_INTERVAL = 5;
     private static final double DISCOVERY_MOVE_SQ = 4.0D;
     private static final double SORT_MOVE_SQ = 0.25D * 0.25D;
@@ -68,7 +69,6 @@ public final class LinkNodeVisualHandler {
     private final List<Source> emitterScratch = new ArrayList<>();
     private final List<TileEntity> candidateScratch = new ArrayList<>();
     private final double[][] cellLight = new double[2][LinkNodeVisuals.CELLS.size()];
-    private final double[] cellDepth = new double[LinkNodeVisuals.CELLS.size()];
     private PackedVertexStream packed;
     private final SurfaceCache surfaces = new SurfaceCache();
     private Frustrum frustum;
@@ -153,7 +153,7 @@ public final class LinkNodeVisualHandler {
         sortCameraY = camera.posY;
         sortCameraZ = camera.posZ;
         candidateScratch.sort(hostDistanceComparator);
-        for (int i = 0, count = Math.min(128, candidateScratch.size()); i < count; i++) {
+        for (int i = 0, count = Math.min(SOURCE_LIMIT, candidateScratch.size()); i < count; i++) {
             TileEntity host = candidateScratch.get(i);
             if (!withinDistance(host, camera.posX, camera.posY, camera.posZ)) continue;
             for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
@@ -165,10 +165,10 @@ public final class LinkNodeVisualHandler {
                         source = new Source(host, side.ordinal(), cover);
                     }
                     visible.add(source);
-                    if (visible.size() >= 128) break;
+                    if (visible.size() >= SOURCE_LIMIT) break;
                 }
             }
-            if (visible.size() >= 128) break;
+            if (visible.size() >= SOURCE_LIMIT) break;
         }
         candidateScratch.clear();
         previousSources.clear();
@@ -334,6 +334,7 @@ public final class LinkNodeVisualHandler {
         emittedThisTick = 0;
         for (TextureSet texture : voltageTextures.values()) texture.delete();
         voltageTextures.clear();
+        surfaces.deleteLightMap();
     }
 
     @SubscribeEvent
@@ -399,12 +400,7 @@ public final class LinkNodeVisualHandler {
                 geometryDepth = Config.linkNodeDepth;
                 geometryRelief = Config.linkNodeRelief;
             }
-            for (int i = 0; i < LinkNodeVisuals.CELLS.size(); i++) {
-                Cell cell = LinkNodeVisuals.CELLS.get(i);
-                cellDepth[i] = geometry.depth(i);
-                cellLight[0][i] = LinkNodeVisuals.brightness(cell, seconds, true);
-                cellLight[1][i] = LinkNodeVisuals.brightness(cell, seconds, false);
-            }
+            LinkNodeVisuals.fillBrightness(seconds, cellLight);
         }
         float oldX = OpenGlHelper.lastBrightnessX, oldY = OpenGlHelper.lastBrightnessY;
         GL11.glPushAttrib(
@@ -467,9 +463,11 @@ public final class LinkNodeVisualHandler {
                 }
                 if (previousTexture != null) tess.draw();
             }
-            GL11.glDisable(GL11.GL_TEXTURE_2D);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            if (high && !packedRelief()) relief(eligible);
+            boolean residentWalls = resident && surfaces.wallCount * SOURCE_BATCH_LIMIT >= eligible.size();
+            if (residentWalls) surfaces.drawWalls(mc);
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            if (high && !residentWalls && !packedRelief()) relief(eligible);
             if (!particles.isEmpty() && Config.tapParticleDensity() > 0
                 && mc.gameSettings.particleSetting < 2
                 && prepareParticles(event.partialTicks, frustum, x, y, z)) {
@@ -495,20 +493,13 @@ public final class LinkNodeVisualHandler {
     }
 
     private void surface(Source source, float opacity) {
+        LinkNodeVisuals.Geometry.Vertex sink = Tessellator.instance::addVertexWithUV;
         for (int i = 0; i < LinkNodeVisuals.CELLS.size(); i++) {
             Cell cell = LinkNodeVisuals.CELLS.get(i);
             float alpha = (float) source.frameAlpha[cell.ring];
             if (alpha <= 0) continue;
             Tessellator.instance.setColorRGBA_F(1, 1, 1, opacity * alpha);
-            double depth = cellDepth[i];
-            for (int edge = 0; edge < 6; edge++) {
-                double u = cell.surfaceU(edge), v = cell.surfaceV(edge);
-                double nu = cell.surfaceU(edge + 1), nv = cell.surfaceV(edge + 1);
-                vertex(source, cell.u, cell.v, depth, cell.u + .5, cell.v + .5);
-                vertex(source, u, v, depth, u + .5, v + .5);
-                vertex(source, nu, nv, depth, nu + .5, nv + .5);
-                vertex(source, cell.u, cell.v, depth, cell.u + .5, cell.v + .5);
-            }
+            geometry.emitSurface(sink, source.side, i, source.localX, source.localY, source.localZ);
         }
     }
 
@@ -548,7 +539,7 @@ public final class LinkNodeVisualHandler {
         }
     }
 
-    /** Cache only ordered, settled High caps. The animated walls and particles remain streamed. */
+    /** Only cache settled geometry. Wall color is fixed per source and alpha varies by cell and direction. */
     private final class SurfaceCache {
 
         private static final int MAX_BATCHES = 16;
@@ -557,6 +548,13 @@ public final class LinkNodeVisualHandler {
         private final TextureSet[] materials = new TextureSet[MAX_BATCHES];
         private final int[] ends = new int[MAX_BATCHES];
         private final MiaoVisonLiteMesh[][] meshes = new MiaoVisonLiteMesh[2][MAX_BATCHES];
+        private static final int WALL_BATCHES = (SOURCE_LIMIT + SOURCE_BATCH_LIMIT - 1) / SOURCE_BATCH_LIMIT;
+        private final MiaoVisonLiteMesh[] walls = new MiaoVisonLiteMesh[WALL_BATCHES];
+        private final MiaoVisonLiteMesh[] filtered = new MiaoVisonLiteMesh[WALL_BATCHES];
+        private final LinkNodeWallView view = new LinkNodeWallView();
+        private final ResourceLocation wallLocation = new ResourceLocation("gtswn", "dynamic/link_node/wall");
+        private DynamicTexture lightMap;
+        private int wallCount, filteredCount;
         private LinkNodeVisuals.Geometry model;
         private int x, y, z, batches, stable;
         private float opacity;
@@ -591,7 +589,10 @@ public final class LinkNodeVisualHandler {
             MiaoVisonLiteMaterialBatch.Frame frame = MiaoVisonLiteMesh.currentFrame(Tessellator.instance);
             if (frame == null) return false;
             if (batches != 0) {
-                if (meshes[0][0].matches(frame)) return true;
+                if (meshes[0][0].matches(frame)) {
+                    prepareWalls(frame);
+                    return true;
+                }
                 clear();
                 return false;
             }
@@ -627,6 +628,7 @@ public final class LinkNodeVisualHandler {
                         start = end;
                     }
                 }
+                prepareWalls(frame);
                 return true;
             } catch (RuntimeException | Error failure) {
                 clear();
@@ -644,8 +646,97 @@ public final class LinkNodeVisualHandler {
             }
         }
 
+        private void prepareWalls(MiaoVisonLiteMaterialBatch.Frame frame) {
+            boolean settled = view.settled();
+            if (!settled && filteredCount > 0) clearFiltered();
+            // Amortize uploads. Full geometry remains available the instant the view changes.
+            if (wallCount * SOURCE_BATCH_LIMIT < order.size()) {
+                walls[wallCount] = wallBatch(frame, wallCount, false);
+                wallCount++;
+            } else if (settled && filteredCount < wallCount) {
+                filtered[filteredCount] = wallBatch(frame, filteredCount, true);
+                filteredCount++;
+            }
+        }
+
+        private MiaoVisonLiteMesh wallBatch(MiaoVisonLiteMaterialBatch.Frame frame, int batch, boolean filter) {
+            int start = batch * SOURCE_BATCH_LIMIT;
+            int end = Math.min(order.size(), start + SOURCE_BATCH_LIMIT);
+            MiaoVisonLiteMesh.Builder data = new MiaoVisonLiteMesh.Builder(
+                (end - start) * LinkNodeVisuals.CELLS.size() * 24);
+            for (int j = start; j < end; j++) {
+                Source source = order.get(j);
+                TextureSet texture = source.texture;
+                for (int i = 0; i < LinkNodeVisuals.CELLS.size(); i++) {
+                    int ring = LinkNodeVisuals.CELLS.get(i).ring;
+                    int rgb = texture.voltageRgb;
+                    if (LinkNodeVisuals.voltageCell(ring, rgb, texture.voltagePercent)) {
+                        data.color((rgb >> 16 & 255) / 255F, (rgb >> 8 & 255) / 255F, (rgb & 255) / 255F, 1);
+                    } else if (source.energy) data.color(1, .7F, .14F, 1);
+                    else data.color(.87F, .3F, 1, 1);
+                    double[] points = model.wall(source.side, i);
+                    boolean projected = filter && view.project(points, source.localX, source.localY, source.localZ);
+                    double u = (i + .5) / LinkNodeVisuals.WALL_COLUMNS, v = source.energy ? .25 : .75;
+                    for (int edge = 0; edge < 6; edge++) {
+                        if (projected && !view.mayCover(edge)) continue;
+                        int a = edge * 6;
+                        wallVertex(data, source, points, a, u, v);
+                        wallVertex(data, source, points, a + 6, u, v);
+                        wallVertex(data, source, points, a + 9, u, v);
+                        wallVertex(data, source, points, a + 3, u, v);
+                    }
+                }
+            }
+            return data.vertices() == 0 ? null : MiaoVisonLiteMesh.upload(frame, data, MiaoVisonLiteMesh.Quads.LIVE);
+        }
+
+        private void wallVertex(MiaoVisonLiteMesh.Builder data, Source source, double[] points, int offset, double u,
+            double v) {
+            data.vertex(
+                source.localX + points[offset],
+                source.localY + points[offset + 1],
+                source.localZ + points[offset + 2],
+                u,
+                v);
+        }
+
+        private void drawWalls(Minecraft mc) {
+            if (lightMap == null) {
+                lightMap = new DynamicTexture(LinkNodeVisuals.WALL_COLUMNS, 2);
+                mc.getTextureManager()
+                    .loadTexture(wallLocation, lightMap);
+            }
+            if (LinkNodeVisuals.writeWallAlpha(cellLight, opacity, lightMap.getTextureData()))
+                lightMap.updateDynamicTexture();
+            mc.getTextureManager()
+                .bindTexture(wallLocation);
+            for (int i = 0; i < wallCount; i++) {
+                MiaoVisonLiteMesh mesh = i < filteredCount ? filtered[i] : walls[i];
+                if (mesh != null) mesh.draw();
+            }
+        }
+
+        private void deleteLightMap() {
+            if (lightMap != null) lightMap.deleteGlTexture();
+            lightMap = null;
+        }
+
+        private void clearFiltered() {
+            for (int i = 0; i < filteredCount; i++) {
+                if (filtered[i] != null) filtered[i].close();
+                filtered[i] = null;
+            }
+            filteredCount = 0;
+        }
+
         private void clear() {
             if (model == null) return;
+            clearFiltered();
+            for (int i = 0; i < wallCount; i++) {
+                walls[i].close();
+                walls[i] = null;
+            }
+            wallCount = 0;
             for (int i = 0; i < MAX_BATCHES; i++) {
                 for (MiaoVisonLiteMesh[] pass : meshes) {
                     if (pass[i] != null) pass[i].close();
@@ -743,7 +834,7 @@ public final class LinkNodeVisualHandler {
             int voltageRgb = source.voltageRgb();
             for (int i = 0; i < LinkNodeVisuals.CELLS.size(); i++) {
                 Cell cell = LinkNodeVisuals.CELLS.get(i);
-                double depth = cellDepth[i];
+                double depth = geometry.depth(i);
                 double light = cellLight[source.energy ? 0 : 1][i];
                 int rgb = LinkNodeVisuals.cellRgb(cell.ring, source.energy, voltageRgb, Config.tapVoltageColorPercent);
                 boolean tinted = LinkNodeVisuals.voltageCell(cell.ring, voltageRgb, Config.tapVoltageColorPercent);
@@ -777,55 +868,54 @@ public final class LinkNodeVisualHandler {
     private boolean prepareParticles(float partial, Frustrum frustum, double cameraX, double cameraY, double cameraZ) {
         boolean any = false;
         boolean high = Config.HONEYCOMB.equals(Config.tapMaterial);
+        int tintPercent = high && Config.tapVoltageColorsEnabled ? Config.tapVoltageColorPercent : 0;
+        double distanceLimit = (double) Config.tapRenderDistance * Config.tapRenderDistance;
         for (Particle particle : particles) {
             particle.render = false;
-            if (!particle.source.visibleThisFrame(frustum) || !particle.source.particlesReady(partial)) continue;
+            Source source = particle.source;
+            if (!source.visibleThisFrame(frustum)) continue;
+            boolean ready = source.preparedFrame == renderFrame
+                ? source.frameElapsed >= LinkNodeInstallAnimation.DURATION_TICKS
+                : source.particlesReady(partial);
+            if (!ready) continue;
             double age = particle.age + partial;
             double progress = age / particle.life;
-            if (high && particle.cell == null) particle.cell = LinkNodeVisuals.nearestCell(particle.u, particle.v);
+            double u = particle.u, v = particle.v;
+            if (high && particle.cell == null) particle.cell = LinkNodeVisuals.nearestCell(u, v);
             double depth = LinkNodeVisuals.particleDepth(
                 high ? particle.cell : null,
                 Config.linkNodeDepth,
                 Config.linkNodeRelief,
-                particle.source.energy,
+                source.energy,
                 progress);
-            particle.x = particle.source.host.xCoord
-                + LinkNodeVisuals.pointCoordinate(particle.source.side, 0, particle.u, particle.v, depth);
-            particle.y = particle.source.host.yCoord
-                + LinkNodeVisuals.pointCoordinate(particle.source.side, 1, particle.u, particle.v, depth);
-            particle.z = particle.source.host.zCoord
-                + LinkNodeVisuals.pointCoordinate(particle.source.side, 2, particle.u, particle.v, depth);
-            double dx = particle.x - cameraX, dy = particle.y - cameraY, dz = particle.z - cameraZ;
-            if (dx * dx + dy * dy + dz * dz > (double) Config.tapRenderDistance * Config.tapRenderDistance) continue;
+            double x = source.host.xCoord + LinkNodeVisuals.pointCoordinate(source.side, 0, u, v, depth);
+            double y = source.host.yCoord + LinkNodeVisuals.pointCoordinate(source.side, 1, u, v, depth);
+            double z = source.host.zCoord + LinkNodeVisuals.pointCoordinate(source.side, 2, u, v, depth);
+            if (distanceSquared(x, y, z, cameraX, cameraY, cameraZ) > distanceLimit) continue;
             any = true;
             particle.render = true;
-            int rgb = LinkNodeVisuals.particleVoltageRgb(
-                particle.u,
-                particle.v,
-                particle.source.voltageRgb(),
-                Config.tapVoltageColorPercent);
-            boolean energy = particle.source.energy;
-            particle.red = rgb >= 0 ? (rgb >> 16 & 255) / 255F : energy ? 1 : .95F;
-            particle.green = rgb >= 0 ? (rgb >> 8 & 255) / 255F : energy ? .78F : .35F;
-            particle.blue = rgb >= 0 ? (rgb & 255) / 255F : energy ? .25F : 1;
+            particle.x = x - originX;
+            particle.y = y - originY;
+            particle.z = z - originZ;
+            if (particle.tintPercent != tintPercent) particle.updateColor(tintPercent);
             particle.bodyAlpha = (float) LinkNodeVisuals.particleOpacity(age, particle.life, false);
             particle.glowAlpha = (float) LinkNodeVisuals.particleOpacity(age, particle.life, true);
-            particle.renderRadius = particle.radius * 1.5 * Config.tapParticleSizePercent / 100D;
         }
         return any;
     }
 
     private void drawParticles(boolean glow) {
         Tessellator tess = Tessellator.instance;
+        double radius = .0238 * 1.5 * Config.tapParticleSizePercent / 100D * (glow ? 1.85 : 1);
         tess.startDrawingQuads();
         for (Particle particle : particles) {
             if (!particle.render) continue;
             VoxelGeometry.tessellatedCube(
                 tess,
-                particle.x - originX,
-                particle.y - originY,
-                particle.z - originZ,
-                particle.renderRadius * (glow ? 1.85 : 1),
+                particle.x,
+                particle.y,
+                particle.z,
+                radius,
                 particle.red,
                 particle.green,
                 particle.blue,
@@ -924,12 +1014,13 @@ public final class LinkNodeVisualHandler {
     private final class Particle {
 
         private final Source source;
-        private final double u, v, radius;
+        private final double u, v;
         private final int life;
         private Cell cell;
         private int age;
         private boolean render;
-        private double x, y, z, renderRadius;
+        private double x, y, z;
+        private int tintPercent = -1;
         private float red, green, blue, bodyAlpha, glowAlpha;
 
         private Particle(Source source) {
@@ -937,8 +1028,16 @@ public final class LinkNodeVisualHandler {
             double[] xy = LinkNodeVisuals.sampleColumn(world.rand);
             u = xy[0];
             v = xy[1];
-            radius = .0238;
             life = 24 + world.rand.nextInt(17);
+        }
+
+        // Column coordinates and machine tier are fixed for this particle. Zero means tint is disabled.
+        private void updateColor(int percent) {
+            tintPercent = percent;
+            int rgb = percent == 0 ? -1 : LinkNodeVisuals.particleVoltageRgb(u, v, source.machineRgb, percent);
+            red = rgb >= 0 ? (rgb >> 16 & 255) / 255F : source.energy ? 1 : .95F;
+            green = rgb >= 0 ? (rgb >> 8 & 255) / 255F : source.energy ? .78F : .35F;
+            blue = rgb >= 0 ? (rgb & 255) / 255F : source.energy ? .25F : 1;
         }
     }
 

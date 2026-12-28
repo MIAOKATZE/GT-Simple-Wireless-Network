@@ -57,42 +57,38 @@ public class LinkNodePackedGeometryTest {
     }
 
     @Test
-    public void threeCapQuadsKeepAllSixTrianglesInOrderWithUvColorAndWorldFloatPositions() {
-        for (double depth : new double[] { -.1, .08, .5 }) {
-            for (double relief : new double[] { -1, 0, 1 }) {
-                Geometry geometry = new Geometry(depth, relief);
-                for (int side = 0; side < 6; side++) {
-                    for (int i = 0; i < LinkNodeVisuals.CELLS.size(); i++) {
-                        Cell cell = LinkNodeVisuals.CELLS.get(i);
-                        for (double host : new double[] { 0, -29999984, 29999984 }) {
-                            List<Vertex> original = new ArrayList<>(), compact = new ArrayList<>();
-                            Vertex[] vertices = new Vertex[8];
-                            for (int vertex = 0; vertex < 8; vertex++) {
-                                vertices[vertex] = vertex(
-                                    geometry.surface(side, i),
-                                    vertex * 3,
-                                    host,
-                                    cell.textureU(vertex),
-                                    cell.textureV(vertex),
-                                    color(i));
-                            }
-                            for (int edge = 0; edge < 6; edge++) {
-                                add(original, vertices, 0, edge + 1, edge + 2, 0);
-                            }
-                            for (int edge = 0; edge < 6; edge += 2) {
-                                add(compact, vertices, edge + 1, edge + 2, edge + 3, 0);
-                            }
-                            assertTriangles(quads(original), quads(compact));
-                            assertEquals(6, quads(compact).size());
-                        }
-                    }
-                }
+    public void twoTrapezoidsCoverExactlyTheFanAreaWithTheSameWinding() {
+        Geometry geometry = new Geometry(.125, .65);
+        for (int index = 0; index < LinkNodeVisuals.CELLS.size(); index++) {
+            Cell cell = LinkNodeVisuals.CELLS.get(index);
+            List<Vertex> actual = new ArrayList<>();
+            geometry.emitSurface(
+                (x, y, z, u, v) -> actual.add(new Vertex((float) x, (float) y, (float) z, (float) u, (float) v, 0)),
+                0,
+                index,
+                0,
+                0,
+                0);
+            double area = 0;
+            for (int edge = 0; edge < 6; edge++) {
+                area += (cell.surfaceU(edge) - cell.u) * (cell.surfaceV(edge + 1) - cell.v)
+                    - (cell.surfaceV(edge) - cell.v) * (cell.surfaceU(edge + 1) - cell.u);
             }
+            List<Vertex[]> triangles = quads(actual);
+            assertEquals(4, triangles.size());
+            double drawn = 0;
+            for (Vertex[] triangle : triangles) {
+                Vertex a = triangle[0], b = triangle[1], c = triangle[2];
+                double winding = (b.u - a.u) * (c.v - a.v) - (b.v - a.v) * (c.u - a.u);
+                assertTrue(area * winding > 0);
+                drawn += winding;
+            }
+            assertEquals(area, drawn, 1E-7);
         }
     }
 
     @Test
-    public void residentAndStreamedCapsHaveTheSameLocalVerticesAndUvsAsTheOriginalFans() {
+    public void residentAndStreamedCapsPreserveAllOuterCornersAndUvsAcrossOrigins() {
         Geometry geometry = new Geometry(.125, .65);
         for (int side = 0; side < 6; side++) {
             for (int block : new int[] { -29999900, -1, 0, 1, 29999900 }) {
@@ -112,7 +108,8 @@ public class LinkNodePackedGeometryTest {
                             (float) cell.textureV(v),
                             tint);
                     }
-                    for (int edge = 0; edge < 6; edge++) add(expected, corners, 0, edge + 1, edge + 2, 0);
+                    add(expected, corners, 1, 2, 3, 4);
+                    add(expected, corners, 4, 5, 6, 7);
                     geometry.emitSurface(
                         (x, y, z, u, v) -> actual
                             .add(new Vertex((float) x, (float) y, (float) z, (float) u, (float) v, tint)),
