@@ -225,14 +225,15 @@ public class MTEWirelessEnergyMonitor extends MTEMonitor implements IMetricsExpo
             }
         }
 
-        if (redstoneDue) {
-            updateRedstoneOutput(tickSnapshot, sourceReady);
-            lastRedstoneCheckTick = worldTick;
-        }
-
+        // Rate-anchored redstone reads the cached slopes, including this tick's sample when due.
         if (uiDue) {
             updateSmartEUT(worldTick, tickSnapshot, sourceReady);
             textCacheDirty = true;
+        }
+
+        if (redstoneDue) {
+            updateRedstoneOutput(tickSnapshot, sourceReady);
+            lastRedstoneCheckTick = worldTick;
         }
     }
 
