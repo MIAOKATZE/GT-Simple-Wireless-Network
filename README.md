@@ -281,8 +281,8 @@ Wall, floor and ceiling displays support rectangular layouts up to **64 × 64 bl
 ## BetterQuesting Questline
 
 <p align="center">
-  <a href="images/BetterQuest.png"><img src="images/BetterQuest.png" width="900" alt="GTSWN BetterQuesting Questline"></a><br>
-  <em>32 bilingual quest nodes · 30 count toward chapter completion</em>
+  <a href="images/quests/main-en.webp"><img src="images/quests/main-en.webp" width="900" alt="Wireless Network · 32 quests branching out from the Wireless Network Link Terminal"></a><br>
+  <em>Wireless Network · 32 quests · 30 count toward chapter completion</em>
 </p>
 
 The quest line covers generator connections, wireless energy storage, quantum ME networks, grouped matrix inputs, Factory Mode and wall dashboards.

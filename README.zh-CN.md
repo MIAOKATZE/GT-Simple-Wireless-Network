@@ -281,8 +281,8 @@
 ## BetterQuesting 任务线
 
 <p align="center">
-  <a href="images/BetterQuest.png"><img src="images/BetterQuest.png" width="900" alt="GTSWN BetterQuesting 任务线"></a><br>
-  <em>32 个双语任务节点，30 项计入章节完成度</em>
+  <a href="images/quests/main-zh.webp"><img src="images/quests/main-zh.webp" width="900" alt="简易无线网络 · 从无线网络链路终端展开的 32 项任务及其前置关系"></a><br>
+  <em>简易无线网络 · 32 项任务，其中 30 项计入章节完成度</em>
 </p>
 
 任务线涵盖发电机并网、无线储能、ME 量子网络、矩阵编组输入、工厂模式和墙面仪表盘。
