@@ -388,7 +388,9 @@ public final class PacketQuantumMigration implements IMessage {
             // Identical consecutive heartbeats validate at the same server tick. Keep target changes observable.
             if (next.action == HOLD && !queue.isEmpty()) {
                 PacketQuantumMigration last = queue.peekLast().message;
-                if (last.action == HOLD && last.session == next.session && last.x == next.x && last.y == next.y
+                if (last.action == HOLD && last.session == next.session
+                    && last.x == next.x
+                    && last.y == next.y
                     && last.z == next.z) return;
             }
             if (queue.size() < 64) queue.add(request);

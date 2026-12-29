@@ -182,7 +182,8 @@ public class PacketSessionLifecycleTest {
                 return true;
             }
         }, player);
-        Constructor<MessageContext> context = MessageContext.class.getDeclaredConstructor(INetHandler.class, Side.class);
+        Constructor<MessageContext> context = MessageContext.class
+            .getDeclaredConstructor(INetHandler.class, Side.class);
         context.setAccessible(true);
         return context.newInstance(handler, Side.SERVER);
     }

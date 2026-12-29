@@ -21,8 +21,13 @@ public final class RfApiProbe extends URLClassLoader {
     private boolean requested;
 
     private RfApiProbe(Class<?> bridge, boolean available) {
-        super(new URL[] { bridge.getProtectionDomain().getCodeSource().getLocation() }, bridge.getClassLoader());
-        owner = bridge.getEnclosingClass().getName();
+        super(
+            new URL[] { bridge.getProtectionDomain()
+                .getCodeSource()
+                .getLocation() },
+            bridge.getClassLoader());
+        owner = bridge.getEnclosingClass()
+            .getName();
         this.available = available;
     }
 
@@ -31,7 +36,8 @@ public final class RfApiProbe extends URLClassLoader {
         Arrays.fill(parameters, ItemStack.class);
         for (boolean available : new boolean[] { true, false }) {
             try (RfApiProbe loader = new RfApiProbe(bridge, available)) {
-                Method entry = loader.loadClass(bridge.getName()).getDeclaredMethod(method, parameters);
+                Method entry = loader.loadClass(bridge.getName())
+                    .getDeclaredMethod(method, parameters);
                 entry.setAccessible(true);
                 assertEquals(available, entry.invoke(null, (Object[]) stacks));
                 assertTrue("RF bridge never requested IEnergyContainerItem", loader.requested);
