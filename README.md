@@ -82,16 +82,12 @@ The Link Node panel displays real-time voltage, amperage limit, buffer capacity,
 
 ### Grid Teams
 
-Press `]` or run `/gtswn team` to invite players or apply to join a team. Anyone can share EU, computation and data on **GTNH’s native wireless network** without operator access. You can rebind the shortcut in Controls.
-
 <p align="center">
-  <a href="images/ui/grid-team-members-zh.png"><img src="images/ui/grid-team-members-zh.png" width="840" alt="Grid Teams showing a leader and a member online in the Chinese interface"></a><br>
-  <em>Check member roles, online status and who owns the underlying GTNH grid.</em>
+  <a href="images/ui/grid-team-members-zh.png"><img src="images/ui/grid-team-members-zh.png" width="840" alt="Grid Teams member list"></a>
 </p>
 
 <p align="center">
-  <a href="images/ui/grid-team-emblem-zh.png"><img src="images/ui/grid-team-emblem-zh.png" width="840" alt="Chinese emblem editor with a 16×16 canvas, color palette and 24 presets"></a><br>
-  <em>Team leaders can choose one of 24 presets or draw an emblem on a 16×16 canvas.</em>
+  <a href="images/ui/grid-team-emblem-zh.png"><img src="images/ui/grid-team-emblem-zh.png" width="630" alt="Team emblem editor and presets"></a>
 </p>
 
 ### Grid Visualization

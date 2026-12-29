@@ -84,16 +84,12 @@
 
 ### 电网组队
 
-按默认键 `]` 或输入 `/gtswn team`，邀请队友或申请加入已有队伍。普通玩家也能通过 **GTNH 原生无线网络**共享电力、算力和数据。快捷键可在控制设置中改绑。
-
 <p align="center">
-  <a href="images/ui/grid-team-members-zh.png"><img src="images/ui/grid-team-members-zh.png" width="840" alt="电网组队「我的网络」页面，队长和成员均在线"></a><br>
-  <em>在「我的网络」查看成员身份、在线状态和原生电网持有人。</em>
+  <a href="images/ui/grid-team-members-zh.png"><img src="images/ui/grid-team-members-zh.png" width="840" alt="电网组队成员列表"></a>
 </p>
 
 <p align="center">
-  <a href="images/ui/grid-team-emblem-zh.png"><img src="images/ui/grid-team-emblem-zh.png" width="840" alt="绘制队标窗口中的 16×16 画布、调色板和 24 款预设"></a><br>
-  <em>队长可从 24 款预设中选择队标，也可以在 16×16 画布上自己绘制。</em>
+  <a href="images/ui/grid-team-emblem-zh.png"><img src="images/ui/grid-team-emblem-zh.png" width="630" alt="绘制队标与预设"></a>
 </p>
 
 ### 电网可视化
