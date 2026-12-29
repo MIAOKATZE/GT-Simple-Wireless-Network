@@ -201,15 +201,23 @@ def verify_gtswn_repo(repo: Path) -> list[GtswnFinding]:
         findings.append(GtswnFinding("mod_annotation.missing_mod_file", mod_j_rel, "Missing GTSimpleWirelessNetwork.java"))
     else:
         mod_src = mod_j.read_text(encoding="utf-8", errors="replace")
-        m2 = re.search(r"required-after:miaokatzecore@\[([^,\]]+),", mod_src)
+        code = _strip_java_comments(mod_src)
+        match = re.search(r'(?m)^\s*@Mod\s*\((?:[^"()]|"(?:\\.|[^"\\])*")*?'
+                          r'\bdependencies\s*=\s*"([^"]*)"\s*[,)]', code)
+        dependencies = match[1] if match else ""
+        orders = {token.strip().partition("@")[0] for token in dependencies.split(";")}
+        m2 = re.search(r"(?:^|;)\s*required-after:miaokatzecore@\[([^,\]]+),", dependencies)
         if not m2:
             findings.append(GtswnFinding("mod_annotation.missing_core_dep", mod_j_rel, "@Mod dependencies missing required-after:miaokatzecore@[X,)"))
         elif core_ver and m2.group(1) != core_ver:
             findings.append(GtswnFinding("mod_annotation.core_version_drift", mod_j_rel, f"@Mod '{m2.group(1)}' != deps '{core_ver}'"))
-        if not re.search(r"required-before:gregtech\b", mod_src):
+        if "required-before:gregtech" not in orders:
             findings.append(GtswnFinding("mod_annotation.missing_gregtech_order", mod_j_rel, "@Mod dependencies missing required-before:gregtech"))
-        if not re.search(r"required-after:appliedenergistics2\b", mod_src):
+        if "required-after:appliedenergistics2" not in orders:
             findings.append(GtswnFinding("mod_annotation.missing_ae2_dep", mod_j_rel, "@Mod dependencies missing required-after:appliedenergistics2"))
+        for name in ("betterquesting", "Baubles"):
+            if {order for order in orders if order.endswith(":" + name)} != {f"after:{name}"}:
+                findings.append(GtswnFinding("mod_annotation.optional_order", mod_j_rel, f"Expected optional after:{name} only"))
         _check_server_stopped_cleanups(mod_src, mod_j_rel, findings)
     _check_production_boundary(repo, findings)
     _check_c2s_packet_guards(repo, findings)

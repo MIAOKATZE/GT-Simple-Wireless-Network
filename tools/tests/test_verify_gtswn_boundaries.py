@@ -21,7 +21,7 @@ def _mk(root: Path, c1: str = "1.0.3", c2: str = "1.0.3") -> None:
     m = root / "src/main/java/com/miaokatze/gtswn/main/GTSimpleWirelessNetwork.java"
     m.parent.mkdir(parents=True, exist_ok=True)
     m.write_text(
-        f'@Mod(dependencies = "required-before:gregtech;required-after:appliedenergistics2;required-after:miaokatzecore@[{c2},)")\n'
+        f'@Mod(dependencies = "required-before:gregtech;required-after:appliedenergistics2;required-after:miaokatzecore@[{c2},);after:betterquesting;after:Baubles")\n'
         "public class GTSimpleWirelessNetwork {\n"
         "    public void serverStopped(FMLServerStoppedEvent event) {\n"
         "        CoverUiRedirectQueue.clear();\n"
@@ -47,6 +47,32 @@ def _run_main(argv: list[str]) -> tuple[int, str, str]:
 
 
 class Tests(unittest.TestCase):
+    def test_dependency_order_must_be_in_mod_annotation(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _mk(root)
+            mod = root / "src/main/java/com/miaokatze/gtswn/main/GTSimpleWirelessNetwork.java"
+            source = mod.read_text(encoding="utf-8")
+            for token in ("", "required-before:gregtech-extra", "required-before:gregtech@[5,)"):
+                with self.subTest(token=token):
+                    changed = source.replace("required-before:gregtech", token)
+                    mod.write_text('/* @Mod(dependencies = "required-before:gregtech") */\n'
+                                   + changed + '\n// required-before:gregtech\n', encoding="utf-8")
+                    rules = {f.rule for f in v.verify_gtswn_repo(root)}
+                    self.assertEqual("mod_annotation.missing_gregtech_order" in rules, "@" not in token)
+
+    def test_optional_integrations_are_order_only(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _mk(root)
+            mod = root / "src/main/java/com/miaokatze/gtswn/main/GTSimpleWirelessNetwork.java"
+            source = mod.read_text(encoding="utf-8")
+            for name in ("betterquesting", "Baubles"):
+                for replacement in ("", "required-after:" + name, "after:" + name + ";required-after:" + name):
+                    with self.subTest(name=name, replacement=replacement):
+                        mod.write_text(source.replace("after:" + name, replacement), encoding="utf-8")
+                        self.assertIn("mod_annotation.optional_order", {f.rule for f in v.verify_gtswn_repo(root)})
+
     def test_no_optional_driver_or_hidden_probe_in_production(self):
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
