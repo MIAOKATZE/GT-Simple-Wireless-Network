@@ -3,16 +3,16 @@
 
 package com.miaokatze.gtswn.network;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.HashMap;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
+import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
@@ -48,9 +48,10 @@ public final class PacketQuantumMigration implements IMessage {
     public static final int HOLD = 1;
     public static final int CANCEL = 2;
     public static final int COMPLETE = 3;
-    private static final Map<UUID, Inbox> PENDING = new ConcurrentHashMap<>();
-    private static final Map<UUID, Charge> CHARGES = new HashMap<>();
-    private static final Map<UUID, Long> LAST_SESSION = new HashMap<>();
+    // An entity owns its intents and charge. Only the replay barrier survives respawn on the same connection.
+    private static final Map<EntityPlayerMP, Inbox> PENDING = Collections.synchronizedMap(new IdentityHashMap<>());
+    private static final Map<EntityPlayerMP, Charge> CHARGES = new IdentityHashMap<>();
+    private static final Map<NetHandlerPlayServer, Long> LAST_SESSION = new IdentityHashMap<>();
     private static final QuantumMigrationAnnouncements ANNOUNCEMENTS = new QuantumMigrationAnnouncements();
     private static long serverTick;
     int action = -1;
@@ -100,13 +101,16 @@ public final class PacketQuantumMigration implements IMessage {
     private static final Drain SELF_DRAIN = new Drain();
     private static final com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger DRAIN_TRIGGER = new com.miaokatze.gtswn.common.util.SelfArmingMainThreadQueue.Trigger(
         () -> SELF_DRAIN.tick(com.miaokatze.gtswn.common.util.ServerTickTaskQueue.END_EVENT),
-        () -> !CHARGES.isEmpty() || hasPendingInbox());
+        () -> !CHARGES.isEmpty() || !PENDING.isEmpty());
 
-    private static boolean hasPendingInbox() {
-        for (Inbox inbox : PENDING.values()) {
-            if (!inbox.isEmpty()) return true;
+    /** Detach a whole batch so cancellation and its queued intents share the same cutoff. */
+    private static Inbox[] takePending() {
+        synchronized (PENDING) {
+            Inbox[] batch = PENDING.values()
+                .toArray(new Inbox[0]);
+            PENDING.clear();
+            return batch;
         }
-        return false;
     }
 
     public static class Handler implements IMessageHandler<PacketQuantumMigration, IMessage> {
@@ -115,8 +119,10 @@ public final class PacketQuantumMigration implements IMessage {
         public IMessage onMessage(PacketQuantumMigration message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().playerEntity;
             if (player != null && message.action >= BEGIN && message.action <= COMPLETE && message.session > 0) {
-                Inbox inbox = PENDING.computeIfAbsent(player.getUniqueID(), ignored -> new Inbox());
-                inbox.add(new Request(player, message));
+                synchronized (PENDING) {
+                    PENDING.computeIfAbsent(player, ignored -> new Inbox())
+                        .add(new Request(player, message));
+                }
                 DRAIN_TRIGGER.arm();
             }
             return null;
@@ -130,25 +136,24 @@ public final class PacketQuantumMigration implements IMessage {
             serverTick++;
             if (serverTick % 20 == 0) ANNOUNCEMENTS.expire(System.nanoTime());
             // Drain intents before validating/committing, so a same-tick CANCEL always wins.
-            for (Inbox inbox : PENDING.values()) {
+            for (Inbox inbox : takePending()) {
                 Request cancellation = inbox.pollCancellation();
                 if (cancellation != null) handle(cancellation);
                 Request request;
-                for (int processed = 0; processed < 64 && (request = inbox.poll()) != null; processed++) {
+                while ((request = inbox.poll()) != null) {
                     try {
                         handle(request);
                     } catch (RuntimeException failure) {
-                        stop(request.player.getUniqueID());
+                        stop(request.player);
                         result(request.player, request.message.session, PacketQuantumMigrationResult.REJECTED);
                         GTSimpleWirelessNetwork.LOG.error("[Quantum migration] Request failed", failure);
                     }
                 }
             }
-            Iterator<Map.Entry<UUID, Charge>> iterator = CHARGES.entrySet()
+            Iterator<Charge> iterator = CHARGES.values()
                 .iterator();
             while (iterator.hasNext()) {
-                Charge charge = iterator.next()
-                    .getValue();
+                Charge charge = iterator.next();
                 try {
                     if (!charge.progress.validate(serverTick, charge.valid())) {
                         charge.clearUse();
@@ -168,7 +173,7 @@ public final class PacketQuantumMigration implements IMessage {
                 } catch (RuntimeException failure) {
                     charge.clearUse();
                     // Removal above can precede a backend exception.
-                    if (CHARGES.get(charge.player.getUniqueID()) == charge) iterator.remove();
+                    if (CHARGES.get(charge.player) == charge) iterator.remove();
                     result(charge.player, charge.session, PacketQuantumMigrationResult.REJECTED);
                     GTSimpleWirelessNetwork.LOG.error("[Quantum migration] Charge failed", failure);
                 }
@@ -177,10 +182,10 @@ public final class PacketQuantumMigration implements IMessage {
 
         @SubscribeEvent
         public void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-            UUID id = event.player.getUniqueID();
-            stop(id);
-            LAST_SESSION.remove(id);
-            PENDING.remove(id);
+            if (!(event.player instanceof EntityPlayerMP player)) return;
+            stop(player);
+            LAST_SESSION.remove(player.playerNetServerHandler);
+            PENDING.remove(player);
         }
     }
 
@@ -188,21 +193,21 @@ public final class PacketQuantumMigration implements IMessage {
         EntityPlayerMP player = request.player;
         if (!PlayerRequestQueue.isOnline(player)) return;
         PacketQuantumMigration message = request.message;
-        UUID id = player.getUniqueID();
-        Charge charge = CHARGES.get(id);
+        NetHandlerPlayServer connection = player.playerNetServerHandler;
+        Charge charge = CHARGES.get(player);
         if (message.action == CANCEL) {
             // IDs increase per connection. A cancellation is also a barrier against queued BEGINs.
-            Long previous = LAST_SESSION.get(id);
-            if (previous == null || message.session > previous) LAST_SESSION.put(id, message.session);
-            if (charge != null && charge.player == player && charge.session <= message.session) stop(id);
+            Long previous = LAST_SESSION.get(connection);
+            if (previous == null || message.session > previous) LAST_SESSION.put(connection, message.session);
+            if (charge != null && charge.session <= message.session) stop(player);
             return;
         }
         if (message.action == BEGIN) {
-            Long previous = LAST_SESSION.get(id);
+            Long previous = LAST_SESSION.get(connection);
             if (previous != null && message.session <= previous) return;
             // A new BEGIN cannot replace an active credential or reset its timer.
             if (charge != null) return;
-            LAST_SESSION.put(id, message.session);
+            LAST_SESSION.put(connection, message.session);
             ItemStack stack = player.getHeldItem();
             if (!basicValid(player, stack) || !pointing(player, message.x, message.y, message.z)
                 || !QuantumNetworkMigration.canStart(player, stack, player.worldObj, message.x, message.y, message.z)) {
@@ -212,13 +217,13 @@ public final class PacketQuantumMigration implements IMessage {
             // canStart synchronizes terminal migrations; snapshot the resulting anchor, never the stale packet state.
             charge = new Charge(player, stack, message);
             player.setItemInUse(stack, stack.getMaxItemUseDuration());
-            CHARGES.put(id, charge);
+            CHARGES.put(player, charge);
             announceStart(charge);
             return;
         }
-        if (charge == null || charge.player != player || charge.session != message.session) return;
+        if (charge == null || charge.session != message.session) return;
         if (charge.x != message.x || charge.y != message.y || charge.z != message.z) {
-            stop(id);
+            stop(player);
         } else if (message.action == HOLD) {
             charge.progress.heartbeat(serverTick);
         } else if (message.action == COMPLETE) {
@@ -226,8 +231,8 @@ public final class PacketQuantumMigration implements IMessage {
         }
     }
 
-    private static void stop(UUID id) {
-        Charge charge = CHARGES.remove(id);
+    private static void stop(EntityPlayerMP player) {
+        Charge charge = CHARGES.remove(player);
         if (charge != null) {
             charge.clearUse();
             result(charge.player, charge.session, PacketQuantumMigrationResult.CANCELLED);
@@ -365,30 +370,38 @@ public final class PacketQuantumMigration implements IMessage {
 
     static final class Inbox {
 
-        private final ConcurrentLinkedQueue<Request> queue = new ConcurrentLinkedQueue<>();
+        private final ArrayDeque<Request> queue = new ArrayDeque<>(4);
         private Request cancellation;
 
-        synchronized void add(Request request) {
-            if (request.message.action == CANCEL) {
-                if (cancellation == null || request.message.session > cancellation.message.session)
-                    cancellation = request;
+        void add(Request request) {
+            PacketQuantumMigration next = request.message;
+            if (next.action == CANCEL) {
+                if (cancellation == null || next.session > cancellation.message.session) cancellation = request;
                 return;
+            }
+            if (cancellation != null) {
+                long barrier = cancellation.message.session;
+                if (next.session <= barrier) return;
+                // Session IDs increase per connection. Retire the cancelled prefix once before admitting a new press.
+                while (!queue.isEmpty() && queue.peekFirst().message.session <= barrier) queue.removeFirst();
+            }
+            // Identical consecutive heartbeats validate at the same server tick. Keep target changes observable.
+            if (next.action == HOLD && !queue.isEmpty()) {
+                PacketQuantumMigration last = queue.peekLast().message;
+                if (last.action == HOLD && last.session == next.session && last.x == next.x && last.y == next.y
+                    && last.z == next.z) return;
             }
             if (queue.size() < 64) queue.add(request);
         }
 
-        synchronized Request pollCancellation() {
+        Request pollCancellation() {
             Request request = cancellation;
             cancellation = null;
             return request;
         }
 
-        synchronized Request poll() {
+        Request poll() {
             return queue.poll();
-        }
-
-        synchronized boolean isEmpty() {
-            return cancellation == null && queue.isEmpty();
         }
     }
 }

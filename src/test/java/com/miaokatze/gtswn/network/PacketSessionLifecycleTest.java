@@ -9,17 +9,29 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.ItemStack;
+import net.minecraft.network.INetHandler;
+import net.minecraft.network.NetHandlerPlayServer;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.dedicated.DedicatedPlayerList;
+import net.minecraft.server.dedicated.DedicatedServer;
+import net.minecraft.server.management.ServerConfigurationManager;
 
 import org.junit.Test;
 
 import com.miaokatze.gtswn.common.device.DeviceTerminalRequestQueue;
 import com.miaokatze.gtswn.common.util.PlayerRequestQueue;
+import com.miaokatze.gtswn.common.util.ServerTickTaskQueue;
 
 import cpw.mods.fml.common.gameevent.PlayerEvent;
+import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import cpw.mods.fml.relauncher.Side;
 
 public class PacketSessionLifecycleTest {
 
@@ -39,6 +51,11 @@ public class PacketSessionLifecycleTest {
         @Override
         public String getCommandSenderName() {
             return "same-player";
+        }
+
+        @Override
+        public ItemStack getHeldItem() {
+            throw new AssertionError("A cancelled or stale request must not inspect inventory");
         }
     }
 
@@ -144,6 +161,76 @@ public class PacketSessionLifecycleTest {
             assertTrue(((Map<?, ?>) field(PacketQuantumMigration.class, null, "LAST_SESSION")).isEmpty());
         } finally {
             PacketQuantumMigration.clearServerState();
+        }
+    }
+
+    @Test
+    public void lateCancelCannotMaskTheCurrentConnectionsMigrationCancel() throws Exception {
+        checkMigrationReconnect(false);
+    }
+
+    @Test
+    public void lateLogoutCannotDiscardTheCurrentConnectionsMigrationInboxOrBarrier() throws Exception {
+        checkMigrationReconnect(true);
+    }
+
+    private static MessageContext connection(Player player) throws Exception {
+        NetHandlerPlayServer handler = new NetHandlerPlayServer(null, new NetworkManager(false) {
+
+            @Override
+            public boolean isChannelOpen() {
+                return true;
+            }
+        }, player);
+        Constructor<MessageContext> context = MessageContext.class.getDeclaredConstructor(INetHandler.class, Side.class);
+        context.setAccessible(true);
+        return context.newInstance(handler, Side.SERVER);
+    }
+
+    private static void checkMigrationReconnect(boolean logoutBeforeDrain) throws Exception {
+        Player old = player(UUID.randomUUID()), current = player(old.id);
+        MessageContext previous = connection(old), replacement = connection(current);
+        DedicatedServer server = (DedicatedServer) allocate(DedicatedServer.class);
+        DedicatedPlayerList manager = (DedicatedPlayerList) allocate(DedicatedPlayerList.class);
+        Field players = ServerConfigurationManager.class.getDeclaredField("playerEntityList");
+        players.setAccessible(true);
+        players.set(manager, Collections.singletonList(current));
+        server.func_152361_a(manager);
+        Field singleton = MinecraftServer.class.getDeclaredField("mcServer");
+        singleton.setAccessible(true);
+        Object saved = singleton.get(null);
+        PacketQuantumMigration.Handler handler = new PacketQuantumMigration.Handler();
+        PacketQuantumMigration.Drain drain = new PacketQuantumMigration.Drain();
+        ServerTickTaskQueue.clearTasks();
+        PacketQuantumMigration.clearServerState();
+        try {
+            singleton.set(null, server);
+            handler.onMessage(new PacketQuantumMigration(PacketQuantumMigration.CANCEL, 5, 0, 0, 0), replacement);
+            if (logoutBeforeDrain) {
+                drain.logout(new PlayerEvent.PlayerLoggedOutEvent(old));
+            } else {
+                handler.onMessage(
+                    new PacketQuantumMigration(PacketQuantumMigration.CANCEL, Long.MAX_VALUE, 0, 0, 0),
+                    previous);
+            }
+            ServerTickTaskQueue.drainEnd();
+            Map<?, ?> barriers = (Map<?, ?>) field(PacketQuantumMigration.class, null, "LAST_SESSION");
+            assertEquals(1, barriers.size());
+            assertEquals(5L, barriers.get(current.playerNetServerHandler));
+            drain.logout(new PlayerEvent.PlayerLoggedOutEvent(old));
+            // A replay and a same-batch cancellation must both stop BEGIN before it reaches the held stack.
+            handler.onMessage(new PacketQuantumMigration(PacketQuantumMigration.BEGIN, 5, 0, 0, 0), replacement);
+            ServerTickTaskQueue.drainEnd();
+            handler.onMessage(new PacketQuantumMigration(PacketQuantumMigration.BEGIN, 6, 0, 0, 0), replacement);
+            handler.onMessage(new PacketQuantumMigration(PacketQuantumMigration.CANCEL, 6, 0, 0, 0), replacement);
+            ServerTickTaskQueue.drainEnd();
+            assertEquals(6L, barriers.get(current.playerNetServerHandler));
+            drain.logout(new PlayerEvent.PlayerLoggedOutEvent(current));
+            assertTrue(barriers.isEmpty());
+        } finally {
+            singleton.set(null, saved);
+            PacketQuantumMigration.clearServerState();
+            ServerTickTaskQueue.clearTasks();
         }
     }
 

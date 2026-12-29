@@ -60,6 +60,64 @@ public class PacketQuantumMigrationTest {
     }
 
     @Test
+    public void stalledServerRetainsOneShotCompleteAfterHeartbeatBurst() {
+        PacketQuantumMigration.Inbox inbox = new PacketQuantumMigration.Inbox();
+        inbox.add(request(PacketQuantumMigration.BEGIN, 5));
+        for (int index = 0; index < 300; index++) inbox.add(request(PacketQuantumMigration.HOLD, 5));
+        PacketQuantumMigration.Request complete = request(PacketQuantumMigration.COMPLETE, 5);
+        inbox.add(complete);
+        inbox.add(request(PacketQuantumMigration.HOLD, 5));
+        assertEquals(PacketQuantumMigration.BEGIN, inbox.poll().message.action);
+        int heartbeats = 0;
+        PacketQuantumMigration.Request next;
+        while ((next = inbox.poll()) != null && next.message.action == PacketQuantumMigration.HOLD) heartbeats++;
+        assertSame(complete, next);
+        assertEquals(1, heartbeats);
+        assertEquals(PacketQuantumMigration.HOLD, inbox.poll().message.action);
+        assertNull(inbox.poll());
+    }
+
+    @Test
+    public void shortPressesCancelledBeforeDrainCannotCrowdOutTheNextAttempt() {
+        PacketQuantumMigration.Inbox inbox = new PacketQuantumMigration.Inbox();
+        for (int session = 1; session <= 32; session++) {
+            inbox.add(request(PacketQuantumMigration.BEGIN, session));
+            inbox.add(request(PacketQuantumMigration.HOLD, session));
+            inbox.add(request(PacketQuantumMigration.CANCEL, session));
+        }
+        inbox.add(request(PacketQuantumMigration.BEGIN, 33));
+        inbox.add(request(PacketQuantumMigration.HOLD, 33));
+        inbox.add(request(PacketQuantumMigration.COMPLETE, 33));
+        long barrier = inbox.pollCancellation().message.session;
+        assertEquals(32, barrier);
+        PacketQuantumMigration.Request next;
+        int surviving = 0;
+        int[] expected = { PacketQuantumMigration.BEGIN, PacketQuantumMigration.HOLD, PacketQuantumMigration.COMPLETE };
+        while ((next = inbox.poll()) != null) {
+            if (next.message.session > barrier) assertEquals(expected[surviving++], next.message.action);
+        }
+        assertEquals(expected.length, surviving);
+    }
+
+    @Test
+    public void heartbeatCoalescingCannotHideAnotherTargetOrSession() {
+        PacketQuantumMigration.Inbox inbox = new PacketQuantumMigration.Inbox();
+        inbox.add(request(PacketQuantumMigration.HOLD, 5));
+        for (int axis = 0; axis < 3; axis++) {
+            PacketQuantumMigration.Request changed = request(PacketQuantumMigration.HOLD, 5);
+            changed.message.x = axis == 0 ? 1 : 0;
+            changed.message.y = axis == 1 ? 1 : 0;
+            changed.message.z = axis == 2 ? 1 : 0;
+            inbox.add(changed);
+            inbox.add(request(PacketQuantumMigration.HOLD, 5));
+        }
+        inbox.add(request(PacketQuantumMigration.HOLD, 6));
+        for (int i = 0; i < 7; i++) assertEquals(5, inbox.poll().message.session);
+        assertEquals(6, inbox.poll().message.session);
+        assertNull(inbox.poll());
+    }
+
+    @Test
     public void cancellationBypassesFullQueueAndRetainsHighestSessionBarrier() {
         PacketQuantumMigration.Inbox inbox = new PacketQuantumMigration.Inbox();
         for (int index = 0; index < 64; index++) inbox.add(request(PacketQuantumMigration.COMPLETE, 5));
