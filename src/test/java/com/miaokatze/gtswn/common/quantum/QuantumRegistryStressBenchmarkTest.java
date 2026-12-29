@@ -27,6 +27,8 @@ import org.objectweb.asm.Opcodes;
 
 import com.google.gson.GsonBuilder;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+
 /** Optional wall-clock experiment. Ordinary tests skip before constructing any fixture. */
 public class QuantumRegistryStressBenchmarkTest {
 
@@ -92,10 +94,10 @@ public class QuantumRegistryStressBenchmarkTest {
             this.metrics = metrics;
             Field backing = QuantumControllerRegistry.class.getDeclaredField("controllers");
             backing.setAccessible(true);
-            backing.set(this, new HashSet<Long>() {
+            backing.set(this, new LongOpenHashSet() {
 
                 @Override
-                public boolean contains(Object value) {
+                public boolean contains(long value) {
                     metrics.membershipProbes++;
                     return super.contains(value);
                 }
