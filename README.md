@@ -19,6 +19,7 @@ English · [简体中文](./README.zh-CN.md)
   <a href="https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest">Latest Release</a> ·
   <a href="https://miaokatze.com/en/guide/gtswn">Wiki</a> ·
   <a href="#wireless">Wireless Links</a> ·
+  <a href="#grid-teams">Grid Teams</a> ·
   <a href="#quantum">ME Quantum &amp; Matrix</a> ·
   <a href="#factory">Factory Mode</a> ·
   <a href="#dashboard">Dashboards</a>
@@ -78,6 +79,20 @@ Enable voltage colors to match the Honeycomb core to the machine’s GT voltage 
 </p>
 
 The Link Node panel displays real-time voltage, amperage limit, buffer capacity, stored EU, and next grid sync countdown.
+
+### Grid Teams
+
+Press `]` or run `/gtswn team` to invite players or apply to join a team. Anyone can share EU, computation and data on **GTNH’s native wireless network** without operator access. You can rebind the shortcut in Controls.
+
+<p align="center">
+  <a href="images/ui/grid-team-members-zh.png"><img src="images/ui/grid-team-members-zh.png" width="840" alt="Grid Teams showing a leader and a member online in the Chinese interface"></a><br>
+  <em>Check member roles, online status and who owns the underlying GTNH grid.</em>
+</p>
+
+<p align="center">
+  <a href="images/ui/grid-team-emblem-zh.png"><img src="images/ui/grid-team-emblem-zh.png" width="840" alt="Chinese emblem editor with a 16×16 canvas, color palette and 24 presets"></a><br>
+  <em>Team leaders can choose one of 24 presets or draw an emblem on a 16×16 canvas.</em>
+</p>
 
 ### Grid Visualization
 
