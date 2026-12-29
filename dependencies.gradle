@@ -112,10 +112,9 @@ dependencies {
 }
 
 // Keep the default compile dependency aligned with the Forge minimum and runtime download metadata.
-// Prefer explicit -P properties, then exact-version sibling ../MIAOKATZE-Core/build/libs/ builds, then fall back to Maven.
-def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.29"
-def resolveLocalCoreJar = { String explicitProp, String exactName ->
-    def explicit = project.findProperty(explicitProp)
+def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.35"
+def resolveLocalCoreJar = { String explicitProp ->
+    def explicit = providers.gradleProperty(explicitProp).orNull
     if (explicit) {
         def explicitFile = file(explicit)
         if (!explicitFile.isFile()) {
@@ -126,17 +125,28 @@ def resolveLocalCoreJar = { String explicitProp, String exactName ->
     if (providers.gradleProperty("miaokatzeCoreRepository").isPresent()) {
         return null
     }
-    def siblingLibs = file("../MIAOKATZE-Core/build/libs")
-    if (!siblingLibs.isDirectory()) {
-        return null
+    // Core's assemble index maps the embedded release to its Git-derived filename before tagging.
+    def index = layout.projectDirectory.file("../MIAOKATZE-Core/build/local-core/${coreVersion}.txt")
+    def stem = providers.fileContents(index).asText.orNull?.trim()
+    if (stem != null && !(stem ==~ /miaokatzecore-v\d+\.\d+\.\d+(?:-[A-Za-z0-9_.+-]+)?/)) {
+        throw new GradleException("Invalid Core index ${index.asFile}. Run assemble in MIAOKATZE-Core.")
     }
-    def exact = new File(siblingLibs, exactName)
-    return exact.isFile() ? exact : null
+    def base = stem ?: "miaokatzecore-v${coreVersion}"
+    def artifact = file("../MIAOKATZE-Core/build/libs/${base}-dev.jar")
+    if (!artifact.isFile()) {
+        if (stem == null) return null
+        throw new GradleException("Missing indexed Core JAR ${artifact}. Run assemble in MIAOKATZE-Core.")
+    }
+    new java.util.jar.JarFile(artifact).withCloseable { jar ->
+        def entry = jar.getEntry("mcmod.info")
+        def mods = entry ? jar.getInputStream(entry).withCloseable { new groovy.json.JsonSlurper().parse(it) } : []
+        if (!mods.any { it.modid == 'miaokatzecore' && it.version == coreVersion }) {
+            throw new GradleException("Expected MIAOKATZE Core ${coreVersion} in ${artifact}")
+        }
+    }
+    return artifact
 }
-def coreDevJar = resolveLocalCoreJar(
-    "miaokatzeCoreDevJar",
-    "miaokatzecore-v${coreVersion}-dev.jar"
-)
+def coreDevJar = resolveLocalCoreJar("miaokatzeCoreDevJar")
 
 dependencies {
     if (coreDevJar != null) {
