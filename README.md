@@ -87,7 +87,7 @@ The Link Node panel displays real-time voltage, amperage limit, buffer capacity,
 </p>
 
 <p align="center">
-  <a href="images/ui/grid-team-emblem-zh.png"><img src="images/ui/grid-team-emblem-zh.png" width="630" alt="Team emblem editor and presets"></a>
+  <a href="images/ui/grid-team-emblem-zh.png"><img src="images/ui/grid-team-emblem-zh.png" width="840" alt="Team emblem editor and presets"></a>
 </p>
 
 ### Grid Visualization

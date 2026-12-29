@@ -89,7 +89,7 @@
 </p>
 
 <p align="center">
-  <a href="images/ui/grid-team-emblem-zh.png"><img src="images/ui/grid-team-emblem-zh.png" width="630" alt="绘制队标与预设"></a>
+  <a href="images/ui/grid-team-emblem-zh.png"><img src="images/ui/grid-team-emblem-zh.png" width="840" alt="绘制队标与预设"></a>
 </p>
 
 ### 电网可视化
