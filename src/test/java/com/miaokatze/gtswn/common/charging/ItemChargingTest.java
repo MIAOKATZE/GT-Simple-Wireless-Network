@@ -9,8 +9,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -25,6 +23,8 @@ import net.minecraft.nbt.NBTTagCompound;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+
+import com.miaokatze.gtswn.test.RfApiProbe;
 
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.PowerUnits;
@@ -203,26 +203,7 @@ public class ItemChargingTest {
 
     @Test
     public void missingRfApiLoadsSafely() throws Exception {
-        String className = ItemCharging.Rf.class.getName();
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (InputStream stream = ItemCharging.class.getResourceAsStream("ItemCharging$Rf.class")) {
-            byte[] buffer = new byte[4096];
-            for (int count; (count = stream.read(buffer)) >= 0;) bytes.write(buffer, 0, count);
-        }
-        byte[] compiled = bytes.toByteArray();
-        ClassLoader noRf = new ClassLoader(ItemCharging.class.getClassLoader()) {
-
-            @Override
-            protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-                if (name.startsWith("cofh.")) throw new ClassNotFoundException(name);
-                if (name.equals(className)) return defineClass(name, compiled, 0, compiled.length);
-                return super.loadClass(name, resolve);
-            }
-        };
-        Class<?> bridge = Class.forName(className, true, noRf);
-        Method supports = bridge.getDeclaredMethod("supports", ItemStack.class);
-        supports.setAccessible(true);
-        assertEquals(false, supports.invoke(null, new ItemStack(new Item())));
+        RfApiProbe.verify(ItemCharging.Rf.class, "supports", new ItemStack(new RfOnlyPowerItem()));
         assertNull(ItemCharging.adapter(new ItemStack(new Item()), false));
         assertFalse(ItemCharging.supports(null));
         assertTrue(ItemCharging.supports(new ItemStack(new FakeAePowerItem())));

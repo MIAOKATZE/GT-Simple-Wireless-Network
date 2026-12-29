@@ -8,10 +8,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -25,6 +22,7 @@ import org.junit.Test;
 import com.google.common.base.Optional;
 import com.miaokatze.gtswn.common.charging.MonitorBattery;
 import com.miaokatze.gtswn.common.items.PortableWirelessNetworkMonitor;
+import com.miaokatze.gtswn.test.RfApiProbe;
 
 import appeng.items.tools.powered.powersink.AERootPoweredItem;
 import cofh.api.energy.IEnergyContainerItem;
@@ -312,27 +310,11 @@ public class ChargeStackSyncPowerTest {
 
     @Test
     public void rfApiAbsenceIsSafe() throws Exception {
-        String className = ChargeStackReplay.Rf.class.getName();
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (InputStream stream = ChargeStackReplay.class.getResourceAsStream("ChargeStackReplay$Rf.class")) {
-            byte[] buffer = new byte[4096];
-            for (int count; (count = stream.read(buffer)) >= 0;) bytes.write(buffer, 0, count);
-        }
-        byte[] compiled = bytes.toByteArray();
-        ClassLoader noRf = new ClassLoader(ChargeStackReplay.class.getClassLoader()) {
-
-            @Override
-            protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-                if (name.startsWith("cofh.")) throw new ClassNotFoundException(name);
-                if (name.equals(className)) return defineClass(name, compiled, 0, compiled.length);
-                return super.loadClass(name, resolve);
-            }
-        };
-        Class<?> bridge = Class.forName(className, true, noRf);
-        Method matches = bridge.getDeclaredMethod("matches", ItemStack.class, ItemStack.class);
-        matches.setAccessible(true);
-        ItemStack stack = new ItemStack(new Item());
-        assertEquals(false, matches.invoke(null, stack, stack.copy()));
+        TravelStaff item = new TravelStaff();
+        ItemStack current = new ItemStack(item);
+        ItemStack incoming = current.copy();
+        item.receiveEnergy(incoming, 100, false);
+        RfApiProbe.verify(ChargeStackReplay.Rf.class, "matches", current, incoming);
     }
 
     private static EntityPlayer playerWithCharger() throws Exception {
