@@ -1,5 +1,5 @@
 #version 330 core
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
 // Positions use the same local origin as the resident walls. Angelica supplies the live camera.
 layout(location=0) in vec4 positionAge;
 layout(location=1) in vec4 gridOrTint;

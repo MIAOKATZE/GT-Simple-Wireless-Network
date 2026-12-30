@@ -1,5 +1,5 @@
 #version 330 core
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
 uniform sampler2D surface;
 uniform sampler2D lightmap;
 uniform bool litByMap;
