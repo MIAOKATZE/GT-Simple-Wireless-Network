@@ -40,9 +40,9 @@ The CC legal code expressly addresses synchronization of musical works, performa
 
 ## 4. Code, Independent Legal Duties, and Separate Permissions
 
-The [code license](../LICENSE) governs project code. Independently created replacement artwork remains subject to its own terms.
+This asset license does not remove rights to modify, convey, or commercially use AGPL-covered code. Subject to the necessary rights, independent assets may be replaced. Lawfully independently created replacement assets that do not use protected original expression are not automatically brought within this notice.
 
-When distributing code and assets together, comply with both sets of terms. Do not apply technical measures that restrict rights granted by the CC license.
+When distributing code and assets together, comply with the applicable license for each. AGPL does not substitute for the assets' NC-ND conditions, and the asset notice does not add a noncommercial restriction to AGPL-covered code. Do not apply DRM or other measures that restrict recipients' exercise of rights already granted by the CC license.
 
 Independent statutory obligations concerning taxes, required qualifications, consumer protection, personal information, and minors remain applicable where the law requires them. The accompanying legal-compliance notice does not add to the CC license's conditions or termination events, and does not waive the need for separate permission for a use not granted by the asset license.
 

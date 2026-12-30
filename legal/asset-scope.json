@@ -5,8 +5,9 @@
   "effectiveFrom": "v2.1.23",
   "canonicalSource": "https://github.com/MIAOKATZE/GT-Simple-Wireless-Network",
   "rightsHolder": "MIAOKATZE; other applicable rights holders retain their existing notices",
-  "defaultLicense": "LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms",
-  "codeAdditionalTerms": "LICENSE",
+  "codeEffectiveFrom": "v2.2.35",
+  "defaultLicense": "AGPL-3.0-only",
+  "codeAdditionalTerms": "AGPL-ADDITIONAL-TERMS.md",
   "ruleOrder": "last matching rule wins; paths are relative to src/main/resources or the JAR root; ** also matches zero directories",
   "rules": [
     {
@@ -21,6 +22,5 @@
     }
   ],
   "notes": [],
-  "existingGrants": "No valid existing grant is revoked or narrowed. Existing third-party terms and statutory rights remain applicable.",
-  "codeEffectiveFrom": "v2.2.34"
+  "existingGrants": "No valid existing grant is revoked or narrowed. Existing third-party terms and statutory rights remain applicable."
 }
