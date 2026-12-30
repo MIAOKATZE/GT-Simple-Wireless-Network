@@ -13,8 +13,8 @@
 		"logoFile": "",
 		"screenshots": [],
 		"parent": "",
-		"requiredMods": ["miaokatzecore@[1.0.36,)", "gregtech", "appliedenergistics2"],
-		"dependencies": ["miaokatzecore@[1.0.36,)", "gregtech", "appliedenergistics2"],
+		"requiredMods": ["miaokatzecore@[1.0.38,)", "gregtech", "appliedenergistics2"],
+		"dependencies": ["miaokatzecore@[1.0.38,)", "gregtech", "appliedenergistics2"],
 		"dependants": [],
 		"useDependencyInformation": false
 	}]
