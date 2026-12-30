@@ -1,0 +1,6 @@
+GT-Simple-Wireless-Network | Copyright (c) MIAOKATZE and the respective creators.
+CC BY-NC-ND 4.0 covers only the designated original PNG artwork.
+Earlier grants and third-party rights remain in effect.
+See NOTICE.md, legal/asset-scope.json and LICENSE-CC-BY-NC-ND.txt at the root.
+https://github.com/MIAOKATZE/GT-Simple-Wireless-Network
+https://creativecommons.org/licenses/by-nc-nd/4.0/

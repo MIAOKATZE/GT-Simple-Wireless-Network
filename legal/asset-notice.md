@@ -12,7 +12,7 @@ This notice applies only to independent artwork, models, animation, artistic int
 
 A file's presence in a resource directory does not place it under this license. Program code, shader programs, scripts, recipe logic, functional configuration, and other program components are not automatically relicensed because of a directory name or file extension.
 
-Third-party fonts, music, textures, models, and other material, and material whose rights have not been established, are not relicensed by this notice. Preserve and identify applicable third-party and historical notices. The project-specific scope is designated in NOTICE.md and LICENSES/asset-scope.json.
+Third-party fonts, music, textures, models, and other material, and material whose rights have not been established, are not relicensed by this notice. Preserve and identify applicable third-party and historical notices. The project-specific scope is designated in [NOTICE.md](../NOTICE.md) and [legal/asset-scope.json](asset-scope.json).
 
 ## 2. Attribution and Notices
 

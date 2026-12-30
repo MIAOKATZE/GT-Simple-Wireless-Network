@@ -10,12 +10,12 @@
   "ruleOrder": "last matching rule wins; paths are relative to src/main/resources or the JAR root; ** also matches zero directories",
   "rules": [
     {
-      "pattern": "assets/gtswn/textures/**",
+      "pattern": "assets/gtswn/textures/**/*.png",
       "license": "CC-BY-NC-ND-4.0",
       "kind": "independent project artwork"
     },
     {
-      "pattern": "assets/baubles/textures/**",
+      "pattern": "assets/baubles/textures/**/*.png",
       "license": "CC-BY-NC-ND-4.0",
       "kind": "project compatibility artwork; namespace does not identify another author"
     }

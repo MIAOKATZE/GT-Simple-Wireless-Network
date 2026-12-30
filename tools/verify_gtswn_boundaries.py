@@ -10,9 +10,17 @@ import subprocess
 import sys
 
 REQUIRED_LEGAL_FILES = (
-    "LICENSE", "AGPL-ADDITIONAL-TERMS.md", "AGPL-ADDITIONAL-TERMS.zh-CN.md",
-    "ASSET-LICENSE.md", "ASSET-LICENSE.zh-CN.md", "NOTICE.md", "NOTICE.zh-CN.md",
-    "LICENSES/CC-BY-NC-ND-4.0.txt",
+    "LICENSE",
+    "LICENSE-CC-BY-NC-ND.txt",
+    "AGPL-ADDITIONAL-TERMS.md",
+    "AGPL-ADDITIONAL-TERMS.zh-CN.md",
+    "NOTICE.md",
+    "NOTICE.zh-CN.md",
+    "legal/asset-notice.md",
+    "legal/asset-notice.zh-CN.md",
+    "legal/asset-scope.json",
+    "src/main/resources/assets/gtswn/textures/COPYRIGHT.txt",
+    "src/main/resources/assets/baubles/textures/COPYRIGHT.txt",
 )
 
 ALLOWED_REFLECTION_FILES = frozenset(

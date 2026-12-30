@@ -6,21 +6,18 @@
 - Author/publisher: **MIAOKATZE**, subject to the actual authorship and upstream records.
 - Canonical source: https://github.com/MIAOKATZE/GT-Simple-Wireless-Network
 - This licensing arrangement is adopted from **v2.1.23**. No earlier effective grant is withdrawn.
-- Exact resource designations: [LICENSES/asset-scope.json](LICENSES/asset-scope.json). Later matching rules override earlier rules.
+- Exact resource designations: [legal/asset-scope.json](legal/asset-scope.json). Later matching rules override earlier rules.
 - Code and otherwise undesignated functional project material: AGPL-3.0-only; code additionally points to AGPL-ADDITIONAL-TERMS.md. Standard licenses and third-party notices retain their own terms.
 
 | Resource path | License | Scope / notice |
 | --- | --- | --- |
-| `assets/gtswn/textures/**` | CC-BY-NC-ND-4.0 | independent project artwork |
-| `assets/baubles/textures/**` | CC-BY-NC-ND-4.0 | project compatibility artwork; namespace does not identify another author |
-
-
-
+| `assets/gtswn/textures/**/*.png` | CC-BY-NC-ND-4.0 | independent project artwork |
+| `assets/baubles/textures/**/*.png` | CC-BY-NC-ND-4.0 | project compatibility artwork; namespace does not identify another author |
 
 ## 1. Licensing Structure
 
 1. Project code that the rights holders are authorized to license under this scheme is licensed under the GNU Affero General Public License, version 3 (AGPL-3.0-only), with the reasonable additional terms in AGPL-ADDITIONAL-TERMS.md. Preserve the standard AGPLv3 text unchanged.
-2. Independent artwork, models, animation, artistic interface elements, icons, sound effects, and music expressly designated as covered assets are licensed under CC BY-NC-ND 4.0. See ASSET-LICENSE.md and the official CC legal code.
+2. Independent artwork, models, animation, artistic interface elements, icons, sound effects, and music expressly designated as covered assets are licensed under CC BY-NC-ND 4.0. See the [asset notice](legal/asset-notice.md) and [CC legal code](LICENSE-CC-BY-NC-ND.txt).
 3. Third-party material remains under its applicable licenses. This scheme does not relicense another rights holder's material or change the licenses of external dependencies or Minecraft.
 4. Material not expressly included in a new grant, and previous versions, retain their effective existing permissions. A suffix, directory location, or Git author name does not by itself establish ownership.
 

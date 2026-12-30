@@ -1,13 +1,13 @@
 # MIAOKATZE 系列项目：许可范围、来源与合规声明
 
-> 中文阅读译本，对应NOTICE.md；具体项目和素材范围见英文正文开头的项目记录及LICENSES/asset-scope.json。解释差异以英文文件及标准许可正文为准。
+> 中文阅读译本，对应 [NOTICE.md](NOTICE.md)。具体项目和素材范围见英文正文开头的项目记录及[素材范围](legal/asset-scope.json)。解释差异以英文文件及标准许可正文为准。
 
 本许可安排从GT-Simple-Wireless-Network v2.1.23开始采用；不撤回既有有效授权。作者/发布标识为MIAOKATZE，实际其他作者和第三方通知继续保留。规范源码地址：https://github.com/MIAOKATZE/GT-Simple-Wireless-Network 。具体素材逐项以随附asset-scope.json为准。
 
 ## 1. 分层许可
 
 1. 本项目有权按本方案授权的代码，采用GNU AGPL version 3（AGPL-3.0-only），并适用随附AGPL-ADDITIONAL-TERMS.md中的合理附加条件。标准AGPL正文保留原样。
-2. 明确列入自有独立素材范围的美术、模型、动画、美术界面、图标、音效及音乐，采用CC BY-NC-ND 4.0，详见ASSET-LICENSE.md及CC官方文本。
+2. 明确列入自有独立素材范围的美术、模型、动画、美术界面、图标、音效及音乐，采用CC BY-NC-ND 4.0，详见[素材许可说明](legal/asset-notice.zh-CN.md)和 [CC 官方文本](LICENSE-CC-BY-NC-ND.txt)。
 3. 第三方材料依各自原许可。本项目的统一主声明不替其他权利人重新授权，也不改变外部运行依赖或Minecraft的许可。
 4. 未明确纳入新许可范围的材料及旧版本，保持其原有有效授权；不能只因文件后缀、目录位置或Git作者显示为同一人而判断权属。
 
