@@ -230,14 +230,8 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
                 return;
             }
         }
-        // An in-flight group cannot change membership, master, or the physical order of its resources.
-        for (OrderedAssemblyGroup group : previous) {
-            if (group.stage != Stage.IDLE || !group.allEmpty() || group.hasUnloadedMember(origin.getWorld())) {
-                group.invalidate("topology_changed");
-                return;
-            }
-        }
         MatrixAssemblyMember master = null;
+        NBTTagCompound ledger = null;
         for (MatrixAssemblyMember member : found) if (member.matrixMirror()) {
             if (master != null) {
                 for (OrderedAssemblyGroup old : previous) old.invalidate("mirror_multiple_anchors");
@@ -246,16 +240,33 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
             master = member;
         }
         for (MatrixAssemblyMember member : found) {
-            NBTTagCompound saved = member.matrixPort()
-                .group() == null ? member.matrixPort()
-                    .restoredLedger() : null;
-            if (hasPatterns(member) || saved != null && !"IDLE".equals(saved.getString("stage"))) {
+            MatrixAssemblyPort port = member.matrixPort();
+            OrderedAssemblyGroup old = port.group();
+            // A mover can place the master several ticks before the last member. Binding the first
+            // fragment consumed restoredLedger, but its original record is still held in quarantine.
+            NBTTagCompound saved = old == null ? port.restoredLedger()
+                : old.master == member && !old.recoverableLedger ? old.quarantinedLedger : null;
+            if (hasPatterns(member) || saved != null) {
                 if (master != null && master != member) {
                     for (OrderedAssemblyGroup group : previous) group.invalidate("controller_conflict");
                     return;
                 }
                 master = member;
+                ledger = saved;
             }
+        }
+        // Never fold a live batch into a different group. The only exceptions are fragments of the
+        // same complete saved group: the waiting master and unclaimed stock that arrived before it.
+        boolean rejoining = false;
+        for (OrderedAssemblyGroup old : previous) {
+            if (old.stage == Stage.IDLE && old.allEmpty() && !old.hasUnloadedMember(origin.getWorld())) continue;
+            boolean waitingMaster = old.stage == Stage.QUARANTINED && old.quarantinedLedger == ledger;
+            boolean unclaimed = old.stage == Stage.IDLE && old.batch == null && old.master != master && !old.isMirror();
+            if (ledger == null || !found.containsAll(old.members) || !(waitingMaster || unclaimed)) {
+                old.invalidate("topology_changed");
+                return;
+            }
+            rejoining = true;
         }
         if (master == null && previous.size() == 1) {
             MatrixAssemblyMember incumbent = previous.iterator()
@@ -263,21 +274,20 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
                 .master();
             if (found.contains(incumbent)) master = incumbent;
         }
-        if (master == null) for (MatrixAssemblyMember member : found) if (member.matrixPort()
-            .restoredLedger() != null) {
-                master = member;
-                break;
-            }
         if (master == null) master = items.isEmpty() ? fluids.get(0) : items.get(0);
-        NBTTagCompound ledger = master.matrixPort()
-            .group() == null ? master.matrixPort()
-                .restoredLedger() : null;
-        for (OrderedAssemblyGroup old : previous) {
-            if (old.master() == master && old.members.size() == found.size()) ledger = old.saveLedger();
-            old.invalidate("topology_changed");
-        }
+        for (OrderedAssemblyGroup old : previous)
+            if (ledger == null && old.master() == master && old.members.size() == found.size())
+                ledger = old.saveLedger();
         OrderedAssemblyGroup group = new OrderedAssemblyGroup(items, fluids, master, ledger);
-        for (OrderedAssemblyGroup old : previous) group.epoch = Math.max(group.epoch, old.epoch + 1);
+        if (rejoining
+            && (group.quarantinedLedger != null || group.stage == Stage.REFUNDING || !group.checkTopology())) {
+            for (OrderedAssemblyGroup old : previous) old.invalidate("topology_changed");
+            return;
+        }
+        for (OrderedAssemblyGroup old : previous) {
+            old.invalidate("topology_changed");
+            group.epoch = Math.max(group.epoch, old.epoch + 1);
+        }
         for (MatrixAssemblyMember member : group.members) member.matrixPort()
             .bind(group);
         group.verified = group.checkTopology();
@@ -285,6 +295,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         group.updateConnections();
         group.refreshNetwork();
         if (group.verified) group.topologyDirty = false;
+        if (ledger != null && group.quarantinedLedger == null && group.epoch != ledger.getLong("epoch")) group.dirty();
     }
 
     public static void structureChecked(MatrixAssemblyMember caller, NativeAssemblySession session, boolean formed) {
@@ -1582,6 +1593,63 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
         return tag;
     }
 
+    /** A move recreates tiles from their NBT, leaving the old absolute positions in the master's ledger. */
+    private boolean translatedMembers(NBTTagCompound tag) {
+        NBTTagList ids = tag.getTagList("members", 10);
+        if (ids.tagCount() != memberIds.size()) throw new IllegalArgumentException("topology_changed");
+        long[] offset = new long[3];
+        for (int i = 0; i < ids.tagCount(); i++) {
+            NBTTagCompound saved = ids.getCompoundTagAt(i);
+            int[] before = saved.getIntArray("position");
+            if (before.length != 3 || !memberIds.get(i)
+                .toString()
+                .equals(saved.getString("id"))) throw new IllegalArgumentException("member_replaced");
+            for (int axis = 0; axis < 3; axis++) {
+                long delta = (long) memberPositions[i][axis] - before[axis];
+                if (i == 0) offset[axis] = delta;
+                else if (offset[axis] != delta) throw new IllegalArgumentException("member_replaced");
+            }
+        }
+        if (offset[0] == 0 && offset[1] == 0 && offset[2] == 0) return false;
+        if (!tag.hasKey("master", 8) || new HashSet<>(memberIds).size() != memberIds.size())
+            throw new IllegalArgumentException("member_replaced");
+        // Reject a copy while an original is still present. Never force-load the old chunks.
+        var world = master.getBaseMetaTileEntity()
+            .getWorld();
+        for (int i = 0; i < ids.tagCount(); i++) {
+            int[] before = ids.getCompoundTagAt(i)
+                .getIntArray("position");
+            if (world.blockExists(before[0], before[1], before[2])
+                && world.getTileEntity(before[0], before[1], before[2]) instanceof IGregTechTileEntity gt
+                && gt.getMetaTileEntity() instanceof MatrixAssemblyMember original
+                && memberIds.get(i)
+                    .equals(original.orderedMemberId()))
+                throw new IllegalArgumentException("member_replaced");
+        }
+        return true;
+    }
+
+    private void validateMovedLedger(NBTTagCompound tag) {
+        if (stage == Stage.REFUNDING || stage == Stage.QUARANTINED
+            || stage == Stage.NATIVE_ABORTED
+            || !sharedFailure.isEmpty()
+            || !sharedRuns.isEmpty()) throw new IllegalArgumentException("topology_changed");
+        if (!tag.hasKey("patternSlot", 3) || (stage == Stage.IDLE ? batch != null || patternSlot != -1
+            : master.matrixPort()
+                .patterns()
+                .getStackInSlot(patternSlot) == null))
+            throw new IllegalArgumentException("ledger_missing_batch");
+        if (networkOrigin != null) {
+            int index = memberIds.indexOf(networkOrigin);
+            if (index < 0 || !orderedFrom(members.get(index), items).equals(items)
+                || !orderedFrom(members.get(index), fluids).equals(fluids))
+                throw new IllegalArgumentException("member_replaced");
+        } else if (!Arrays.deepEquals(positions(items), sortedPositions(items))
+            || !Arrays.deepEquals(positions(fluids), sortedPositions(fluids))) {
+                throw new IllegalArgumentException("member_replaced");
+            }
+    }
+
     private void restore(NBTTagCompound tag) {
         acceptedLayout = null;
         acceptedLayoutBatch = null;
@@ -1607,16 +1675,7 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
             if (tag.hasKey("master") && !master.orderedMemberId()
                 .toString()
                 .equals(tag.getString("master"))) throw new IllegalArgumentException("member_replaced");
-            NBTTagList ids = tag.getTagList("members", 10);
-            if (ids.tagCount() != memberIds.size()) throw new IllegalArgumentException("topology_changed");
-            for (int i = 0; i < ids.tagCount(); i++) {
-                NBTTagCompound member = ids.getCompoundTagAt(i);
-                if (!memberIds.get(i)
-                    .toString()
-                    .equals(member.getString("id"))
-                    || !java.util.Arrays.equals(memberPositions[i], member.getIntArray("position")))
-                    throw new IllegalArgumentException("member_replaced");
-            }
+            boolean translated = translatedMembers(tag);
             stage = Stage.valueOf(tag.getString("stage"));
             epoch = tag.getLong("epoch");
             nativeSequence = tag.getLong("nativeSequence");
@@ -1656,6 +1715,10 @@ public final class OrderedAssemblyGroup implements NativeAssemblyBinding {
                 || stage == Stage.NATIVE_ABORTED)
                 && (batch == null || patternSlot < 0 || patternSlot >= MatrixPatternInventory.SIZE))
                 throw new IllegalArgumentException("ledger_missing_batch");
+            if (translated) {
+                validateMovedLedger(tag);
+                epoch++;
+            }
             if (stage == Stage.QUARANTINED || stage == Stage.NATIVE_ABORTED || !sharedFailure.isEmpty()) {
                 quarantinedLedger = (NBTTagCompound) tag.copy();
                 recoverableLedger = true;
