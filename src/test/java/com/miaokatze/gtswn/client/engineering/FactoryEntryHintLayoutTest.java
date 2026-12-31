@@ -3,55 +3,67 @@
 
 package com.miaokatze.gtswn.client.engineering;
 
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+
+import java.util.Collections;
 
 import org.junit.Test;
 
-import com.miaokatze.gtswn.client.engineering.FactoryEntryHintLayout.Bounds;
+import com.miaokatze.gtswn.client.TerminalHudCard;
+import com.miaokatze.miaokatzecore.api.ui.component.UiRect;
+import com.miaokatze.miaokatzecore.api.ui.hud.MiaoTopHUD;
+import com.miaokatze.miaokatzecore.api.ui.hud.TopHudLayout;
 
 public class FactoryEntryHintLayoutTest {
 
     @Test
-    public void gridTeamHintKeepsTopLeftOrMovesBelowTheHeldTerminal() {
-        Bounds wide = FactoryEntryHintLayout.topLeft(1280, 720, 148, new Bounds(350, 8, 500, 39), false);
-        assertTrue(wide.x == 8 && wide.y == 8 && wide.width == 148);
-        Bounds terminal = new Bounds(10, 8, 300, 39);
-        Bounds narrow = FactoryEntryHintLayout.topLeft(320, 240, 208, terminal, true);
-        assertTrue(narrow.y > 84);
-        assertTrue(narrow.x == 8 && narrow.y >= terminal.bottom() + 6);
-        assertTrue(narrow.right() <= 320 - 144 - 8);
-        assertOnScreen(narrow, 320, 240);
-        assertOnScreen(FactoryEntryHintLayout.topLeft(180, 160, 2000, null, true), 180, 160);
+    public void worldDiscoveryYieldsToTheMapEvenOnNarrowCanvases() {
+        MiaoTopHUD.Card cue = new TerminalHudCard.Cue().get("Factory mode [F12]", "Open factory mode");
+        for (int w : new int[] { 180, 320, 854, 1280 }) {
+            UiRect map = new UiRect(w - 100, 4, 96, 48);
+            TopHudLayout layout = TopHudLayout
+                .place(cue, s -> s.length() * 5, new UiRect(4, 8, w - 8, 130), Collections.singletonList(map));
+            assertNotNull(layout);
+            UiRect box = layout.bounds;
+            assertTrue(box.x >= 4 && box.right() <= w - 4);
+            assertTrue(box.y >= 8 && box.bottom() <= 138);
+            assertTrue(
+                box.intersect(map)
+                    .empty());
+        }
     }
 
     @Test
-    public void wideScreenUsesGapBetweenActualTerminalAndReservedMap() {
-        Bounds terminal = new Bounds(350, 8, 500, 39);
-        Bounds hint = FactoryEntryHintLayout.place(1280, 720, 190, terminal);
-        assertTrue(hint.x >= terminal.right() + 8);
-        assertTrue(hint.right() <= 1280 - 144 - 8);
-        assertTrue(hint.y == terminal.y);
+    public void factoryBindingStripSurvivesBothSidebars() {
+        for (int w : new int[] { 496, 512, 640, 768, 900 }) for (int mask = 0; mask < 8; mask++) {
+            WorkbenchLayout frame = new WorkbenchLayout(
+                w,
+                320,
+                (mask & 1) != 0,
+                (mask & 2) != 0,
+                (mask & 4) != 0,
+                false);
+            WorkbenchLayout.Rect box = frame.topHint;
+            assertTrue(box.w >= 120 && box.h >= 32);
+            assertTrue(box.x >= 0 && box.x + box.w <= w);
+            for (int x = box.x; x < box.x + box.w; x++)
+                for (int y = box.y; y < box.y + 32; y++) assertTrue(!frame.contains(x, y));
+        }
     }
 
     @Test
-    public void narrowScreenUsesNextRowAndRemainsLeftOfMap() {
-        Bounds terminal = new Bounds(10, 8, 300, 39);
-        Bounds hint = FactoryEntryHintLayout.place(320, 240, 208, terminal);
-        assertTrue(hint.y >= terminal.bottom() + 6);
-        assertTrue(hint.right() <= 320 - 144 - 8);
-        assertOnScreen(hint, 320, 240);
-    }
-
-    @Test
-    public void noHeldTerminalAndVeryLongKeyStayInsideSmallScreen() {
-        Bounds hint = FactoryEntryHintLayout.place(180, 160, 2_000, null);
-        assertTrue(hint.y >= 90 + 16);
-        assertOnScreen(hint, 180, 160);
-        assertOnScreen(FactoryEntryHintLayout.place(854, 480, 208, null), 854, 480);
-    }
-
-    private static void assertOnScreen(Bounds hint, int width, int height) {
-        assertTrue(hint.x >= 0 && hint.y >= 0);
-        assertTrue(hint.right() <= width && hint.bottom() <= height);
+    public void themeCueLeavesTheActualDesktopToolbarClear() {
+        MiaoTopHUD.Card card = new TerminalHudCard.Cue().get("Themes", "Edit in the toolbar");
+        for (int w : new int[] { 180, 320, 640, 1280 }) for (boolean edit : new boolean[] { true, false }) {
+            DesktopToolbarGeometry toolbar = new DesktopToolbarGeometry(w, edit);
+            UiRect viewport = new UiRect(4, toolbar.height + 4, w - 8, 60);
+            TopHudLayout layout = TopHudLayout.place(card, s -> s.length() * 6, viewport, Collections.emptyList());
+            assertNotNull(layout);
+            assertTrue(layout.bounds.y >= toolbar.height + 4);
+            for (UiRect control : toolbar.controls.values()) assertTrue(
+                layout.bounds.intersect(control)
+                    .empty());
+        }
     }
 }

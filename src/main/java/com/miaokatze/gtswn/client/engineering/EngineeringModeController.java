@@ -93,7 +93,6 @@ public final class EngineeringModeController implements WorldCameras.Source, Cam
             .register(INSTANCE);
         MinecraftForge.EVENT_BUS.register(INSTANCE);
         MinecraftForge.EVENT_BUS.register(new EngineeringHud());
-        MinecraftForge.EVENT_BUS.register(FactoryDashboardHint.INSTANCE);
     }
 
     public static boolean isActive() {

@@ -22,7 +22,7 @@ public final class WorkbenchLayout {
     public final Rect[] tasks = new Rect[4];
     public final Rect sources;
     public final Rect sidebar, rail, power, dashboard, alerts, cameraHints, inspector;
-    public final Rect worldViewport;
+    public final Rect worldViewport, topHint;
 
     public WorkbenchLayout(int width, int height, boolean sidebarOpen, boolean railOpen, boolean powerOpen,
         boolean dashboardOpen) {
@@ -124,6 +124,10 @@ public final class WorkbenchLayout {
         int worldBottom = alerts == null ? height - 8 : alerts.y - 8;
         worldViewport = dashboardOpen ? new Rect(0, 0, 0, 0)
             : new Rect(worldLeft, 42, worldRight - worldLeft, worldBottom - 42);
+        // With two sidebars there may be no free world strip. Keep binding instructions beside the mode buttons.
+        int afterModes = modes[4].x + modes[4].w + 4;
+        topHint = worldViewport.w >= 120 || dashboardOpen ? worldViewport
+            : new Rect(afterModes, 0, width - afterModes - 4, 42);
         if (dashboardOpen) {
             for (int i = 0; i < terminals.length; i++) terminals[i] = new Rect(0, 0, 0, 0);
             for (int i = 0; i < modes.length; i++) modes[i] = new Rect(0, 0, 0, 0);

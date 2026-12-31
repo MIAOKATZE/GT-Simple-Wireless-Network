@@ -7,9 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -23,18 +20,16 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
-import org.lwjgl.opengl.GL11;
 
 import com.cleanroommc.modularui.factory.ClientGUI;
+import com.miaokatze.gtswn.client.engineering.FactoryDashboardHint;
 import com.miaokatze.gtswn.client.engineering.FactoryEntryHint;
-import com.miaokatze.gtswn.client.engineering.FactoryEntryHintLayout;
 import com.miaokatze.gtswn.client.gui.GuiDeviceInfoTerminal;
 import com.miaokatze.gtswn.client.gui.GuiPortableMonitor;
 import com.miaokatze.gtswn.client.gui.GuiTerminalWheel;
 import com.miaokatze.gtswn.client.team.TeamShortcut;
 import com.miaokatze.gtswn.common.baubles.TerminalBaubles;
 import com.miaokatze.gtswn.common.device.DeviceMachineTypes;
-import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
 import com.miaokatze.gtswn.common.items.ItemDeviceInfoTerminal;
 import com.miaokatze.gtswn.common.items.ItemNetworkQuantumTerminal;
 import com.miaokatze.gtswn.common.items.PortableWirelessNetworkMonitor;
@@ -47,6 +42,7 @@ import com.miaokatze.gtswn.common.util.LaserHatchUtil;
 import com.miaokatze.gtswn.network.GTSWNPacketHandler;
 import com.miaokatze.gtswn.network.PacketTerminalBaubleAction;
 import com.miaokatze.gtswn.network.PacketTerminalBaubleState;
+import com.miaokatze.miaokatzecore.api.ui.hud.MiaoTopHUD;
 
 import appeng.tile.networking.TileController;
 import cpw.mods.fml.client.registry.ClientRegistry;
@@ -71,6 +67,10 @@ public final class TerminalBaubleController {
         "key.gtswn.terminal_wheel",
         Keyboard.KEY_C,
         "gtswn.monitor.key.category");
+    private final MiaoTopHUD.Handle hud = MiaoTopHUD.open("gtswn:terminal");
+    private final TerminalHudCard hints = new TerminalHudCard();
+    private final List<String> controls = new ArrayList<>(4);
+    private int displayedCategory = -2;
     private EntityPlayer sessionPlayer;
     private Object sessionWorld;
     private int heldSlot = -1;
@@ -138,6 +138,8 @@ public final class TerminalBaubleController {
     @SubscribeEvent
     public void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
+        // Re-evaluate mutable target covers and server-owned bindings at most once per game tick.
+        displayedCategory = -2;
         TerminalWheelInput.poll();
         Minecraft mc = Minecraft.getMinecraft();
         FactoryEntryHint.tick(mc);
@@ -203,11 +205,7 @@ public final class TerminalBaubleController {
     }
 
     public static String action(String key, String action) {
-        return "\u00a7e" + key + " \u00a7b" + text("gtswn.terminal_action." + action);
-    }
-
-    public static String row(String... actions) {
-        return String.join(" \u00a77\u00b7 ", actions);
+        return MiaoTopHUD.key(key, text("gtswn.terminal_action." + action));
     }
 
     @SubscribeEvent
@@ -220,36 +218,25 @@ public final class TerminalBaubleController {
         if (com.miaokatze.gtswn.client.engineering.EngineeringModeController.isActive()) return;
         ItemStack held = mc.thePlayer.getHeldItem();
         int category = TerminalBaubles.category(held);
-        if (category < 0) {
-            discovery(mc, null);
-            return;
+        if (category != displayedCategory) {
+            displayedCategory = category;
+            controls.clear();
+            if (category >= 0) {
+                HudContext context = new HudContext(mc, held);
+                if (category == 0) monitorHints(context, controls);
+                else if (category == 1) linkHints(context, controls);
+                else if (category == 2) deviceHints(context, controls);
+                else quantumHints(context, controls);
+            }
+            String wheel = category >= 0 && keyCode() != 0
+                ? action(keyName(), canReturn(mc.thePlayer) ? "return" : "equip")
+                : null;
+            MiaoTopHUD.Card cue = TeamShortcut.hint(mc);
+            if (cue == null) cue = FactoryDashboardHint.discovery(mc);
+            if (cue == null) cue = FactoryEntryHint.hint(mc);
+            hints.update(controls, wheel, cue);
         }
-        HudContext context = new HudContext(mc, held);
-        List<String> controls = new ArrayList<>();
-        if (category == 0) {
-            monitorHints(context, controls);
-        } else if (category == 1) {
-            linkHints(context, controls);
-        } else if (category == 2) {
-            deviceHints(context, controls);
-        } else {
-            quantumHints(context, controls);
-        }
-        List<String> lines = new ArrayList<>();
-        for (int i = 0; i < Math.min(4, controls.size()); i += 2) {
-            lines.add(i + 1 < controls.size() ? row(controls.get(i), controls.get(i + 1)) : controls.get(i));
-        }
-        lines.add(
-            text(
-                "gtswn.terminal_wheel.press",
-                "\u00a7e" + keyName(),
-                "\u00a7b"
-                    + text(canReturn(mc.thePlayer) ? "gtswn.terminal_action.return" : "gtswn.terminal_action.equip")));
-        discovery(mc, drawHud(mc, lines));
-    }
-
-    private static void discovery(Minecraft mc, FactoryEntryHintLayout.Bounds terminal) {
-        if (!TeamShortcut.draw(mc, terminal)) FactoryEntryHint.draw(mc, terminal);
+        hints.offer(hud);
     }
 
     private static void hint(List<String> controls, boolean preferred, String key, String label) {
@@ -421,49 +408,5 @@ public final class TerminalBaubleController {
             // Reveal starts on physical Shift+right mouse and the server also requires the actual sneak binding.
             return "Alt+Shift+" + ("Shift".equals(sneak) || right.equals(sneak) ? "" : sneak + "+") + right;
         }
-    }
-
-    private static FactoryEntryHintLayout.Bounds drawHud(Minecraft mc, List<String> lines) {
-        ScaledResolution resolution = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
-        return drawHud(
-            mc.fontRenderer,
-            lines,
-            10,
-            8,
-            resolution.getScaledWidth() - 20,
-            Math.max(20, resolution.getScaledHeight() / 3));
-    }
-
-    /** Shared hint card inside either the ordinary HUD or an already transformed world canvas. */
-    public static FactoryEntryHintLayout.Bounds drawHud(FontRenderer font, List<String> lines, int x, int y, int width,
-        int height) {
-        int widest = 0;
-        for (String line : lines) widest = Math.max(widest, font.getStringWidth(line));
-        float scale = Math.min(1, Math.max(1, width) / (float) (widest + 20));
-        scale = Math.min(scale, Math.max(1, height) / (float) (lines.size() * 11 + 12));
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
-        GL11.glPushMatrix();
-        try {
-            GL11.glTranslatef(x + width / 2f, y, 0);
-            GL11.glScalef(scale, scale, 1);
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            int half = (widest + 16) / 2;
-            Gui.drawRect(-half, 0, half, lines.size() * 11 + 6, 0x90101010);
-            for (int i = 0; i < lines.size(); i++) {
-                String line = lines.get(i);
-                font.drawStringWithShadow(line, -font.getStringWidth(line) / 2, 4 + i * 11, GtswnMuiTheme.TEXT_BODY);
-            }
-        } finally {
-            GL11.glPopMatrix();
-            GL11.glPopAttrib();
-        }
-        int half = (widest + 16) / 2;
-        return new FactoryEntryHintLayout.Bounds(
-            (int) Math.floor(x + width / 2f - half * scale),
-            y,
-            (int) Math.ceil(half * 2 * scale),
-            (int) Math.ceil((lines.size() * 11 + 6) * scale));
     }
 }

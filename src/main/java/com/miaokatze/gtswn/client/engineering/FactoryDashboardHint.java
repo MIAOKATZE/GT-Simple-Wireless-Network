@@ -9,17 +9,16 @@ import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.util.StatCollector;
-import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.config.Configuration;
 
+import com.miaokatze.gtswn.client.TerminalHudCard;
 import com.miaokatze.gtswn.client.TerminalKeyNames;
 import com.miaokatze.miaokatzecore.api.ui.component.UiRect;
-import com.miaokatze.miaokatzecore.client.ui.MinecraftGuidanceRenderer;
+import com.miaokatze.miaokatzecore.api.ui.hud.MiaoTopHUD;
+import com.miaokatze.miaokatzecore.client.ui.hud.MinecraftTopHudRenderer;
 
 import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -27,7 +26,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 @SideOnly(Side.CLIENT)
 public final class FactoryDashboardHint {
 
-    static final FactoryDashboardHint INSTANCE = new FactoryDashboardHint();
+    private static final TerminalHudCard.Cue CUE = new TerminalHudCard.Cue();
     private static final long START = System.nanoTime();
     private static final Map<UUID, FactoryDashboardHintState> PLAYERS = new HashMap<>();
     private static Configuration preferences;
@@ -47,40 +46,27 @@ public final class FactoryDashboardHint {
         if (ensure(mc)) state.observeFactory(EngineeringModeController.isActive(), now());
     }
 
-    /** Kept for the factory button host; the cue now has a consistent top-of-screen position. */
-    public static void render(UiRect anchor, int width, int height) {
-        render(width, height);
+    public static MiaoTopHUD.Card discovery(Minecraft mc) {
+        if (!ensure(mc) || !state.discoveryVisible(now())) return null;
+        int code = EngineeringModeController.isActive() ? FactoryShortcuts.dashboardKeyCode() : 0;
+        if (code == 0) code = EngineeringModeController.DASHBOARD.getKeyCode();
+        String detail = code == 0 ? text("click") : text("key", MiaoTopHUD.Tone.KEY.paint(TerminalKeyNames.name(code)));
+        return CUE.get(text("title"), detail);
     }
 
-    public static void render(int width, int height) {
-        Minecraft mc = Minecraft.getMinecraft();
-        if (!ensure(mc) || mc.gameSettings.hideGUI || width < 32 || height < 42) return;
-        boolean dashboard = WorkbenchHud.dashboardVisible();
-        if (mc.currentScreen != null && !(mc.currentScreen instanceof FactoryDashboardScreen)) return;
-        if (dashboard) {
-            // Persist only once the theme cue is drawable, independently from discovery completion.
-            if (state.showTheme(now())) save("theme_shown");
-            if (state.themeVisible(now())) card(mc, width, height, text("theme.title"), text("theme.detail"));
-        } else if (state.discoveryVisible(now())) {
-            int code = EngineeringModeController.isActive() ? FactoryShortcuts.dashboardKeyCode() : 0;
-            if (code == 0) code = EngineeringModeController.DASHBOARD.getKeyCode();
-            String key = code == 0 ? text("unbound") : TerminalKeyNames.name(code);
-            card(mc, width, height, text("title"), text(code == 0 ? "click" : "key", key));
-        }
+    /** Acknowledge the theme cue only after it actually fitted below the dashboard's toolbar. */
+    static void dashboard(Minecraft mc, WorkbenchLayout.Rect canvas) {
+        if (!ensure(mc)) return;
+        if (state.dashboardOpened()) save("opened");
+        if (mc.gameSettings.hideGUI || !state.themePending() && !state.themeVisible(now())) return;
+        MiaoTopHUD.Card cue = CUE.get(text("theme.title"), text("theme.detail"));
+        if (draw(mc, canvas, cue) && state.showTheme(now())) save("theme_shown");
     }
 
-    @SubscribeEvent
-    public void hud(RenderGameOverlayEvent.Post event) {
-        Minecraft mc = Minecraft.getMinecraft();
-        if (event.type != RenderGameOverlayEvent.ElementType.TEXT || EngineeringModeController.isActive()
-            || mc.currentScreen != null) return;
-        ScaledResolution resolution = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
-        render(resolution.getScaledWidth(), resolution.getScaledHeight());
-    }
-
-    /** Successful rendered dashboard frame, shared by factory and direct-screen hosts. */
-    public static void opened() {
-        if (ensure(Minecraft.getMinecraft()) && state.dashboardOpened()) save("opened");
+    static boolean draw(Minecraft mc, WorkbenchLayout.Rect canvas, MiaoTopHUD.Card cue) {
+        if (cue == null || canvas.w < 32 || canvas.h < 32) return false;
+        UiRect viewport = new UiRect(canvas.x + 4, canvas.y + 4, canvas.w - 8, Math.min(60, canvas.h - 8));
+        return MinecraftTopHudRenderer.draw(mc.fontRenderer, cue, viewport) != null;
     }
 
     /** Host cleanup must not erase the pending five-second normal-world reminder. */
@@ -127,22 +113,6 @@ public final class FactoryDashboardHint {
         preferences.get(category, playerId.toString(), false)
             .set(true);
         preferences.save();
-    }
-
-    private static void card(Minecraft mc, int width, int height, String title, String detail) {
-        int w = Math.min(
-            width - 12,
-            Math.max(mc.fontRenderer.getStringWidth(title), mc.fontRenderer.getStringWidth(detail)) + 20);
-        int h = mc.fontRenderer.FONT_HEIGHT * 2 + 16;
-        MinecraftGuidanceRenderer.card(
-            mc,
-            FactoryGuidanceStyle.PALETTE,
-            new UiRect((width - w) / 2, 6, w, h),
-            width,
-            height,
-            title,
-            detail,
-            now());
     }
 
     private static String text(String suffix, Object... args) {

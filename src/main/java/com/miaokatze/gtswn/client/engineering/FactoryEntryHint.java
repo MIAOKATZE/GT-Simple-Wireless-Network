@@ -9,17 +9,15 @@ import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.config.Configuration;
 
+import com.miaokatze.gtswn.client.TerminalHudCard;
 import com.miaokatze.gtswn.common.baubles.TerminalBaubles;
 import com.miaokatze.gtswn.common.engineering.EngineeringTerminalSources;
-import com.miaokatze.miaokatzecore.api.ui.component.UiRect;
-import com.miaokatze.miaokatzecore.client.ui.MinecraftGuidanceRenderer;
+import com.miaokatze.miaokatzecore.api.ui.hud.MiaoTopHUD;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.relauncher.Side;
@@ -29,7 +27,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 @SideOnly(Side.CLIENT)
 public final class FactoryEntryHint {
 
-    private static final long START_NANOS = System.nanoTime();
+    private static final TerminalHudCard.Cue CUE = new TerminalHudCard.Cue();
     private static final Map<UUID, FactoryEntryHintState> PLAYERS = new HashMap<>();
     private static Configuration preferences;
     private static EntityPlayer player;
@@ -107,47 +105,15 @@ public final class FactoryEntryHint {
         preferences.save();
     }
 
-    public static void draw(Minecraft mc, FactoryEntryHintLayout.Bounds terminal) {
-        if (state == null || player != mc.thePlayer
-            || world != mc.theWorld
-            || !state.visible()
-            || mc.currentScreen != null
-            || mc.gameSettings.hideGUI
-            || EngineeringModeController.isActive()) return;
+    public static MiaoTopHUD.Card hint(Minecraft mc) {
+        if (state == null || player != mc.thePlayer || world != mc.theWorld || !state.visible()) return null;
         int code = EngineeringModeController.TOGGLE.getKeyCode();
-        String key = code == 0 ? text("unbound") : FactoryShortcuts.hint(FactoryShortcuts.Action.TOGGLE);
-        card(mc, terminal, text("title", key), text("first"), false);
-    }
-
-    public static void drawLeft(Minecraft mc, FactoryEntryHintLayout.Bounds terminal, String title, String detail) {
-        card(mc, terminal, title, detail, true);
-    }
-
-    private static void card(Minecraft mc, FactoryEntryHintLayout.Bounds terminal, String title, String detail,
-        boolean left) {
-        ScaledResolution resolution = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
-        FontRenderer font = mc.fontRenderer;
-        int desiredWidth = Math.min(208, Math.max(font.getStringWidth(title), font.getStringWidth(detail)) + 20);
-        int width = resolution.getScaledWidth(), height = resolution.getScaledHeight();
-        FactoryEntryHintLayout.Bounds box = left
-            ? FactoryEntryHintLayout.topLeft(width, height, desiredWidth, terminal, Loader.isModLoaded("InGameInfoXML"))
-            : FactoryEntryHintLayout.place(width, height, desiredWidth, terminal);
-        MinecraftGuidanceRenderer.card(
-            mc,
-            FactoryGuidanceStyle.PALETTE,
-            new UiRect(box.x, box.y, box.width, box.height),
-            width,
-            height,
-            title,
-            detail,
-            now());
+        String key = code == 0 ? text("unbound")
+            : MiaoTopHUD.Tone.KEY.paint(FactoryShortcuts.hint(FactoryShortcuts.Action.TOGGLE));
+        return CUE.get(text("title", key), code == 0 ? null : text("first"));
     }
 
     private static String text(String suffix, Object... args) {
         return StatCollector.translateToLocalFormatted("gtswn.factory_entry." + suffix, args);
-    }
-
-    private static long now() {
-        return (System.nanoTime() - START_NANOS) / 1_000_000;
     }
 }

@@ -3,11 +3,14 @@
 
 package com.miaokatze.gtswn.client;
 
+import com.miaokatze.miaokatzecore.api.ui.component.UiRect;
+
 /** Pixel layout in the actual MUI viewport; text and icons are never scaled with the wheel. */
 public final class TerminalWheelLayout {
 
     public final int width, height, centerX, centerY, radius, helpTop = 4, controlsTop = 42;
-    public final int helpWidth, helpLeft, helpTextWidth;
+    public final int helpWidth, helpLeft;
+    public final UiRect helpArea;
     public final int mainIconSize;
     private final double mainInner, mainOuter;
 
@@ -16,7 +19,7 @@ public final class TerminalWheelLayout {
         this.height = height;
         helpWidth = Math.min(372, Math.max(1, width - 12));
         helpLeft = (width - helpWidth) / 2;
-        helpTextWidth = Math.min(360, Math.max(1, width - 24));
+        helpArea = new UiRect(helpLeft, helpTop, helpWidth, controlsTop - helpTop - 2);
         int top = engineering ? 64 : 42;
         radius = Math.max(1, Math.min(176, Math.min((width - 12) / 2, (height - 34 - top) / 2)));
         centerX = width / 2;

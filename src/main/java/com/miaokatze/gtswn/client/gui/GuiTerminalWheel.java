@@ -6,7 +6,6 @@ package com.miaokatze.gtswn.client.gui;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.item.ItemStack;
@@ -35,11 +34,15 @@ import com.miaokatze.gtswn.client.engineering.EngineeringModeController;
 import com.miaokatze.gtswn.client.engineering.FactoryDisplayPreferences;
 import com.miaokatze.gtswn.common.baubles.TerminalBaubles;
 import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
+import com.miaokatze.miaokatzecore.api.ui.hud.MiaoTopHUD;
+import com.miaokatze.miaokatzecore.client.ui.hud.MinecraftTopHudRenderer;
 
 /** Thirty-two real annular MUI2 regions sharing their drawing and transformed input geometry. */
 public final class GuiTerminalWheel extends GtswnMuiScreen {
 
     private TerminalWheelLayout layout = new TerminalWheelLayout(384, 365, false);
+    private MiaoTopHUD.Card help;
+    private boolean helpMaintain;
     private final List<Widget<?>> engineeringControls = new ArrayList<>();
     private final ItemStack[] terminals;
     private final ItemStack[] placeholders = new ItemStack[8];
@@ -117,6 +120,7 @@ public final class GuiTerminalWheel extends GtswnMuiScreen {
     public void onResize(int width, int height) {
         modeHold.cancel();
         layout = new TerminalWheelLayout(width, height, engineering);
+        help = null;
         int buttonWidth = Math.min(84, Math.max(1, (width - 30) / 4));
         int left = (width - buttonWidth * 4 - 18) / 2;
         for (int i = 0; i < engineeringControls.size(); i++) engineeringControls.get(i)
@@ -247,44 +251,15 @@ public final class GuiTerminalWheel extends GtswnMuiScreen {
 
     private void drawBackdrop() {
         updateModeHold();
-        Gui.drawRect(
-            layout.helpLeft,
-            layout.helpTop,
-            layout.helpLeft + layout.helpWidth,
-            layout.helpTop + 36,
-            0xA8101010);
-        String key = TerminalBaubleController.keyName();
-        String inventory = TerminalKeyNames.name(mc.gameSettings.keyBindInventory.getKeyCode());
-        if (hold.maintain()) {
-            helpLine(
-                TerminalBaubleController.row(
-                    TerminalBaubleController.action(key, "maintain_open"),
-                    TerminalBaubleController.action(TerminalKeyNames.name(-100), "select")),
-                layout.helpTop + 7);
-            helpLine(
-                TerminalBaubleController
-                    .row(
-                        TerminalBaubleController.action(
-                            TerminalKeyNames.name(Keyboard.KEY_SPACE) + "/"
-                                + TerminalKeyNames.name(Keyboard.KEY_RETURN),
-                            "confirm"),
-                        TerminalBaubleController.action(inventory + "/Esc", "exit")),
-                layout.helpTop + 21);
-        } else {
-            helpLine(
-                TerminalBaubleController.row(
-                    TerminalBaubleController.action(key, "cycle"),
-                    TerminalBaubleController.action(key, "hold_confirm"),
-                    TerminalBaubleController.action(TerminalKeyNames.name(-100), "select")),
-                layout.helpTop + 7);
-            helpLine(
-                TerminalBaubleController.row(
-                    TerminalBaubleController.action("Ctrl+" + key + "/Shift+" + key, "take"),
-                    TerminalBaubleController.action(
-                        TerminalKeyNames.name(Keyboard.KEY_SPACE) + "/" + TerminalKeyNames.name(Keyboard.KEY_RETURN),
-                        "confirm"),
-                    TerminalBaubleController.action(inventory + "/Esc", "exit")),
-                layout.helpTop + 21);
+        MiaoTopHUD.suppressFrame();
+        boolean changed = help == null || helpMaintain != hold.maintain();
+        if (changed) {
+            helpMaintain = hold.maintain();
+            help = helpCard(false);
+        }
+        if (MinecraftTopHudRenderer.draw(fontRendererObj, help, layout.helpArea) == null && changed) {
+            help = helpCard(true);
+            MinecraftTopHudRenderer.draw(fontRendererObj, help, layout.helpArea);
         }
         annulus(0, Math.PI * 2, 0, layout.centerDiscRadius(), 0xF017202A);
         annulus(0, Math.PI * 2, layout.centerDiscRadius() - 2, layout.centerDiscRadius(), 0xFF92703D);
@@ -321,16 +296,29 @@ public final class GuiTerminalWheel extends GtswnMuiScreen {
         }
     }
 
-    private void helpLine(String text, int y) {
-        float scale = Math.min(1f, layout.helpTextWidth / Math.max(1, fontRendererObj.getStringWidth(text)));
-        GL11.glPushMatrix();
-        try {
-            GL11.glTranslatef(layout.centerX, y, 0);
-            GL11.glScalef(scale, scale, 1);
-            center(text, 0, 0, GtswnMuiTheme.TEXT_BODY);
-        } finally {
-            GL11.glPopMatrix();
+    private MiaoTopHUD.Card helpCard(boolean compact) {
+        String key = TerminalBaubleController.keyName();
+        String inventory = TerminalKeyNames.name(mc.gameSettings.keyBindInventory.getKeyCode());
+        String select = TerminalBaubleController.action(TerminalKeyNames.name(-100), "select");
+        String confirm = TerminalBaubleController.action(
+            TerminalKeyNames.name(Keyboard.KEY_SPACE) + "/" + TerminalKeyNames.name(Keyboard.KEY_RETURN),
+            "confirm");
+        String exit = TerminalBaubleController.action(inventory + "/Esc", "exit");
+        MiaoTopHUD.Builder card = MiaoTopHUD.card();
+        if (compact) {
+            card.actions(select, exit);
+            card.actions(confirm);
+        } else if (helpMaintain) {
+            card.actions(TerminalBaubleController.action(key, "maintain_open"), select);
+            card.actions(confirm, exit);
+        } else {
+            card.actions(
+                TerminalBaubleController.action(key, "cycle"),
+                TerminalBaubleController.action(key, "hold_confirm"),
+                select);
+            card.actions(TerminalBaubleController.action("Ctrl+" + key + "/Shift+" + key, "take"), confirm, exit);
         }
+        return card.build();
     }
 
     public static String identity(ItemStack stack, int slot) {

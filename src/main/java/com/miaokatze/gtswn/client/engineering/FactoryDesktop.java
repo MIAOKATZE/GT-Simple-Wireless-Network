@@ -969,6 +969,7 @@ final class FactoryDesktop {
         Minecraft mc = Minecraft.getMinecraft();
         MinecraftUiRenderer renderer = new MinecraftUiRenderer(f, width, height, mc.displayWidth, mc.displayHeight);
         scene.render(renderer);
+        FactoryDashboardHint.dashboard(mc, canvas);
         UiNode hovered = scene.hitTest(mx, my);
         if (!edit && !panning
             && !gesture.active()

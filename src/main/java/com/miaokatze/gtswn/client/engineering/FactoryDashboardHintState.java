@@ -47,13 +47,17 @@ final class FactoryDashboardHintState {
         return true;
     }
 
+    boolean themePending() {
+        return completed && !themeShown;
+    }
+
     boolean themeVisible(long now) {
         return completed && themeStarted >= 0 && now - themeStarted < DISPLAY_TIME;
     }
 
     /** Called only when the first dashboard frame and its theme cue can actually be drawn. */
     boolean showTheme(long now) {
-        if (!completed || themeShown) return false;
+        if (!themePending()) return false;
         themeShown = true;
         themeStarted = now;
         return true;

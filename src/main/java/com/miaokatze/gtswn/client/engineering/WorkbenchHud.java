@@ -41,7 +41,7 @@ import com.miaokatze.gtswn.common.engineering.EngineeringTerminalSources.SourceO
 import com.miaokatze.gtswn.common.engineering.NodePresentation;
 import com.miaokatze.gtswn.common.util.FormatUtil;
 import com.miaokatze.gtswn.network.PacketSyncDeviceTerminalData.Entry;
-import com.miaokatze.miaokatzecore.api.ui.component.UiRect;
+import com.miaokatze.miaokatzecore.api.ui.hud.MiaoTopHUD;
 
 /** Factory workbench: Outpost's monitor rail, power card and dashboard stay inside the world view. */
 final class WorkbenchHud extends Gui {
@@ -59,6 +59,8 @@ final class WorkbenchHud extends Gui {
     private static boolean inspectorFullscreen;
     private static int inspectorHitStart;
     private static final FactoryTextSearch search = new FactoryTextSearch();
+    private static String bindingText;
+    private static MiaoTopHUD.Card bindingCard;
     private static Rect searchRect;
     private static String builtSearch = "";
     private static int focusRegion;
@@ -279,15 +281,13 @@ final class WorkbenchHud extends Gui {
         applyTheme();
         Minecraft mc = Minecraft.getMinecraft();
         FontRenderer f = mc.fontRenderer;
+        MiaoTopHUD.suppressFrame();
         WorkbenchLayout l = layout(width, height);
         tooltip = null;
         controls.clear();
         scrollBars.clear();
         if (dashboardMode) {
             FactoryDashboard.render(f, l.dashboard, mouseX, mouseY, width, height);
-            // A requested open is acknowledged only after its visible first frame completed.
-            FactoryDashboardHint.opened();
-            FactoryDashboardHint.render(width, height);
             return;
         }
         ItemStack[] equipped = TerminalBaubles.terminals(mc.thePlayer);
@@ -357,14 +357,15 @@ final class WorkbenchHud extends Gui {
         }
         if (FactoryShortcuts.isBinding()) {
             String prompt = FactoryShortcuts.bindingPrompt();
-            int promptWidth = Math.min(width - 86, f.getStringWidth(prompt) + 16);
-            Rect strip = new Rect((width - promptWidth) / 2, 36, promptWidth, 18);
-            box(strip, BACK);
-            text(f, prompt, strip.x + 8, strip.y + 5, WARN, strip.w - 16);
-        }
-        if (!settingsOpen && !FactoryShortcuts.isBinding()) {
-            Rect anchor = l.modes[0];
-            FactoryDashboardHint.render(new UiRect(anchor.x, anchor.y, anchor.w, anchor.h), width, height);
+            if (!prompt.equals(bindingText)) {
+                bindingText = prompt;
+                bindingCard = MiaoTopHUD.card()
+                    .notice(MiaoTopHUD.Tone.WARNING, prompt)
+                    .build();
+            }
+            FactoryDashboardHint.draw(mc, l.topHint, bindingCard);
+        } else if (!settingsOpen) {
+            FactoryDashboardHint.draw(mc, l.topHint, FactoryDashboardHint.discovery(mc));
         }
         if (tooltip != null) drawTooltip(f, tooltip, mouseX, mouseY, width, height);
     }

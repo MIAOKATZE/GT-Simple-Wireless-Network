@@ -10,10 +10,10 @@ import net.minecraft.util.StatCollector;
 
 import org.lwjgl.input.Keyboard;
 
+import com.miaokatze.gtswn.client.TerminalHudCard;
 import com.miaokatze.gtswn.client.TerminalKeyNames;
 import com.miaokatze.gtswn.client.engineering.EngineeringModeController;
-import com.miaokatze.gtswn.client.engineering.FactoryEntryHint;
-import com.miaokatze.gtswn.client.engineering.FactoryEntryHintLayout;
+import com.miaokatze.miaokatzecore.api.ui.hud.MiaoTopHUD;
 
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.relauncher.Side;
@@ -27,6 +27,7 @@ public final class TeamShortcut {
         "key.gtswn.team",
         Keyboard.KEY_RBRACKET,
         "gtswn.monitor.key.category");
+    private static final TerminalHudCard.Cue CUE = new TerminalHudCard.Cue();
     private static Object connection;
     private static int ticks;
 
@@ -64,19 +65,21 @@ public final class TeamShortcut {
             && --ticks == 0) dismiss();
     }
 
-    private static String action() {
+    private static String action(boolean hud) {
         int key = OPEN.getKeyCode();
         return key == 0 ? StatCollector.translateToLocal("gtswn.team_hint.command")
-            : StatCollector.translateToLocalFormatted("gtswn.team_hint.key", TerminalKeyNames.name(key));
+            : StatCollector.translateToLocalFormatted(
+                "gtswn.team_hint.key",
+                hud ? MiaoTopHUD.Tone.KEY.paint(TerminalKeyNames.name(key)) : TerminalKeyNames.name(key));
     }
 
     public static void linked(Minecraft mc, int remaining) {
-        mc.thePlayer.addChatMessage(new ChatComponentTranslation("gtswn.chat.tap.bind_notify", action(), remaining));
+        mc.thePlayer
+            .addChatMessage(new ChatComponentTranslation("gtswn.chat.tap.bind_notify", action(false), remaining));
     }
 
-    public static boolean draw(Minecraft mc, FactoryEntryHintLayout.Bounds terminal) {
-        if (ticks == 0 || mc.getNetHandler() != connection) return false;
-        FactoryEntryHint.drawLeft(mc, terminal, StatCollector.translateToLocal("gtswn.team_hint.title"), action());
-        return true;
+    public static MiaoTopHUD.Card hint(Minecraft mc) {
+        if (ticks == 0 || mc.getNetHandler() != connection) return null;
+        return CUE.get(StatCollector.translateToLocal("gtswn.team_hint.title"), action(true));
     }
 }
