@@ -23,10 +23,12 @@ import gregtech.api.metatileentity.implementations.MTEBasicMachine;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchDynamo;
 import gregtech.api.metatileentity.implementations.MTEHatchEnergy;
+import gregtech.api.metatileentity.implementations.MTEHatchEnergyDebug;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.GTPPMultiBlockBase;
 import tectech.thing.metaTileEntity.hatch.MTEHatchDynamoMulti;
 import tectech.thing.metaTileEntity.hatch.MTEHatchEnergyMulti;
+import tectech.thing.metaTileEntity.single.MTEDebugPowerGenerator;
 
 /** Ephemeral candidates from the controller's current structure lists, shared by counts and actions. */
 public final class DeviceLinkTargets {
@@ -35,6 +37,13 @@ public final class DeviceLinkTargets {
 
     public static boolean acceptsLinkNodes(IMetaTileEntity machine) {
         return !(machine instanceof WirelessLinkDynamoHatch);
+    }
+
+    /** Leave manual removal available for nodes placed by earlier versions. */
+    public static boolean acceptsAutomaticLinks(IMetaTileEntity machine) {
+        return acceptsLinkNodes(machine) && !(machine instanceof MTEHatchEnergyDebug)
+            && !(machine instanceof MTEDebugPowerGenerator)
+            && !(machine instanceof MTEHatch hatch && hatch.getConnectionType() == MTEHatch.ConnectionType.WIRELESS);
     }
 
     public static final class Target {
@@ -103,7 +112,7 @@ public final class DeviceLinkTargets {
                 valid &= add(targets, unique, gtpp.mTecTechDynamoHatches, true);
             }
             if (!valid) return result(DeviceLinkSummary.UNVERIFIED);
-        } else if (single(controller)) {
+        } else if (acceptsAutomaticLinks(controller) && single(controller)) {
             targets.add(new Target(controller.getBaseMetaTileEntity(), controller instanceof MTEBasicGenerator, false));
         } else return result(DeviceLinkSummary.NONE);
         if (targets.isEmpty()) return result(DeviceLinkSummary.NONE);
@@ -124,7 +133,7 @@ public final class DeviceLinkTargets {
 
     /** Automatic placement is independent of formed structures and never selects dynamo hatches. */
     public static Target placed(IMetaTileEntity machine) {
-        if (!acceptsLinkNodes(machine) || !live(machine)) return null;
+        if (!acceptsAutomaticLinks(machine) || !live(machine)) return null;
         if (single(machine))
             return new Target(machine.getBaseMetaTileEntity(), machine instanceof MTEBasicGenerator, false);
         if (machine instanceof MTEHatchEnergy || machine instanceof MTEHatchEnergyMulti)
@@ -147,7 +156,7 @@ public final class DeviceLinkTargets {
                 continue;
             }
             IMetaTileEntity machine = (IMetaTileEntity) entry;
-            if (!acceptsLinkNodes(machine)) continue;
+            if (!acceptsAutomaticLinks(machine)) continue;
             if (dynamo ? !(machine instanceof MTEHatchDynamo || machine instanceof MTEHatchDynamoMulti)
                 : !(machine instanceof MTEHatchEnergy || machine instanceof MTEHatchEnergyMulti)) continue;
             if (!live(machine)) {

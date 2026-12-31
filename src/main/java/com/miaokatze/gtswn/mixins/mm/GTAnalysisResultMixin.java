@@ -23,6 +23,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.miaokatze.gtswn.common.covers.GTswnCoverWirelessBase;
 import com.miaokatze.gtswn.common.covers.GTswn_Cover_EnergyWireless;
 import com.miaokatze.gtswn.common.covers.WirelessCoverCopy;
+import com.miaokatze.gtswn.common.device.DeviceLinkTargets;
+import com.miaokatze.gtswn.common.items.GTSwnCoverEnergyWireless;
 import com.miaokatze.gtswn.common.util.LaserHatchUtil;
 import com.miaokatze.gtswn.crossmod.mm.CopyMaterialReservation;
 import com.miaokatze.gtswn.crossmod.mm.CopyMaterialTransaction;
@@ -67,6 +69,14 @@ public abstract class GTAnalysisResultMixin {
     private void gtswn$installLaserCover(GTAnalysisResult analysis, IBlockApplyContext context,
         IGregTechTileEntity tile, ForgeDirection side, CoverData data) {
         boolean wireless = WirelessCoverMaterials.isWireless(data.getCoverStack());
+        if (wireless && !DeviceLinkTargets.acceptsAutomaticLinks(tile.getMetaTileEntity())) return;
+        if (wireless && data.getCoverStack()
+            .getItem() instanceof GTSwnCoverEnergyWireless
+            && !GTswn_Cover_EnergyWireless.supportedVoltage(GTswn_Cover_EnergyWireless.inputVoltage(tile))) {
+            gtswn$materialFailure = true;
+            CopySummary.linkFailed(context.getRealPlayer(), (TileEntity) tile, side.ordinal(), false);
+            return;
+        }
         boolean charge = wireless && LaserHatchUtil.isLaserHatch(tile.getMetaTileEntity())
             && !context.getRealPlayer().capabilities.isCreativeMode;
         if (!charge) {
@@ -148,14 +158,20 @@ public abstract class GTAnalysisResultMixin {
     private void gtswn$coverConfiguration(IGregTechTileEntity tile, int id, ForgeDirection side, NBTTagCompound data,
         IBlockApplyContext context, IGregTechTileEntity original, ForgeDirection originalSide, CoverData coverData) {
         Cover cover = tile.getCoverAtSide(side);
-        if (!(cover instanceof GTswnCoverWirelessBase)) {
+        if (!(cover instanceof GTswnCoverWirelessBase wireless)) {
             tile.updateAttachedCover(id, side, data);
             return;
         }
-        NBTTagCompound destination = cover.writeToNBT(new NBTTagCompound());
-        if (WirelessCoverCopy.configuration(destination)
-            .equals(WirelessCoverCopy.configuration(data))) return;
-        tile.updateAttachedCover(id, side, WirelessCoverCopy.configurationPreservingBuffer(data, destination));
+        if (!DeviceLinkTargets.acceptsAutomaticLinks(tile.getMetaTileEntity())) return;
+        NBTTagCompound settings = WirelessCoverCopy.forTarget(data, wireless);
+        if (settings == null) {
+            gtswn$materialFailure = true;
+            CopySummary.linkFailed(context.getRealPlayer(), (TileEntity) tile, side.ordinal(), false);
+            return;
+        }
+        if (WirelessCoverCopy.configuration(cover.writeToNBT(new NBTTagCompound()))
+            .equals(WirelessCoverCopy.configuration(settings))) return;
+        tile.updateAttachedCover(id, side, settings);
         Cover restored = tile.getCoverAtSide(side);
         CopySummary.coverConfigured(context.getRealPlayer(), (TileEntity) tile, side.ordinal());
         if (restored instanceof GTswn_Cover_EnergyWireless energy) {

@@ -241,18 +241,7 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         }
 
         // === 能源模式:读取电压/安培,输出检测信息 ===
-        // 2. 获取电压
-        long voltage = container.getInputVoltage();
-        if (voltage <= 0) {
-            // 尝试获取输出电压作为备份
-            voltage = container.getOutputVoltage();
-        }
-
-        // 激光仓专属电压（源仓=maxEUOutput()、靶仓=maxEUInput()，均 V[mTier] 恒非零）
-        if (laserHatch) {
-            voltage = LaserHatchUtil.getLaserVoltage(laserMte);
-        }
-
+        long voltage = GTswn_Cover_EnergyWireless.inputVoltage(container);
         if (voltage <= 0) {
             message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.no_voltage"));
             return;
@@ -274,6 +263,12 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
         // 激光仓专属安培（源仓=maxAmperesOut()、靶仓=maxAmperesIn()，恒>1，3A 兜底不生效）
         if (laserHatch) {
             amperage = LaserHatchUtil.getLaserAmperage(laserMte);
+        }
+
+        // Check the int-backed configuration before spending a tube or attaching a cover.
+        if (!GTswn_Cover_EnergyWireless.supportedVoltage(voltage) || amperage <= 0 || amperage > Integer.MAX_VALUE) {
+            message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.unsupported_rating"));
+            return;
         }
 
         // 4. 计算电容量 = 电压 × 安培 × 800 tick
@@ -343,8 +338,6 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
                 message(player, notify, new ChatComponentTranslation("gtswn.chat.tap.cannot_place_cover"));
                 return;
             }
-            // v1.2.1 改进：使用 Math.toIntExact 替代 (int) 强转，溢出时抛出异常暴露问题而非静默截断
-            // GT 电压/安培实际不会超出 int 范围（MAX 级约 2^30），此处 toIntExact 安全
             energyCover.configure(Math.toIntExact(voltage), Math.toIntExact(amperage));
             // D3 兜底自愈：placeCover+configure 成功即入册（能源节点，幂等）
             WirelessNodeRegistry.get(world)
@@ -402,6 +395,7 @@ public class WirelessEnergyTap extends AbstractWirelessHandheldItem {
             || tile.getWorld() != world
             || tile.isDead()
             || !DeviceLinkTargets.acceptsLinkNodes(tile.getMetaTileEntity())
+            || desiredState && !DeviceLinkTargets.acceptsAutomaticLinks(tile.getMetaTileEntity())
             || side == ForgeDirection.UNKNOWN) return LinkResult.FAILED;
         int nodes = 0;
         ForgeDirection nodeSide = null;

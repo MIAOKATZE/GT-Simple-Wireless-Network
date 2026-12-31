@@ -140,6 +140,7 @@ gtswn.chat.tap.mode.input=§a[链路终端] 已切换为能源链接模式
 gtswn.chat.tap.mode.output=§a[链路终端] 已切换为动力链接模式
 gtswn.chat.tap.not_energy_container=§c[链路终端] 不是能量容器
 gtswn.chat.tap.no_capacity=§c[链路终端] 无电容方块，无法链接
+gtswn.chat.tap.unsupported_rating=§c[链路终端] 电压或电流超出支持范围，无法链接。
 gtswn.chat.tap.no_voltage=§c[链路终端] 无电压设置，无法链接
 
 # Wireless Covers

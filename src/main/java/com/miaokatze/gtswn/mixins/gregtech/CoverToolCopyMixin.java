@@ -38,8 +38,10 @@ public abstract class CoverToolCopyMixin {
             target = "Lgregtech/api/interfaces/tileentity/ICoverable;updateAttachedCover(ILnet/minecraftforge/common/util/ForgeDirection;Lnet/minecraft/nbt/NBTTagCompound;)V"))
     private void gtswn$paste(ICoverable tile, int id, ForgeDirection side, NBTTagCompound copied) {
         Cover cover = tile.getCoverAtSide(side);
-        if (cover instanceof GTswnCoverWirelessBase)
-            copied = WirelessCoverCopy.configurationPreservingBuffer(copied, cover.writeToNBT(new NBTTagCompound()));
+        if (cover instanceof GTswnCoverWirelessBase wireless) {
+            copied = WirelessCoverCopy.forTarget(copied, wireless);
+            if (copied == null) return;
+        }
         tile.updateAttachedCover(id, side, copied);
     }
 }

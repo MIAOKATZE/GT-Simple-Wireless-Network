@@ -10,6 +10,8 @@ import net.minecraft.nbt.NBTTagCompound;
 
 import com.miaokatze.gtswn.common.util.CoverMaths;
 
+import gregtech.api.interfaces.tileentity.ICoverable;
+
 /** Copy configuration without creating stored or fractional EU. World-save NBT is untouched. */
 public final class WirelessCoverCopy {
 
@@ -47,6 +49,20 @@ public final class WirelessCoverCopy {
         existing = Math.max(0, existing);
         if (capacity <= existing) return existing;
         return existing + fundedBuffer(capacity - existing, loss, debit);
+    }
+
+    /** A copied voltage is stale even when the two covers previously had identical settings. */
+    public static NBTTagCompound forTarget(NBTTagCompound source, GTswnCoverWirelessBase cover) {
+        NBTTagCompound result = configurationPreservingBuffer(source, cover.writeToNBT(new NBTTagCompound()));
+        if (cover instanceof GTswn_Cover_EnergyWireless) {
+            ICoverable tile = cover.getTile();
+            if (tile == null) return null;
+            long voltage = GTswn_Cover_EnergyWireless.inputVoltage(tile);
+            if (!GTswn_Cover_EnergyWireless.supportedVoltage(voltage)) return null;
+            result.getCompoundTag("d")
+                .setInteger("voltage", (int) voltage);
+        }
+        return result;
     }
 
     /** Native cover tool copies settings while keeping the destination's own energy. */

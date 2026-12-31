@@ -14,10 +14,13 @@ import net.minecraft.nbt.NBTTagCompound;
 import com.google.common.io.ByteArrayDataInput;
 import com.miaokatze.gtswn.common.performance.PerformanceAudit;
 import com.miaokatze.gtswn.common.util.CoverMaths;
+import com.miaokatze.gtswn.common.util.LaserHatchUtil;
 import com.miaokatze.gtswn.config.Config;
 
 import gregtech.api.covers.CoverContext;
+import gregtech.api.interfaces.tileentity.IBasicEnergyContainer;
 import gregtech.api.interfaces.tileentity.ICoverable;
+import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
 import io.netty.buffer.ByteBuf;
 
@@ -32,6 +35,18 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
 
     public GTswn_Cover_EnergyWireless(CoverContext context) {
         super(context);
+    }
+
+    /** Voltage belongs to the destination. Laser hatches can report zero through the ordinary GT interface. */
+    public static long inputVoltage(IBasicEnergyContainer tile) {
+        if (tile instanceof IGregTechTileEntity gt && LaserHatchUtil.isLaserHatch(gt.getMetaTileEntity()))
+            return LaserHatchUtil.getLaserVoltage(gt.getMetaTileEntity());
+        long input = tile.getInputVoltage();
+        return input > 0 ? input : tile.getOutputVoltage();
+    }
+
+    public static boolean supportedVoltage(long voltage) {
+        return voltage > 0 && voltage <= Integer.MAX_VALUE;
     }
 
     @Override

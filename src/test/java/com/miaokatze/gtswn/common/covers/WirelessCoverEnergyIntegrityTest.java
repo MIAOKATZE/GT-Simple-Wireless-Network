@@ -19,6 +19,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import com.miaokatze.gtswn.common.util.CoverMaths;
 import com.miaokatze.gtswn.config.Config;
 
 import gregtech.api.covers.CoverContext;
@@ -54,6 +55,56 @@ public class WirelessCoverEnergyIntegrityTest {
         Config.interactionRateTicks = interval;
         GlobalVariableStorage.GlobalEnergy.remove(owner);
         GlobalEnergyWorldSavedData.INSTANCE = previousEnergyData;
+    }
+
+    @Test
+    public void copyUsesDestinationVoltageForCapacityAndActualTransfersAcrossTiers() throws Exception {
+        Config.interactionRateTicks = 600;
+        for (int old : new int[] { 32, 128, 512 }) {
+            for (int voltage : new int[] { 32, 128, 512 }) {
+                for (double amps : new double[] { 0.25, 1, 2.5 }) {
+                    Host host = host(false);
+                    host.input = voltage;
+                    host.capacity = 65536;
+                    GTswn_Cover_EnergyWireless target = energy(host, 4096);
+                    NBTTagCompound source = energy(host(false), 777).writeToNBT(new NBTTagCompound());
+                    NBTTagCompound data = source.getCompoundTag("d");
+                    data.setInteger("voltage", old);
+                    data.setDouble("amperageDecimal", amps);
+                    target.readFromNbt(WirelessCoverCopy.forTarget(source, target));
+                    assertEquals(old, data.getInteger("voltage"));
+                    assertEquals(voltage, target.getDisplayVoltage());
+                    assertEquals(amps, target.getAmperage(), 0);
+                    assertEquals(CoverMaths.bufferCapacity(voltage, amps), target.getDisplayCapacity());
+                    target.doCoverThings((byte) 0, 1);
+                    assertEquals((long) (voltage * amps), host.energy);
+                    assertEquals(
+                        4096 - host.energy,
+                        target.writeToNBT(new NBTTagCompound())
+                            .getCompoundTag("d")
+                            .getLong("storedEU"));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void invalidTargetsRejectSettingsBeforeMutationAndOutputFallbackUsesTheSameBounds() throws Exception {
+        Host host = host(false);
+        GTswn_Cover_EnergyWireless target = energy(host, 700);
+        NBTTagCompound before = target.writeToNBT(new NBTTagCompound());
+        for (long rating : new long[] { 0, (long) Integer.MAX_VALUE + 1, 8589934592L, Long.MAX_VALUE }) {
+            host.input = rating;
+            assertNull(WirelessCoverCopy.forTarget(before, target));
+            assertEquals(before, target.writeToNBT(new NBTTagCompound()));
+        }
+        host.input = 0;
+        host.output = Integer.MAX_VALUE;
+        assertEquals(
+            Integer.MAX_VALUE,
+            WirelessCoverCopy.forTarget(before, target)
+                .getCompoundTag("d")
+                .getInteger("voltage"));
     }
 
     @Test
@@ -216,7 +267,18 @@ public class WirelessCoverEnergyIntegrityTest {
         UUID owner;
         int dirty;
         int debits;
-        long output, energy;
+        long input, output, energy, capacity;
+
+        @Override
+        public long getInputVoltage() {
+            return input;
+        }
+
+        @Override
+        public boolean increaseStoredEnergyUnits(long amount, boolean ignoreTooMuch) {
+            energy += amount;
+            return true;
+        }
 
         @Override
         public UUID getOwnerUuid() {
@@ -253,7 +315,7 @@ public class WirelessCoverEnergyIntegrityTest {
 
         @Override
         public long getEUCapacity() {
-            return 0;
+            return capacity;
         }
     }
 

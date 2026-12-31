@@ -37,7 +37,12 @@ import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchDynamo;
 import gregtech.api.metatileentity.implementations.MTEHatchEnergy;
+import gregtech.api.metatileentity.implementations.MTEHatchEnergyDebug;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
+import gregtech.api.metatileentity.implementations.MTEWirelessEnergy;
+import tectech.thing.metaTileEntity.hatch.MTEHatchWirelessDynamoMulti;
+import tectech.thing.metaTileEntity.hatch.MTEHatchWirelessMulti;
+import tectech.thing.metaTileEntity.single.MTEDebugPowerGenerator;
 
 /** Real GT hatch lists and cover types in a point-only fixture world; no game startup. */
 public class DeviceLinkTargetsTest {
@@ -158,6 +163,44 @@ public class DeviceLinkTargetsTest {
         MTEHatchInput input = new MTEHatchInput("input", 1, new String[0], null);
         tile(world, input, 4);
         assertNull(DeviceLinkTargets.placed(input));
+    }
+
+    @Test
+    public void automaticAndBatchLinksSkipWirelessAndDebugMachinesButKeepOrdinaryHatches() throws Exception {
+        FixtureWorld world = world();
+        DeviceMachineIdentityTest.IdentityMulti multi = new DeviceMachineIdentityTest.IdentityMulti();
+        tile(world, multi, 0);
+        multi.mMachine = true;
+        WirelessEnergyTap tap = new WirelessEnergyTap();
+        ItemStack stack = new ItemStack(tap);
+        int x = 0;
+        for (IMetaTileEntity machine : new IMetaTileEntity[] {
+            new MTEWirelessEnergy("wireless", (byte) 3, new String[0], null),
+            new MTEHatchWirelessMulti("multi", 3, 16, new String[0], null),
+            new MTEHatchWirelessDynamoMulti("out", 3, 16, new String[0], null),
+            new MTEHatchEnergyDebug("debug", (byte) 14, new String[0], null),
+            new MTEDebugPowerGenerator("gen", 1, new String[0], null) }) {
+            Tile target = tile(world, machine, ++x);
+            assertNull(DeviceLinkTargets.placed(machine));
+            boolean dynamo = machine instanceof MTEHatchWirelessDynamoMulti;
+            if (machine instanceof MTEHatch hatch) {
+                if (dynamo) multi.getExoticDynamoHatches()
+                    .add(hatch);
+                else multi.getExoticEnergyHatches()
+                    .add(hatch);
+            }
+            assertEquals(
+                WirelessEnergyTap.LinkResult.FAILED,
+                tap.setLinkState(stack, null, world, target, ForgeDirection.NORTH, dynamo, true));
+            assertFalse(target.hasCoverAtSide(ForgeDirection.NORTH));
+            assertNull(stack.stackTagCompound);
+        }
+        MTEHatchEnergy ordinary = energy();
+        tile(world, ordinary, ++x);
+        multi.mEnergyHatches.add(ordinary);
+        DeviceLinkTargets.Discovery found = DeviceLinkTargets.discover(multi);
+        assertEquals(1, found.targets.size());
+        assertSame(ordinary, found.targets.get(0).machine);
     }
 
     @Test

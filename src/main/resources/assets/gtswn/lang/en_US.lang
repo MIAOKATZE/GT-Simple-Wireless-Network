@@ -140,6 +140,7 @@ gtswn.chat.tap.mode.input=§a[Link Terminal] Switched to Energy Link mode
 gtswn.chat.tap.mode.output=§a[Link Terminal] Switched to Power Link mode
 gtswn.chat.tap.not_energy_container=§c[Link Terminal] Not an energy container
 gtswn.chat.tap.no_capacity=§c[Link Terminal] No EU capacity, cannot connect
+gtswn.chat.tap.unsupported_rating=§c[Link Terminal] Cannot connect. Voltage or amperage is out of range.
 gtswn.chat.tap.no_voltage=§c[Link Terminal] No voltage tier detected, cannot connect
 
 # Wireless Covers
