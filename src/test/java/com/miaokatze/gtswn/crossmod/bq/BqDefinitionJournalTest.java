@@ -126,6 +126,7 @@ public class BqDefinitionJournalTest {
         betterquesting.api.utils.NBTConverter.UuidValueType.QUEST.writeId(questId, entry);
         entry.setInteger("x", 123);
         entries.appendTag(entry);
+        line.setInteger("order", 901);
         line.setTag("quests", entries);
         lines.appendTag(line);
         database.setTag("questLines", lines);
@@ -133,6 +134,11 @@ public class BqDefinitionJournalTest {
             .getDeclaredMethod("snapshot", net.minecraft.nbt.NBTTagCompound.class);
         projection.setAccessible(true);
         JsonObject projected = (JsonObject) projection.invoke(null, database);
+        line.setInteger("order", 4);
+        assertEquals(
+            "Moving a chapter must not create a definition conflict",
+            projected,
+            projection.invoke(null, database));
         assertTrue(projected.has("e:" + lineId + ":" + questId));
         assertEquals(
             1,

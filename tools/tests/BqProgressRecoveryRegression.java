@@ -78,6 +78,7 @@ public final class BqProgressRecoveryRegression {
             unrelated(UNLISTED, false);
             mixedUnknown();
             fresh();
+            chapterOrder();
             sameVersionDefinitionUpgrade();
             packSafety();
             recoverySummary();
@@ -268,6 +269,50 @@ public final class BqProgressRecoveryRegression {
         nativeSaveDefinitions();
         verifySavedDefinitions();
         check("fresh no-progress world publishes current stamp", stampCurrent());
+    }
+
+    private static void chapterOrder() throws Exception {
+        reset("misplaced-chapters");
+        writeWorld(STAMP, "{\"version\":\"test-old\"}");
+        QuestInstance retained = seed(QUEST, true);
+        UUID research = new UUID(0x4754535200000000L, 1);
+        UUID blueprint = new UUID(0x47544d4200000000L, 1);
+        UUID other = new UUID(13, 35);
+        QuestLineDatabase db = QuestLineDatabase.INSTANCE;
+        for (UUID id : Arrays.asList(FOREIGN, blueprint, other, QUEST)) {
+            db.put(id, new QuestLine());
+            db.getOrderIndex(id);
+        }
+        IQuestLine foreignLine = db.get(FOREIGN);
+        IQuestLine blueprintLine = db.get(blueprint);
+        writeProgress(playerFile());
+        Map<Path, byte[]> progress = snapshotProgressDisk();
+        for (int pass = 1; pass <= 2; pass++) {
+            BqQuestInjector.inject();
+            int start = pass == 1 ? 0 : 1;
+            check("Core orders wireless before blueprint and preserves unrelated chapter order, pass " + pass,
+                db.getOrderIndex(QUEST) == start && db.getOrderIndex(blueprint) == start + 1
+                    && db.getOrderIndex(FOREIGN) == start + 2 && db.getOrderIndex(other) == start + 3);
+            if (pass == 1) {
+                // Simulate GTSR joining the front after GTSWN took its definition snapshot.
+                db.put(research, new QuestLine());
+                db.setOrderIndex(research, 0);
+                check("later GTSR load shifts wireless before save", db.getOrderIndex(QUEST) == 1);
+            }
+            check("chapter ordering preserves foreign definitions, progress and reward claim, pass " + pass,
+                db.get(FOREIGN) == foreignLine && db.get(blueprint) == blueprintLine && current() == retained
+                    && completeAndClaimed(retained) && checkbox(retained).isComplete(PLAYER)
+                    && sameBytes(progress, snapshotProgressDisk()));
+            nativeSaveDefinitions();
+            verifySavedDefinitions();
+            check("chapter ordering does not prevent definition commits, pass " + pass,
+                stampCurrent() && "COMMITTED".equals(readWorldJson(JOURNAL).get("status").getAsString()));
+        }
+        reloadSavedWorld();
+        check("reopened native save retains chapter order, player progress and claim",
+            db.getOrderIndex(research) == 0 && db.getOrderIndex(QUEST) == 1 && db.getOrderIndex(blueprint) == 2
+                && db.getOrderIndex(FOREIGN) == 3 && db.getOrderIndex(other) == 4
+                && completeAndClaimed(current()) && checkbox(current()).isComplete(PLAYER));
     }
 
     private static void sameVersionDefinitionUpgrade() throws Exception {
@@ -633,7 +678,7 @@ public final class BqProgressRecoveryRegression {
         JsonObject line = new JsonObject();
         line.addProperty("idHigh", HIGH);
         line.addProperty("idLow", 1);
-        line.addProperty("orderIndex", 900);
+        line.addProperty("orderIndex", 910);
         line.addProperty("lineFile", "line.json");
         line.add("entries", entries);
         JsonArray lines = new JsonArray();

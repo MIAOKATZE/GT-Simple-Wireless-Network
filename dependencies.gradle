@@ -112,7 +112,7 @@ dependencies {
 }
 
 // Keep the default compile dependency aligned with the Forge minimum and runtime download metadata.
-def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.42"
+def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.46"
 def resolveLocalCoreJar = { String explicitProp ->
     def explicit = providers.gradleProperty(explicitProp).orNull
     if (explicit) {

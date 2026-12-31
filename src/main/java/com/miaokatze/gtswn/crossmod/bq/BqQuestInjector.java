@@ -32,6 +32,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.miaokatze.gtswn.Tags;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
+import com.miaokatze.miaokatzecore.api.bq.QuestChapterOrder;
 import com.miaokatze.miaokatzecore.api.bq.QuestDefinitionPreflight;
 import com.miaokatze.miaokatzecore.api.bq.QuestPackPreflight;
 import com.miaokatze.miaokatzecore.api.bq.QuestProgressRecovery;
@@ -65,12 +66,6 @@ public final class BqQuestInjector {
 
     /** 本包任务 UUID 高 64 位（ASCII "GTWN" 后补零）；不回放或剪枝其他包。 */
     private static final long MANAGED_QUEST_HIGH = 0x4754574e00000000L;
-
-    /** MIAO 任务包前排有序表（BQ任务整合规范 §6 条款10，2026-09-07 拍板）： */
-    private static final long[] FRONT_ROW_HIGH_PREFIXES = { 0x47545352L, // "GTSR"
-        0x4754574EL, // "GTWN"（本包）
-        0x47544954L // "GTIT"
-    };
 
     private static BqDefinitionJournal pendingCommit;
     private static File pendingWorld;
@@ -310,9 +305,7 @@ public final class BqQuestInjector {
             QuestProgressRecovery.Summary recovery = QuestProgressRecovery
                 .restore(BQ_Settings.curWorldDir, recreatedOwnedQuests);
             GTSimpleWirelessNetwork.LOG.info("[BQ] Progress recovery: {}", recovery);
-            // 前排有序收尾（规范 §6 条款10）：覆盖装载阶段的初排序为 MIAO 前排最终序；
-            // 登录前确定顺序，远程玩家通过 BQ 原生登录同步接收 order 列表。
-            int frontRowCount = applyFrontRowOrder();
+            int movedChapters = QuestChapterOrder.apply(MANAGED_QUEST_HIGH, lines);
             if (journal != null) {
                 journal.expect(liveDefinitions());
                 pendingCommit = journal;
@@ -331,13 +324,13 @@ public final class BqQuestInjector {
             // 注入计数日志（条款9）：正常热重启应全为跳过；新建>0 即疑似被第三方
             // 整库重载覆盖后由本注入器自愈重建（专用服 dreamcraft 重载场景的判定锚点）
             GTSimpleWirelessNetwork.LOG.info(
-                "[BQ] 任务注入完成：{} 条任务线，任务 新建 {}/跳过 {}/刷新 {}/删除 {}，前排有序 {} 条{}{}",
+                "[BQ] 任务注入完成：{} 条任务线，任务 新建 {}/跳过 {}/刷新 {}/删除 {}，调整章节顺序 {} 处{}{}",
                 lines.size(),
                 questCount,
                 skippedCount,
                 refreshedCount,
                 prunedCount,
-                frontRowCount,
+                movedChapters,
                 refresh ? "，定义对齐版本 " + Tags.VERSION : "",
                 questCount > 0 ? "（新建>0：疑似被第三方整库重载覆盖后自愈重建）" : "");
         } catch (Throwable t) {
@@ -359,7 +352,7 @@ public final class BqQuestInjector {
         return new UUID(tag.getLong(prefix + "High"), tag.getLong(prefix + "Low"));
     }
 
-    /** Load a preflighted line. Only owned lines/quests can be refreshed or pruned; defer global */
+    /** Only refresh or prune owned definitions. Core orders chapters after all entries have been loaded. */
     private static int[] loadQuestLine(JsonObject lineSpec, BqDefinitionJournal journal,
         Map<String, NBTTagCompound> resources, Set<UUID> pruneCandidates, Set<UUID> progressTargets) {
         UUID lineId = new UUID(
@@ -367,8 +360,6 @@ public final class BqQuestInjector {
                 .getAsLong(),
             lineSpec.get("idLow")
                 .getAsLong());
-        int orderIndex = lineSpec.get("orderIndex")
-            .getAsInt();
 
         IQuestLine line = QuestLineDatabase.INSTANCE.get(lineId);
         boolean lineCreated = false;
@@ -392,7 +383,6 @@ public final class BqQuestInjector {
             line.setProperty(NativeProps.NAME, desired.getProperty(NativeProps.NAME));
             line.setProperty(NativeProps.DESC, desired.getProperty(NativeProps.DESC));
         }
-        if (lineCreated || managedLine) QuestLineDatabase.INSTANCE.setOrderIndex(lineId, orderIndex);
 
         int created = 0;
         int refreshed = 0;
@@ -478,27 +468,6 @@ public final class BqQuestInjector {
             GTSimpleWirelessNetwork.LOG.warn("[BQ] 版本戳读取失败，本次按需要刷新处理", failure);
             return true;
         }
-    }
-
-    /**
-     * 完成戳由 CommitVerifier 在真实数据库落盘校验后发布；写入失败保留 PENDING。
-     */
-
-    /** 前排有序规则收尾（BQ任务整合规范 §6 条款10）：按 {@link #FRONT_ROW_HIGH_PREFIXES} */
-    private static int applyFrontRowOrder() {
-        int applied = 0;
-        // Chapter IDs share a pack namespace. Their low bits follow the chapter order in index.json.
-        for (long high : FRONT_ROW_HIGH_PREFIXES) {
-            List<UUID> chapters = QuestLineDatabase.INSTANCE.keySet()
-                .stream()
-                .filter(id -> id.getMostSignificantBits() == (high << 32))
-                .sorted()
-                .collect(Collectors.toList());
-            for (UUID chapter : chapters) {
-                QuestLineDatabase.INSTANCE.setOrderIndex(chapter, applied++);
-            }
-        }
-        return applied;
     }
 
     /** 从 classloader 资源读 JSON 并转为 NBTTagCompound。 */
