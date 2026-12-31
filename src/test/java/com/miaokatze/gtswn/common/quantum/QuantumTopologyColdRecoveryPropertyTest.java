@@ -41,6 +41,7 @@ import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.miaokatze.gtswn.common.quantum.QuantumSecurityTestFixtures.NativeJoins;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 import com.miaokatze.gtswn.mixins.ae2.QuantumIncorporationGridNodeMixin;
 
@@ -66,6 +67,39 @@ import sun.misc.Unsafe;
  * Anchored to historical bug commits: 6c69230, 9bb069d, cbae909, 23b0f08, 2b445ca.
  */
 public class QuantumTopologyColdRecoveryPropertyTest {
+
+    @Property(tries = 96)
+    void reloadedCentersDrainInOrderBeforeTheFirstAeCallback(@ForAll @IntRange(min = 1, max = 16) int count,
+        @ForAll @IntRange(min = 0, max = 2) int usedSlots, @ForAll boolean freshAtFront) throws Exception {
+        try (QuantumSecurityTestFixtures.ServerClock clock = new QuantumSecurityTestFixtures.ServerClock();
+            NativeJoins joins = new NativeJoins()) {
+            joins.tick(clock, 100);
+            NBTTagCompound legacy = joins.savedBinding();
+            List<Integer> expected = new ArrayList<>();
+            for (int x = 1; x <= count + 1; x++) {
+                QuantumSecurityTestFixtures.RetryWorld world = x % 2 == 0 ? joins.local : joins.other;
+                if (x == (freshAtFront ? 1 : count + 1)) joins.activate(world, x, false);
+                else joins.load(world, x, legacy);
+                expected.add(x);
+            }
+            assertTrue(joins.attempts.isEmpty());
+            assertEquals(expected.size(), joins.deferred.size());
+            for (int slot = 0; slot < usedSlots; slot++) {
+                assertTrue(
+                    joins.deferred.iterator()
+                        .next()
+                        .reserveSharedColdAttempt());
+            }
+            for (int elapsed = 0; elapsed <= (count + usedSlots) / 2; elapsed++) {
+                joins.tick(clock, 100 + elapsed);
+                TileEntityNetworkQuantumNode.retryDeferredBridges();
+                int served = Math.min(expected.size(), 2 * (elapsed + 1) - usedSlots);
+                assertEquals(expected.subList(0, served), joins.attempts);
+                assertEquals(expected.size() - served, joins.deferred.size());
+            }
+            assertTrue(joins.deferred.isEmpty());
+        }
+    }
 
     static final class MigrationHop {
 

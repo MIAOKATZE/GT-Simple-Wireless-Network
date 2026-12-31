@@ -91,7 +91,7 @@ public final class QuantumNetworkMigration {
         ItemNetworkQuantumTerminal.writeAnchor(terminal, targetWorld, x, y, z);
         player.inventory.markDirty();
         for (long member : plan.sourceMembers) {
-            sourceRegistry.dequantize(member);
+            sourceRegistry.dequantize(member, sourceAnchor.generation);
             QuantumOverloadCountdown.check(
                 new AnchorKey(
                     plan.source[0],

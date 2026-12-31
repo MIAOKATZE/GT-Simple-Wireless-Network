@@ -287,6 +287,10 @@ final class QuantumNativePartFixtures {
         int nativeRefusals;
 
         NativeAttachmentFixture() throws Exception {
+            this(false);
+        }
+
+        NativeAttachmentFixture(boolean legacyBinding) throws Exception {
             Unsafe unsafe = (Unsafe) field(Unsafe.class, "theUnsafe").get(null);
             world = (FixtureWorld) unsafe.allocateInstance(FixtureWorld.class);
             world.loaded = true;
@@ -305,6 +309,9 @@ final class QuantumNativePartFixtures {
                 .readFromNBT(config);
 
             NBTTagCompound saved = save(original);
+            NBTTagCompound binding = saved.getCompoundTag("extra:6");
+            if (legacyBinding) binding.removeTag("establishedBinding");
+            else binding.setBoolean("establishedBinding", false);
             bus.getCableBus()
                 .readFromNBT(saved);
             fiber = (PendingFiber) bus.getPart(ForgeDirection.EAST);
@@ -521,8 +528,13 @@ final class QuantumNativePartFixtures {
 
     static final class FixtureBus extends TileCableBus {
 
-        int updates;
+        int updates, dirtyMarks;
         Runnable changed;
+
+        @Override
+        public void markDirty() {
+            dirtyMarks++;
+        }
 
         @Override
         public void markForSave() {}

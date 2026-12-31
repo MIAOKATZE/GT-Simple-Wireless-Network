@@ -112,15 +112,19 @@ public final class QuantumNetworkColorSync {
             if (!appeng.tile.networking.TileController.class.isAssignableFrom(type)) continue;
             for (appeng.api.networking.IGridNode candidate : grid.getMachines(type)) {
                 if (!(candidate.getMachine() instanceof TileEntity te) || te.isInvalid()) continue;
-                World world = te.getWorldObj();
-                if (world == null || world.isRemote) continue;
-                Set<TileEntityNetworkQuantumNode> nodes = NODES
-                    .get(new AnchorKey(world.provider.dimensionId, te.xCoord, te.yCoord, te.zCoord));
-                if (nodes == null || nodes.isEmpty()) continue;
-                for (TileEntityNetworkQuantumNode node : new ArrayList<>(nodes)) {
-                    if (!node.isInvalid()) node.wakeForSecurityChange();
-                }
+                controllerLoaded(te);
             }
+        }
+    }
+
+    public static void controllerLoaded(TileEntity controller) {
+        World world = controller.getWorldObj();
+        if (NODES.isEmpty() || world == null || world.isRemote) return;
+        Set<TileEntityNetworkQuantumNode> nodes = NODES
+            .get(new AnchorKey(world.provider.dimensionId, controller.xCoord, controller.yCoord, controller.zCoord));
+        if (nodes == null || nodes.isEmpty()) return;
+        for (TileEntityNetworkQuantumNode node : new ArrayList<>(nodes)) {
+            if (!node.isInvalid()) node.wakeForSecurityChange();
         }
     }
 

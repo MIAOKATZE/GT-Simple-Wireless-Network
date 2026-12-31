@@ -119,7 +119,26 @@ public final class QuantumConnectionSecurity {
 
     public static QuantumSecurityFailure bridgeFailure(World anchorWorld, int x, int y, int z, IGridNode first,
         IGridNode second, IntSupplier actor) {
-        return bridgeFailure(anchorWorld, x, y, z, first, second, actor, true);
+        return bridgeFailure(anchorWorld, x, y, z, first, second, actor, true, null);
+    }
+
+    public static QuantumSecurityFailure bindingFailure(TileEntityNetworkQuantumNode owner, IGridNode first,
+        IGridNode second) {
+        return bindingFailure(owner, first, second, true);
+    }
+
+    private static QuantumSecurityFailure bindingFailure(TileEntityNetworkQuantumNode owner, IGridNode first,
+        IGridNode second, boolean allowOverride) {
+        return bridgeFailure(
+            DimensionManager.getWorld(owner.getAnchorDim()),
+            owner.getAnchorX(),
+            owner.getAnchorY(),
+            owner.getAnchorZ(),
+            first,
+            second,
+            owner::getNativeOwnerID,
+            allowOverride,
+            owner.hasEstablishedBinding() ? owner : null);
     }
 
     static boolean permitsSharedBranchWithoutOverride(TileEntityNetworkQuantumNode owner, IGridNode center,
@@ -185,25 +204,18 @@ public final class QuantumConnectionSecurity {
 
     private static boolean permitsConnectionWithoutOverride(TileEntityNetworkQuantumNode owner, IGridNode first,
         IGridNode second) {
-        return bridgeFailure(
-            DimensionManager.getWorld(owner.getAnchorDim()),
-            owner.getAnchorX(),
-            owner.getAnchorY(),
-            owner.getAnchorZ(),
-            first,
-            second,
-            owner::getNativeOwnerID,
-            false) == QuantumSecurityFailure.NONE;
+        return bindingFailure(owner, first, second, false) == QuantumSecurityFailure.NONE;
     }
 
     private static QuantumSecurityFailure bridgeFailure(World anchorWorld, int x, int y, int z, IGridNode first,
-        IGridNode second, IntSupplier actor, boolean allowOverride) {
+        IGridNode second, IntSupplier actor, boolean allowOverride, TileEntityNetworkQuantumNode established) {
         Context context = new Context();
         if (allowOverride && localOverride(first, second, context)) return QuantumSecurityFailure.NONE;
         Inventory inventory = new Inventory();
         context.collect(first, inventory);
         context.collect(second, inventory);
-        Scope anchor = new Scope(anchorWorld, anchorWorld == null ? 0 : anchorWorld.provider.dimensionId, x, y, z);
+        int dimension = anchorWorld == null ? 0 : anchorWorld.provider.dimensionId;
+        Scope anchor = new Scope(anchorWorld, established == null ? dimension : established.getAnchorDim(), x, y, z);
         if (allowOverride && allowsLocalScope(anchor, first, second, context)) return QuantumSecurityFailure.NONE;
         context.collectAnchor(anchor, inventory);
         boolean required;
@@ -215,6 +227,8 @@ public final class QuantumConnectionSecurity {
             required = anchorWorld == null || Config.quantumSafetyEnabled && context.safetyEnabled(anchor)
                 || !inventory.providers.isEmpty();
             for (Scope scope : context.scopes(inventory.grids)) {
+                // Only this previously joined network may be absent. Still check every visible provider below.
+                if (scope.world == null && established != null && scope.sameNetwork(anchor)) continue;
                 if (scope.world == null) return QuantumSecurityFailure.UNLOADED;
                 if (!Config.quantumSafetyEnabled || !context.safetyEnabled(scope)) continue;
                 required = true;
@@ -228,18 +242,34 @@ public final class QuantumConnectionSecurity {
             // Revisit the current scopes as well as rebuilding the provider inventory before authorizing.
         } while (checkedRevision != context.nativeRevision || checkedGridCount != inventory.grids.size());
         if (!required) return QuantumSecurityFailure.NONE;
-        if (inventory.providers.isEmpty()) return QuantumSecurityFailure.NO_PROVIDER;
+        if (inventory.providers.isEmpty()) {
+            if (established != null && !QuantumSharedColdAdmission.staleGeneration(established))
+                return QuantumSecurityFailure.NONE;
+            return QuantumSecurityFailure.NO_PROVIDER;
+        }
         if (inventory.providers.size() != 1) return QuantumSecurityFailure.MULTIPLE_PROVIDERS;
         int id = actor.getAsInt();
         if (id < 0) return QuantumSecurityFailure.ACTOR_UNKNOWN;
-        return permitsProvider(
-            inventory.providers.iterator()
-                .next(),
-            id) ? QuantumSecurityFailure.NONE : QuantumSecurityFailure.BUILD_REQUIRED;
+        ISecurityProvider provider = inventory.providers.iterator()
+            .next();
+        if (provider.getOwner() < 0) {
+            if (established != null && !QuantumSharedColdAdmission.staleGeneration(established)) {
+                IGridNode source = context.anchorSource(new ScopeKey(anchor, null));
+                if (source != null && source.getGrid() != null
+                    && context.providers(source.getGrid())
+                        .contains(provider))
+                    return QuantumSecurityFailure.NONE;
+            }
+            return QuantumSecurityFailure.BUILD_REQUIRED;
+        }
+        return grantsBuild(provider, id) ? QuantumSecurityFailure.NONE : QuantumSecurityFailure.BUILD_REQUIRED;
     }
 
     static boolean permitsProvider(ISecurityProvider provider, int actor) {
-        if (provider == null || actor < 0 || provider.getOwner() < 0) return false;
+        return provider != null && actor >= 0 && provider.getOwner() >= 0 && grantsBuild(provider, actor);
+    }
+
+    private static boolean grantsBuild(ISecurityProvider provider, int actor) {
         HashMap<Integer, EnumSet<SecurityPermissions>> permissions = new HashMap<>();
         provider.readPermissions(permissions);
         EnumSet<SecurityPermissions> grants = permissions.get(actor);

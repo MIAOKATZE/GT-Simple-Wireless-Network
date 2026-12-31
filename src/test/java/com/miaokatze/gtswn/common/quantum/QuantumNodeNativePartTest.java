@@ -374,7 +374,29 @@ public class QuantumNodeNativePartTest {
     }
 
     @Test
-    public void savedQuartzFiberRecoversItsNativeInnerEdgeAfterTheBridgeIsReady() throws Exception {
+    public void legacyBindingKeepsItsLocalSideWhenAuthorityIsUnavailable() throws Exception {
+        try (NativeAttachmentFixture fixture = new NativeAttachmentFixture(true)) {
+            assertNull(DimensionManager.getWorld(fixture.owner.getAnchorDim()));
+            int before = fixture.bus.dirtyMarks;
+            fixture.load();
+            assertEquals(before + 1, fixture.bus.dirtyMarks);
+            assertEquals(0, fixture.nativeRefusals);
+            assertFalse(fixture.owner.hasPendingNativeSides());
+            assertFalse(fixture.owner.isLinked());
+            IGridConnection original = fixture.inner.getConnections()
+                .iterator()
+                .next();
+            fixture.assertNativeEdge(original);
+            fixture.buildAllowed = true;
+            fixture.bridgeReady();
+            fixture.runRecovery();
+            fixture.assertNativeEdge(original);
+            assertEquals(0, fixture.owner.recoveryAttempts);
+        }
+    }
+
+    @Test
+    public void unconfirmedQuartzFiberRecoversItsNativeInnerEdgeAfterTheBridgeIsReady() throws Exception {
         try (NativeAttachmentFixture fixture = new NativeAttachmentFixture()) {
             assertNull(DimensionManager.getWorld(fixture.owner.getAnchorDim()));
             assertFalse(QuantumConnectionSecurity.permitsNativeConnectionAfterOverride(fixture.center, fixture.inner));

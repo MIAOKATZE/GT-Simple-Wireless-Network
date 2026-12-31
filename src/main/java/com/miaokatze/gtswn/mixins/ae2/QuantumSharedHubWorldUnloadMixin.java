@@ -11,11 +11,15 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.miaokatze.gtswn.common.quantum.QuantumNetworkColorSync;
 import com.miaokatze.gtswn.common.quantum.QuantumSharedBridgeHub;
 import com.miaokatze.gtswn.common.quantum.QuantumTileLifecycle;
+import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
 
 import appeng.hooks.TickHandler;
 import appeng.tile.AEBaseTile;
+import appeng.tile.networking.TileController;
+import cpw.mods.fml.common.gameevent.TickEvent;
 
 /** Transfer the shared hub before AE's sweep and discard pending ready callbacks for the retired World. */
 @Mixin(value = TickHandler.class, remap = false)
@@ -35,6 +39,21 @@ public abstract class QuantumSharedHubWorldUnloadMixin {
         require = 1,
         allow = 1)
     private boolean gtswn$readyInLiveWorld(AEBaseTile tile) {
-        return !QuantumTileLifecycle.isWorldUnloading(tile.getWorldObj());
+        if (QuantumTileLifecycle.isWorldUnloading(tile.getWorldObj())) return false;
+        if (tile instanceof TileController) QuantumNetworkColorSync.controllerLoaded(tile);
+        return true;
+    }
+
+    // The second getRepo() starts the grid iteration. All tile proxies are ready and no grid is ticking yet.
+    @Inject(
+        method = "onTick(Lcpw/mods/fml/common/gameevent/TickEvent;)V",
+        at = @At(
+            value = "INVOKE",
+            target = "Lappeng/hooks/TickHandler;getRepo()Lappeng/hooks/TickHandler$HandlerRep;",
+            ordinal = 1),
+        require = 1,
+        allow = 1)
+    private void gtswn$joinBeforeGridUpdates(TickEvent event, CallbackInfo callback) {
+        TileEntityNetworkQuantumNode.retryDeferredBridges();
     }
 }

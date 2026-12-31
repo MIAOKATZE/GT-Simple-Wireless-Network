@@ -49,10 +49,12 @@ public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
     private final Map<TileEntityNetworkQuantumNode, Branch> members = new IdentityHashMap<>();
     private AnchorKey key;
     private final QuantumSharedHubResidency residency;
+    private final QuantumSharedHubData saved;
     private static boolean clearingRuntime;
     private IGridNode node;
     private IGridNode target;
     private IGridNode joiningCenter;
+    private IGridNode joiningAnchor;
     private IGrid announcedGrid;
     private IGridConnection uplink;
     private QuantumSecurityFailure lastDenial;
@@ -129,6 +131,17 @@ public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
         this.residency = new QuantumSharedHubResidency(location);
         this.node = AEApi.instance()
             .createGridNode(this);
+        this.saved = QuantumSharedHubData.get(location.getWorld());
+        if (saved != null) saved.restore(generation, node);
+    }
+
+    /** Only a live, validated anchor can create a record, including the first join of an old save. */
+    private void remember() {
+        if (saved == null || clearingRuntime || cuttingUplink || !liveUplink()) return;
+        World world = target.getWorld();
+        if (world != null && QuantumControllerRegistry.get(world)
+            .isStoredCanonical(QuantumControllerRegistry.pack(key.getX(), key.getY(), key.getZ()), generation))
+            saved.remember(generation, node);
     }
 
     private static Branch branch(IGridNode center) {
@@ -257,6 +270,7 @@ public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
             if (opened) hub.open(owner, center, anchor);
             if (present != null) {
                 if (present.center != center || !present.live()) throw new SecurityConnectionException();
+                if (opened) hub.remember();
                 return present;
             }
             if (!opened) {
@@ -290,6 +304,7 @@ public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
             Branch branch = new Branch(hub, owner, center, edge);
             hub.members.put(owner, branch);
             if (!hub.residency.hasCarrier()) hub.tryCarrier(branch, null, null);
+            if (opened) hub.remember();
             return branch;
         } finally {
             hub.editing = false;
@@ -389,8 +404,17 @@ public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
         QuantumSharedColdAdmission.Sources left = QuantumSharedColdAdmission.sources(first, null);
         QuantumSharedColdAdmission.Sources right = QuantumSharedColdAdmission.sources(second, null);
         return left.safe && right.safe
-            && (!aCold || right.station == null || left.station == right.station)
-            && (!bCold || left.station == null || right.station == left.station);
+            && (!aCold || right.station == null
+                || left.station == right.station
+                || left.station == null && openingTo(first, second))
+            && (!bCold || left.station == null
+                || right.station == left.station
+                || right.station == null && openingTo(second, first));
+    }
+
+    /** Only the exact uplink whose members open() just checked may bring the original authority back. */
+    private static boolean openingTo(IGridNode relay, IGridNode anchor) {
+        return isRelay(relay) && ((QuantumSharedBridgeHub) relay.getMachine()).joiningAnchor == anchor;
     }
 
     private static boolean coldGrid(IGrid grid) {
@@ -549,8 +573,14 @@ public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
         QuantumSharedConflict.Pending joiningPath = members.isEmpty() ? null
             : QuantumSharedConflict.beginInventoryChange(anchor.getGrid());
         try {
-            IGridConnection edge = AEApi.instance()
-                .createGridConnection(node, anchor);
+            IGridConnection edge;
+            joiningAnchor = anchor;
+            try {
+                edge = AEApi.instance()
+                    .createGridConnection(node, anchor);
+            } finally {
+                joiningAnchor = null;
+            }
             target = anchor;
             uplink = edge;
             TARGETS.put(controller, this);
@@ -795,6 +825,7 @@ public final class QuantumSharedBridgeHub implements QuantumGridBridgeHost {
         if (previous != current) {
             announcedGrid = current;
             if (!members.isEmpty()) {
+                if (current != null) remember();
                 if (previous != null && !previous.isEmpty()) QuantumSharedConflict.update(previous, this);
                 if (current != null && !current.isEmpty()) QuantumSharedConflict.update(current, this);
             }

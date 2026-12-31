@@ -321,101 +321,119 @@ public class QuantumMaintenanceRetryTest {
     }
 
     @Test
-    public void savedNativeBindingCanUseTheLiveAclAtTheFirstAeCallbackWhenItsAnchorLoadsLater() throws Exception {
+    public void savingBeforeFirstAdmissionNeverCreatesAnEstablishedBinding() throws Exception {
+        try (ServerClock clock = new ServerClock(); NativeJoins joins = new NativeJoins()) {
+            joins.tick(clock, 100);
+            QuantumNodePart part = joins.activate(joins.local, 1, false);
+            for (int pass = 0; pass < 2; pass++) {
+                NBTTagCompound saved = new NBTTagCompound();
+                part.writeToNBT(saved);
+                assertTrue(saved.hasKey("establishedBinding"));
+                assertFalse(saved.getBoolean("establishedBinding"));
+                part.removeFromWorld();
+                part = joins.load(joins.local, 1, saved);
+                assertTrue(joins.deferred.contains(part.quantumNode()));
+                assertFalse(
+                    part.quantumNode()
+                        .hasEstablishedBinding());
+            }
+            TileEntityNetworkQuantumNode.retryDeferredBridges();
+            assertEquals(Collections.singletonList(1), joins.attempts);
+            assertEquals(
+                OfflineReason.NO_PERMISSION,
+                part.quantumNode()
+                    .getOfflineReason());
+        }
+    }
+
+    @Test
+    public void controllerLoadingLateWakesSavedBindingWithoutAnAeTick() throws Exception {
         try (ServerClock clock = new ServerClock(); NativeJoins joins = new NativeJoins()) {
             NBTTagCompound saved = joins.savedBinding();
             joins.worlds.remove(NativeJoins.ANCHOR_DIM);
             joins.tick(clock, 100);
             QuantumNodePart loaded = joins.load(joins.local, 1, saved);
             TileEntityNetworkQuantumNode node = loaded.quantumNode();
-            OfflineReason initialReason = node.getOfflineReason();
             TileEntityNetworkQuantumNode.retryDeferredBridges();
-            assertTrue(node.sharedColdPending());
             assertTrue(joins.attempts.isEmpty());
+            assertTrue(node.hasEstablishedBinding());
+            NBTTagCompound upgraded = new NBTTagCompound();
+            loaded.writeToNBT(upgraded);
+            assertTrue(upgraded.getBoolean("establishedBinding"));
 
             joins.tick(clock, 117);
             joins.worlds.put(NativeJoins.ANCHOR_DIM, joins.anchor);
-            joins.tick(clock, 120);
-            loaded.tickingRequest(loaded.getGridNode(), 20);
-            loaded.tickingRequest(loaded.getGridNode(), 20);
-            assertTrue(joins.attempts.isEmpty());
+            TileEntity controller = joins.anchor.tiles.get(0);
+            QuantumNetworkColorSync.controllerLoaded(controller);
+            QuantumNetworkColorSync.controllerLoaded(controller);
             TileEntityNetworkQuantumNode.retryDeferredBridges();
             TileEntityNetworkQuantumNode.retryDeferredBridges();
             assertEquals(Collections.singletonList(1), joins.attempts);
-            assertEquals(initialReason, node.getOfflineReason());
             assertFalse(node.isLinked());
-            assertEquals(42L, node.sharedColdReceipt());
-
-            joins.tick(clock, 140);
-            loaded.tickingRequest(loaded.getGridNode(), 20);
-            assertEquals(Arrays.asList(1, 1), joins.attempts);
             assertEquals(OfflineReason.NO_PERMISSION, node.getOfflineReason());
-            joins.tick(clock, 160);
+            assertFalse(node.hasEstablishedBinding());
+            loaded.writeToNBT(upgraded);
+            assertFalse(upgraded.getBoolean("establishedBinding"));
+            assertFalse(upgraded.hasKey("qh"));
+
+            joins.tick(clock, 137);
+            loaded.tickingRequest(loaded.getGridNode(), 20);
+            assertEquals(Collections.singletonList(1), joins.attempts);
+            joins.tick(clock, 157);
             loaded.tickingRequest(loaded.getGridNode(), 20);
             assertEquals(Arrays.asList(1, 1), joins.attempts);
-            joins.tick(clock, 180);
-            loaded.tickingRequest(loaded.getGridNode(), 20);
-            assertEquals(Arrays.asList(1, 1, 1), joins.attempts);
         }
     }
 
     @Test
-    public void absentStartupProxyOrProviderLeavesTheOrdinaryColdRetryWindow() throws Exception {
-        for (boolean missingProvider : new boolean[] { false, true }) {
-            try (ServerClock clock = new ServerClock(); NativeJoins joins = new NativeJoins()) {
-                joins.tick(clock, 100);
-                QuantumNodePart loaded = joins.load(joins.local, 1, joins.savedBinding());
-                TileEntityNetworkQuantumNode node = loaded.quantumNode();
-                OfflineReason initialReason = node.getOfflineReason();
-                AENetworkProxy anchorProxy = ((IGridProxyable) joins.anchor.tiles.get(0)).getProxy();
-                if (missingProvider) joins.denial = QuantumSecurityFailure.NO_PROVIDER;
-                else field(AENetworkProxy.class, "isReady").setBoolean(anchorProxy, false);
-
-                joins.tick(clock, 120);
-                loaded.tickingRequest(loaded.getGridNode(), 20);
-                TileEntityNetworkQuantumNode.retryDeferredBridges();
-                assertEquals(missingProvider ? Collections.singletonList(1) : Collections.emptyList(), joins.attempts);
-                assertEquals(initialReason, node.getOfflineReason());
-                assertEquals(20, field(TileEntityNetworkQuantumNode.class, "reconnectBackoff").getInt(node));
-                assertEquals(42L, node.sharedColdReceipt());
-
-                joins.attempts.clear();
-                joins.denial = QuantumSecurityFailure.BUILD_REQUIRED;
-                field(AENetworkProxy.class, "isReady").setBoolean(anchorProxy, true);
-                joins.tick(clock, 121);
-                TileEntityNetworkQuantumNode.retryDeferredBridges();
-                assertTrue(joins.attempts.isEmpty());
-                joins.tick(clock, 140);
-                loaded.tickingRequest(loaded.getGridNode(), 20);
-                assertEquals(Collections.singletonList(1), joins.attempts);
-            }
-        }
-    }
-
-    @Test
-    public void earlyNativeJoinFailureAfterAuthorizationKeepsTheOrdinaryColdRetryWindow() throws Exception {
+    public void savedBindingWaitsForProxyReadinessWithoutPolling() throws Exception {
         try (ServerClock clock = new ServerClock(); NativeJoins joins = new NativeJoins()) {
             joins.tick(clock, 100);
-            QuantumNodePart loaded = joins.load(joins.local, 1, joins.savedBinding());
-            TileEntityNetworkQuantumNode node = loaded.quantumNode();
-            OfflineReason initialReason = node.getOfflineReason();
+            TileEntity controller = joins.anchor.tiles.get(0);
+            AENetworkProxy anchorProxy = ((IGridProxyable) controller).getProxy();
+            field(AENetworkProxy.class, "isReady").setBoolean(anchorProxy, false);
+            TileEntityNetworkQuantumNode node = joins.load(joins.local, 1, joins.savedBinding())
+                .quantumNode();
+            TileEntityNetworkQuantumNode.retryDeferredBridges();
+            assertTrue(joins.attempts.isEmpty());
+            assertFalse(node.isLinked());
+            assertEquals(42L, node.sharedColdReceipt());
+            int reads = joins.anchor.tileReads;
+            for (int tick = 101; tick <= 110; tick++) {
+                joins.tick(clock, tick);
+                TileEntityNetworkQuantumNode.retryDeferredBridges();
+            }
+            assertEquals(reads, joins.anchor.tileReads);
+            field(AENetworkProxy.class, "isReady").setBoolean(anchorProxy, true);
+            QuantumNetworkColorSync.controllerLoaded(controller);
+            TileEntityNetworkQuantumNode.retryDeferredBridges();
+            assertEquals(Collections.singletonList(1), joins.attempts);
+            assertEquals(OfflineReason.NO_PERMISSION, node.getOfflineReason());
+        }
+    }
+
+    @Test
+    public void disappearingControllerAfterAuthorizationDoesNotLeaveAGhostBridge() throws Exception {
+        try (ServerClock clock = new ServerClock(); NativeJoins joins = new NativeJoins()) {
+            joins.tick(clock, 100);
+            TileEntityNetworkQuantumNode node = joins.load(joins.local, 1, joins.savedBinding())
+                .quantumNode();
             TileEntity controller = joins.anchor.tiles.get(0);
             joins.denial = QuantumSecurityFailure.NONE;
             joins.afterAuthorization = () -> joins.anchor.tiles.remove(0);
 
-            joins.tick(clock, 120);
-            loaded.tickingRequest(loaded.getGridNode(), 20);
             TileEntityNetworkQuantumNode.retryDeferredBridges();
             assertEquals(Collections.singletonList(1), joins.attempts);
-            assertEquals(initialReason, node.getOfflineReason());
             assertFalse(node.isLinked());
             assertEquals(42L, node.sharedColdReceipt());
 
             joins.anchor.tiles.put(0, controller);
             joins.denial = QuantumSecurityFailure.BUILD_REQUIRED;
-            joins.tick(clock, 140);
-            loaded.tickingRequest(loaded.getGridNode(), 20);
+            joins.tick(clock, 101);
+            QuantumNetworkColorSync.controllerLoaded(controller);
+            TileEntityNetworkQuantumNode.retryDeferredBridges();
             assertEquals(Arrays.asList(1, 1), joins.attempts);
+            assertEquals(OfflineReason.NO_PERMISSION, node.getOfflineReason());
         }
     }
 
@@ -435,17 +453,7 @@ public class QuantumMaintenanceRetryTest {
                     joins.generation,
                     targetGeneration);
 
-            joins.tick(clock, 120);
-            loaded.tickingRequest(loaded.getGridNode(), 20);
             TileEntityNetworkQuantumNode.retryDeferredBridges();
-            assertTrue(joins.attempts.isEmpty());
-            assertEquals(
-                0,
-                loaded.quantumNode()
-                    .getAnchorX());
-
-            joins.tick(clock, 140);
-            loaded.tickingRequest(loaded.getGridNode(), 20);
             assertTrue(joins.attempts.isEmpty());
             assertEquals(
                 16,
@@ -455,7 +463,7 @@ public class QuantumMaintenanceRetryTest {
     }
 
     @Test
-    public void dormantSavedBindingCannotUseTheEarlyOpportunityOrAccelerateGrafts() throws Exception {
+    public void dormantSavedBindingDoesNotLoadTheAnchorChunk() throws Exception {
         try (ServerClock clock = new ServerClock(); NativeJoins joins = new NativeJoins()) {
             joins.anchor.theChunkProviderServer.loadedChunkHashMap.remove(0L);
             joins.tick(clock, 100);
@@ -463,7 +471,7 @@ public class QuantumMaintenanceRetryTest {
             assertTrue(
                 dormant.quantumNode()
                     .sharedColdPending());
-            assertFalse(joins.deferred.contains(dormant.quantumNode()));
+            assertTrue(joins.deferred.contains(dormant.quantumNode()));
             int anchorReads = joins.anchor.tileReads;
             for (int pulse = 120; pulse <= 200; pulse += 20) {
                 joins.tick(clock, pulse);
@@ -483,31 +491,20 @@ public class QuantumMaintenanceRetryTest {
     }
 
     @Test
-    public void optionalColdChecksUseAtMostTheSlotsLeftAfterFreshPlacements() throws Exception {
+    public void unloadingSavedBindingsCancelsBothInitialAndLateControllerWork() throws Exception {
         try (ServerClock clock = new ServerClock(); NativeJoins joins = new NativeJoins()) {
             NBTTagCompound saved = joins.savedBinding();
             joins.tick(clock, 100);
-            QuantumNodePart first = joins.load(joins.local, 1, saved);
-            QuantumNodePart second = joins.load(joins.other, 2, saved);
-            QuantumNodePart third = joins.load(joins.local, 3, saved);
-
-            joins.tick(clock, 120);
-            joins.denial = QuantumSecurityFailure.NO_PROVIDER;
-            for (QuantumNodePart part : Arrays.asList(first, second, third))
-                part.tickingRequest(part.getGridNode(), 20);
-            joins.activate(joins.local, 4, false);
-            TileEntityNetworkQuantumNode.retryDeferredBridges();
-            assertEquals(Arrays.asList(4, 1), joins.attempts);
-            assertEquals(1, field(TileEntityNetworkQuantumNode.class, "connectsThisTick").getInt(null));
-
-            joins.attempts.clear();
-            joins.tick(clock, 121);
+            QuantumNodePart removed = joins.load(joins.local, 1, saved);
+            QuantumNodePart unloaded = joins.load(joins.other, 2, saved);
+            assertEquals(2, joins.deferred.size());
+            removed.removeFromWorld();
+            unloaded.quantumNode()
+                .nativeHostUnloading();
+            assertTrue(joins.deferred.isEmpty());
+            QuantumNetworkColorSync.controllerLoaded(joins.anchor.tiles.get(0));
             TileEntityNetworkQuantumNode.retryDeferredBridges();
             assertTrue(joins.attempts.isEmpty());
-            joins.tick(clock, 140);
-            for (QuantumNodePart part : Arrays.asList(first, second, third))
-                part.tickingRequest(part.getGridNode(), 20);
-            assertEquals(Arrays.asList(1, 2, 3), joins.attempts);
         }
     }
 

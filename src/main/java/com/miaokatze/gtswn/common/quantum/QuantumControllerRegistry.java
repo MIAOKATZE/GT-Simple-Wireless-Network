@@ -417,12 +417,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
             memberGenerations.put(packed, generation);
             suspendedNativeOwners.remove(packed);
             if (previous.equals(legacyAnchorAliases.get(packed))) legacyAnchorAliases.put(packed, generation);
-            int remaining = generationCounts.getOrDefault(previous, 1) - 1;
-            if (remaining <= 0) {
-                generationCounts.remove(previous);
-                canonicalAnchors.remove(previous);
-                suspendedGenerations.remove(previous);
-            } else generationCounts.put(previous, remaining);
+            decrementGenerationCount(previous, 1);
             generationCounts.put(generation, generationCounts.getOrDefault(generation, 0) + 1);
             coalesced = true;
         }
@@ -515,6 +510,10 @@ public class QuantumControllerRegistry extends WorldSavedData {
     }
 
     private void decrementGenerationCount(String generation, int delta) {
+        decrementGenerationCount(generation, delta, null);
+    }
+
+    private void decrementGenerationCount(String generation, int delta, String transferredGeneration) {
         if (generation == null || delta <= 0) return;
         Integer current = generationCounts.get(generation);
         if (current == null) return;
@@ -523,6 +522,10 @@ public class QuantumControllerRegistry extends WorldSavedData {
             generationCounts.remove(generation);
             canonicalAnchors.remove(generation);
             suspendedGenerations.remove(generation);
+            if (!generation.equals(transferredGeneration)) {
+                QuantumSharedHubData hubs = QuantumSharedHubData.get(world);
+                if (hubs != null) hubs.forget(generation);
+            }
         } else {
             generationCounts.put(generation, remaining);
         }
@@ -684,6 +687,11 @@ public class QuantumControllerRegistry extends WorldSavedData {
 
     /** 出册打包坐标（供 tick 巡检遍历打包值时直接使用） */
     public void dequantize(long packed) {
+        dequantize(packed, null);
+    }
+
+    /** A committed inter-dimensional move has already registered this generation at its destination. */
+    void dequantize(long packed, String transferredGeneration) {
         if (controllers.contains(packed)) rememberRecoveryGroup(packed);
         if (this.controllers.remove(packed)) {
             unindexControllerChunk(packed);
@@ -693,15 +701,7 @@ public class QuantumControllerRegistry extends WorldSavedData {
             legacyAnchorAliases.remove(packed);
             loadedTiles.remove(packed);
             suspendedNativeOwners.remove(packed);
-            String generation = memberGenerations.remove(packed);
-            if (generation != null) {
-                int remaining = generationCounts.getOrDefault(generation, 1) - 1;
-                if (remaining <= 0) {
-                    generationCounts.remove(generation);
-                    canonicalAnchors.remove(generation);
-                    suspendedGenerations.remove(generation);
-                } else generationCounts.put(generation, remaining);
-            }
+            decrementGenerationCount(memberGenerations.remove(packed), 1, transferredGeneration);
             this.revision++;
             markDirty();
             QuantumTerminalSyncEpoch.bindingsChanged();

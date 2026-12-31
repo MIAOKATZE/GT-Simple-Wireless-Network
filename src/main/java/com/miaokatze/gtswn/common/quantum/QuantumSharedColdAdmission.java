@@ -29,7 +29,7 @@ import appeng.me.GridNode;
 import appeng.tile.misc.TileSecurity;
 import appeng.tile.networking.TileController;
 
-/** Historical association plus live, independent proof. A saved receipt never grants BUILD. */
+/** Restore established branches while the anchor loads. A visible denial always supersedes the saved binding. */
 public final class QuantumSharedColdAdmission {
 
     private QuantumSharedColdAdmission() {}
@@ -97,8 +97,9 @@ public final class QuantumSharedColdAdmission {
         if (owner.getAnchorGeneration()
             .isEmpty()) return null;
         World world = DimensionManager.getWorld(owner.getAnchorDim());
-        if (world == null || QuantumTileLifecycle.isWorldUnloading(world)) return null;
         AnchorKey key = key(owner);
+        if (world == null) return owner.hasEstablishedBinding() ? new Anchor(key, null) : null;
+        if (QuantumTileLifecycle.isWorldUnloading(world)) return null;
         long position = QuantumControllerRegistry.pack(key.getX(), key.getY(), key.getZ());
         QuantumControllerRegistry registry = QuantumControllerRegistry.get(world);
         if (!registry.isStoredCanonical(position, owner.getAnchorGeneration())) return null;
@@ -181,13 +182,19 @@ public final class QuantumSharedColdAdmission {
             || center.getGrid() == null
             || !sameScope(center.getGrid(), anchor.key)
             || (relay != null && !sameScope(relay.getGrid(), anchor.key))) return false;
-        UUID placer = verifiedPlacer(owner, center);
-        if (placer == null) return false;
         Sources endpoints = sources(center, relay);
-        if (!endpoints.safe || !compatibleNativeKey(center, endpoints.station)
-            || !compatibleNativeKey(relay, endpoints.station)) return false;
         Sources authority = sources(anchor.currentController, null);
-        if (!authority.safe) return false;
+        if (!endpoints.safe || !authority.safe) return false;
+        if (owner.hasEstablishedBinding() && endpoints.station == null) {
+            // Native security keys can survive unloading the station. A missing station does not revoke a branch.
+            int actor = center.getPlayerID();
+            if (actor < 0 || owner.getNativeOwnerID() != actor) return false;
+            return authority.station == null || authority.station.getOwner() < 0
+                || QuantumConnectionSecurity.permitsProvider(authority.station, actor);
+        }
+        UUID placer = verifiedPlacer(owner, center);
+        if (placer == null || !compatibleNativeKey(center, endpoints.station)
+            || !compatibleNativeKey(relay, endpoints.station)) return false;
         // An unsigned old record may use an actual loaded original anchor's current authority.
         boolean freshAuthority = anchor.currentController != null && anchor.currentController.getGrid() != null
             && authority.station == endpoints.station;
@@ -202,7 +209,8 @@ public final class QuantumSharedColdAdmission {
         }
         long receipt = signature(owner, center, placer, endpoints.station);
         return receipt != 0 && (freshAuthority || receipt == owner.sharedColdReceipt())
-            && QuantumConnectionSecurity.permitsProvider(endpoints.station, center.getPlayerID());
+            && (owner.hasEstablishedBinding() && endpoints.station.getOwner() < 0
+                || QuantumConnectionSecurity.permitsProvider(endpoints.station, center.getPlayerID()));
     }
 
     public static long onlineReceipt(TileEntityNetworkQuantumNode owner, IGridNode center, IGridNode anchor) {
@@ -217,8 +225,16 @@ public final class QuantumSharedColdAdmission {
 
     static boolean explicitlyRevoked(TileEntityNetworkQuantumNode owner, IGridNode center, IGridNode relay) {
         Sources endpoints = sources(center, relay);
+        if (endpoints.safe && endpoints.station == null) {
+            // The original station can return before the relay has opened its uplink.
+            Anchor anchor = currentAuthority(owner);
+            if (anchor == null) return false;
+            endpoints = sources(anchor.currentController, null);
+        }
         return endpoints.safe && endpoints.station != null
-            && verifiedPlacer(owner, center) != null
+            && endpoints.station.getOwner() >= 0
+            && center.getPlayerID() >= 0
+            && owner.getNativeOwnerID() == center.getPlayerID()
             && !QuantumConnectionSecurity.permitsProvider(endpoints.station, center.getPlayerID());
     }
 

@@ -530,8 +530,6 @@ final class QuantumSecurityTestFixtures {
         final Map<Integer, WorldServer> worlds;
         final Set<TileEntityNetworkQuantumNode> deferred;
         final Set<TileEntityNetworkQuantumNode> previousDeferred;
-        final Set<TileEntityNetworkQuantumNode> coldJoins;
-        final Set<TileEntityNetworkQuantumNode> previousColdJoins;
         final String generation;
         QuantumSecurityFailure denial = QuantumSecurityFailure.BUILD_REQUIRED;
         Runnable afterAuthorization = () -> {};
@@ -564,11 +562,6 @@ final class QuantumSecurityTestFixtures {
                 .get(null);
             previousDeferred = new LinkedHashSet<>(deferred);
             deferred.clear();
-            coldJoins = (Set<TileEntityNetworkQuantumNode>) field(
-                TileEntityNetworkQuantumNode.class,
-                "FIRST_COLD_JOINS").get(null);
-            previousColdJoins = new LinkedHashSet<>(coldJoins);
-            coldJoins.clear();
             for (RetryWorld world : new RetryWorld[] { anchor, local, other }) {
                 previousWorlds.put(world.provider.dimensionId, worlds.put(world.provider.dimensionId, world));
             }
@@ -637,6 +630,8 @@ final class QuantumSecurityTestFixtures {
             bind(staged, false);
             NBTTagCompound saved = new NBTTagCompound();
             staged.writeToNBT(saved);
+            // Previous versions had no explicit established flag.
+            saved.removeTag("establishedBinding");
             saved.setLong("qh", 42L);
             return saved;
         }
@@ -659,8 +654,6 @@ final class QuantumSecurityTestFixtures {
             for (QuantumNodePart part : centers) QuantumNetworkColorSync.untrack(part.quantumNode());
             deferred.clear();
             deferred.addAll(previousDeferred);
-            coldJoins.clear();
-            coldJoins.addAll(previousColdJoins);
             previousWorlds.forEach((dimension, world) -> {
                 if (world == null) worlds.remove(dimension);
                 else worlds.put(dimension, world);
