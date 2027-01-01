@@ -60,6 +60,8 @@ public final class PlatformLinkageContracts {
                 "com/miaokatze/gtswn/mixins/mm/AEAnalysisResultMixin",
                 "com/miaokatze/gtswn/mixins/mm/MMUtilsMixin",
                 "com/miaokatze/gtswn/mixins/mm/MMInventoryMixin",
+                "com/miaokatze/gtswn/mixins/mm/AbstractBuildableMixin",
+                "com/miaokatze/gtswn/mixins/mm/PendingMoveMixin",
                 "com/miaokatze/gtswn/mixins/mm/PendingBlockMixin",
                 PENDING_BUILD_MIXIN)));
     private static final Set<String> SUPPORTED_RELEASES = Collections

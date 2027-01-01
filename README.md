@@ -154,6 +154,8 @@ Inspect wireless **energy distribution** and **live power flow direction** direc
 
 Wirelessly link remote AE2 setups to a shared ME Controller with **16 network colors**, permission security, bulk relocation, and three specialized anchor items.
 
+Cutting an incorporated device with the Matter Manipulator (MM) preserves its network and owner at no extra cost. In Survival, copying costs **one Quantum Incorporation Anchor per newly incorporated device**. If you run out, MM still places the machine. Restock and paste again at the same location. Devices already incorporated keep their bindings at no extra cost.
+
 ### Matrix Grouped Inputs & Mirrors (LuV / ZPM)
 
 <p align="center">

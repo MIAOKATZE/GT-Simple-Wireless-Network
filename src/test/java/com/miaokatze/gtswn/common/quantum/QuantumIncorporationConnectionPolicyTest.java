@@ -9,15 +9,22 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import net.jqwik.api.ForAll;
+import net.jqwik.api.GenerationMode;
+import net.jqwik.api.Property;
+import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.profiler.Profiler;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.RegistryNamespaced;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldProvider;
 import net.minecraft.world.WorldProviderSurface;
@@ -29,7 +36,9 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import org.junit.Test;
 
+import com.miaokatze.gtswn.common.quantum.QuantumIncorporationRegistry.Entry;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
+import com.miaokatze.gtswn.common.util.SavedDataUtil;
 
 import appeng.api.networking.IGridBlock;
 import appeng.api.networking.IGridConnection;
@@ -44,6 +53,111 @@ import appeng.util.ReadOnlyCollection;
 
 /** Exercises the production pair predicate and actual edge cleanup, rather than duplicating either rule. */
 public class QuantumIncorporationConnectionPolicyTest {
+
+    private static final String DEVICE_BLOCK = "gtswn:move_fixture";
+
+    private enum Outcome {
+        MOVED,
+        SWAPPED,
+        UNCHANGED,
+        RESTORED,
+        LOST,
+        OTHER_IDENTITY,
+        OTHER_BLOCK,
+        WRONG_POSITION
+    }
+
+    @Property(generation = GenerationMode.EXHAUSTIVE)
+    @SuppressWarnings("unchecked")
+    void moveFollowsOnlyTheVerifiedDevice(@ForAll Outcome outcome, @ForAll boolean invalidate,
+        @ForAll boolean acrossWorlds) throws Exception {
+        FixtureWorld from = world(), to = acrossWorlds ? world() : from;
+        to.provider.dimensionId = acrossWorlds ? 2 : 0;
+        int x = acrossWorlds ? 0 : 33; // Same coordinates in different dimensions or a different local chunk.
+        long source = QuantumControllerRegistry.pack(0, 64, 0), target = QuantumControllerRegistry.pack(x, 64, 0);
+        Map<Object, Object> names = (Map<Object, Object>) QuantumSecurityTestFixtures
+            .field(RegistryNamespaced.class, "field_148758_b")
+            .get(Block.blockRegistry);
+        Block block = new Block(Material.iron) {};
+        from.block = to.block = block;
+        names.put(block, DEVICE_BLOCK);
+        try {
+            Device donor = device(from, 0, true);
+            Device peer = null;
+            if (outcome == Outcome.SWAPPED) {
+                peer = device(to, x, false);
+                peer.identity = "peer";
+                register(to, peer);
+            }
+            QuantumIncorporationRegistry original = QuantumIncorporationRegistry.get(from);
+            QuantumIncorporationRegistry destination = QuantumIncorporationRegistry.get(to);
+            Entry entry = QuantumIncorporationRegistry.beforeMove(from, 0, 64, 0);
+            Entry other = QuantumIncorporationRegistry.beforeMove(to, x, 64, 0);
+            assertNotNull(entry);
+            assertEquals(peer != null, other != null);
+            original.scheduleForTest(entry, 500);
+            if (outcome != Outcome.UNCHANGED) {
+                if (invalidate) original.removed(from, donor);
+                from.tiles.remove(source);
+            }
+            if (peer != null) {
+                if (invalidate) destination.removed(to, peer);
+                device(from, 0, false).identity = "peer";
+            }
+            if (outcome == Outcome.RESTORED) device(from, 0, false).identity = entry.identity();
+            if (outcome != Outcome.LOST) {
+                Device landed = device(to, x, false);
+                landed.identity = outcome == Outcome.OTHER_IDENTITY ? "replacement" : entry.identity();
+                if (outcome == Outcome.OTHER_BLOCK) to.block = null;
+                if (outcome == Outcome.WRONG_POSITION) landed.xCoord++;
+            }
+            QuantumIncorporationRegistry.afterMove(entry, from, 0, 64, 0, to, x, 64, 0);
+            QuantumIncorporationRegistry.afterMove(other, to, x, 64, 0, from, 0, 64, 0);
+            QuantumIncorporationRegistry.afterMove(entry, from, 0, 64, 0, to, x, 64, 0);
+            boolean moved = outcome == Outcome.MOVED || outcome == Outcome.SWAPPED;
+            boolean stayed = outcome == Outcome.UNCHANGED || outcome == Outcome.RESTORED;
+            assertSame(stayed ? entry : other, original.find(from, 0, 64, 0));
+            assertSame(moved ? entry : null, destination.find(to, x, 64, 0));
+            if (moved) assertEquals(0L, destination.peekScheduledTick());
+            if (!stayed && !moved) assertEquals(Long.MAX_VALUE, original.peekScheduledTick());
+            if (outcome == Outcome.UNCHANGED) assertEquals(500L, original.peekScheduledTick());
+            assertEquals(stayed || peer != null ? 1 : 0, original.wakeLocalChunk(0, 0));
+            assertEquals(moved ? 1 : 0, destination.wakeLocalChunk(x >> 4, 0));
+            if (moved) {
+                assertEquals(target, entry.position);
+                assertEquals("fixture-0", entry.identity());
+                assertEquals("owner-fixture-0", entry.owner());
+                assertEquals("generation", entry.anchorGeneration);
+                assertEquals(
+                    Collections.singletonList(entry),
+                    destination.snapshotSource(7, Collections.singleton(source), 2));
+                assertTrue(
+                    QuantumIncorporationRegistry.activeWorldsSnapshot()
+                        .contains(to));
+                NBTTagCompound saved = new NBTTagCompound();
+                destination.writeToNBT(saved);
+                QuantumIncorporationRegistry reload = new QuantumIncorporationRegistry("reloaded");
+                reload.readFromNBT(saved);
+                assertEquals(
+                    "fixture-0",
+                    reload.snapshotChunk(x >> 4, 0)
+                        .iterator()
+                        .next()
+                        .identity());
+                assertEquals(
+                    9L,
+                    saved.getTagList("entries", 10)
+                        .getCompoundTagAt(0)
+                        .getLong("lastAppliedMigration"));
+            }
+        } finally {
+            names.remove(block);
+            QuantumIncorporationRegistry.onWorldUnloaded(from);
+            QuantumIncorporationRegistry.onWorldUnloaded(to);
+            SavedDataUtil.evict(from);
+            SavedDataUtil.evict(to);
+        }
+    }
 
     @Test
     public void standardAndDenseCableAreBlockedWithEitherIncorporatedEndpointOrder() throws Exception {
@@ -176,8 +290,17 @@ public class QuantumIncorporationConnectionPolicyTest {
         NBTTagCompound entry = new NBTTagCompound();
         entry.setLong("pos", QuantumControllerRegistry.pack(device.xCoord, 64, 0));
         entry.setString("identity", device.identity);
-        entry.setString("owner", "fixture-owner");
+        entry.setString("owner", "owner-" + device.identity);
+        entry.setString("block", DEVICE_BLOCK);
+        entry.setString(
+            "tile",
+            device.getClass()
+                .getName());
         entry.setInteger("dim", 7);
+        entry.setInteger("x", device.xCoord);
+        entry.setInteger("y", 64);
+        entry.setString("anchorGeneration", "generation");
+        entry.setLong("lastAppliedMigration", 9L);
         entries.appendTag(entry);
         saved.setTag("entries", entries);
         registry.readFromNBT(saved);
@@ -289,6 +412,7 @@ public class QuantumIncorporationConnectionPolicyTest {
     private static final class FixtureWorld extends World {
 
         Map<Long, TileEntity> tiles;
+        Block block;
         boolean loaded;
         int tileReads;
 
@@ -314,6 +438,11 @@ public class QuantumIncorporationConnectionPolicyTest {
         @Override
         public boolean blockExists(int x, int y, int z) {
             return loaded;
+        }
+
+        @Override
+        public Block getBlock(int x, int y, int z) {
+            return block;
         }
 
         @Override

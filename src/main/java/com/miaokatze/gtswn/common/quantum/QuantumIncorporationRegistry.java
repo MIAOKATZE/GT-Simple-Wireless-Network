@@ -340,15 +340,69 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
         entry.color = QuantumNetworkColor.resolve(entry.dim, entry.ax, entry.ay, entry.az);
         ((QuantumIncorporationIdentity) tile).gtswn$setIncorporationIdentity(entry.identity);
         tile.markDirty();
-        entries.put(key, entry);
-        index(entry);
-        ACTIVE_WORLDS.add(world);
-        markDirty();
-        QuantumIncorporationVisualSync.changed(world, x, y, z);
+        register(world, entry, tile);
         disconnectExternal(tile, null);
         maintain(world, entry);
         rescheduleAfterInspect(entry, world.getTotalWorldTime());
         return true;
+    }
+
+    private void register(World world, Entry entry, TileEntity tile) {
+        entries.put(entry.position, entry);
+        index(entry);
+        ACTIVE_WORLDS.add(world);
+        markDirty();
+        QuantumIncorporationVisualSync.changed(world, tile.xCoord, tile.yCoord, tile.zCoord);
+    }
+
+    /** Retain the live record across a synchronous move. Ordinary blocks need no saved-data lookup. */
+    public static Entry beforeMove(World world, int x, int y, int z) {
+        if (world == null || world.isRemote || !world.blockExists(x, y, z)) return null;
+        TileEntity tile = world.getTileEntity(x, y, z);
+        if (!(tile instanceof QuantumIncorporationIdentity identity) || identity.gtswn$getIncorporationIdentity()
+            .isEmpty()) return null;
+        Entry entry = getRaw(world).entries.get(QuantumControllerRegistry.pack(x, y, z));
+        return entry != null && entry.owns(tile) && entry.matchesDevice(world, x, y, z, tile) ? entry : null;
+    }
+
+    /** Reconcile each side of a move or swap with the actual tiles, even if the mover stopped partway. */
+    public static void afterMove(Entry entry, World source, int sx, int sy, int sz, World target, int tx, int ty,
+        int tz) {
+        if (entry == null || source == null
+            || source.isRemote
+            || !source.blockExists(sx, sy, sz)
+            || entry.position != QuantumControllerRegistry.pack(sx, sy, sz)) return;
+        QuantumIncorporationRegistry origin = getRaw(source);
+        TileEntity tile = source.getTileEntity(sx, sy, sz);
+        boolean stayed = entry.matchesDevice(source, sx, sy, sz, tile);
+        // Normal invalidation already withdrew the original. A swap may even have registered its peer here.
+        if (origin.entries.get(entry.position) == entry) {
+            if (stayed && entry.owns(tile)) return;
+            origin.withdraw(source, entry);
+        }
+        if (!stayed) {
+            if (target == null || target.isRemote || !target.blockExists(tx, ty, tz)) return;
+            tile = target.getTileEntity(tx, ty, tz);
+            if (!entry.matchesDevice(target, tx, ty, tz, tile)) return;
+        }
+        World world = tile.getWorldObj();
+        QuantumIncorporationRegistry destination = getRaw(world);
+        long position = QuantumControllerRegistry.pack(tile.xCoord, tile.yCoord, tile.zCoord);
+        Entry previous = destination.entries.get(position);
+        if (previous != null) {
+            if (previous.identity.equals(entry.identity)) return;
+            // A different UUID cannot own the verified tile, even if its removal callback was skipped.
+            destination.withdraw(world, previous);
+        }
+        entry.position = position;
+        entry.loadedTile = tile;
+        entry.lastIsolation = Long.MIN_VALUE;
+        entry.securityFailure = QuantumSecurityFailure.NETWORK_NOT_READY;
+        destination.migrationRevision = Math.min(destination.migrationRevision, entry.lastAppliedMigration);
+        destination.register(world, entry, tile);
+        // Rebuild both edges under the normal connection budget after native host placement finishes.
+        destination.wakeTile(tile);
+        tile.markDirty();
     }
 
     /** Read one live registration without scanning chunks or changing its binding. */
@@ -596,13 +650,7 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
             return;
         }
         TileEntity tile = world.getTileEntity(x, y, z);
-        if (tile == null || tile.isInvalid()
-            || (entry.loadedTile != null && entry.loadedTile != tile)
-            || !entry.tileClass.equals(
-                tile.getClass()
-                    .getName())
-            || !entry.block.equals(Block.blockRegistry.getNameForObject(world.getBlock(x, y, z)))
-            || !entry.identity.equals(((QuantumIncorporationIdentity) tile).gtswn$getIncorporationIdentity())) {
+        if ((entry.loadedTile != null && entry.loadedTile != tile) || !entry.matchesDevice(world, x, y, z, tile)) {
             forget(world, entry, false);
             return;
         }
@@ -616,7 +664,7 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
         maintain(world, entry);
     }
 
-    private void forget(World world, Entry entry, boolean restore) {
+    private void withdraw(World world, Entry entry) {
         entry.disconnect();
         entries.remove(entry.position);
         AnchorKey source = new AnchorKey(entry.dim, entry.ax, entry.ay, entry.az);
@@ -640,6 +688,13 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
             y = QuantumControllerRegistry.unpackY(entry.position),
             z = QuantumControllerRegistry.unpackZ(entry.position);
         QuantumIncorporationVisualSync.changed(world, x, y, z);
+    }
+
+    private void forget(World world, Entry entry, boolean restore) {
+        withdraw(world, entry);
+        int x = QuantumControllerRegistry.unpackX(entry.position),
+            y = QuantumControllerRegistry.unpackY(entry.position),
+            z = QuantumControllerRegistry.unpackZ(entry.position);
         if (!world.blockExists(x, y, z)) return;
         TileEntity tile = world.getTileEntity(x, y, z);
         if (tile != null
@@ -1143,6 +1198,20 @@ public class QuantumIncorporationRegistry extends WorldSavedData {
             return loadedTile != null ? loadedTile == tile
                 : tile instanceof QuantumIncorporationIdentity
                     && identity.equals(((QuantumIncorporationIdentity) tile).gtswn$getIncorporationIdentity());
+        }
+
+        private boolean matchesDevice(World world, int x, int y, int z, TileEntity tile) {
+            return tile instanceof IGridHost && !tile.isInvalid()
+                && tile.getWorldObj() == world
+                && tile.xCoord == x
+                && tile.yCoord == y
+                && tile.zCoord == z
+                && tile instanceof QuantumIncorporationIdentity device
+                && identity.equals(device.gtswn$getIncorporationIdentity())
+                && tileClass.equals(
+                    tile.getClass()
+                        .getName())
+                && block.equals(Block.blockRegistry.getNameForObject(world.getBlock(x, y, z)));
         }
 
         private boolean hasLiveConnections() {

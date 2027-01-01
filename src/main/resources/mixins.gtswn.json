@@ -69,6 +69,8 @@
     "mm.AEAnalysisResultMixin",
     "mm.MMUtilsMixin",
     "mm.MMInventoryMixin",
+    "mm.AbstractBuildableMixin",
+    "mm.PendingMoveMixin",
     "mm.PendingBlockMixin",
     "mm.PendingBuildMixin",
     "mm.FSMBuildMixin",

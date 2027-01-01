@@ -35,9 +35,17 @@ public final class QuantumCopy {
             tag.setInteger("z", node.getAnchorZ());
             return tag;
         }
-        NBTTagCompound binding = QuantumIncorporationRegistry.get(tile.getWorldObj())
-            .copyBinding(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord);
+        return incorporationData(
+            QuantumIncorporationRegistry.get(tile.getWorldObj())
+                .copyBinding(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord));
+    }
+
+    static NBTTagCompound incorporationData(NBTTagCompound binding) {
         if (binding == null) return null;
+        // MM 0.1.79 encodes an empty string as "s" but rejects one-character values on read.
+        // Legacy entries without a generation already read a missing key as the same empty string.
+        if (binding.getString(ItemNetworkQuantumTerminal.NBT_ANCHOR_GENERATION)
+            .isEmpty()) binding.removeTag(ItemNetworkQuantumTerminal.NBT_ANCHOR_GENERATION);
         NBTTagCompound tag = new NBTTagCompound();
         tag.setTag("incorporation", binding);
         return tag;
