@@ -39,6 +39,10 @@ public final class TeamScreen extends ModularScreen {
     }
 
     static void send(TeamOp op, UUID target, String name, int[] icon) {
+        send(op, target, name, icon, null);
+    }
+
+    static void send(TeamOp op, UUID target, String name, int[] icon, Integer color) {
         // The server coalesces requests per player. A double-click must not invalidate the first reply.
         long now = System.nanoTime();
         if (waiting != null && now - sentAt < 2_000_000_000L) return;
@@ -51,7 +55,8 @@ public final class TeamScreen extends ModularScreen {
             v == null ? 0 : v.revision,
             target,
             name,
-            icon);
+            icon,
+            color);
         waiting = op;
         sentAt = now;
         GTSWNPacketHandler.NETWORK.sendToServer(new TeamPacket.Request(++next, action));

@@ -66,6 +66,12 @@ public final class TeamPacket {
         return pixels;
     }
 
+    private static int color(ByteBuf b) {
+        int value = b.readInt();
+        if (!TeamView.validColor(value)) throw new IllegalArgumentException("team color");
+        return value;
+    }
+
     public static final class Request implements IMessage {
 
         private EntityPlayerMP sender;
@@ -88,12 +94,16 @@ public final class TeamPacket {
             id(b, action.target);
             text(b, action.name);
             icon(b, action.icon);
+            if (action.op == TeamOp.CREATE || action.op == TeamOp.RENAME) {
+                b.writeBoolean(action.color != null);
+                if (action.color != null) b.writeInt(action.color);
+            }
         }
 
         @Override
         public void fromBytes(ByteBuf b) {
             action = null;
-            if (b.readableBytes() < 17 || b.readableBytes() > 1201) return;
+            if (b.readableBytes() < 17 || b.readableBytes() > 1206) return;
             try {
                 ticket = b.readInt();
                 int key = b.readUnsignedByte();
@@ -104,8 +114,9 @@ public final class TeamPacket {
                 UUID target = id(b);
                 String name = text(b);
                 int[] pixels = icon(b);
+                Integer rgb = (op == TeamOp.CREATE || op == TeamOp.RENAME) && b.readBoolean() ? color(b) : null;
                 if (b.isReadable() || (pixels != null && op != TeamOp.ICON && op != TeamOp.CREATE)) return;
-                action = new TeamAction(op, root, revision, target, name, pixels);
+                action = new TeamAction(op, root, revision, target, name, pixels, rgb);
             } catch (IndexOutOfBoundsException | IllegalArgumentException ignored) {
                 // Invalid requests never reach the world thread.
             }
@@ -177,6 +188,7 @@ public final class TeamPacket {
                 .writeBoolean(view.broken)
                 .writeBoolean(view.listed);
             text(b, view.name);
+            b.writeInt(view.color);
             text(b, view.feedback);
             icon(b, view.icon);
             writePeople(b, view.members);
@@ -192,6 +204,8 @@ public final class TeamPacket {
                     .writeBoolean(g.invited)
                     .writeBoolean(g.applied);
                 icon(b, g.icon);
+                id(b, g.captainId);
+                b.writeInt(g.color);
             }
         }
 
@@ -210,6 +224,7 @@ public final class TeamPacket {
                 v.broken = b.readBoolean();
                 v.listed = b.readBoolean();
                 v.name = text(b);
+                v.color = color(b);
                 v.feedback = text(b);
                 v.icon = icon(b);
                 readPeople(b, v.members);
@@ -226,7 +241,9 @@ public final class TeamPacket {
                         b.readInt(),
                         b.readBoolean(),
                         b.readBoolean(),
-                        icon(b)));
+                        icon(b),
+                        id(b),
+                        color(b)));
                 if (!b.isReadable() && v.self != null) view = v;
             } catch (IndexOutOfBoundsException | IllegalArgumentException ignored) {
                 // Discard incomplete snapshots.

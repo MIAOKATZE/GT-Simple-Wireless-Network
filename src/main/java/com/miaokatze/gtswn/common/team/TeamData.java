@@ -36,6 +36,7 @@ public final class TeamData extends WorldSavedData {
         final Set<UUID> invites = new LinkedHashSet<>();
         final Set<UUID> requests = new LinkedHashSet<>();
         String name;
+        int color = TeamView.DEFAULT_COLOR;
         int[] icon;
         long version;
 
@@ -75,6 +76,7 @@ public final class TeamData extends WorldSavedData {
             row.setString("Root", grid.root.toString());
             row.setString("Captain", grid.captain.toString());
             row.setString("Name", grid.name);
+            row.setInteger("Color", grid.color);
             row.setIntArray("Icon", grid.icon.clone());
             row.setLong("Version", grid.version);
             writeIds(row, "Admins", grid.admins);
@@ -100,6 +102,8 @@ public final class TeamData extends WorldSavedData {
             if (root == null || !TeamService.validName(name) || grids.containsKey(root)) continue;
             int[] icon = row.getIntArray("Icon");
             Grid grid = new Grid(root, name, icon.length == PIXELS ? icon : new int[PIXELS]);
+            if (row.hasKey("Color", Constants.NBT.TAG_INT) && TeamView.validColor(row.getInteger("Color")))
+                grid.color = row.getInteger("Color");
             grid.version = row.getLong("Version");
             UUID captain = parse(row.getString("Captain"));
             if (captain != null) {

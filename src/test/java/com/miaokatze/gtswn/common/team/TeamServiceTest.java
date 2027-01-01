@@ -315,6 +315,79 @@ public class TeamServiceTest {
         assertArrayEquals(expected, open(a).icon);
     }
 
+    private TeamAction color(UUID id, TeamOp op, String name, int rgb) {
+        TeamView view = open(id);
+        return new TeamAction(op, view.root, view.revision, null, name, null, rgb);
+    }
+
+    @Test
+    public void onlyCurrentCaptainCanChangeTheSeparateTeamColor() {
+        for (UUID id : online.keySet()) check("", id, ACK, null);
+        assertEquals("denied", run(a, color(a, CREATE, "Orion", -1)).feedback);
+        assertTrue(data.grids.isEmpty());
+        assertEquals(0, run(a, color(a, CREATE, "Orion", 0)).color);
+        invite(b);
+        ok(a, PROMOTE, b);
+        assertEquals("denied", run(b, color(b, RENAME, "Orion", 0xabcdef)).feedback);
+        assertEquals("denied", run(a, color(a, RENAME, "Other", 0x1000000)).feedback);
+        assertEquals("invalid_name", run(a, color(a, RENAME, "§aOther", 0xffffff)).feedback);
+        assertEquals("Orion", open(a).name);
+        assertEquals(0, open(a).color);
+        TeamAction stale = color(a, RENAME, "Orion", 1);
+        for (int rgb : new int[] { 0xabcdef, 0xffffff, 0, 1 }) {
+            TeamView own = run(a, color(a, RENAME, "Orion", rgb));
+            assertEquals("ok", own.feedback);
+            assertEquals(rgb, own.color);
+            reload();
+            assertEquals(rgb, open(b).color);
+            assertEquals(rgb, open(c).grids.get(0).color);
+            assertEquals("Orion", open(c).grids.get(0).name);
+        }
+        assertEquals("stale", run(a, stale).feedback);
+        ok(a, TRANSFER, b);
+        assertEquals(b, open(c).grids.get(0).captainId);
+        assertEquals("denied", run(a, color(a, RENAME, "Orion", 0xff3344)).feedback);
+        assertEquals(0xff3344, run(b, color(b, RENAME, "Orion", 0xff3344)).color);
+        assertEquals(0xff3344, run(b, action(b, RENAME, null, "New name", null)).color);
+    }
+
+    @Test
+    public void legacyAndMalformedColorsFallBackWithoutChangingTheTeam() {
+        start();
+        invite(b);
+        NBTTagCompound tag = new NBTTagCompound();
+        data.writeToNBT(tag);
+        NBTTagCompound grid = tag.getTagList("Grids", 10)
+            .getCompoundTagAt(0);
+        for (int invalid : new int[] { -1, Integer.MIN_VALUE, 0x1000000, Integer.MAX_VALUE, 0 }) {
+            if (invalid == 0) grid.removeTag("Color");
+            else grid.setInteger("Color", invalid);
+            data.readFromNBT(tag);
+            assertEquals(TeamView.DEFAULT_COLOR, open(b).color);
+            assertEquals(a, open(b).captain);
+            assertEquals(2, open(a).members.size());
+        }
+        grid.setString("Color", "bad");
+        data.readFromNBT(tag);
+        assertEquals(TeamView.DEFAULT_COLOR, open(a).color);
+    }
+
+    @Test
+    public void filteredOnlineStateKeepsTheRosterButRemovesInviteCandidates() {
+        start();
+        invite(b);
+        online.remove(b);
+        online.remove(c);
+        TeamView v = open(a);
+        assertEquals(2, v.members.size());
+        assertEquals(b, v.members.get(1).id);
+        assertFalse(v.members.get(1).online);
+        assertEquals(1, v.grids.get(0).online);
+        assertEquals(1, v.players.size());
+        assertEquals(d, v.players.get(0).id);
+        check("unavailable", a, INVITE, c);
+    }
+
     @Test
     public void forgedPlayerActionsCanNeverMutateSomeoneElsesMembership() {
         start();

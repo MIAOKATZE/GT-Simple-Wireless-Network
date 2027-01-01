@@ -20,7 +20,7 @@ import com.miaokatze.miaoui.widget.MiaoButton;
 import com.miaokatze.miaoui.widget.MiaoControls.MiaoSwatchPicker;
 import com.miaokatze.miaoui.widget.MiaoDraw;
 
-/** The only editable surface is a 16 by 16 client-side buffer. Saving sends one complete icon. */
+/** Name colors and the 16 by 16 icon are local drafts until their respective dialogs are confirmed. */
 final class TeamIcon {
 
     private final IconDraft draft;
@@ -41,6 +41,39 @@ final class TeamIcon {
 
     private static String tr(String key) {
         return StatCollector.translateToLocal("gtswn.team.paint." + key);
+    }
+
+    static void nameColor(ModularPanel panel, int[] rgb) {
+        IPanelHandler picker = IPanelHandler.simple(
+            panel,
+            (parent, player) -> new ColorPickerDialog(
+                value -> { if (value != null) rgb[0] = value & 0xffffff; },
+                rgb[0] | 0xff000000,
+                false),
+            true);
+        panel.child(
+            new MiaoButton(GtswnV9.SKIN).name("team_color")
+                .label(tr("color"))
+                .pos(10, 74)
+                .size(66, 18)
+                .action(() -> {
+                    picker.deleteCachedPanel();
+                    picker.openPanel();
+                }));
+        panel.child(MiaoDraw.canvas((ctx, w, h, theme) -> {
+            GuiDraw.drawRect(
+                0,
+                0,
+                w,
+                h,
+                GtswnV9.SKIN.skin()
+                    .palette()
+                    .divider());
+            GuiDraw.drawRect(1, 1, w - 2, h - 2, 0xff000000 | rgb[0]);
+        })
+            .name("team_swatch")
+            .pos(81, 76)
+            .size(14, 14));
     }
 
     static void draw(int[] pixels, int x, int y, int size) {

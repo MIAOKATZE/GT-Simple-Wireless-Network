@@ -46,10 +46,20 @@ public final class TeamService {
         World overworld = server.worldServerForDimension(0);
         TeamData data = SavedDataUtil.loadOrCreate(overworld, TeamData.KEY, TeamData.class, TeamData::new);
         Map<UUID, String> online = new HashMap<>();
+        Map<UUID, String> hidden = new HashMap<>();
         for (Object object : server.getConfigurationManager().playerEntityList) {
-            if (object instanceof EntityPlayerMP p) online.put(p.getUniqueID(), p.getCommandSenderName());
+            if (object instanceof EntityPlayerMP p) {
+                Map<UUID, String> names = TeamPresentation.visible(player, p) ? online : hidden;
+                names.put(p.getUniqueID(), p.getCommandSenderName());
+            }
         }
-        return handle(data, player.getUniqueID(), action, online, SpaceProjectManager::getPlayerNameFromUUID);
+        // Hidden members still belong to the roster, even if the offline profile cache lacks their name.
+        return handle(
+            data,
+            player.getUniqueID(),
+            action,
+            online,
+            id -> hidden.containsKey(id) ? hidden.get(id) : SpaceProjectManager.getPlayerNameFromUUID(id));
     }
 
     /** Called after a live GT reassignment. A leave followed by an immediate rejoin must not restore privileges. */
@@ -167,6 +177,8 @@ public final class TeamService {
 
     private String apply(TeamAction a) {
         if (a == null || a.op == null) return "denied";
+        if (a.color != null && (a.op != TeamOp.CREATE && a.op != TeamOp.RENAME || !TeamView.validColor(a.color)))
+            return "denied";
         switch (a.op) {
             case OPEN, REFRESH -> {
                 return "";
@@ -241,6 +253,7 @@ public final class TeamService {
         } else {
             grid.name = name;
         }
+        if (action.color != null) grid.color = action.color;
         data.changed(grid, true);
         return "ok";
     }
@@ -352,6 +365,7 @@ public final class TeamService {
         view.revision = revision();
         if (own != null) {
             view.name = own.name;
+            view.color = own.color;
             view.icon = own.icon.clone();
         }
         for (UUID id : members(root)) {
@@ -384,7 +398,9 @@ public final class TeamService {
                     active,
                     grid.invites.contains(self),
                     grid.requests.contains(self),
-                    grid.icon.clone()));
+                    grid.icon.clone(),
+                    grid.captain,
+                    grid.color));
         }
         view.grids.sort(
             Comparator.<TeamView.Grid>comparingInt(g -> g.invited ? 0 : g.root.equals(root) ? 1 : 2)

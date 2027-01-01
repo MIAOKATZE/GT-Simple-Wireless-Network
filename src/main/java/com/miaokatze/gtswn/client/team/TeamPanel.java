@@ -21,12 +21,14 @@ import net.minecraft.util.StatCollector;
 import com.cleanroommc.modularui.api.IPanelHandler;
 import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.drawable.GuiDraw;
+import com.cleanroommc.modularui.drawable.text.TextRenderer;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.viewport.ModularGuiContext;
 import com.cleanroommc.modularui.theme.WidgetTheme;
 import com.cleanroommc.modularui.utils.Alignment;
 import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.common.team.TeamOp;
+import com.miaokatze.gtswn.common.team.TeamPresentation;
 import com.miaokatze.gtswn.common.team.TeamView;
 import com.miaokatze.gtswn.common.team.TeamView.Grid;
 import com.miaokatze.gtswn.common.team.TeamView.Person;
@@ -213,6 +215,24 @@ public final class TeamPanel {
         UiBehaviors.drawFittedSingleLine(value, x, y, width, 11, color, false, Alignment.CenterRight);
     }
 
+    private static String player(UUID id, String raw, int width) {
+        String full = id == null ? raw : TeamPresentation.display(id, raw);
+        if (full.equals(raw) || TextRenderer.getFontRenderer()
+            .getStringWidth(full) < width) return full;
+        // Keep the actual account visible when the badge and team prefix would displace it.
+        int name = full.lastIndexOf(raw);
+        return name < 0 ? raw : full.substring(full.lastIndexOf(' ', name) + 1);
+    }
+
+    private static void teamName(String name, int x, int y, int width, int rgb, Alignment alignment) {
+        int light = (rgb >> 16 & 255) * 299 + (rgb >> 8 & 255) * 587 + (rgb & 255) * 114;
+        if (light < 120000) {
+            UiBehaviors.drawOutlinedSingleLine(name, x, y, width, 11, 0xff000000 | rgb, 0xffe3efff, alignment);
+        } else {
+            UiBehaviors.drawFittedSingleLine(name, x, y, width, 11, 0xff000000 | rgb, false, alignment);
+        }
+    }
+
     private void icon(ModularGuiContext ctx, WidgetTheme theme, String key, int x, int y, int color) {
         MiaoDraw.drawTintedIcon(skin.skin(), ctx, key, x, y, 10, color, theme);
     }
@@ -225,7 +245,9 @@ public final class TeamPanel {
             GuiDraw.drawRect(64, y, 1, 10, ink.divider());
             if (view.listed) TeamIcon.draw(view.icon, 69, (b - 16) / 2, 16);
             int nameX = view.listed ? 88 : 69;
-            text(network, nameX, y, a - nameX - 3 * span - 4, CYAN);
+            int nameWidth = a - nameX - 3 * span - 4;
+            if (view.listed) teamName(network, nameX, y, nameWidth, view.color, Alignment.CenterLeft);
+            else text(network, nameX, y, nameWidth, CYAN);
             for (int k = 0; k < 3; k++) {
                 int x = a - (3 - k) * span;
                 String key = k == 0 ? "bolt" : k == 1 ? "grid" : "data";
@@ -342,7 +364,8 @@ public final class TeamPanel {
                 y,
                 44,
                 ink.textLabel());
-            end(tr(tab == NETWORKS && !small ? "count" : "online"), a - 83, y, 65, ink.textLabel());
+            if (!small || tab == NETWORKS)
+                end(tr(tab == NETWORKS && !small ? "count" : "online"), a - 83, y, 65, ink.textLabel());
             GuiDraw.drawRect(6, b - 2, a - 12, 1, ink.divider());
         }), () -> new int[] { 0, top, left, head });
         int max = Math.max(view.members.size(), view.grids.size());
@@ -362,12 +385,23 @@ public final class TeamPanel {
     }
 
     private int middle(int width) {
-        return width / 2 + (tab == NETWORKS && small ? -1 : -9);
+        return small ? width - (tab == NETWORKS ? 79 : 56) : width / 2 - 9;
     }
 
     private void addRow(int slot) {
         MiaoButton button = new MiaoButton(skin).variant(Variant.ROW)
             .name("row" + slot)
+            .tooltipBuilder(t -> {
+                if (slot >= shown.size()) return;
+                Row item = shown.get(slot);
+                if (item.grid == null) t.addLine(TeamPresentation.display(item.id, item.name));
+                else {
+                    t.addLine(item.name);
+                    t.addLine(
+                        item.grid.captainId == null ? item.grid.captain
+                            : TeamPresentation.display(item.grid.captainId, item.grid.captain));
+                }
+            })
             .selectedIf(() -> slot < shown.size() && shown.get(slot) == picked)
             .action(() -> {
                 if (slot < shown.size()) picked = shown.get(slot);
@@ -379,25 +413,22 @@ public final class TeamPanel {
             int y = (b - 11) / 2, x = middle(a);
             if (item == picked) GuiDraw.drawRect(1, 2, 2, b - 4, CYAN);
             avatar(item, 7, (b - 16) / 2, 16);
-            text(
-                item.name,
-                29,
-                y,
-                x - 32,
-                item == picked || item.grid != null && item.grid.invited ? CYAN : ink.textBody());
             if (item.grid != null) {
                 Grid grid = item.grid;
-                text(grid.captain, x, y, a - x - 45, ink.textBody());
-                end(grid.online + "/" + grid.count, a - 46, y, 39, MINT);
+                teamName(item.name, 29, y, x - 32, grid.color, Alignment.CenterLeft);
+                int width = a - x - (small ? 34 : 45);
+                text(player(grid.captainId, grid.captain, width), x, y, width, ink.textBody());
+                end(grid.online + "/" + grid.count, a - (small ? 32 : 46), y, small ? 27 : 39, MINT);
             } else {
-                if (tab == MEMBERS && a >= 195 && (item.id.equals(view.captain) || item.person.admin)) {
+                text(player(item.id, item.name, x - 32), 29, y, x - 32, item == picked ? CYAN : ink.textBody());
+                if (tab == MEMBERS && !small && a >= 195 && (item.id.equals(view.captain) || item.person.admin)) {
                     icon(ctx, wt, item.id.equals(view.captain) ? "star" : "shield", x, y, roleColor(item));
                     x += 13;
                 }
-                text(role(item), x, y, a - x - 48, roleColor(item));
+                text(role(item), x, y, a - x - (small ? 15 : 48), roleColor(item));
                 int color = item.person.online ? MINT : ink.textMuted();
-                GuiDraw.drawRect(a - 45, y + 4, 3, 3, color);
-                end(tr(item.person.online ? "online" : "offline"), a - 41, y, 35, color);
+                GuiDraw.drawRect(a - (small ? 10 : 45), y + 4, 3, 3, color);
+                if (!small) end(tr(item.person.online ? "online" : "offline"), a - 41, y, 35, color);
             }
         });
         UiBehaviors.ResponsivePane line = new UiBehaviors.ResponsivePane().height(18)
@@ -427,7 +458,9 @@ public final class TeamPanel {
             }
             int d = small ? 24 : 32, y = small ? 23 : 29;
             avatar(picked, 10, y, d);
-            text(picked.name, 18 + d, y, a - d - 24, ink.textTitle());
+            int width = a - d - 24;
+            if (picked.grid == null) text(player(picked.id, picked.name, width), 18 + d, y, width, ink.textTitle());
+            else teamName(picked.name, 18 + d, y, width, picked.grid.color, Alignment.CenterLeft);
             text(role(picked), 18 + d, y + d - 11, a - d - 24, roleColor(picked));
             y += d + (small ? 6 : 10);
             GuiDraw.drawRect(8, y, a - 16, 1, ink.divider());
@@ -435,7 +468,9 @@ public final class TeamPanel {
             y += small ? 5 : 8;
             Grid grid = picked.grid;
             text(tr(grid != null ? "leader" : "network"), 10, y, 40, ink.textLabel());
-            end(grid != null ? grid.captain : network, 51, y, a - 61, ink.textBody());
+            if (grid != null) end(player(grid.captainId, grid.captain, a - 61), 51, y, a - 61, ink.textBody());
+            else if (view.listed) teamName(network, 51, y, a - 61, view.color, Alignment.CenterRight);
+            else end(network, 51, y, a - 61, ink.textBody());
             if (grid != null) {
                 text(tr("online"), 10, y + gap, 40, ink.textLabel());
                 end(grid.online + " / " + grid.count, 51, y + gap, a - 61, MINT);
@@ -596,6 +631,7 @@ public final class TeamPanel {
             .pos(10, 52)
             .size(216, 18);
         TeamOp op = view.listed ? TeamOp.RENAME : TeamOp.CREATE;
+        int[] rgb = { view.color };
         ModularPanel panel = MiaoTemplates.createConfirmDialog(
             skin,
             tr(view.listed ? "rename" : "create"),
@@ -607,7 +643,8 @@ public final class TeamPanel {
                 null,
                 input.getText()
                     .trim(),
-                null));
+                null,
+                rgb[0]));
         for (IWidget widget : panel.getChildren()) {
             if ("confirm_ok".equals(widget.getName()) && widget instanceof MiaoButton) {
                 ((MiaoButton) widget).availableIf(
@@ -617,6 +654,7 @@ public final class TeamPanel {
             }
         }
         panel.child(input);
+        TeamIcon.nameColor(panel, rgb);
         return panel;
     }
 
