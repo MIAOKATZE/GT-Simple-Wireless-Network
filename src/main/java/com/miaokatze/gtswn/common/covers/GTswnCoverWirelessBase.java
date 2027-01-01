@@ -20,17 +20,15 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 
-import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.drawable.ItemDrawable;
 import com.cleanroommc.modularui.network.NetworkUtils;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.UISettings;
-import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
 import com.cleanroommc.modularui.value.sync.DoubleSyncValue;
+import com.cleanroommc.modularui.value.sync.IntSyncValue;
 import com.cleanroommc.modularui.value.sync.LongSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.widget.ParentWidget;
-import com.cleanroommc.modularui.widgets.ToggleButton;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.google.common.io.ByteArrayDataInput;
 import com.miaokatze.gtswn.common.gui.GtswnV9;
@@ -64,8 +62,11 @@ public abstract class GTswnCoverWirelessBase extends Cover {
     /** 是否已配置 / Whether the cover has been configured */
     protected boolean configured = false;
 
-    /** One shared gate for covered-face item and fluid input, including existing worlds. */
-    private boolean allowInput = true;
+    // The low bit preserves the old boolean packet values. Only fresh covers default to both directions.
+    private static final int INPUT = 1;
+    private static final int OUTPUT = 2;
+    private static final int BOTH = INPUT | OUTPUT;
+    private int logistics = BOTH;
 
     /** Installation events are transient and are never restored from NBT. */
     private transient boolean installationBroadcast;
@@ -233,23 +234,35 @@ public abstract class GTswnCoverWirelessBase extends Cover {
     }
 
     public final boolean isInputAllowed() {
-        return allowInput;
+        return (logistics & INPUT) != 0;
     }
 
     @Override
     public final boolean letsItemsIn(int slot) {
-        return allowInput;
+        return isInputAllowed();
     }
 
     @Override
     public final boolean letsFluidIn(Fluid fluid) {
-        return allowInput;
+        return isInputAllowed();
+    }
+
+    @Override
+    public final boolean letsItemsOut(int slot) {
+        return (logistics & OUTPUT) != 0;
+    }
+
+    @Override
+    public final boolean letsFluidOut(Fluid fluid) {
+        return (logistics & OUTPUT) != 0;
     }
 
     @Override
     protected void readDataFromNbt(NBTBase nbt) {
-        allowInput = !(nbt instanceof NBTTagCompound tag) || !tag.hasKey("allowInput") || tag.getBoolean("allowInput");
+        logistics = INPUT;
         if (nbt instanceof NBTTagCompound tag) {
+            if (tag.hasKey("allowInput") && !tag.getBoolean("allowInput")) logistics = 0;
+            if (tag.getBoolean("allowOutput")) logistics |= OUTPUT;
             if (tag.hasKey("storedEU")) this.storedEU = tag.getLong("storedEU");
             if (tag.hasKey("configured")) this.configured = tag.getBoolean("configured");
         }
@@ -260,7 +273,8 @@ public abstract class GTswnCoverWirelessBase extends Cover {
     @Override
     protected NBTBase saveDataToNbt() {
         NBTTagCompound tag = new NBTTagCompound();
-        tag.setBoolean("allowInput", allowInput);
+        tag.setBoolean("allowInput", isInputAllowed());
+        tag.setBoolean("allowOutput", (logistics & OUTPUT) != 0);
         tag.setLong("storedEU", storedEU);
         tag.setBoolean("configured", configured);
         return tag;
@@ -269,21 +283,23 @@ public abstract class GTswnCoverWirelessBase extends Cover {
     @Override
     protected void readDataFromPacket(ByteArrayDataInput data) {
         try {
-            allowInput = data.readBoolean();
+            int mode = data.readUnsignedByte();
+            if (mode > BOTH) throw new IllegalArgumentException("Invalid cover logistics mode");
+            logistics = mode;
         } catch (IllegalStateException error) {
             // Old cover packets end after their energy fields. Only a missing new tail is optional.
             if (!(error.getCause() instanceof EOFException)) throw error;
-            allowInput = true;
+            logistics = INPUT;
         }
     }
 
     @Override
     protected void writeDataToByteBuf(ByteBuf buffer) {
-        buffer.writeBoolean(allowInput);
+        buffer.writeByte(logistics);
     }
 
     /** Recheck the live host and its native tool permission for every UI/tool mutation. */
-    private boolean canConfigureInput(EntityPlayer player) {
+    private boolean canConfigureLogistics(EntityPlayer player) {
         ICoverable tile = getTile();
         if (player == null || tile == null
             || tile.getWorld() == null
@@ -303,26 +319,24 @@ public abstract class GTswnCoverWirelessBase extends Cover {
                 .equals(machine.getOwnerUuid());
     }
 
-    private boolean updateInputAllowed(EntityPlayer player, boolean allowed) {
-        if (!canConfigureInput(player)) return false;
-        if (allowInput != allowed) {
-            allowInput = allowed;
-            getTile().markDirty();
-        }
-        return true;
+    private static int nextMode(int mode) {
+        return (mode + 1) & BOTH;
     }
 
-    final void setInputAllowed(EntityPlayer player, boolean allowed) {
-        updateInputAllowed(player, allowed);
+    final void setLogistics(EntityPlayer player, int mode) {
+        if (mode < 0 || mode > BOTH || mode == logistics || !canConfigureLogistics(player)) return;
+        logistics = mode;
+        getTile().markDirty();
     }
 
     @Override
     public final void onCoverScrewdriverClick(EntityPlayer player, float x, float y, float z) {
-        if (updateInputAllowed(player, !allowInput)) {
-            player.addChatMessage(
-                new ChatComponentTranslation(
-                    allowInput ? "gtswn.chat.cover.input_allowed" : "gtswn.chat.cover.input_blocked"));
-        }
+        int previous = logistics;
+        setLogistics(player, nextMode(previous));
+        if (previous != logistics) player.addChatMessage(
+            new ChatComponentTranslation(
+                "gtswn.chat.cover.logistics",
+                new ChatComponentTranslation("gtswn.gui.cover.mode." + logistics)));
     }
 
     @Override
@@ -453,21 +467,23 @@ public abstract class GTswnCoverWirelessBase extends Cover {
                         .setFocusOnGuiOpen(true));
                 controls.child(
                     GtswnV9.label("wireless_cover.current-hint", () -> coverText("current_hint"), 7, 24, 322, 12));
-                controls.child(GtswnV9.label("wireless_cover.input-label", () -> coverText("input"), 7, 36, 210, 19));
-                BooleanSyncValue input = new BooleanSyncValue(
-                    cover::isInputAllowed,
-                    allowed -> {
-                        if (!syncManager.isClient()) cover.setInputAllowed(syncManager.getPlayer(), allowed);
-                    }).allowC2S();
-                syncManager.syncValue("allow_input", input);
+                controls
+                    .child(GtswnV9.label("wireless_cover.input-label", () -> coverText("logistics"), 7, 36, 210, 19));
+                IntSyncValue mode = new IntSyncValue(
+                    () -> cover.logistics,
+                    value -> { if (!syncManager.isClient()) cover.setLogistics(syncManager.getPlayer(), value); })
+                        .allowC2S();
+                syncManager.syncValue("logistics", mode);
                 controls.child(
-                    new ToggleButton().name("wireless_cover.allow_input")
+                    GtswnV9
+                        .button(
+                            "wireless_cover.allow_input",
+                            () -> coverText("mode." + mode.getIntValue()),
+                            () -> mode.setValue(nextMode(mode.getIntValue())))
                         .pos(218, 36)
                         .size(111, 18)
-                        .value(input)
-                        .overlay(false, IKey.lang("gtswn.gui.cover.input_blocked"))
-                        .overlay(true, IKey.lang("gtswn.gui.cover.input_allowed"))
-                        .tooltip(tooltip -> tooltip.addLine(IKey.lang("gtswn.gui.cover.input_hint"))));
+                        .addTooltipLine(coverText("logistics_hint"))
+                        .addTooltipLine(coverText("logistics_side")));
                 body.child(controls);
 
                 ParentWidget<?> readings = GtswnV9.band("wireless_cover.readings", 12, 97, 336, 88);

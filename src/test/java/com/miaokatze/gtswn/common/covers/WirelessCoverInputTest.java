@@ -48,43 +48,56 @@ public class WirelessCoverInputTest {
         return data;
     }
 
-    private static void assertGate(GTswnCoverWirelessBase cover, boolean allowed) {
+    private static void assertGate(GTswnCoverWirelessBase cover, int mode) {
+        boolean allowed = (mode & 1) != 0;
+        boolean output = (mode & 2) != 0;
         assertEquals(allowed, cover.isInputAllowed());
         for (int slot : new int[] { -2, -1, 0, 31 }) {
             assertEquals(allowed, cover.letsItemsIn(slot));
-            assertFalse(cover.letsItemsOut(slot));
+            assertEquals(output, cover.letsItemsOut(slot));
         }
         assertEquals(allowed, cover.letsFluidIn(null));
         assertEquals(allowed, cover.letsFluidIn(new Fluid("wireless-input-test")));
-        assertFalse(cover.letsFluidOut(null));
+        assertEquals(output, cover.letsFluidOut(null));
+        assertEquals(output, cover.letsFluidOut(new Fluid("wireless-output-test")));
         assertFalse(cover.letsEnergyIn());
         assertFalse(cover.letsEnergyOut());
     }
 
     @Test
-    public void newCoversAllowBothInputsUntilExplicitlyClosed() {
+    public void newCoversDefaultToBothWhileOldSavesNeverGainOutput() {
         for (boolean dynamo : new boolean[] { false, true }) {
             GTswnCoverWirelessBase cover = cover(dynamo, null);
-            assertGate(cover, true);
+            assertGate(cover, 3);
+            cover.readDataFromNbt(new NBTTagCompound());
+            assertGate(cover, 1);
+            cover.readDataFromNbt(data(true));
+            assertGate(cover, 1);
             cover.readDataFromNbt(data(false));
-            assertGate(cover, false);
+            assertGate(cover, 0);
         }
     }
 
     @Test
-    public void nbtAndPacketRoundTripsPreserveTheGateWithoutChangingEnergyOrOutputRules() {
+    public void allModesSurviveNbtCopyAndPacketRoundTripsWithoutChangingEnergy() {
         for (boolean dynamo : new boolean[] { false, true }) {
-            for (boolean allowed : new boolean[] { false, true }) {
+            for (int mode = 0; mode <= 3; mode++) {
                 GTswnCoverWirelessBase source = cover(dynamo, null);
-                source.readDataFromNbt(data(allowed));
+                NBTTagCompound config = data((mode & 1) != 0);
+                config.setBoolean("allowOutput", (mode & 2) != 0);
+                source.readDataFromNbt(config);
+                assertGate(source, mode);
                 NBTTagCompound saved = (NBTTagCompound) source.saveDataToNbt();
                 assertTrue(saved.hasKey("allowInput"));
                 GTswnCoverWirelessBase restored = cover(dynamo, null);
                 restored.readDataFromNbt(saved);
-                assertGate(restored, allowed);
+                assertGate(restored, mode);
+                restored.readFromNbt(WirelessCoverCopy.configuration(source.writeToNBT(new NBTTagCompound())));
+                assertGate(restored, mode);
+                assertEquals(0, restored.dashboardStored());
                 GTswnCoverWirelessBase network = cover(dynamo, null);
                 network.readDataFromPacket(ByteStreams.newDataInput(packet(source)));
-                assertGate(network, allowed);
+                assertGate(network, mode);
                 assertEquals(123, network.dashboardStored());
                 assertTrue(network.dashboardConfigured());
                 assertEquals(0.5, network.getAmperage(), 0);
@@ -105,8 +118,29 @@ public class WirelessCoverInputTest {
             GTswnCoverWirelessBase target = cover(dynamo, null);
             target.readDataFromNbt(data(false));
             target.readDataFromPacket(ByteStreams.newDataInput(Arrays.copyOf(packet, packet.length - 1)));
-            assertGate(target, true);
+            assertGate(target, 1);
+            for (int legacy = 0; legacy <= 1; legacy++) {
+                packet[packet.length - 1] = (byte) legacy;
+                target.readDataFromPacket(ByteStreams.newDataInput(packet));
+                assertGate(target, legacy);
+            }
             assertEquals(123, target.dashboardStored());
+        }
+    }
+
+    @Test
+    public void invalidModeBytesNeverEnableAccess() {
+        for (boolean dynamo : new boolean[] { false, true }) {
+            GTswnCoverWirelessBase target = cover(dynamo, null);
+            target.readDataFromNbt(data(false));
+            byte[] packet = packet(target);
+            for (int invalid = 4; invalid <= 255; invalid++) {
+                packet[packet.length - 1] = (byte) invalid;
+                assertThrows(
+                    IllegalArgumentException.class,
+                    () -> target.readDataFromPacket(ByteStreams.newDataInput(packet)));
+                assertGate(target, 0);
+            }
         }
     }
 
@@ -123,12 +157,12 @@ public class WirelessCoverInputTest {
             NBTTagCompound original = source.writeToNBT(new NBTTagCompound());
             GTswnCoverWirelessBase target = cover(dynamo, null);
             target.readFromNbt(WirelessCoverCopy.configuration(original));
-            assertGate(target, false);
+            assertGate(target, 0);
             assertEquals(0, target.dashboardStored());
             target.readDataFromNbt(data(true));
             target.readFromNbt(
                 WirelessCoverCopy.configurationPreservingBuffer(original, target.writeToNBT(new NBTTagCompound())));
-            assertGate(target, false);
+            assertGate(target, 0);
             assertEquals(123, target.dashboardStored());
             assertFalse(
                 original.getCompoundTag("d")
@@ -141,14 +175,27 @@ public class WirelessCoverInputTest {
         for (boolean dynamo : new boolean[] { false, true }) {
             Fixture fixture = new Fixture(dynamo);
             fixture.cover.onCoverScrewdriverClick(fixture.player, 0.5f, 0.5f, 0.5f);
-            assertGate(fixture.cover, false);
+            assertGate(fixture.cover, 0);
             assertEquals(1, fixture.host.dirty);
             assertEquals(1, fixture.player.messages);
-            fixture.cover.setInputAllowed(fixture.player, false);
+            fixture.cover.setLogistics(fixture.player, 0);
             assertEquals(1, fixture.host.dirty);
-            fixture.cover.setInputAllowed(fixture.player, true);
-            assertGate(fixture.cover, true);
-            assertEquals(2, fixture.host.dirty);
+            for (int mode = 1; mode <= 3; mode++) {
+                fixture.cover.onCoverScrewdriverClick(fixture.player, 0.5f, 0.5f, 0.5f);
+                assertGate(fixture.cover, mode);
+                assertEquals(mode + 1, fixture.host.dirty);
+                assertEquals(mode + 1, fixture.player.messages);
+            }
+            for (int invalid : new int[] { -1, 4, 255, Integer.MAX_VALUE }) {
+                fixture.cover.setLogistics(fixture.player, invalid);
+                assertGate(fixture.cover, 3);
+                assertEquals(4, fixture.host.dirty);
+            }
+            for (int mode = 0; mode <= 3; mode++) {
+                fixture.cover.setLogistics(fixture.player, mode);
+                assertGate(fixture.cover, mode);
+                assertEquals(5 + mode, fixture.host.dirty);
+            }
         }
     }
 
@@ -174,8 +221,8 @@ public class WirelessCoverInputTest {
         fixture.world.host = null;
         fixture.reject();
         fixture.world.host = fixture.host;
-        fixture.cover.setInputAllowed(fixture.player, false);
-        assertGate(fixture.cover, false);
+        fixture.cover.setLogistics(fixture.player, 0);
+        assertGate(fixture.cover, 0);
         assertEquals(1, fixture.host.dirty);
     }
 
@@ -211,9 +258,9 @@ public class WirelessCoverInputTest {
         }
 
         void reject() {
-            cover.setInputAllowed(player, false);
+            cover.setLogistics(player, 0);
             cover.onCoverScrewdriverClick(player, 0.5f, 0.5f, 0.5f);
-            assertGate(cover, true);
+            assertGate(cover, 3);
             assertEquals(0, host.dirty);
             assertEquals(0, player.messages);
         }

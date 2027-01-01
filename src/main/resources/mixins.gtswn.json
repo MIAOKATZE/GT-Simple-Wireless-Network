@@ -60,6 +60,7 @@
     "gregtech.WirelessDynamoCapacitorMixin",
     "gregtech.WirelessDynamoWormholeMixin",
     "gregtech.CoverToolCopyMixin",
+    "gregtech.WirelessCoverItemSourceMixin",
     "gregtech.OrderedAssemblyControllerMixin",
     "gregtech.OrderedAssemblyRegistrationMixin",
     "gregtech.OrderedAssemblyLifecycleMixin",
