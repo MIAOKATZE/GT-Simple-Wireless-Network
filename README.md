@@ -28,12 +28,22 @@ English · [简体中文](./README.zh-CN.md)　|　[AGPL-3.0](LICENSE) · [CC BY
 
 | Item | Details |
 | --- | --- |
-| **Source version** | [`v2.2.16`](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/tree/v2.2.16) |
+| **Source version** | [`v2.2.40`](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/tree/v2.2.40) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
 | **Required Dependencies** | **[MIAOKATZE Core 1.0.46+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**, GregTech, Applied Energistics 2 |
 | **Optional Integrations** | Ender IO, Baubles, NEI, WAILA, BetterQuesting (**32 bilingual quest nodes**), MatterManipulator |
+
+Download the regular GTSWN and Core JARs from the [release page](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest). Put both in the `mods` folder on the client and server. If you already have a newer compatible Core, keep that copy only.
+
+> [!IMPORTANT]
+> **Upgrading existing worlds · ME Network Quantum Nodes**<br>
+> Upgrading directly can remove standalone nodes from **v2.1.59 or earlier**. Worlds without any remaining standalone nodes can upgrade directly.
+>
+> 1. Back up the entire world. In the original GTNH 2.9.0–2.9.2 installation, use [GTSWN v2.1.93](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/tag/v2.1.93) and a compatible Core (v1.0.3 or newer) on both client and server.
+> 2. Load every chunk containing old nodes in every dimension. **Only loaded nodes convert to AE2 cable parts.** Check bindings, side parts and facades. Power the network and test inserting and retrieving items.
+> 3. Save and quit or stop the server normally. Reopen on v2.1.93 and verify the conversion, then save and close the world before upgrading. If nodes have already disappeared, start from a pre-upgrade backup. Never open an upgraded world in an older version.
 
 ---
 
@@ -43,7 +53,9 @@ English · [简体中文](./README.zh-CN.md)　|　[AGPL-3.0](LICENSE) · [CC BY
 
 ### Wireless Link Covers
 
-Hold the **Wireless Network Link Terminal** and **Alt-right-click the air**. Under **Effects**, left-click **Material** for the next style or right-click for the previous one.
+Hold the **Wireless Network Link Terminal** and **Shift-right-click the air** to switch modes. Yellow draws power from the machine owner's grid. Purple sends generated EU back to it. Right-click a free face to install a cover. **Right-clicking any face of that machine again with the terminal removes the cover.**
+
+**Alt-right-click the air** to open the link details. Under **Effects**, left-click **Material** for the next style or right-click for the previous one.
 
 #### Honeycomb
 
@@ -70,16 +82,22 @@ Each pair shows the Energy Hatch on the left and the Dynamo Hatch on the right. 
   <em>Two rows of link nodes across GT voltage tiers · Honeycomb cores color-coded automatically</em>
 </p>
 
-Enable voltage colors to match the Honeycomb core to the machine’s GT voltage tier. [Energy and Dynamo Nodes](images/Wireless_Link_Nodes_Showcase.png) transfer EU across dimensions and support configuration copying and MatterManipulator.
+Enable voltage colors to match the Honeycomb core to the machine’s GT voltage tier. [Energy and Dynamo Nodes](images/Wireless_Link_Nodes_Showcase.png) transfer EU across dimensions. When you replace an Energy Hatch with the Matter Manipulator or paste settings with the GT cover tool, the energy cover uses the destination voltage and keeps the copied amperage.
 
 <p align="center">
   <a href="images/ui/energy-cover-zh.png"><img src="images/ui/energy-cover-zh.png" width="520" alt="Link Node Energy UI"></a><br>
-  <em>Link Node (Energy) Panel · Live voltage, buffer capacity, and stored energy</em>
+  <em>Earlier Energy Link Node panel · A four-mode button now replaces the input switch shown here.</em>
 </p>
 
-The Link Node panel displays real-time voltage, amperage limit, buffer capacity, stored EU, and next grid sync countdown.
+**Shift-right-click** a cover with an empty hand to adjust the amperage or check the voltage, buffer and countdown to the next grid transfer.
+
+Click the button next to **Items / Fluids** or right-click an energy or dynamo cover with a screwdriver to cycle through **Blocked**, **Input Only**, **Output Only** and **Both Ways**. Items and fluids share one setting. The machine must also allow the transfer on that face.
+
+New covers default to Both Ways. Existing covers keep their input setting with output disabled. To keep extracting items through that face after upgrading, select **Output Only** or **Both Ways**.
 
 ### Grid Teams
+
+Press `]` by default or run `/gtswn team` to open the member list. Team members share power, computation and data over the native GTNH wireless network.
 
 <p align="center">
   <a href="images/ui/grid-team-members-zh.png"><img src="images/ui/grid-team-members-zh.png" width="840" alt="Grid Teams member list"></a>
@@ -154,7 +172,7 @@ Wirelessly link remote AE2 setups to a shared ME Controller with **16 network co
   <em>Matrix grouped input hatches and mirror hatches deployed across an Assembly Line cluster</em>
 </p>
 
-Source groups and mirrored Assembly Lines operate together in the same dimension, eliminating complex per-slot subnets and excess ME channel usage.
+When moving a group with the Matter Manipulator, move all its inputs together and preserve their relative positions. If materials remain, reconnect the ME cable to the original input to keep the same feed order.
 
 ---
 
@@ -173,7 +191,7 @@ Source groups and mirrored Assembly Lines operate together in the same dimension
   <em>8 Dedicated Baubles Slots &amp; Quick Terminal Radial Wheel</em>
 </p>
 
-Adds **8 dedicated Baubles slots**—one each for the Monitor, Link, and Device Info Terminals, plus 5 slots for color-coded ME Quantum Terminals—accessible via a quick radial wheel.
+The **8 dedicated Baubles slots** hold one Monitor, one Link Terminal, one Device Info Terminal and up to five ME Quantum Terminals with individual names and colors. The wheel uses **C** by default. At the top of the screen, controls for the tool in your hand take priority over tips for Grid Teams and Factory Mode.
 
 ---
 
@@ -185,7 +203,7 @@ Adds **8 dedicated Baubles slots**—one each for the Monitor, Link, and Device 
 </p>
 
 - **Portable Wireless Network Monitor**: Live HUD grid storage and net EU/t readout, plus remote browsing for up to **16** network info screens.
-- **Wireless Energy Monitor**: Emits redstone signals on configurable high/low EU thresholds for automated power control.
+- **Wireless Energy Monitor** triggers redstone alarms based on stored energy (EU) or its rate of change (EU/t) to start or stop generators automatically.
 - **Network Info Screen &amp; Extensions**: Tiled wall displays for wireless EU trends and AE inventory curves.
 
 <p align="center">
@@ -202,6 +220,8 @@ Adds **8 dedicated Baubles slots**—one each for the Monitor, Link, and Device 
 ## Factory Mode &amp; Custom Dashboards
 
 ### Factory Mode: Overview, Free Camera &amp; Thermal Overlay
+
+By default, **F12** toggles Factory Mode, **X** toggles manual X-ray and **F10** opens the dashboard editor.
 
 Open the **gear in the upper right** and choose **Controls** to change automatic terrain clearing. When terrain or a broad ceiling blocks the player and the surrounding area, the camera cuts across the entire view at one height. Small roofs stay visible. Manual X-ray takes priority until you switch it off.
 
@@ -230,7 +250,7 @@ Open the **gear in the upper right** and choose **Controls** to change automatic
   <em>Thermal Mode · Spot power hotspots and generation clusters at a glance</em>
 </p>
 
-**Factory Mode** delivers panoramic base inspection, free-camera roaming, and live energy heatmaps without walking up to individual machines. In caves, the camera can lift the ceiling across the whole view. Use the gear to switch this off, or press **X** for a manual world slice.
+**Factory Mode** lets you inspect power use, generation and idle or malfunctioning machines across the factory with a free camera and live energy heatmaps.
 
 <a id="dashboard"></a>
 
@@ -284,7 +304,7 @@ Open the **gear in the upper right** and choose **Controls** to change automatic
   <a href="images/renders/network-dashboard.webp"><img src="images/renders/network-dashboard.webp" width="18%" alt="Network Dashboard"></a>
 </p>
 
-Wall, floor and ceiling displays support rectangular layouts up to **64 × 64 blocks**. Each display can show a complete dashboard or one widget. Offline refresh and read-only web sharing keep factory data available outside the game.
+Wall, floor and ceiling displays support rectangular layouts up to **64 × 64 blocks**. Each display can show a complete dashboard or one widget. Offline refresh and [read-only web sharing](DASHBOARD.md) (guide in Chinese) keep factory data available outside the game. Anyone with the full link can see the entire page. Check names and coordinates on your cards before sharing.
 
 ---
 
