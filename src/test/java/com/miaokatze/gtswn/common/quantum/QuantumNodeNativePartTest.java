@@ -79,6 +79,26 @@ public class QuantumNodeNativePartTest {
     }
 
     @Test
+    public void onlyTheCurrentTileCanResolveAMovingMultipartContainer() {
+        FixtureBus first = new FixtureBus();
+        FixtureBus second = new FixtureBus();
+        assertEquals(ForgeDirection.UNKNOWN, first.addPart(new ItemStack(item), ForgeDirection.UNKNOWN, null));
+        QuantumNodePart part = QuantumNodePart.centerOf(first);
+        assertNotNull(part);
+        var container = first.getCableBus();
+        for (FixtureBus next : new FixtureBus[] { second, first, second }) {
+            var previous = container.getTile();
+            assertNull(QuantumNodePart.centerIn(next, null));
+            assertNull(QuantumNodePart.centerIn(next, container));
+            assertSame(part, QuantumNodePart.centerIn(previous, container));
+            container.setHost(next);
+            assertNull(QuantumNodePart.centerIn(previous, container));
+            assertSame(part, QuantumNodePart.centerIn(next, container));
+            assertSame(next, part.getTile());
+        }
+    }
+
+    @Test
     public void nativeCenterUsesTheActualHostWithoutAllocatingLegacyHostState() throws Exception {
         FixtureBus bus = new FixtureBus();
         assertEquals(ForgeDirection.UNKNOWN, bus.addPart(new ItemStack(item), ForgeDirection.UNKNOWN, null));

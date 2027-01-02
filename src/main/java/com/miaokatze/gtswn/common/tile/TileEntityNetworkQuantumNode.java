@@ -302,8 +302,7 @@ public class TileEntityNetworkQuantumNode extends TileEntity implements IGridPro
     @Override
     public boolean isInvalid() {
         if (nativeHost == null) return super.isInvalid();
-        return nativeHost.isInvalid() || !(nativeHost instanceof IPartHost host)
-            || host.getPart(ForgeDirection.UNKNOWN) != nativePart;
+        return nativeHost.isInvalid() || QuantumNodePart.centerOf(nativeHost) != nativePart;
     }
 
     @Override

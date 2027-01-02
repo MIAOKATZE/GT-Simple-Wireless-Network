@@ -57,9 +57,13 @@ import appeng.api.parts.IPartRenderHelper;
 import appeng.api.parts.PartItemStack;
 import appeng.api.util.AECableType;
 import appeng.api.util.AEColor;
+import appeng.integration.IntegrationRegistry;
+import appeng.integration.IntegrationType;
+import appeng.integration.abstraction.IFMP;
 import appeng.parts.networking.PartCable;
 import appeng.tile.networking.TileCableBus;
 import appeng.util.Platform;
+import codechicken.multipart.TileMultipart;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.netty.buffer.ByteBuf;
@@ -106,6 +110,17 @@ public final class QuantumNodePart extends PartCable implements IGridTickable {
 
     public static QuantumNodePart centerOf(TileEntity tile) {
         if (!(tile instanceof IPartHost host)) return null;
+        if (!(tile instanceof TileCableBus)) {
+            IFMP fmp = IntegrationRegistry.INSTANCE.getInstanceIfEnabled(IntegrationType.FMP);
+            // FMP validates a replacement before its IPartHost delegate is bound.
+            if (fmp != null && tile instanceof TileMultipart) host = fmp.getCableContainer(tile);
+        }
+        return centerIn(tile, host);
+    }
+
+    static QuantumNodePart centerIn(TileEntity tile, IPartHost host) {
+        // A retired multipart tile can still list a container that has moved to its replacement.
+        if (host == null || (host != tile && host.getTile() != tile)) return null;
         IPart center = host.getPart(ForgeDirection.UNKNOWN);
         return center instanceof QuantumNodePart part ? part : null;
     }
