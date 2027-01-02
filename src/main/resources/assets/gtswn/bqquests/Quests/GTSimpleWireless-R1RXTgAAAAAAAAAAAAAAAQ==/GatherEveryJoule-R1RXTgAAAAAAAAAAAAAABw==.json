@@ -4,7 +4,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Send generator power home the same way: switch the terminal to purple §6Power Link§r mode and §6right-click§r a compatible free output face. It deposits collected EU every §5600 ticks§r by default—wait one full cycle before checking the grid.\n\nThe cover §ctakes over that output face§r, so relocate any existing cable. Linking a laser hatch in Survival also consumes §51 Laser Vacuum Pipe§r.",
+      "desc:8": "Purple Power covers upload surplus EU to your wireless grid while disabling wired output on that face (laser hatches still spend 1 Laser Vacuum Pipe).\n\nDefault uplink loss is §20%§r, yet the Energy cover on the receiving end adds a §6+15% fee§r—so even when generation matches load, continuous running steadily drains your grid without compensation. Check the §6Wireless Resonance Array§r below to cut that fee down.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -15,7 +15,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Feed Generator EU Back In",
+      "name:8": "Dynamo Cover",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

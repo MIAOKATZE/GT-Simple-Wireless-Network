@@ -4,7 +4,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "A §3Wireless Link Dynamo Hatch§r sends EU from a multiblock generator to the wireless grid of the hatch owner.\n\nIt fits in a standard or multi-amp dynamo slot. If you share a generator, check who owns the hatch before starting it.",
+      "desc:8": "Fits any multiblock dynamo slot and credits EU straight to its owner's wireless grid (click §3Save§r after tuning voltage/amps). Settles every §680 s§r with §c10% uplink loss§r uncompensated (Secondary relief), so a quiet first half-minute is normal.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -15,7 +15,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Straight from the Generator",
+      "name:8": "Wireless Link Dynamo Hatch",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

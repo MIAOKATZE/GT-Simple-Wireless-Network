@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lStay over the channel limit for 3,600 ticks and the entire controller is removed as the anchor explodes.§r\n\nIf the overload timer appears, immediately unplug devices or nodes until usage drops back within limit.\n\nBefore expanding, §6Shift + right-click§r the air with your Quantum Terminal to check usage. Every exposed controller face adds §532 channels§r. §oSkip this check if AE2 channels are disabled.§r",
+      "desc:8": "§3Shift + right-click air§r with a Quantum Terminal to check channel usage. With AE2 channels on, every exposed face of an online controller gives 32 channels (192 on one controller); adding nodes never raises that cap.\n\n§4§lOverload explosion: staying over budget for 3 minutes (3,600 ticks) deletes the entire controller cluster in a block-breaking explosion.§r\n\nSpot a countdown? Unplug excess branches right away and verify the timer clears (disabled when AE2 channels are off).",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Guard Your Quantum Channel Budget",
+      "name:8": "§4§lChannel Overload§r & Recovery",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

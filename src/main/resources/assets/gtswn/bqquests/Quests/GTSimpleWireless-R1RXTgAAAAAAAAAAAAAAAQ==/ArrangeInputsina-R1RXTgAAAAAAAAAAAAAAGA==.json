@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Feeding slot-ordered multiblocks like an Assembly Line? Put duplicate items (like A, B, B, C) in separate pattern slots so each goes to its own bus. Scan a §3Quantum Incorporation Anchor§r for the research Data Stick and look up the LuV matrix bus recipe in NEI.\n\nLine up §52–16 matrix item buses§r facing the same way and attach §5one powered ME cable§r with a spare channel to either end bus's front. Ingredients distribute from nearest to farthest.\n\n§oMoved the cable while leftovers were still inside? §6Reconnect it to the original bus§r before running again.§r",
+      "desc:8": "Researched at LuV, yet runs straight on §2regular ME§r—no Quantum Controller needed.\n\nLine up §62–16§r buses in a straight row and connect §61 ME cable§r to one bus for just §61 channel§r total. Slots map closest-first from the ME entry, so §2wiring an end bus§r keeps order intuitive (identical items in separate pattern slots stay separate).\n\n§cMoving the ME entry while items sit inside errors out§r—clear leftovers first.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Line Up Ordered Matrix Buses",
+      "name:8": "§2§lMatrix Grouping§r · Item Input Bus",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

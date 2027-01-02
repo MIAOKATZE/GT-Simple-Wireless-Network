@@ -129,6 +129,10 @@
         {
           "entryFile": "assets/gtswn/bqquests/QuestLines/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/NetworkDashboard-R1RXTgAAAAAAAAAAAAAAIQ==.json",
           "questFile": "assets/gtswn/bqquests/Quests/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/NetworkDashboard-R1RXTgAAAAAAAAAAAAAAIQ==.json"
+        },
+        {
+          "entryFile": "assets/gtswn/bqquests/QuestLines/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/quest_34.json",
+          "questFile": "assets/gtswn/bqquests/Quests/GTSimpleWireless-R1RXTgAAAAAAAAAAAAAAAQ==/quest_34.json"
         }
       ],
       "idHigh": 5139829067255644160,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Need ordered fluids in your patterns too? Scan a §3Network Teleport Anchor§r for the LuV fluid hatch recipe, then place §5up to 4 fluid hatches§r parallel to your item buses facing the same way—fluids also fill from nearest to farthest from the ME cable.\n\n§6Right-click§r any port to load processing patterns into §5360 shared slots§r, preview splits while idle under §6Bus overview / ordered mapping§r, and queue repeat whole batches.\n\nFinish leftovers before swapping patterns or click the bottom-left button to §6return the whole group's stock§r (clear ME space or reconnect if it stalls). Cancel abandoned jobs in the AE crafting CPU.",
+      "desc:8": "Extends a matrix group up to §616 item + 4 fluid§r buses (at least one type needs 2+, all face-connected—a parallel row alongside items is cleanest), sharing that §61 ME cable§r while sorting items and fluids independently.\n\nActive batches lock the group to that pattern; returning sends leftovers back to ME, but §cwon't cancel waiting AE crafting CPU jobs§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Add Matrix Fluid Row",
+      "name:8": "Matrix Fluid Input Bus",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

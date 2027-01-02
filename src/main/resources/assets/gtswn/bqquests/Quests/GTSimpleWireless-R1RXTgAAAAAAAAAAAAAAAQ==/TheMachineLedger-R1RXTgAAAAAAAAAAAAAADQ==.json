@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Not sure which machine is draining your grid? §6Right-click§r compatible GT machines with your §3Device Info Terminal§r (if visualization is active, toggle it off with §6Shift + Alt + right-click§r first), then right-click the air to inspect status and EU draw. Hold §6Alt + right-click§r for ~1 second to batch-scan eligible machines owned by you or your team in this dimension.\n\nWhen the target chunk is loaded with a safe landing spot, click the travel icon to warp right there: each trip costs §51 Network Teleport Anchor§r (from reserve, then main inventory—or §51 XP level§r by default if you have none).",
+      "desc:8": "Pinpoints which GT machine is draining your grid and lets you warp straight over to fix it.\n\nRight-click a GT machine to bind (or air for the list), §3Shift + Alt + right-click§r toggles visualization, and holding §3Alt + right-click§r (~1 s) batch-scans loaded machines for you and your §3GTNHLib team§r in this dimension.\n\n§cWatch the overlap§r: with visualization §lON§r, right-clicking an aimed bound machine §ctries to teleport§r—spending §2Network Teleport Anchors§r first, then XP levels.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Track Machine Status & Teleport",
+      "name:8": "Device Info Terminal",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

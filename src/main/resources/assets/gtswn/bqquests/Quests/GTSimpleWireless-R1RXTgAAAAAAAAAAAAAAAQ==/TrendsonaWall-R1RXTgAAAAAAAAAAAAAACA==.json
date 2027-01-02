@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Want live stats at a glance as you walk in? Place a §3Network Info Panel§r to show wireless reserves and trends right away—or wire it to a powered ME network to watch ME stock.\n\n§6Right-click§r empty-handed to choose §6AE Trend§r or §6AE Monitor§r, then right-click with an item or filled fluid container. Trend graphs one resource; Monitor tracks several at once.",
+      "desc:8": "Pulls two separate feeds: §6Wireless EU§r reads the placer's grid straight away (no ME needed), while §3ME stock§r needs a powered ME cable (1 channel).\n\n§3Empty-hand right-click§r to pick §3AE Trend§r (1 curve) or §3AE Monitor§r (up to 64 items + 64 fluids), then right-click with a sample item or filled container to bind. Outage gaps are missing samples, not empty storage.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Wall Power & Stock",
+      "name:8": "Network Info Panel & ME Sampling",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

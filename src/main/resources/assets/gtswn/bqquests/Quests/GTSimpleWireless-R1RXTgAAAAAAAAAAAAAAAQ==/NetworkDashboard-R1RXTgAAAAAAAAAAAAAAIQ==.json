@@ -4,7 +4,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Want everyone in the control room to see how much power is left? Display a layout saved in §6F10§r on a §3Network Dashboard§r.\n\nThe wall can show the entire dashboard or just one large widget, such as your grid balance. Only the player who placed it can change the display.",
+      "desc:8": "Mounts saved F10 pages or single cards on walls, floors, or ceilings. §cStricter than Info Panels§r: must be a §csolid, hole-free rectangle§r by the same placer on one plane—cutting a doorway pauses the whole wall.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -15,7 +15,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "A Dashboard for the Control Room",
+      "name:8": "Wall-Mounted Network Dashboard",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

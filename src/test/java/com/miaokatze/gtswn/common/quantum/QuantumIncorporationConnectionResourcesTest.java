@@ -19,18 +19,21 @@ public class QuantumIncorporationConnectionResourcesTest {
 
     @Test
     public void bothLanguagesDescribeIncorporationCostAndCableBoundary() throws Exception {
+        assertTrue(
+            resource("assets/gtswn/tooltip/en_US.json").contains("Cable parts cannot be incorporated individually"));
+        assertTrue(resource("assets/gtswn/tooltip/zh_CN.json").contains("线缆部件不能单独并入"));
         String english = description("en_US");
         String chinese = description("zh_CN");
         assertTrue(english.contains("Alt + right-click"));
-        assertTrue(english.contains("1 Quantum Incorporation Anchor"));
+        assertTrue(english.contains("1 anchor"));
         assertTrue(english.contains("50 AE/t"));
-        assertTrue(english.contains("disconnects from regular ME cables"));
-        assertTrue(english.contains("use Quantum Nodes for cable-mounted panels and buses"));
-        assertTrue(chinese.contains("Alt + 右击"));
-        assertTrue(chinese.contains("1 个量子并入锚点"));
+        assertTrue(english.contains("never refunded"));
+        assertTrue(english.contains("full AE block or ME-capable GT hatch"));
+        assertTrue(chinese.contains("Alt + 右键"));
+        assertTrue(chinese.contains("1 枚锚点"));
         assertTrue(chinese.contains("50 AE/t"));
-        assertTrue(chinese.contains("断开它原本连着的普通 ME 线"));
-        assertTrue(chinese.contains("线上的面板和总线仍须走量子节点"));
+        assertTrue(chinese.contains("撤回不退"));
+        assertTrue(chinese.contains("完整 AE 方块或 ME 仓室"));
     }
 
     @Test

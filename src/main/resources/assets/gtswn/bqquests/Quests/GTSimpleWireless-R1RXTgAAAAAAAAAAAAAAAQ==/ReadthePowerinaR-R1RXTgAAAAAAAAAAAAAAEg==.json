@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Curious what that new production line actually costs? Carry a working §3Device Info Terminal§r, open §6Power audit§r in Factory Mode, show the MC or GT chunk grid, pick §6Enable region selection§r, and §6left-click§r drag over up to §564 cells§r.\n\nCount either bound machines or loaded electrical machines inside the box. Click §6Reset review baseline§r once readings appear, then re-check after rewiring (load any unsampled chunks before comparing).",
+      "desc:8": "Open §3Power review§r in Factory Mode with a Device Info Terminal to drag a box across MC or GT chunks and audit power draw. Once baselined, §lcommon-sample delta§r separates old-machine spikes from newly added or removed machines.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Audit Workshop Power",
+      "name:8": "Region Power Review",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

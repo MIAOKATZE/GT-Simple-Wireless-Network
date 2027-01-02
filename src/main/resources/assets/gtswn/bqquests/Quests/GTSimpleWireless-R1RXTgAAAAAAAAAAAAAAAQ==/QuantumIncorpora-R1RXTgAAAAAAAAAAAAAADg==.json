@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "No room left for a Quantum Node? §6Alt + right-click§r a supported full AE block or GT ME hatch where you have Build access using your bound terminal. In Survival this spends §51 Quantum Incorporation Anchor§r and adds §550 AE/t§r while online.\n\nThe block §cdisconnects from regular ME cables§r (use Quantum Nodes for cable-mounted panels and buses). §6Alt + right-click§r again to release your own link—reconnecting takes a new anchor.",
+      "desc:8": "Too tight for a Quantum Node? Hold a bound Quantum Terminal and §3Alt + right-click§r a full AE block or ME-capable GT hatch to pull it onto the quantum grid with zero cabling.\n\nCosts §61 anchor§r per block (§cnever refunded§r) plus 50 AE/t upkeep vs. 10 AE/t for a shared node—use nodes wherever space allows.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Incorporate AE Blocks Directly",
+      "name:8": "§5Quantum Incorporation§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With your matrix row built and the machine formed and powered, wire outputs back to an ME grid with free space, load one §3processing pattern§r, and order a single batch to confirm §2products return to ME§r.\n\nFor a native GT Assembly Line, use one group of §55–16 item buses and up to 4 fluid hatches§r facing down for every input (remove regular and dual inputs), put the research stick in the controller or Data Access Hatch, and set voiding to Void Nothing.\n\n§oIngredients loaded but nothing starting? Open the bus panel to read its status.§r",
+      "desc:8": "General groups accept items freely, while a native GT Assembly Line is strict—if orders stall, check four things:\n· §3Hatches§r: §65–16 item + 0–4 fluid§r matrix buses holding every input (no mixing regular hatches), lined along the long axis with ports facing down.\n· §3Protection & research§r: item output protection ON, plus recipe research supplied.\n· §3Exact pattern order§r: one item output; inputs match slot-for-slot and scale with output by the same integer (don't merge duplicate item slots).\n· §2Output§r: wire the output bus back to an ME with room.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Test a Matrix Batch",
+      "name:8": "Native Assembly Line Integration",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

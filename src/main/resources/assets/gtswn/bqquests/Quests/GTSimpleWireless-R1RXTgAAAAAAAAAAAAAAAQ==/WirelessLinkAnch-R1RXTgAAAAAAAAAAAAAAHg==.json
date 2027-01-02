@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Want to send power from a generator to your wireless grid, or draw from the grid to keep your ME network running? Both routes start with a §3Wireless Link Anchor§r.\n\nUse it to make a §3Wireless Link Dynamo Hatch§r or upgrade an AE2 energy cell or Ender IO capacitor bank.",
+      "desc:8": "Crafts native wireless blocks: the §3Wireless Link Dynamo Hatch§r and §3AE2 / Ender IO wireless storage§r (10% default fee each). Both fall under §5Secondary relief§r, separate from ordinary link covers (which never spend Link Anchors).",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

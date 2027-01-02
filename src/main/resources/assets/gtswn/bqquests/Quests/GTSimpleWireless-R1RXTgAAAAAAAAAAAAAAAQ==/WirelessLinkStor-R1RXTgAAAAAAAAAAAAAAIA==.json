@@ -4,7 +4,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "A §3Wireless Link Energy Cell§r draws power from its owner’s wireless grid to keep an ME network running. For Ender IO, use a §3Wireless Link Capacitor Bank§r.\n\nBoth draw from the grid. To send power back from a generator, use a Wireless Link Dynamo Hatch.",
+      "desc:8": "Wireless Link Energy Cells (and Dense) for AE2, plus Wireless Capacitor Banks for Ender IO, pull EU from their placer's wireless grid every §625 seconds§r at a default §6+10% fee§r (covered by Secondary relief).\n\nSize local capacity to survive 25 seconds of draw, or your network still browns out between refills. Adjacent wireless Capacitor Banks merge only for the same tier and same placer.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -15,7 +15,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Wireless Charging for Energy Storage",
+      "name:8": "AE2 & Ender IO Wireless Storage",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

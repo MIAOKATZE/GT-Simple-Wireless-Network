@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 0,
-      "desc:8": "Playing on a server and want to protect your quantum ME? Set up a working §3AE Security Terminal§r, pair teammates' terminals, and grant them Build access. Then the owner or someone with Security access §6§lShift + right-clicks§r the air with a bound terminal to toggle §6Network safety§r.\n\nUnauthorized nodes disconnect immediately. If a pairing breaks later, the owner or someone with both Build and Security can repair it with a normal §6right-click§r on the controller.\n§4§lWarning: Shift + right-clicking a quantized controller removes quantization!§r",
+      "desc:8": "Each quantum grid has its own §3Network safety§r switch (requires one reachable AE Security Terminal and the owner or §3SECURITY§r permission).\n\n§cTurning it on audits existing nodes immediately§r: every user needs their Quantum Terminal paired at that Security Terminal plus §3BUILD§r permission, or even previously placed nodes drop offline. Grant permissions and pair teammates before flipping it on.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Lock Down Your Quantum Grid",
+      "name:8": "§cQuantum Network Safety§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

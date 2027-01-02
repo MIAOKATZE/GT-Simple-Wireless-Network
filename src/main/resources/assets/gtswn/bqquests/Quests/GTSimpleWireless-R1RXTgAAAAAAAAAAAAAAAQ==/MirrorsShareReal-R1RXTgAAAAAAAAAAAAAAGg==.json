@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Building a second identical multiblock without duplicating patterns? Mirror or rotate the source layout, scan the §3matching regular matrix port§r for ZPM research, replace just the corresponding port with a §3mirror port of the same type§r, and keep ME wired only to the source group.\n\nKeep both groups loaded in the same dimension. Once both are idle, empty leftovers and old mirror patterns, then §6left-click§r the source port and §6right-click§r the mirror with a blank GT Data Stick.\n\n§4§lCopying overwrites any existing data on the Data Stick.§r",
+      "desc:8": "Unlocked at ZPM so a second machine shares a source group's patterns and §lsingle real inventory§r (nothing gets duplicated).\n\nMatch the source shape (rotation or reflection allowed) with §6exactly 1§r slot swapped for the matching Mirror hatch, §cno external ME cable§r, loaded in the same dimension. §3Left-click§r the matching source bus with a §cblank GT Data Stick§r (§coverwrites existing data§r), then §3right-click§r the mirror to bind.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Share Patterns via Mirror Ports",
+      "name:8": "Matrix Mirror Hatches",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

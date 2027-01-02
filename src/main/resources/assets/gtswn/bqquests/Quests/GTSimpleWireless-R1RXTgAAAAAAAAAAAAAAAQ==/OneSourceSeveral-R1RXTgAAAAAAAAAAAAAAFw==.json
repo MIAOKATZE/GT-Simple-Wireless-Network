@@ -4,7 +4,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Once your profile is saved, share live telemetry with teammates—or even a web view:\n§6§l1. Teammate read access§r: Select your profile, enter a teammate's UUID, and click §6Share read access§r. A §3portable monitor§r restored from it charges off your grid, and revoking read access §cstill leaves charging enabled§r.\n§6§l2. Offline & web§r: Enable §6Offline sampling§r (with source chunks loaded) to log while offline. For web dashboards, click Allow Web publishing → Confirm Web consent and ask an admin to add it—anyone holding §ca valid web token§r can view it.",
+      "desc:8": "Two ways to let teammates watch your factory:\n· §3Profile read-only§r: share by UUID in §3/monitorprofile ui§r. §cCharging catch§r: a Portable Monitor restored from your shared profile stays bound to §lyour grid§r even after revoking—if carried with a battery, it can still bill your EU.\n· §2Player web share§r: save in F10 and click §3Share§r for a read-only browser link (closing revokes it, restarts clear it).\n\nNeither wall screens nor web pages chunk-load.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -15,7 +15,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Share Profiles & Live Dashboards",
+      "name:8": "Read-Only Sharing & Web Links",
       "questLogic:8": "OR",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

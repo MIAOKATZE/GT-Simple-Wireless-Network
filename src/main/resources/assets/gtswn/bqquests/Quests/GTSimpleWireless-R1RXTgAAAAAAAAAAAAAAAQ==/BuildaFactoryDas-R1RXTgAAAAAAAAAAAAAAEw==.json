@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Tired of flipping between terminals and wall screens? Press default §6F10§r, open §6Edit dashboard§r, and drop live cards from §6Components§r:\n§6§l1. Power card§r: Reads automatically while you carry a bound §3portable monitor§r.\n§6§l2. Machine card§r: Pick a Device Info Terminal and target machine.\n§6§l3. Stock card§r: Pick one of the §3panels bound to your portable monitor§r, then select the item or fluid to watch.\n\nOnce numbers appear, press §6Ctrl + S§r to save.",
+      "desc:8": "Press §3F10§r anytime to build a factory dashboard (§3Ctrl + S§r saves per player and dimension). Blank card? Check its feed: grid from Portable Monitor, machines from Device Info, stock from Info Panels linked to your monitor.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Build a Live HUD Dashboard",
+      "name:8": "§3§lFactory Dashboard§r · F10",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

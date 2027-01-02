@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Skip running high-voltage lines across the floor: hold a §3Wireless Network Link Terminal§r and §6Shift + right-click§r the air to toggle modes—yellow feeds power in, purple sends power back to the grid. Use the GT face grid to §6right-click§r a free face; the link uses the machine owner's grid.\n\nRight-clicking any face of a linked machine with the terminal §cremoves the cover§r. To inspect a single node, §6Alt + right-click§r with an empty hand. Hold §6Alt + Shift + right-click§r in the air for ~1 second to reveal nearby links in the current mode.",
+      "desc:8": "Attaches every wireless power cover across loaded dimensions. §3Shift + right-click air§r switches yellow §6Energy§r (pull EU) and purple §5Power§r (send EU back); right-click a machine to attach.\n\n§cRemoval rule§r: if either GTSWN cover is already on that machine, right-clicking §lany face§r strips the old cover first—one machine cannot hold both.\n\nEmpty-hand §3Shift + right-click§r a cover to tune amps, or hold §3Alt + Shift + right-click air§r with the terminal to highlight nearby nodes.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Link Power Without Cables",
+      "name:8": "§6§lWireless Link Terminal§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

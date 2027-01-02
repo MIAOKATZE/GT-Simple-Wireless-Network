@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Want to check home reserves from a distant workshop? §6Right-click§r your new §3Portable Wireless Network Monitor§r to bind it to yourself, then press the default §6H§r anytime for reserve and rate. Right-click a configured §3Network Info Panel§r to pull its readings into your handheld view too.\n\nCraft it with a compatible battery for mobile charging, and use a §3GT crowbar§r in the crafting grid whenever you want the battery back out.",
+      "desc:8": "Right-click once to bind to yourself: right-click toggles the HUD, and §3Shift + right-click§r or §3H§r opens the panel. Right-click configured §3Network Info Panel§r masters to watch up to 16 remotely.\n\nMonitoring needs no battery; slot in a rechargeable battery (pry out with a crowbar) only if you want wireless tool charging, billed to the §cbound owner's§r grid at normal downlink rates.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Carry Your Power Meter",
+      "name:8": "Portable Monitor & Charging",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

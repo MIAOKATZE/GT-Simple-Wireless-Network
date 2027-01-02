@@ -1,0 +1,51 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139829067255644160,
+      "questIDLow:4": 7
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 1,
+      "desc:8": "The §6Wireless Resonance Array§r neither generates nor consumes EU. If generation matches your load, §2100%§r §3Normal relief§r wipes out the Energy cover's default 15% surcharge so you break even.\n\nYour material mix determines two rates:\n· §3Normal relief§r applies to ordinary link covers and charging through the Portable Monitor.\n· §5Secondary relief§r applies to Wireless Link Dynamo Hatches and AE2 / Ender IO wireless storage.\n\nRight-click the controller to set up the materials and wiring. Each batch consumes materials §lup front§r and locks both rates for §610 minutes§r. Relief ends if the array stops or unloads.\n\nThe owner and all teammates on the same wireless grid share the relief. With multiple arrays, the §lhighest rate§r in each category applies.",
+      "globalShare:1": 0,
+      "icon:10": {"Count:3": 1, "Damage:2": 14606, "OreDict:8": "", "id:8": "gregtech:gt.blockmachines"},
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "§6§lWireless Resonance Array§r",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139829067255644160,
+  "questIDLow:4": 34,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "autoConsume:1": 0,
+      "consume:1": 0,
+      "groupDetect:1": 0,
+      "ignoreNBT:1": 1,
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
+        "0:10": {
+          "Count:3": 1,
+          "Damage:2": 14606,
+          "OreDict:8": "",
+          "id:8": "gregtech:gt.blockmachines"
+        }
+      },
+      "taskID:8": "bq_standard:retrieval",
+      "index:3": 0
+    }
+  }
+}
