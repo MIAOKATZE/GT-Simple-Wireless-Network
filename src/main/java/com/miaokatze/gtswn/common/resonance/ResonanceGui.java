@@ -17,9 +17,9 @@ import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 
 /** Scores and material amounts are derived locally on both sides. Only transmit the bounded plan. */
-final class ResonanceGui extends MTEMultiBlockBaseGui<MTEResonanceArray> {
+public final class ResonanceGui extends MTEMultiBlockBaseGui<MTEResonanceArray> {
 
-    static final String PANEL = "compensation";
+    public static final String PANEL = "gtswn_resonance_terminal";
     static final String APPLY = "edit_mix";
 
     ResonanceGui(MTEResonanceArray array) {
@@ -35,6 +35,8 @@ final class ResonanceGui extends MTEMultiBlockBaseGui<MTEResonanceArray> {
     @Override
     public ModularPanel build(PosGuiData data, PanelSyncManager sync, UISettings settings) {
         settings.canInteractWith(this::canUse);
+        settings.getRecipeViewerSettings()
+            .disable();
         StringSyncValue plan = new StringSyncValue(multiblock::configuredPlan);
         StringSyncValue shortage = new StringSyncValue(multiblock::shortage);
         IntSyncValue status = new IntSyncValue(() -> {

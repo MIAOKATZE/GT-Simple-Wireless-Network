@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 
 import org.lwjgl.input.Keyboard;
@@ -25,7 +26,7 @@ import codegt.mui2.v7.modules.V8ControlSurfaces.Surface;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
-/** Fixed-size, virtualized material tray. Positions are in unscaled MUI coordinates. */
+/** Responsive, virtualized material tray. Positions are in unscaled MUI coordinates. */
 @SideOnly(Side.CLIENT)
 final class ResonanceTray {
 
@@ -40,7 +41,8 @@ final class ResonanceTray {
     private final ResonanceTerminal t;
     private final List<Integer> feed = new ArrayList<>();
     private final List<String> families = new ArrayList<>();
-    private final int left;
+    private int left, extraWidth;
+    private boolean[] partner;
     private int mode, page, grade = -1, family, top, bottom, pairs, scrollBill;
     private String search = "", typed = "";
     private int input = -1, slide = -1, scrollBar, pressed = -1, startX, startY;
@@ -50,7 +52,17 @@ final class ResonanceTray {
 
     ResonanceTray(ResonanceTerminal terminal) {
         t = terminal;
+        resize(0);
+    }
+
+    void resize(int extraWidth) {
+        this.extraWidth = extraWidth;
         left = t.compact ? 330 : 506;
+        if (!t.compact && page == EDIT) page = 0;
+    }
+
+    private int sliderWidth() {
+        return (t.zh ? 50 : 42) + extraWidth;
     }
 
     private String tr(String zh, String en) {
@@ -95,7 +107,9 @@ final class ResonanceTray {
     }
 
     private static String percent(double share) {
-        return Math.round(share * 100) + "%";
+        int tenths = (int) Math.round(share * 1000);
+        if (tenths == 150 && share < .15) return "<15%";
+        return tenths % 10 == 0 ? tenths / 10 + "%" : tenths / 10 + "." + tenths % 10 + "%";
     }
 
     private String tag(Material m) {
@@ -117,7 +131,7 @@ final class ResonanceTray {
         families.add(tr("分类", "Type"));
         feed.clear();
         String q = search.toLowerCase(Locale.ROOT);
-        boolean[] partner = new boolean[materials().length];
+        partner = new boolean[materials().length];
         pairs = 0;
         bondLabel = tr("未配对", "No pair");
         int b = 0;
@@ -127,6 +141,9 @@ final class ResonanceTray {
             if (mix().bond[b] > 0) bondLabel = tr(link.name, "Pair") + " " + percent(mix().bond[b]);
             b++;
         }
+        int suppressed = 0;
+        for (int id : mix().active) if (mix().suppressed[id]) suppressed++;
+        if (suppressed > 0) bondLabel = tr("已压制 " + suppressed + " 项", "Muted " + suppressed);
         for (int i = 0; i < materials().length; i++) {
             Material m = materials()[i];
             if (!families.contains(m.family)) families.add(m.family);
@@ -145,7 +162,7 @@ final class ResonanceTray {
         bottom = limit(bottom, feed.size() - 4);
         int k = t.plan.z[t.tab];
         modifier = k == 0 ? tr(t.tab == 0 ? "特殊流体 未选" : t.tab == 1 ? "特殊箔 未选" : "特殊元件 未选", "No modifier")
-            : t.name(t.tab, extras()[k]);
+            : tr(extras()[k].tag, "Extra") + " " + amount((mix().n + 9) / 10 * extras()[k].unit) + unit(t.tab);
     }
 
     private void face(Surface surface, int x, int y, int w, int h) {
@@ -177,7 +194,7 @@ final class ResonanceTray {
 
     private void bar(int y, int h, int count, int visible, int offset) {
         if (count <= visible) return;
-        int size = Math.max(12, h * visible / count), x = left + 157;
+        int size = Math.max(12, h * visible / count), x = left + 157 + extraWidth;
         int pos = y + (h - size) * offset / (count - visible);
         face(Surface.SCROLLBAR_TRACK, x, y, 6, h);
         face(Surface.SCROLLBAR_THUMB, x, pos, 6, size);
@@ -185,87 +202,124 @@ final class ResonanceTray {
 
     private void badge(int id, int x, int y, int w) {
         Material m = materials()[id];
-        boolean muted = mix().suppressed[id] || m.tagId < 2 && mix().share[id] > 0 && mix().share[id] < .15;
+        boolean suppressed = mix().suppressed[id];
+        boolean muted = m.tagId < 2 && mix().share[id] > 0 && mix().share[id] < .15;
         text(
-            (muted ? "·" : m.tagId < 2 ? "+" : "-") + tag(m),
+            (suppressed ? "×" : muted ? "·" : m.tagId < 2 ? "+" : "-") + tag(m),
             x,
             y,
             w,
-            muted ? M : m.tagId < 2 ? OK : BAD,
+            suppressed ? 0xff7ad9ff : muted ? M : m.tagId < 2 ? OK : BAD,
             Alignment.CenterRight);
     }
 
+    private String brief(int id) {
+        String display = t.name(t.tab, id);
+        return switch (display) {
+            case "电路板（IC2）" -> "IC2 电路板";
+            case "高级电路板（IC2）" -> "IC2 高级板";
+            default -> display;
+        };
+    }
+
     private void basket() {
-        int x = left;
-        face(Surface.CARD, x, 0, 170, 120);
+        int x = left, d = extraWidth;
+        face(Surface.CARD, x, 0, 170 + d, 120);
         line(title(t.tab) + tr("配比", " mix"), x + 6, 3, 64, A);
-        text(rows().length + " / 7", x + 69, 3, 34, M, Alignment.CenterRight);
-        text(amount(mix().n * materials()[0].unit) + unit(t.tab), x + 105, 3, 58, F, Alignment.CenterRight);
+        text(rows().length + " / 7", x + 69 + d / 2, 3, 34, M, Alignment.CenterRight);
+        text(amount(t.totals[t.tab]) + unit(t.tab), x + 105 + d, 3, 58, F, Alignment.CenterRight);
         double l = 0;
         for (int i = 0; i < rows().length; i++) {
-            double end = l + mix().share[rows()[i][0]] * 158;
-            GuiDraw.drawRect(x + 6 + (int) l, 17, Math.max(1, (int) end - (int) l - 1), 3, INK[i]);
+            double end = l + mix().share[rows()[i][0]] * (158 + d);
+            GuiDraw.drawRect(
+                x + 6 + Math.round(l),
+                17,
+                Math.max(1, Math.round(end) - Math.round(l) - (i + 1 == rows().length ? 0 : 1)),
+                3,
+                INK[i]);
             l = end;
         }
-        face(Surface.INSET, x + 5, 21, 160, 79);
+        face(Surface.INSET, x + 5, 21, 160 + d, 79);
         for (int i = top; i < Math.min(top + 3, rows().length); i++) {
             int y = 23 + 25 * (i - top), id = rows()[i][0], count = rows()[i][1];
-            button("", x + 7, y, 148, 24, false);
-            face(t.selected[t.tab] == i ? Surface.SLOT_SELECTED : Surface.SLOT, x + 8, y + 2, 20, 20);
+            button("", x + 7, y, 148 + d, 24, false);
+            face(t.tab == 0 && t.selected[t.tab] == i ? Surface.SLOT_SELECTED : Surface.SLOT, x + 8, y + 2, 20, 20);
             t.icon(t.tab, id, x + 10, y + 4, 16);
-            line(t.name(t.tab, id), x + 31, y + 1, 51, INK[i]);
-            text(amount(count * materials()[id].unit) + unit(t.tab), x + 31, y + 1, 79, M, Alignment.CenterRight);
-            badge(id, x + 81, y + 12, 30);
-            int n = Math.max(1, (int) Math.round(mix().share[id] * 50));
-            GuiDraw.drawRect(x + 31, y + 16, 50, 3, 0xff101f2e);
-            GuiDraw.drawRect(x + 31, y + 16, n, 3, INK[i]);
-            GuiDraw.drawRect(x + 31 + (int) ((60 + mix().tier) * .5), y + 15, 1, 5, M);
-            GuiDraw.drawRect(x + 30 + n, y + 15, 3, 5, INK[i]);
-            face(input == i ? Surface.INPUT_FOCUS : Surface.INPUT, x + 113, y + 4, 22, 17);
-            text(input == i ? typed + "_" : "" + count, x + 113, y + 6, 22, F, Alignment.Center);
-            button("×", x + 137, y + 4, 17, 17, false);
+            int fill = mix().excess[id] > 0 ? BAD : INK[i];
+            String label = brief(id);
+            String value = t.tab == 0 ? amount(count * materials()[id].unit) + unit(t.tab) : percent(mix().share[id]);
+            var font = Minecraft.getMinecraft().fontRenderer;
+            int w = font.getStringWidth(value);
+            boolean room = font.getStringWidth(label) + w <= 75 + d;
+            line(label, x + 31, y + 1, room ? 77 + d - w : 80 + d, fill);
+            if (room) text(value, x + 31, y + 1, 79 + d, M, Alignment.CenterRight);
+            int length = sliderWidth();
+            badge(id, x + 31 + length, y + 12, 80 + d - length);
+            int n = (int) Math.round(mix().share[id] * length);
+            GuiDraw.drawRect(x + 31, y + 16, length, 3, 0xff101f2e);
+            if (n > 0) GuiDraw.drawRect(x + 31, y + 16, n, 3, fill);
+            if (rows().length > 1) {
+                GuiDraw.drawRect(x + 31 + Math.round((60 + mix().tier) * length / 100), y + 15, 1, 5, M);
+                GuiDraw.drawRect(x + 30 + Math.max(1, Math.min(length - 1, n)), y + 15, 3, 5, fill);
+            }
+            face(input == i ? Surface.INPUT_FOCUS : Surface.INPUT, x + 113 + d, y + 4, 22, 17);
+            text(input == i ? typed + "_" : "" + count, x + 113 + d, y + 6, 22, F, Alignment.Center);
+            button("×", x + 137 + d, y + 4, 17, 17, false);
         }
         bar(23, 75, rows().length, 3, top);
-        line(bondLabel, x + 6, 104, 81, 0xff7ad9ff);
-        text(modifier, x + 87, 104, 76, M, Alignment.CenterRight);
+        line(bondLabel, x + 6, 104, 81 + d / 2, 0xff7ad9ff);
+        text(modifier, x + 87 + d / 2, 104, 76 + (d + 1) / 2, M, Alignment.CenterRight);
     }
 
     private void shelf() {
-        int x = left;
-        face(Surface.CARD, x, 122, 170, 138);
-        face(Surface.INSET, x + 5, 126, 160, 19);
-        for (int i = 0; i < 3; i++)
-            face(mode == i ? Surface.BUTTON_SELECTED : Surface.TAB_INACTIVE, x + 7 + i * 52, 128, 52, 15);
-        text(tr(title(t.tab) + "库 ", "All ") + materials().length, x + 7, 130, 52, F, Alignment.Center);
-        text(tr("配对 ", "Pairs ") + pairs, x + 59, 130, 52, F, Alignment.Center);
-        text(tr("特殊 ", "Extra ") + (extras().length - 1), x + 111, 130, 52, F, Alignment.Center);
+        int x = left, d = extraWidth;
+        face(Surface.CARD, x, 122, 170 + d, 138);
+        face(Surface.INSET, x + 5, 126, 160 + d, 19);
+        int span = 156 + d;
+        for (int i = 0; i < 3; i++) {
+            int start = span * i / 3, width = span * (i + 1) / 3 - start;
+            face(mode == i ? Surface.BUTTON_SELECTED : Surface.TAB_INACTIVE, x + 7 + start, 128, width, 15);
+            String label = switch (i) {
+                case 0 -> tr(t.tab == 1 && width < 62 ? "箔库 " : title(t.tab) + "库 ", "All ") + materials().length;
+                case 1 -> tr("配对 ", "Pairs ") + pairs;
+                default -> tr("特殊 ", "Extra ") + (extras().length - 1);
+            };
+            text(label, x + 7 + start, 130, width, F, Alignment.Center);
+        }
         if (mode == 2) {
-            button(tr("移除特殊用料", "Remove modifier"), x + 5, 148, 160, 17, false);
+            button(tr("移除特殊用料", "Remove modifier"), x + 5, 148, 160 + d, 17, false);
         } else {
-            face(input == -2 ? Surface.INPUT_FOCUS : Surface.INPUT, x + 5, 148, 83, 17);
+            face(input == -2 ? Surface.INPUT_FOCUS : Surface.INPUT, x + 5, 148, 83 + d, 17);
             line(
                 input == -2 ? search + "_" : search.isEmpty() ? tr("名称或词条", "Find or filter") : search,
                 x + 9,
                 151,
-                74,
+                74 + d,
                 M);
-            button(families.get(family), x + 90, 148, 37, 17, family > 0);
-            button(grade < 0 ? tr("档位", "Tier") : GRADES[grade], x + 129, 148, 36, 17, grade >= 0);
+            button(families.get(family), x + 90 + d, 148, 37, 17, family > 0);
+            button(grade < 0 ? tr("档位", "Tier") : GRADES[grade], x + 129 + d, 148, 36, 17, grade >= 0);
         }
-        face(Surface.INSET, x + 5, 168, 160, 88);
+        face(Surface.INSET, x + 5, 168, 160 + d, 88);
         for (int i = bottom; i < Math.min(bottom + 4, feed.size()); i++) {
             int id = feed.get(i), y = 170 + 21 * (i - bottom);
             boolean extra = mode == 2;
             Trait m = extra ? extras()[id] : materials()[id];
             int used = extra ? (t.plan.z[t.tab] == id ? 0 : -1) : index(id);
-            button("", x + 7, y, 148, 20, false);
+            button("", x + 7, y, 148 + d, 20, false);
             face(used < 0 ? Surface.SLOT : Surface.SLOT_SELECTED, x + 8, y, 20, 20);
+            if (used < 0 && ("oxygen".equals(m.source) || "nitrogen".equals(m.source)))
+                GuiDraw.drawRect(x + 9, y + 1, 18, 18, 0xff496579);
             t.icon(t.tab, m.source, x + 10, y + 2, 16);
-            line(t.name(t.tab, m), x + 31, y + 4, extra ? 89 : 72, used >= 0 ? INK[used] : F);
-            if (!extra) badge(id, x + 104, y + 4, 24);
+            line(
+                extra ? t.name(t.tab, m) : brief(id),
+                x + 31,
+                y + 4,
+                d + (extra ? 87 : t.zh ? 66 : 60),
+                used >= 0 ? INK[used] : !extra && partner[id] ? OK : F);
+            if (!extra) badge(id, x + d + (t.zh ? 98 : 92), y + 4, t.zh ? 30 : 36);
             text(
                 extra ? (mix().n + 9) / 10 * m.unit + unit(t.tab) : GRADES[materials()[id].rank],
-                x + (extra ? 119 : 130),
+                x + d + (extra ? 119 : 130),
                 y + 4,
                 extra ? 33 : 21,
                 M,
@@ -433,10 +487,10 @@ final class ResonanceTray {
         shelf();
         if (moved && pressed >= 0) {
             t.icon(t.tab, pressed, x - 8, y - 8, 16);
-        } else if (over(left + 7, 170, 148, 84)) {
+        } else if (over(left + 7, 170, 148 + extraWidth, 84)) {
             int i = bottom + (y - 170) / 21;
             if (i < feed.size()) inspect(feed.get(i), mode == 2);
-        } else if (over(left + 7, 23, 104, 75) && slide < 0) {
+        } else if (over(left + 7, 23, 104 + extraWidth, 75) && slide < 0) {
             int i = top + (y - 23) / 25;
             if (i < rows().length) inspect(rows()[i][0], false);
         }
@@ -506,9 +560,9 @@ final class ResonanceTray {
             return;
         }
         x -= left;
-        if (x < 0 || x >= 170) return;
+        if (x < 0 || x >= 170 + extraWidth) return;
         if (y >= 23 && y < 98) {
-            if (x >= 156) {
+            if (x >= 156 + extraWidth) {
                 scrollBar = 1;
                 drag(x + left, y);
                 return;
@@ -516,29 +570,29 @@ final class ResonanceTray {
             int i = top + (y - 23) / 25;
             if (i >= rows().length) return;
             t.selected[t.tab] = i;
-            if (x >= 137) remove(i);
-            else if (x >= 113) input = i;
-            else if (x >= 31 && x <= 80 && (y - 23) % 25 >= 13) {
+            if (x >= 137 + extraWidth) remove(i);
+            else if (x >= 113 + extraWidth) input = i;
+            else if (x >= 31 && x < 31 + sliderWidth() && (y - 23) % 25 >= 13) {
                 slide = i;
                 drag(x + left, y);
             }
         } else if (y >= 101 && y <= 119) {
-            mode = x < 86 ? 1 : 2;
+            mode = x < 86 + extraWidth / 2 ? 1 : 2;
             filter();
         } else if (y >= 126 && y < 145) {
-            mode = limit((x - 5) / 53, 2);
+            mode = limit((x - 7) * 3 / (156 + extraWidth), 2);
             filter();
         } else if (y >= 148 && y < 166) {
             int step = button == 1 ? -1 : 1;
             if (mode == 2) t.edit(d -> d.z[t.tab] = 0);
-            else if (x < 89) {
+            else if (x < 89 + extraWidth) {
                 if (button == 1) search = "";
                 input = -2;
-            } else if (x < 128) family = Math.floorMod(family + step, families.size());
+            } else if (x < 128 + extraWidth) family = Math.floorMod(family + step, families.size());
             else grade = Math.floorMod(grade + 1 + step, GRADES.length + 1) - 1;
             filter();
         } else if (y >= 170 && y < 254) {
-            if (x >= 156) {
+            if (x >= 156 + extraWidth) {
                 scrollBar = 2;
                 drag(x + left, y);
                 return;
@@ -559,7 +613,7 @@ final class ResonanceTray {
     void drag(int x, int y) {
         if (slide >= 0 && slide < rows().length) {
             int others = mix().n - rows()[slide][1];
-            double f = limit(x - left - 31, 49) / 50.0;
+            double f = limit(x - left - 31, sliderWidth() - 1) / (double) sliderWidth();
             changeCount(slide, (int) Math.round(others * f / (1 - f)), true);
         }
         if (pressed >= 0 && Math.abs(x - startX) + Math.abs(y - startY) > 3) moved = true;
@@ -570,7 +624,7 @@ final class ResonanceTray {
     void release(int x, int y) {
         if (pressed >= 0) {
             if (!moved) add(pressed, -1);
-            else if (x >= left && x <= left + 170 && y >= 23 && y < 98) {
+            else if (x >= left && x < left + 170 + extraWidth && y >= 23 && y < 98) {
                 int slot = top + (y - 23) / 25;
                 add(pressed, slot < rows().length ? slot : -1);
             }
@@ -587,7 +641,8 @@ final class ResonanceTray {
         if (x < left) return;
         if (y >= 23 && y < 98) {
             int i = top + (y - 23) / 25;
-            if (x >= left + 111 && x < left + 137 && i < rows().length) changeCount(i, rows()[i][1] + direction, false);
+            if (x >= left + 111 + extraWidth && x < left + 137 + extraWidth && i < rows().length)
+                changeCount(i, rows()[i][1] + direction, false);
             else top = limit(top - direction, rows().length - 3);
         } else if (y >= 168) bottom = limit(bottom - direction, feed.size() - 4);
     }

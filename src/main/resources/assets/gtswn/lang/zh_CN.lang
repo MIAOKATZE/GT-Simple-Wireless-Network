@@ -107,6 +107,7 @@ item.wirelessEnergyTap.name=无线网络链路终端
 item.wirelessEnergyTap.desc=连接能量容器到GT无线电网
 gtswn.tooltip.tap.mode.input=§7当前模式: §f能源链接（从电网获取）§r
 gtswn.tooltip.tap.mode.output=§7当前模式: §f动力链接（向电网输出）§r
+gtswn.tooltip.wireless.relief=§7可以使用 §b[item:gregtech:gt.blockmachines@%1$s|%2$s] §7降低损耗。§r
 gtswn.link_dynamo.loss.uplink=§7上行损耗 §e%s§r
 gtswn.link_dynamo.loss.downlink=§7下行损耗 §e%s§r
 gtswn.link_dynamo.loss.secondary_uplink=§7次级上行损耗 §e%s§r

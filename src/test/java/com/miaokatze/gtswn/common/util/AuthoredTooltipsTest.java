@@ -27,6 +27,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.miaokatze.gtswn.client.DeviceTooltipHandler;
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
+import com.miaokatze.gtswn.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtswn.common.items.GTSwnCoverDynamoWireless;
 import com.miaokatze.gtswn.common.items.GTSwnCoverEnergyWireless;
 import com.miaokatze.gtswn.common.items.WirelessEnergyTap;
@@ -36,6 +37,7 @@ import com.miaokatze.gtswn.main.CommonProxy;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
 import com.miaokatze.miaokatzecore.api.tooltip.TooltipPages;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
+import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipInput;
 
 import gregtech.api.GregTechAPI;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
@@ -121,6 +123,7 @@ public class AuthoredTooltipsTest {
                         if (id.endsWith("ENERGY_CELL") || id.endsWith("CAPACITOR_BANK")
                             || id.startsWith("GTswn_Cover_")
                             || id.equals("Wireless_Link_Dynamo_Hatch")) {
+                            assertHintBelowLoss(id, lines);
                             assertWirelessDevice(id, lines, page.tier() == NativeTooltipPage.Tier.QUICK, locale);
                         } else {
                             assertEquals(id, DeviceTooltip.addedByLine(), lines.get(lines.size() - 1));
@@ -153,6 +156,23 @@ public class AuthoredTooltipsTest {
         }
     }
 
+    private static void assertHintBelowLoss(String id, List<String> lines) {
+        TooltipInput hint = TooltipInput.of(LinkLossTooltip.reliefHint());
+        assertEquals(
+            id,
+            1,
+            hint.runs()
+                .stream()
+                .filter(
+                    run -> "gregtech:gt.blockmachines".equals(run.itemId)
+                        && run.meta == MetaTileEntityID.RESONANCE_ARRAY.ID)
+                .count());
+        int loss = lines.indexOf(LinkLossTooltip.loss(id));
+        assertTrue(id, loss >= 0);
+        assertEquals(id, hint.plain(), lines.get(loss + 1));
+        assertEquals(id, 1, java.util.Collections.frequency(lines, hint.plain()));
+    }
+
     private static void assertTapLoss(String id, List<String> rich, WirelessEnergyTap tap) {
         List<String> plain = new ArrayList<>();
         boolean output = id.endsWith(":output");
@@ -160,6 +180,8 @@ public class AuthoredTooltipsTest {
         stack.stackTagCompound = new net.minecraft.nbt.NBTTagCompound();
         stack.stackTagCompound.setBoolean("OutputMode", output);
         tap.addInformation(stack, null, plain, false);
+        assertHintBelowLoss(id, rich);
+        assertHintBelowLoss(id, plain);
         String rate = LinkLossTooltip.loss(id);
         assertTrue(id, rate.contains(output ? "17.5%" : "32.5%"));
         assertEquals(id, 1, java.util.Collections.frequency(plain, rate));

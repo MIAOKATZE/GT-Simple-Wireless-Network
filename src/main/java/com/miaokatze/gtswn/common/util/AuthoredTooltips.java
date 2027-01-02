@@ -25,7 +25,12 @@ public final class AuthoredTooltips {
             if (block.has("headerBinding")) {
                 JsonObject resolved = new JsonObject();
                 resolved.add("type", block.get("type"));
-                resolved.add("rows", block.get("rows"));
+                JsonArray rows = new JsonArray();
+                JsonArray hint = new JsonArray();
+                hint.add(new com.google.gson.JsonPrimitive(LinkLossTooltip.reliefHint()));
+                rows.add(hint);
+                rows.addAll(block.getAsJsonArray("rows"));
+                resolved.add("rows", rows);
                 JsonArray columns = new JsonArray();
                 for (com.google.gson.JsonElement col : block.getAsJsonArray("columns")) columns.add(
                     "{loss}".equals(col.getAsString()) ? new com.google.gson.JsonPrimitive(LinkLossTooltip.loss(id))
@@ -37,8 +42,10 @@ public final class AuthoredTooltips {
             String binding = block.get("binding")
                 .getAsString();
             if ("credit".equals(binding)) page.line(DeviceTooltip.addedByLine());
-            else if ("link-loss".equals(binding) || "storage-loss".equals(binding)) page.line(LinkLossTooltip.loss(id));
-            else if ("wireless-cycle".equals(binding))
+            else if ("link-loss".equals(binding) || "storage-loss".equals(binding)) {
+                page.line(LinkLossTooltip.loss(id));
+                page.input(LinkLossTooltip.reliefHint());
+            } else if ("wireless-cycle".equals(binding))
                 page.line(LinkLossTooltip.cycle(id, page.tier() == NativeTooltipPage.Tier.QUICK));
             else if ("live-state".equals(binding)) {
                 for (String line : liveState) if (!line.isEmpty()) page.line(line);

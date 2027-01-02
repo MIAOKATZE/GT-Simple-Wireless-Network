@@ -3,11 +3,17 @@
 
 package com.miaokatze.gtswn.crossmod.nei;
 
+import net.minecraft.client.gui.inventory.GuiContainer;
+
+import com.cleanroommc.modularui.screen.ModularScreen;
 import com.miaokatze.gtswn.Tags;
 import com.miaokatze.gtswn.common.api.enums.GTSWNItemList;
+import com.miaokatze.gtswn.common.resonance.ResonanceGui;
 
+import codechicken.nei.VisiblityData;
 import codechicken.nei.api.API;
 import codechicken.nei.api.IConfigureNEI;
+import codechicken.nei.api.INEIGuiAdapter;
 import codechicken.nei.event.NEIRegisterHandlerInfosEvent;
 import codechicken.nei.recipe.HandlerInfo;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -20,6 +26,17 @@ public final class NEIGTSWNConfig implements IConfigureNEI {
         MonitorBatteryRecipeHandler handler = new MonitorBatteryRecipeHandler();
         API.registerRecipeHandler(handler);
         API.registerUsageHandler(handler);
+        API.registerNEIGuiHandler(new INEIGuiAdapter() {
+
+            @Override
+            public VisiblityData modifyVisiblity(GuiContainer gui, VisiblityData data) {
+                ModularScreen current = ModularScreen.getCurrent();
+                if (current != null && ResonanceGui.PANEL.equals(current.getName())) {
+                    data.showNEI = false;
+                }
+                return data;
+            }
+        });
     }
 
     @SubscribeEvent

@@ -241,7 +241,7 @@ final class ResonanceInstruments {
     }
 
     private static void mid(int x, int y, int w, String label, int ink) {
-        UiBehaviors.drawFittedSingleLine(label, x, y, w, 12, ink, false, Alignment.Center, true);
+        UiBehaviors.drawFittedSingleLine(label, x, y, w, 12, ink, false, Alignment.Center, false);
     }
 
     private static void right(int x, int y, int w, String label, int ink) {
@@ -587,7 +587,7 @@ final class ResonanceInstruments {
         card(367, 0, 133, 260);
         for (int i = 0; i < 4; i++) {
             int y = 34 + 64 * i;
-            if (i > 0) GuiDraw.drawRect(375, y - 32, 116, 1, 0xff35536b);
+            if (i > 0) GuiDraw.drawRect(375, y - 32.5f, 116, 1, 0xff35536b);
             int value = e.dials[i], goal = i == 3 ? Integer.numberOfTrailingZeros(value) : value;
             if (lastScope == 0 || Math.abs(goal - hand[i]) < .002) hand[i] = goal;
             else hand[i] += (goal - hand[i]) * (1 - Math.exp(-elapsed / 55d));
@@ -755,9 +755,9 @@ final class ResonanceInstruments {
         text(81, 223, 78, tr("时延 ", "Lag ") + lag[k], run.lag[k] > 7 ? WARN : MUTED);
         text(161, 223, 77, main ? tr("主线传输", "Main") : tr("备用传输", "Spare"), main ? AXIS : GOLD);
         text(
-            236,
+            222,
             223,
-            60,
+            59,
             (main ? tr("备用 ", "Spare ") : tr("主线 ", "Main ")) + "M" + ((main ? d.spare[k] : d.via[k]) + 1),
             MUTED);
         right(296, 223, 89, tr("需求 ", "Need ") + demand, WHITE);

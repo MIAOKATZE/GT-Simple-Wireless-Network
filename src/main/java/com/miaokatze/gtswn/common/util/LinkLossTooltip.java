@@ -5,6 +5,7 @@ package com.miaokatze.gtswn.common.util;
 
 import net.minecraft.util.StatCollector;
 
+import com.miaokatze.gtswn.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtswn.common.storage.WirelessLinkStatus;
 import com.miaokatze.gtswn.common.storage.WirelessStorageKind;
 import com.miaokatze.gtswn.common.storage.WirelessStorageSettings;
@@ -34,6 +35,13 @@ public final class LinkLossTooltip {
             }
             default -> throw new IllegalArgumentException("Unknown wireless item: " + id);
         };
+    }
+
+    public static String reliefHint() {
+        return StatCollector.translateToLocalFormatted(
+            "gtswn.tooltip.wireless.relief",
+            Integer.toString(MetaTileEntityID.RESONANCE_ARRAY.ID),
+            StatCollector.translateToLocal("gtswn.machine.resonance_array"));
     }
 
     public static String cycle(String id, boolean quick) {

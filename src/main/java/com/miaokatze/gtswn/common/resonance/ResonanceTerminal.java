@@ -33,7 +33,6 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widget.Widget;
-import com.miaokatze.gtswn.common.gui.GtswnMuiTheme;
 import com.miaokatze.gtswn.common.gui.GtswnV9;
 import com.miaokatze.gtswn.common.util.LinkLossRates;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
@@ -55,7 +54,10 @@ final class ResonanceTerminal {
     final UiSkin.Context s = GtswnV9.SKIN;
     final V7ModuleSkinAssets.Tokens colors = V7ModuleSkinAssets.tokens(s);
     final boolean zh = Minecraft.getMinecraft().gameSettings.language.startsWith("zh");
-    final boolean compact;
+    boolean compact;
+    private final ParentWidget<?> body = new ParentWidget<>();
+    private int extra, spareHeight;
+    private float zoom;
     final ModularPanel panel;
     final int[] selected = new int[3];
     private final PanelSyncManager sync;
@@ -66,7 +68,7 @@ final class ResonanceTerminal {
     private final Deque<String> undo = new ArrayDeque<>();
     private final Deque<String> inFlight = new ArrayDeque<>();
     private final String[][] percentages = new String[2][4];
-    private final int[] totals = new int[3];
+    final int[] totals = new int[3];
     private final ResonanceInstruments instruments;
     private final ResonanceTray tray;
     private String initial, applied, guidance = "";
@@ -84,11 +86,17 @@ final class ResonanceTerminal {
         this.status = status;
         Minecraft mc = Minecraft.getMinecraft();
         compact = mc.displayWidth < mc.displayHeight * 1.4;
-        panel = GtswnMuiTheme.fit(
-            GtswnV9.style(new ModularPanel(ResonanceGui.PANEL).size(compact ? 514 : 690, compact ? 450 : 410)),
-            0,
-            0,
-            0);
+        panel = GtswnV9.style(new ModularPanel(ResonanceGui.PANEL) {
+
+            @Override
+            public void beforeResize(boolean onOpen) {
+                super.beforeResize(onOpen);
+                layoutTerminal(getParentArea().w(), getParentArea().h());
+            }
+        }.sizeRel(1f)
+            .pos(0, 0));
+        body.pos(0, 0)
+            .transform((widget, stack) -> stack.scale(zoom, zoom));
         instruments = new ResonanceInstruments(this);
         tray = new ResonanceTray(this);
         load(value.getStringValue());
@@ -222,12 +230,12 @@ final class ResonanceTerminal {
             .name("b" + x + "_" + y)
             .pos(x, y)
             .size(w, h);
-        panel.child(button);
+        body.child(button);
         return button;
     }
 
     private void text(Supplier<String> txt, int x, int y, int w, int color) {
-        panel.child(
+        body.child(
             new ParentWidget<>().pos(x, y)
                 .size(w, 13)
                 .background(
@@ -238,7 +246,7 @@ final class ResonanceTerminal {
     private void ledger(int x, int y, int row) {
         boolean main = row == 0;
         int accent = main ? colors.seriesPrimary : colors.seriesSecondary;
-        panel.child(
+        body.child(
             new VfdSegmentDisplay(s, "relief" + row).value(() -> Integer.toString(reduction(row)))
                 .unit(() -> "%")
                 .caption(() -> main ? tr("普通损耗减免", "Normal relief") : tr("次级损耗减免", "Secondary relief"))
@@ -246,11 +254,12 @@ final class ResonanceTerminal {
                 .pos(x, y)
                 .size(108, 50));
         int left = x + 111;
-        panel.child(
+        int stretch = compact ? 0 : (extra + row) / 2;
+        body.child(
             new MiaoDisplay.MiaoCard(s).pos(left, y)
-                .size(224, 50));
+                .size(224 + stretch, 50));
         String[] headings = { tr("方向", "Link"), tr("固定值", "Base"), tr("降低比例", "Relief"), tr("降低后", "Net") };
-        int[] pos = { 7, 50, 103, 161 };
+        int[] pos = { 7, 50 + stretch / 4, 103 + stretch / 2, 161 + stretch * 3 / 4 };
         for (int i = 0; i < 4; i++) {
             String label = headings[i];
             text(() -> label, left + pos[i], y + 3, i == 3 ? 57 : 44, colors.textMuted);
@@ -260,9 +269,9 @@ final class ResonanceTerminal {
             int index = row * 2 + i;
             String direction = i == 0 ? tr("上行", "Up") : tr("下行", "Down");
             text(() -> direction, left + 7, top, 40, colors.textPrimary);
-            text(() -> percentages[0][index], left + 50, top, 47, colors.textPrimary);
-            text(() -> reduction(row) + "%", left + 103, top, 48, accent);
-            text(() -> percentages[1][index], left + 161, top, 57, 0xff7adbb8);
+            text(() -> percentages[0][index], left + pos[1], top, 47, colors.textPrimary);
+            text(() -> reduction(row) + "%", left + pos[2], top, 48, accent);
+            text(() -> percentages[1][index], left + pos[3], top, 57, 0xff7adbb8);
         }
     }
 
@@ -287,12 +296,13 @@ final class ResonanceTerminal {
     }
 
     private void top() {
-        int d = compact ? 18 : 20, end = compact ? 320 : 437, start = compact ? 346 : 465, w = compact ? 51 : 70;
-        panel.child(
+        int d = compact ? 18 : 20, end = (compact ? 320 : 437) + extra, start = (compact ? 346 : 465) + extra,
+            w = compact ? 51 : 70;
+        body.child(
             new MiaoDisplay.MiaoCard(s).pos(7, 7)
                 .size(end - 7, d));
         text(() -> tr("无线驻波补偿阵列", "Wave Compensator"), 13, compact ? 9 : 10, 135, colors.accentBright);
-        panel.child(
+        body.child(
             new ParentWidget<>().pos(end - 111, 7)
                 .size(104, d)
                 .background(
@@ -318,30 +328,52 @@ final class ResonanceTerminal {
             refresh();
             commit();
         });
-        ledger(7, compact ? 28 : 31, 0);
-        ledger(compact ? 7 : 348, compact ? 81 : 31, 1);
+        ledger(7, (compact ? 28 : 31) + spareHeight / 4, 0);
+        ledger(compact ? 7 : 348 + extra / 2, (compact ? 81 : 31) + spareHeight / 4, 1);
     }
 
     ModularPanel build() {
+        panel.child(body);
+        return panel;
+    }
+
+    // The panel covers the viewport. Only its content is scaled, with the same matrix for input and drawing.
+    private void layoutTerminal(int width, int height) {
+        if (width < 1 || height < 1) return;
+        boolean narrow = width < height * 1.4;
+        int baseWidth = narrow ? 514 : 690, baseHeight = narrow ? 450 : 410;
+        zoom = Math.min((float) width / baseWidth, (float) height / baseHeight);
+        int dx = Math.max(0, Math.round(width / zoom) - baseWidth);
+        int dy = Math.max(0, Math.round(height / zoom) - baseHeight);
+        if (!body.getChildren()
+            .isEmpty() && compact == narrow && dx == extra && dy == spareHeight) return;
+        body.removeAll();
+        compact = narrow;
+        extra = dx;
+        spareHeight = dy;
+        body.size(baseWidth + dx, baseHeight + dy);
+        tray.resize(compact ? 0 : dx);
         top();
         if (compact) {
-            panel.child(
+            body.child(
                 new MiaoDisplay.MiaoCard(s).title(tr("每批用量", "Per batch"))
                     .icon("layers")
-                    .pos(346, 28)
-                    .size(161, 103));
+                    .pos(346, 28 + dy / 4)
+                    .size(161 + dx, 103));
             for (int i = 0; i < 3; i++) {
                 int k = i;
-                text(() -> tray.title(k), 355, 52 + 16 * i, 60, colors.textMuted);
-                text(() -> totals[k] + tray.unit(k), 411, 52 + 16 * i, 86, 0xff7adbb8);
+                text(() -> tray.title(k), 355, 52 + dy / 4 + 16 * i, 60, colors.textMuted);
+                text(() -> totals[k] + tray.unit(k), 411 + dx / 2, 52 + dy / 4 + 16 * i, 86, 0xff7adbb8);
             }
-            button(tr("编辑配比", "Edit mix"), 352, 106, 149, 18, () -> tray.toggle(ResonanceTray.EDIT)).icon("edit");
+            button(tr("编辑配比", "Edit mix"), 352, 106 + dy / 4, 149 + dx, 18, () -> tray.toggle(ResonanceTray.EDIT))
+                .icon("edit");
         }
         String[] labels = compact ? new String[] { tr("函数拟合", "Curve fit"), tr("相位控制", "Phase"), tr("网络控制", "Network") }
             : new String[] { tr("函数拟合  ·  流体", "Curve fit  /  Fluids"), tr("相位控制  ·  金属箔", "Phase  /  Foils"),
                 tr("网络控制  ·  芯片", "Network  /  Chips") };
         String[] icons = { "lab", "magnet", "grid" };
         MiaoControls.MiaoSegmentedControl pages = new MiaoControls.MiaoSegmentedControl(s, () -> tab, i -> {
+            tray.blur();
             tab = i;
             tray.switchTab();
         });
@@ -352,34 +384,31 @@ final class ResonanceTerminal {
                 () -> labels[k] + (compact ? "   " : "    ") + result.score[k] + (compact ? "/100" : " / 100"),
                 icons[i]);
         }
-        panel.child(
-            pages.pos(7, compact ? 135 : 85)
-                .size(compact ? 500 : 676, compact ? 22 : 23));
-        int y = compact ? 425 : 378, h = compact ? 20 : 24;
-        panel
-            .child(
-                new StatusFooterDock(s, "feedback")
-                    .tone(
-                        () -> !result.canStart ? StatusFooterDock.DockTone.ERROR
-                            : status.getIntValue() > 0 ? StatusFooterDock.DockTone.READY
-                                : StatusFooterDock.DockTone.DIRTY)
-                    .message(this::coach)
-                    .pos(7, y)
-                    .size(compact ? 393 : 614, h));
-        if (compact) button(tr("用料", "Items"), 403, y, 47, h, () -> tray.toggle(ResonanceTray.BILL));
+        body.child(
+            pages.pos(7, (compact ? 135 : 85) + dy / 2)
+                .size((compact ? 500 : 676) + dx, compact ? 22 : 23));
+        int y = (compact ? 425 : 378) + dy, h = compact ? 20 : 24;
+        body.child(
+            new StatusFooterDock(s, "feedback")
+                .tone(
+                    () -> !result.canStart ? StatusFooterDock.DockTone.ERROR
+                        : status.getIntValue() > 0 ? StatusFooterDock.DockTone.READY : StatusFooterDock.DockTone.DIRTY)
+                .message(this::coach)
+                .pos(7, y)
+                .size((compact ? 393 : 614) + dx, h));
+        if (compact) button(tr("用料", "Items"), 403 + dx, y, 47, h, () -> tray.toggle(ResonanceTray.BILL));
         MiaoButton score = button(
             tr("判分", "Score"),
-            compact ? 453 : 624,
+            (compact ? 453 : 624) + dx,
             y,
             compact ? 54 : 59,
             h,
             () -> tray.toggle(ResonanceTray.SCORE));
         if (!compact) score.icon("info");
-        panel.child(
+        body.child(
             new Workspace().name("controls")
-                .pos(7, compact ? 162 : 113)
-                .size(compact ? 500 : 676, 260));
-        return panel;
+                .pos(7 + (compact ? dx / 2 : 0), (compact ? 162 : 113) + dy * 2 / 3)
+                .size(compact ? 500 : 676 + dx, 260));
     }
 
     private final class Workspace extends Widget<Workspace> implements Interactable {

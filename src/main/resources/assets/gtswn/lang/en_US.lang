@@ -107,6 +107,7 @@ item.wirelessEnergyTap.name=Wireless Network Link Terminal
 item.wirelessEnergyTap.desc=Connect energy containers to GT wireless network
 gtswn.tooltip.tap.mode.input=§7Current Mode: §fEnergy Link (Input)§r
 gtswn.tooltip.tap.mode.output=§7Current Mode: §fPower Link (Output)§r
+gtswn.tooltip.wireless.relief=§7Use the §b[item:gregtech:gt.blockmachines@%1$s|%2$s] §7to reduce loss.§r
 gtswn.link_dynamo.loss.uplink=§7Uplink loss §e%s§r
 gtswn.link_dynamo.loss.downlink=§7Downlink loss §e%s§r
 gtswn.link_dynamo.loss.secondary_uplink=§7Secondary uplink loss §e%s§r
