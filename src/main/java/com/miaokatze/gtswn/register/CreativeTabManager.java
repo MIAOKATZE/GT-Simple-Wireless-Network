@@ -32,6 +32,8 @@ public class CreativeTabManager {
             GTSWNItemList.Wireless_Link_Energy_Cell, GTSWNItemList.Wireless_Link_Dense_Energy_Cell,
             GTSWNItemList.Wireless_Link_Capacitor_Bank, GTSWNItemList.Wireless_Link_Vibrant_Capacitor_Bank,
             GTSWNItemList.GTswn_Cover_Energy_Wireless, GTSWNItemList.GTswn_Cover_Dynamo_Wireless),
+        RESONANCE(GTSWNItemList.Resonance_Array, GTSWNItemList.Resonance_Frame, GTSWNItemList.Resonance_Shell,
+            GTSWNItemList.Resonance_Coil, GTSWNItemList.Resonance_Pulse),
         DISPLAYS(GTSWNItemList.Network_Info_Panel, GTSWNItemList.Network_Info_Panel_Extender),
         ME_QUANTUM(GTSWNItemList.ME_Network_Quantum_Node, GTSWNItemList.Quantum_Incorporation_Anchor,
             GTSWNItemList.Network_Teleport_Anchor, GTSWNItemList.Wireless_Link_Anchor),

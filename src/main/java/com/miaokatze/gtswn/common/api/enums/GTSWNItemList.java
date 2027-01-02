@@ -54,7 +54,12 @@ public enum GTSWNItemList implements IItemContainer {
     Wireless_Link_Capacitor_Bank,
     Wireless_Link_Vibrant_Capacitor_Bank,
     Wireless_Link_Dense_Energy_Cell,
-    Wireless_Link_Anchor;
+    Wireless_Link_Anchor,
+    Resonance_Array,
+    Resonance_Frame,
+    Resonance_Shell,
+    Resonance_Coil,
+    Resonance_Pulse;
 
     // 存储对应的物品堆栈实例
     private ItemStack mStack;

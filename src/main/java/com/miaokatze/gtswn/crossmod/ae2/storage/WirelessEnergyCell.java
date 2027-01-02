@@ -56,6 +56,11 @@ public interface WirelessEnergyCell extends IGridTickable, WirelessStorageStatus
     }
 
     @Override
+    default java.util.UUID wirelessOwner() {
+        return wirelessState().owner();
+    }
+
+    @Override
     default long wirelessTicksRemaining() {
         return wirelessState().ticksRemaining();
     }

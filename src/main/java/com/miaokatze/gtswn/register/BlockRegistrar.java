@@ -15,6 +15,7 @@ import com.miaokatze.gtswn.common.block.BlockNetworkInfoPanelExtender;
 import com.miaokatze.gtswn.common.block.BlockNetworkQuantumNode;
 import com.miaokatze.gtswn.common.items.ItemBlockNetworkInfoPanel;
 import com.miaokatze.gtswn.common.items.ItemBlockNetworkQuantumNode;
+import com.miaokatze.gtswn.common.resonance.ResonanceBlocks;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanel;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkInfoPanelExtender;
 import com.miaokatze.gtswn.common.tile.TileEntityNetworkQuantumNode;
@@ -31,6 +32,7 @@ public class BlockRegistrar {
 
     public static void init() {
         WirelessStorageBlocks.register();
+        ResonanceBlocks.install();
         industrialDashboard = new com.miaokatze.gtswn.common.block.BlockIndustrialDashboard();
         GameRegistry.registerBlock(industrialDashboard, ItemBlockNetworkInfoPanel.class, "IndustrialDashboard_GTswn");
         GameRegistry

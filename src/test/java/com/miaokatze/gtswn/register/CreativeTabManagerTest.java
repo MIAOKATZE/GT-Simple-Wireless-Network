@@ -32,12 +32,14 @@ public class CreativeTabManagerTest {
         GTSWNItemList.Wireless_Link_Dynamo_Hatch, GTSWNItemList.Wireless_Link_Energy_Cell,
         GTSWNItemList.Wireless_Link_Dense_Energy_Cell, GTSWNItemList.Wireless_Link_Capacitor_Bank,
         GTSWNItemList.Wireless_Link_Vibrant_Capacitor_Bank, GTSWNItemList.GTswn_Cover_Energy_Wireless,
-        GTSWNItemList.GTswn_Cover_Dynamo_Wireless, GTSWNItemList.Network_Info_Panel,
-        GTSWNItemList.Network_Info_Panel_Extender, GTSWNItemList.ME_Network_Quantum_Node,
-        GTSWNItemList.Quantum_Incorporation_Anchor, GTSWNItemList.Network_Teleport_Anchor,
-        GTSWNItemList.Wireless_Link_Anchor, GTSWNItemList.Matrix_Grouped_Item_Input_ME,
-        GTSWNItemList.Matrix_Grouped_Fluid_Input_ME, GTSWNItemList.Matrix_Grouped_Item_Input_Mirror_ME,
-        GTSWNItemList.Matrix_Grouped_Fluid_Input_Mirror_ME, GTSWNItemList.TestCoin };
+        GTSWNItemList.GTswn_Cover_Dynamo_Wireless, GTSWNItemList.Resonance_Array, GTSWNItemList.Resonance_Frame,
+        GTSWNItemList.Resonance_Shell, GTSWNItemList.Resonance_Coil, GTSWNItemList.Resonance_Pulse,
+        GTSWNItemList.Network_Info_Panel, GTSWNItemList.Network_Info_Panel_Extender,
+        GTSWNItemList.ME_Network_Quantum_Node, GTSWNItemList.Quantum_Incorporation_Anchor,
+        GTSWNItemList.Network_Teleport_Anchor, GTSWNItemList.Wireless_Link_Anchor,
+        GTSWNItemList.Matrix_Grouped_Item_Input_ME, GTSWNItemList.Matrix_Grouped_Fluid_Input_ME,
+        GTSWNItemList.Matrix_Grouped_Item_Input_Mirror_ME, GTSWNItemList.Matrix_Grouped_Fluid_Input_Mirror_ME,
+        GTSWNItemList.TestCoin };
 
     private final List<ItemStack> savedItems = new ArrayList<>();
     private final ItemStack[] savedStacks = new ItemStack[GTSWNItemList.values().length];

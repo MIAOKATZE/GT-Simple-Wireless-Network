@@ -33,7 +33,7 @@
 | **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **运行环境** | 客户端与服务端 |
-| **必需前置** | **[MIAOKATZE Core 1.0.46+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**、GregTech、Applied Energistics 2 |
+| **必需前置** | **[MIAOKATZE Core 1.0.60+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**、GregTech、Applied Energistics 2 |
 | **可选联动** | Ender IO、Baubles、NEI、WAILA、BetterQuesting（内置 **32 个双语任务节点**）、MatterManipulator |
 
 从[发布页](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest)下载 GTSWN 和 Core 两个普通包，客户端与服务端都放入 `mods` 目录。已安装符合要求的新版 Core 时，保留一份即可。

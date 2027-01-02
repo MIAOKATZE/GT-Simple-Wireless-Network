@@ -2443,3 +2443,13 @@ gtswn.team.paint.undo=撤销
 gtswn.team.paint.redo=重做
 gtswn.team.paint.cancel=取消
 gtswn.team.paint.save=保存队标
+
+gtswn.machine.resonance_array=无线驻波补偿阵列
+gt.blockmachines.gtswn.resonance_array.name=无线驻波补偿阵列
+tile.gtswn.resonance_casing.0.name=黑钢承力外壳
+tile.gtswn.resonance_casing.1.name=石英屏蔽外壳
+tile.gtswn.resonance_casing.2.name=黑钢导线绕组
+tile.gtswn.resonance_casing.3.name=脉冲铁波导外壳
+gtswn.resonance.front=正面第二层，从左数第 13 格
+gtswn.resonance.ports=任意黑钢承力外壳处
+gtswn.resonance.center=中央 8 × 8 区域六层均留空

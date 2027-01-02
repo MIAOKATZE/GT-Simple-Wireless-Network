@@ -23,6 +23,7 @@ import com.miaokatze.gtswn.client.QuantumIncorporationClientState;
 import com.miaokatze.gtswn.client.QuantumNodeHighlightRenderer;
 import com.miaokatze.gtswn.client.QuantumTerminalBusSwapHandler;
 import com.miaokatze.gtswn.client.QuantumVoxelParticleHandler;
+import com.miaokatze.gtswn.client.ResonanceRenderer;
 import com.miaokatze.gtswn.client.RevealTriggerHandler;
 import com.miaokatze.gtswn.client.TerminalBaubleController;
 import com.miaokatze.gtswn.client.WirelessNodeRevealRenderer;
@@ -225,6 +226,7 @@ public class ClientProxy extends CommonProxy {
         if (Minecraft.getMinecraft()
             .getResourceManager() instanceof IReloadableResourceManager resources) {
             resources.registerReloadListener(manager -> LinkNodeVisualHandler.INSTANCE.reloadShaders());
+            resources.registerReloadListener(manager -> ResonanceRenderer.reload());
         }
         FMLCommonHandler.instance()
             .bus()

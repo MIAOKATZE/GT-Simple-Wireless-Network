@@ -58,6 +58,7 @@ public class CraftingRecipes {
     public static void init() {
         registerAllRecipes();
         WirelessStorageRecipes.register();
+        ResonanceRecipes.register();
         registerQuantumIncorporationAnchorRecipe();
         registerNetworkTeleportAnchorRecipe();
         GTValues.RA.stdBuilder()

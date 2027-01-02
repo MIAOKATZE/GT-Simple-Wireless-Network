@@ -2361,6 +2361,76 @@
           }
         ]
       }
+    },
+    {
+      "id": "Resonance_Array",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "§b§o“Across a thousand worlds, let even the last spark reach its mark.”§r"
+          },
+          {
+            "type": "line",
+            "text": "§7Reduces §bordinary§7 and §6secondary§7 losses for every member of your network.§r"
+          },
+          {
+            "type": "line",
+            "text": "§7One batch lasts §a600 seconds§7. The array needs no power.§r"
+          },
+          {
+            "type": "table",
+            "columns": [
+              "Tuning",
+              "Input",
+              "Goal"
+            ],
+            "rows": [
+              [
+                "Curve fitting",
+                "§bFluids§r",
+                "Match the target share in each region."
+              ],
+              [
+                "Phase control",
+                "§6Metal foils§r",
+                "Align the measured and reference waves."
+              ],
+              [
+                "Network control",
+                "§dChips§r",
+                "Meet bandwidth needs and reduce latency."
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit",
+            "binding": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "§b§o“Across a thousand worlds, let even the last spark reach its mark.”§r"
+          },
+          {
+            "type": "line",
+            "text": "§7Reduces §bordinary§7 and §6secondary§7 losses for every member of your network.§r"
+          },
+          {
+            "type": "line",
+            "text": "§7One batch lasts §a600 seconds§7. The array needs no power.§r"
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit",
+            "binding": "credit"
+          }
+        ]
+      }
     }
   ]
 }

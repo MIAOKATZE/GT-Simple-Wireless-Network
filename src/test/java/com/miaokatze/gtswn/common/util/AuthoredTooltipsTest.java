@@ -96,7 +96,7 @@ public class AuthoredTooltipsTest {
                         .getAsJsonObject();
                 }
                 assertEquals(
-                    24,
+                    25,
                     catalog.getAsJsonArray("items")
                         .size());
                 java.util.Set<String> ids = new java.util.HashSet<>();
@@ -141,6 +141,7 @@ public class AuthoredTooltipsTest {
                     }
                 }
                 assertTrue(ids.contains("Industrial_Dashboard"));
+                assertTrue(ids.contains("Resonance_Array"));
                 assertPendingConnection();
                 assertForgeTooltip(new ItemStack(energy), "GTswn_Cover_Energy_Wireless", null);
                 assertForgeTooltip(new ItemStack(power), "GTswn_Cover_Dynamo_Wireless", null);

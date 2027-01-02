@@ -6,6 +6,8 @@ package com.miaokatze.gtswn.common.storage;
 /** Server-side values from the native cell or its capacitor bank network. */
 public interface WirelessStorageStatus {
 
+    java.util.UUID wirelessOwner();
+
     WirelessStorageKind wirelessKind();
 
     Number wirelessStored();

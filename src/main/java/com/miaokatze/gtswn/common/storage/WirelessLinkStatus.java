@@ -13,6 +13,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import com.miaokatze.gtswn.common.covers.GTswnCoverWirelessBase;
 import com.miaokatze.gtswn.common.covers.GTswn_Cover_EnergyWireless;
 import com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch;
+import com.miaokatze.gtswn.common.resonance.ResonanceRelief;
 import com.miaokatze.gtswn.config.Config;
 
 import gregtech.api.enums.GTValues;
@@ -50,7 +51,7 @@ public final class WirelessLinkStatus {
                     number(node.getAmperage()),
                     node.dashboardStored(),
                     node.dashboardCapacity(),
-                    percent(Config.downlinkLossEU),
+                    percent(ResonanceRelief.rates(node.wirelessOwner()).downlink),
                     seconds(node.getRemainingTicks()));
             } else {
                 tell(
@@ -58,7 +59,7 @@ public final class WirelessLinkStatus {
                     "power_node",
                     node.dashboardStored(),
                     node.dashboardCapacity(),
-                    percent(Config.uplinkLossEU),
+                    percent(ResonanceRelief.rates(node.wirelessOwner()).uplink),
                     seconds(node.getRemainingTicks()));
             }
         } else if (target instanceof WirelessLinkDynamoHatch hatch) {
@@ -73,7 +74,10 @@ public final class WirelessLinkStatus {
                 hatch.getEUVar(),
                 hatch.maxEUStore(),
                 hatch.getWorkingAmperage(),
-                percent(Config.secondaryUplinkLossEU),
+                percent(
+                    ResonanceRelief.rates(
+                        hatch.getBaseMetaTileEntity()
+                            .getOwnerUuid()).secondaryUplink),
                 remaining,
                 GTValues.VN[hatch.getWorkingVoltageTier()],
                 hatch.maxEUOutput());
@@ -86,7 +90,7 @@ public final class WirelessLinkStatus {
                 number(storage.wirelessStored()),
                 number(storage.wirelessCapacity()),
                 kind.isAe() ? "AE" : "RF",
-                percent(Config.secondaryDownlinkLossEU),
+                percent(ResonanceRelief.rates(storage.wirelessOwner()).secondaryDownlink),
                 seconds(storage.wirelessTicksRemaining()));
         }
     }

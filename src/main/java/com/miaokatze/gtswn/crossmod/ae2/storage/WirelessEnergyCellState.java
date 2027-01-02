@@ -36,6 +36,11 @@ public final class WirelessEnergyCellState {
     final TileEnergyCell tile;
     final WirelessStorageKind kind;
     private UUID owner;
+
+    UUID owner() {
+        return owner;
+    }
+
     private long nextRefill = -1;
     private int gridDelay;
     private boolean placed;

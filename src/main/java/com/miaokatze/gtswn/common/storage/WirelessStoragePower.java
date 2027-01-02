@@ -10,8 +10,8 @@ import java.math.BigInteger;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+import com.miaokatze.gtswn.common.resonance.ResonanceRelief;
 import com.miaokatze.gtswn.common.util.DecimalEnergyAccounting;
-import com.miaokatze.gtswn.config.Config;
 
 public final class WirelessStoragePower {
 
@@ -31,7 +31,7 @@ public final class WirelessStoragePower {
         Runnable deposit) {
         if (owner == null || missing.signum() <= 0) return false;
         double ratio = kind.unitsPerEu();
-        float loss = Config.secondaryDownlinkLossEU;
+        float loss = ResonanceRelief.rates(owner).secondaryDownlink;
         BigInteger price = cost(missing, ratio, loss);
         if (price.signum() == 0) return false;
         BigDecimal before = stored.get();

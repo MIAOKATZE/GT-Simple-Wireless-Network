@@ -27,6 +27,7 @@ import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.miaokatze.gtswn.common.gui.WirelessLinkDynamoGui;
+import com.miaokatze.gtswn.common.resonance.ResonanceRelief;
 import com.miaokatze.gtswn.common.util.CoverMaths;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.main.GTSimpleWirelessNetwork;
@@ -71,7 +72,7 @@ public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
             if (owner == null || (owner.getMostSignificantBits() == 0 && owner.getLeastSignificantBits() == 0)) {
                 return false;
             }
-            long net = CoverMaths.afterUplinkLoss(gross, Config.secondaryUplinkLossEU);
+            long net = CoverMaths.afterUplinkLoss(gross, ResonanceRelief.rates(owner).secondaryUplink);
             return net > 0 && WirelessNetworkManager.addEUToGlobalEnergyMap(owner, net);
         }
     };
@@ -253,8 +254,18 @@ public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
 
     private boolean canUploadStored() {
         long stored = buffer.stored();
-        return stored > 0L && hasValidOwner() && CoverMaths.afterUplinkLoss(stored, Config.secondaryUplinkLossEU) > 0L;
+        return stored > 0L && hasValidOwner()
+            && CoverMaths
+                .afterUplinkLoss(stored, ResonanceRelief.rates(getBaseMetaTileEntity().getOwnerUuid()).secondaryUplink)
+                > 0L;
     }
+
+    private final java.util.function.BooleanSupplier wakeOnRelief = () -> {
+        IGregTechTileEntity tile = getBaseMetaTileEntity();
+        if (tile == null || tile.isDead() || buffer.stored() == 0) return true;
+        wakeIfStored();
+        return !(tile instanceof gregtech.api.metatileentity.BaseMetaTileEntity host) || !host.isTickDisabled();
+    };
 
     private void wakeIfStored() {
         if (getBaseMetaTileEntity() instanceof gregtech.api.metatileentity.BaseMetaTileEntity bmte
@@ -309,6 +320,7 @@ public final class WirelessLinkDynamoHatch extends MTEHatchDynamoMulti {
                 && tile instanceof gregtech.api.metatileentity.BaseMetaTileEntity bmte
                 && bmte.getWorld() != null
                 && bmte.getWorld().loadedTileEntityList != null) {
+                if (buffer.stored() > 0) ResonanceRelief.awaitUpload(wakeOnRelief);
                 bmte.tryDisableTicking();
             }
         }

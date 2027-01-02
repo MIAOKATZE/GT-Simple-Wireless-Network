@@ -225,6 +225,11 @@ public final class WirelessCapBankTile extends TileCapBank implements WirelessSt
     }
 
     @Override
+    public java.util.UUID wirelessOwner() {
+        return owner;
+    }
+
+    @Override
     public long wirelessTicksRemaining() {
         return nextRefill < 0 || worldObj == null ? wirelessKind().intervalTicks()
             : Math.max(0, nextRefill - worldObj.getTotalWorldTime());

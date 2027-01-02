@@ -32,6 +32,7 @@ import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.google.common.io.ByteArrayDataInput;
 import com.miaokatze.gtswn.common.gui.GtswnV9;
+import com.miaokatze.gtswn.common.resonance.ResonanceRelief;
 import com.miaokatze.gtswn.common.util.CoverMaths;
 import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.network.NodeRevealRequestQueue;
@@ -529,6 +530,10 @@ public abstract class GTswnCoverWirelessBase extends Cover {
     }
 
     /** 从机器获取拥有者 UUID */
+    public UUID wirelessOwner() {
+        return getOwner(coveredTile.get());
+    }
+
     protected static UUID getOwner(ICoverable te) {
         if (te instanceof BaseMetaTileEntity igte) {
             return igte.getOwnerUuid();
@@ -549,7 +554,7 @@ public abstract class GTswnCoverWirelessBase extends Cover {
         if (this.storedEU > 0) {
             UUID owner = getOwner(host);
             if (owner != null) {
-                long actualAdded = CoverMaths.afterUplinkLoss(this.storedEU, Config.uplinkLossEU);
+                long actualAdded = CoverMaths.afterUplinkLoss(this.storedEU, ResonanceRelief.rates(owner).uplink);
                 if (actualAdded > 0) {
                     addEUToGlobalEnergyMap(owner, actualAdded);
                 }

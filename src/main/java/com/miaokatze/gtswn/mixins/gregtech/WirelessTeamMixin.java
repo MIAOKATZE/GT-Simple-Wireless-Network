@@ -29,6 +29,7 @@ public abstract class WirelessTeamMixin {
     private static Object gtswn$membership(Map<?, ?> teams, Object player, Object root, Operation<Object> put) {
         Object previous = put.call(teams, player, root);
         if (Thread.currentThread() == GTSimpleWirelessNetwork.teamServerThread && !root.equals(previous)) {
+            com.miaokatze.gtswn.common.resonance.ResonanceRelief.membershipChanged();
             TeamService.nativeChanged((UUID) player, previous == null ? (UUID) player : (UUID) previous);
         }
         return previous;

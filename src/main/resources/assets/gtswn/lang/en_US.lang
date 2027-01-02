@@ -2443,3 +2443,13 @@ gtswn.team.paint.undo=Undo
 gtswn.team.paint.redo=Redo
 gtswn.team.paint.cancel=Cancel
 gtswn.team.paint.save=Save icon
+
+gtswn.machine.resonance_array=Wireless Resonance Array
+gt.blockmachines.gtswn.resonance_array.name=Wireless Resonance Array
+tile.gtswn.resonance_casing.0.name=Black Steel Structural Casing
+tile.gtswn.resonance_casing.1.name=Quartz Shielding Casing
+tile.gtswn.resonance_casing.2.name=Black Steel Wire Coil
+tile.gtswn.resonance_casing.3.name=Pulsating Iron Waveguide Casing
+gtswn.resonance.front=Front face, 13th block from the left on the second layer
+gtswn.resonance.ports=Any Black Steel Structural Casing
+gtswn.resonance.center=Leave the central 8 × 8 clear on all six layers

@@ -13,6 +13,7 @@ import net.minecraft.nbt.NBTTagCompound;
 
 import com.google.common.io.ByteArrayDataInput;
 import com.miaokatze.gtswn.common.performance.PerformanceAudit;
+import com.miaokatze.gtswn.common.resonance.ResonanceRelief;
 import com.miaokatze.gtswn.common.util.CoverMaths;
 import com.miaokatze.gtswn.common.util.LaserHatchUtil;
 import com.miaokatze.gtswn.config.Config;
@@ -60,7 +61,7 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
         storedEU = WirelessCoverCopy.refillBuffer(
             storedEU,
             capacity,
-            Config.downlinkLossEU,
+            ResonanceRelief.rates(placer.getUniqueID()).downlink,
             amount -> addEUToGlobalEnergyMap(placer.getUniqueID(), amount.negate()));
         resetBackoff();
         return storedEU >= capacity;
@@ -201,11 +202,12 @@ public class GTswn_Cover_EnergyWireless extends GTswnCoverWirelessBase {
         if (this.capacity <= 0) return false;
         long needed = this.capacity - this.storedEU;
         if (needed <= 0) return false;
-        // 计算下行损耗:电网额外扣除 downlinkLossEU 倍
-        // Downlink loss: network deducts (1 + downlinkLossEU) × needed
-        java.math.BigInteger totalDeducted = CoverMaths.downlinkDeduction(needed, Config.downlinkLossEU);
         UUID owner = getOwner(bmte);
         if (owner == null) return false;
+        // 计算下行损耗:电网额外扣除 downlinkLossEU 倍
+        // Downlink loss: network deducts (1 + downlinkLossEU) × needed
+        java.math.BigInteger totalDeducted = CoverMaths
+            .downlinkDeduction(needed, ResonanceRelief.rates(owner).downlink);
         if (addEUToGlobalEnergyMap(owner, totalDeducted.negate())) {
             this.storedEU = this.capacity;
             // An idle host need not change its own EU this tick. Persist the matching buffer credit.

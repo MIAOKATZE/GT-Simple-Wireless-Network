@@ -61,6 +61,10 @@ public final class GtswnMuiTheme {
 
     /** Reserve space for controls such as GregTech's cover tabs outside the panel bounds. */
     public static <P extends ModularPanel> P fit(P panel, int horizontalOutset, int verticalOutset) {
+        return fit(panel, horizontalOutset, verticalOutset, 8);
+    }
+
+    public static <P extends ModularPanel> P fit(P panel, int horizontalOutset, int verticalOutset, int margin) {
         panel.transform((widget, stack) -> {
             float scale = fitScale(
                 widget.getParentArea()
@@ -70,7 +74,8 @@ public final class GtswnMuiTheme {
                 widget.getArea()
                     .w() + 2 * horizontalOutset,
                 widget.getArea()
-                    .h() + 2 * verticalOutset);
+                    .h() + 2 * verticalOutset,
+                margin);
             if (scale < 1f) {
                 float centerX = widget.getArea()
                     .w() / 2f;
@@ -86,12 +91,16 @@ public final class GtswnMuiTheme {
 
     /** The viewport matrix applies this same scale to rendering, clipping and input coordinates. */
     public static float fitScale(int screenWidth, int screenHeight, int panelWidth, int panelHeight) {
+        return fitScale(screenWidth, screenHeight, panelWidth, panelHeight, 8);
+    }
+
+    private static float fitScale(int screenWidth, int screenHeight, int panelWidth, int panelHeight, int margin) {
         return Math.max(
             0.01f,
             Math.min(
                 1f,
                 Math.min(
-                    Math.max(1, screenWidth - 16) / (float) Math.max(1, panelWidth),
-                    Math.max(1, screenHeight - 16) / (float) Math.max(1, panelHeight))));
+                    Math.max(1, screenWidth - 2 * margin) / (float) Math.max(1, panelWidth),
+                    Math.max(1, screenHeight - 2 * margin) / (float) Math.max(1, panelHeight))));
     }
 }

@@ -14,6 +14,7 @@ import com.miaokatze.gtswn.common.assembly.MatrixFluidInputHatch;
 import com.miaokatze.gtswn.common.assembly.MatrixItemInputBus;
 import com.miaokatze.gtswn.common.machine.MTEWirelessEnergyMonitor;
 import com.miaokatze.gtswn.common.machine.WirelessLinkDynamoHatch;
+import com.miaokatze.gtswn.common.resonance.MTEResonanceArray;
 
 import gregtech.api.GregTechAPI;
 
@@ -76,5 +77,11 @@ public class StandardMachineRegistrar extends MachineRegistrar {
                 StatCollector.translateToLocal("gtswn.matrix.fluid.mirror.name"),
                 true),
             GTSWNItemList.Matrix_Grouped_Fluid_Input_Mirror_ME);
+        registerMachine(
+            () -> new MTEResonanceArray(
+                MetaTileEntityID.RESONANCE_ARRAY.ID,
+                "gtswn.resonance_array",
+                StatCollector.translateToLocal("gtswn.machine.resonance_array")),
+            GTSWNItemList.Resonance_Array);
     }
 }

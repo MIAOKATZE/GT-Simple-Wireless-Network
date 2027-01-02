@@ -2332,6 +2332,76 @@
           }
         ]
       }
+    },
+    {
+      "id": "Resonance_Array",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "§b§o「纵隔万界，亦要让最后一缕电光抵达。」§r"
+          },
+          {
+            "type": "line",
+            "text": "§7为你和同网成员的设备减免§b普通损耗§7和§6次级损耗§7。§r"
+          },
+          {
+            "type": "line",
+            "text": "§7阵列无需供电，投料一次可运行 §a600 秒§7。§r"
+          },
+          {
+            "type": "table",
+            "columns": [
+              "调配",
+              "用料",
+              "目标"
+            ],
+            "rows": [
+              [
+                "函数拟合",
+                "§b流体§r",
+                "让各区落点比例接近目标值"
+              ],
+              [
+                "相位控制",
+                "§6金属箔§r",
+                "让实测波形与参考波形重合"
+              ],
+              [
+                "网络控制",
+                "§d芯片§r",
+                "满足带宽需求，降低传输时延"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit",
+            "binding": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "§b§o「纵隔万界，亦要让最后一缕电光抵达。」§r"
+          },
+          {
+            "type": "line",
+            "text": "§7为你和同网成员的设备减免§b普通损耗§7和§6次级损耗§7。§r"
+          },
+          {
+            "type": "line",
+            "text": "§7阵列无需供电，投料一次可运行 §a600 秒§7。§r"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Simple§c-§9Wireless§d-§bNetwork§r",
+            "role": "credit",
+            "binding": "credit"
+          }
+        ]
+      }
     }
   ]
 }

@@ -17,8 +17,21 @@ public final class LinkLossRates {
         this.secondaryDownlink = secondaryDownlink;
     }
 
+    private static volatile LinkLossRates fixed;
+
+    public LinkLossRates reduced(int normal, int secondary) {
+        float a = (100 - Math.max(0, Math.min(100, normal))) / 100f;
+        float b = (100 - Math.max(0, Math.min(100, secondary))) / 100f;
+        return new LinkLossRates(uplink * a, downlink * a, secondaryUplink * b, secondaryDownlink * b);
+    }
+
     public static LinkLossRates configured() {
-        return new LinkLossRates(
+        LinkLossRates current = fixed;
+        if (current != null && current.uplink == Config.uplinkLossEU
+            && current.downlink == Config.downlinkLossEU
+            && current.secondaryUplink == Config.secondaryUplinkLossEU
+            && current.secondaryDownlink == Config.secondaryDownlinkLossEU) return current;
+        return fixed = new LinkLossRates(
             Config.uplinkLossEU,
             Config.downlinkLossEU,
             Config.secondaryUplinkLossEU,

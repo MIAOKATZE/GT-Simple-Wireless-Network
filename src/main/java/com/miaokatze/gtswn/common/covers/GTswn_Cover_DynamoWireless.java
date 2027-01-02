@@ -12,6 +12,7 @@ import net.minecraft.nbt.NBTTagCompound;
 
 import com.google.common.io.ByteArrayDataInput;
 import com.miaokatze.gtswn.common.performance.PerformanceAudit;
+import com.miaokatze.gtswn.common.resonance.ResonanceRelief;
 import com.miaokatze.gtswn.common.util.CoverMaths;
 import com.miaokatze.gtswn.common.util.LaserHatchUtil;
 import com.miaokatze.gtswn.config.Config;
@@ -149,7 +150,7 @@ public class GTswn_Cover_DynamoWireless extends GTswnCoverWirelessBase {
             if (this.storedEU > 0) {
                 UUID owner = getOwner(bmte);
                 if (owner != null) {
-                    long actualAdded = CoverMaths.afterUplinkLoss(this.storedEU, Config.uplinkLossEU);
+                    long actualAdded = CoverMaths.afterUplinkLoss(this.storedEU, ResonanceRelief.rates(owner).uplink);
                     if (actualAdded > 0 && addEUToGlobalEnergyMap(owner, actualAdded)) {
                         this.storedEU = 0;
                         // The generator may have stopped since the previous save; persist the debit

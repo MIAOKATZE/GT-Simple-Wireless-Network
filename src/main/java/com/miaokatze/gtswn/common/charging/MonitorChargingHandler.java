@@ -19,8 +19,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
 import com.miaokatze.gtswn.common.items.PortableWirelessNetworkMonitor;
+import com.miaokatze.gtswn.common.resonance.ResonanceRelief;
 import com.miaokatze.gtswn.common.util.InventoryHintReminder;
-import com.miaokatze.gtswn.config.Config;
 import com.miaokatze.gtswn.recipe.MonitorBatteryRecipe;
 
 import baubles.api.BaublesApi;
@@ -243,7 +243,7 @@ public final class MonitorChargingHandler {
         if (missing.signum() <= 0 || !PortableWirelessNetworkMonitor.isMonitorBound(monitor)) return false;
         try {
             UUID owner = UUID.fromString(PortableWirelessNetworkMonitor.getOwnerUUID(monitor));
-            BigInteger deduction = ChargeMath.deduction(missing, Config.downlinkLossEU);
+            BigInteger deduction = ChargeMath.deduction(missing, ResonanceRelief.rates(owner).downlink);
             if (WirelessNetworkManager.addEUToGlobalEnergyMap(owner, deduction.negate())) {
                 BatteryCharge.set(data, BatteryCharge.capacity(data));
                 return true;
