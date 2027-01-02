@@ -33,7 +33,7 @@ English · [简体中文](./README.zh-CN.md)　|　[AGPL-3.0](LICENSE) · [CC BY
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
 | **Required Dependencies** | **[MIAOKATZE Core 1.0.60+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**, GregTech, Applied Energistics 2 |
-| **Optional Integrations** | Ender IO, Baubles, NEI, WAILA, BetterQuesting (**32 bilingual quest nodes**), MatterManipulator |
+| **Optional Integrations** | Ender IO, Baubles, NEI, WAILA, BetterQuesting (**33 bilingual quest nodes**), MatterManipulator |
 
 Download the regular GTSWN and Core JARs from the [release page](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest). Put both in the `mods` folder on the client and server. If you already have a newer compatible Core, keep that copy only.
 
@@ -326,11 +326,11 @@ Wall, floor and ceiling displays support rectangular layouts up to **64 × 64 bl
 ## BetterQuesting Questline
 
 <p align="center">
-  <a href="images/quests/main-en.webp"><img src="images/quests/main-en.webp" width="900" alt="Wireless Network · 32 quests branching out from the Wireless Network Link Terminal"></a><br>
-  <em>Wireless Network · 32 quests · 30 count toward chapter completion</em>
+  <a href="images/quests/main-en.webp"><img src="images/quests/main-en.webp" width="900" alt="Wireless Network · 33 quests branching out from the Wireless Network Link Terminal"></a><br>
+  <em>Wireless Network · 33 quests · 31 count toward chapter completion</em>
 </p>
 
-The quest line covers generator connections, wireless energy storage, quantum ME networks, grouped matrix inputs, Factory Mode and wall dashboards.
+The quest line covers generator connections, the Wireless Resonance Array, wireless energy storage, quantum ME networks, grouped matrix inputs, Factory Mode and wall dashboards.
 
 ---
 

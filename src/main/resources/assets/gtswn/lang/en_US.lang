@@ -472,7 +472,7 @@ gtswn.device.chat.teleport.no_xp=§c[Device Terminal] No teleport anchors and in
 
 ## GT Simple Wireless Network
 
-betterquesting.questline.R1RXTgAAAAAAAAAAAAAAAQ.name=§3§lGTSWN · Wireless Network§r
+betterquesting.questline.R1RXTgAAAAAAAAAAAAAAAQ.name=§c§lGTSWN · Wireless Network§r
 betterquesting.questline.R1RXTgAAAAAAAAAAAAAAAQ.desc=Cross-base cable sprawl, tangled AE trunks, and assembly line spaghetti—§3GTSWN§r splits those headaches into four independent toolkits you can adopt in any order.%n%n§6Wireless Power§r moves EU across dimensions with resonance arrays to trim fees, §5Quantum ME§r bridges remote branches home, §2Matrix Grouping§r handles ordered feeding on plain ME, and §3Monitoring & Dashboards§r put power and stock on one screen.
 betterquesting.quest.R1RXTgAAAAAAAAAAAAAAAQ.name=§3§lSimple Wireless Network§r · Grid & Teams
 betterquesting.quest.R1RXTgAAAAAAAAAAAAAAAQ.desc=GTSWN's three core toolkits stay completely independent: §6Wireless Links§r move EU, §5Quantum ME§r bridges remote AE lines, and §2Matrix Groups§r handle ordered feeding—plug in monitoring tools whenever you like.%n%nPress §3]§r or run §3/gtswn team§r to share GTNH's native space team (wireless EU, computation, and data; you must be on a personal grid to join, and leaving returns you to your own).%n%n§cPermissions stay separate§r: a power team grants no AE2 access, and Device Info batch scans check your §3GTNHLib team§r instead.

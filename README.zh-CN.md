@@ -34,7 +34,7 @@
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **运行环境** | 客户端与服务端 |
 | **必需前置** | **[MIAOKATZE Core 1.0.60+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**、GregTech、Applied Energistics 2 |
-| **可选联动** | Ender IO、Baubles、NEI、WAILA、BetterQuesting（内置 **32 个双语任务节点**）、MatterManipulator |
+| **可选联动** | Ender IO、Baubles、NEI、WAILA、BetterQuesting（内置 **33 个双语任务节点**）、MatterManipulator |
 
 从[发布页](https://github.com/MIAOKATZE/GT-Simple-Wireless-Network/releases/latest)下载 GTSWN 和 Core 两个普通包，客户端与服务端都放入 `mods` 目录。已安装符合要求的新版 Core 时，保留一份即可。
 
@@ -329,11 +329,11 @@
 ## BetterQuesting 任务线
 
 <p align="center">
-  <a href="images/quests/main-zh.webp"><img src="images/quests/main-zh.webp" width="900" alt="简易无线网络 · 从无线网络链路终端展开的 32 项任务及其前置关系"></a><br>
-  <em>简易无线网络 · 32 项任务，其中 30 项计入章节完成度</em>
+  <a href="images/quests/main-zh.webp"><img src="images/quests/main-zh.webp" width="900" alt="简易无线网络 · 从无线网络链路终端展开的 33 项任务及其前置关系"></a><br>
+  <em>简易无线网络 · 33 项任务，其中 31 项计入章节完成度</em>
 </p>
 
-任务线涵盖发电机并网、无线储能、ME 量子网络、矩阵编组输入、工厂模式和墙面仪表盘。
+任务线涵盖发电机并网、无线驻波补偿阵列、无线储能、ME 量子网络、矩阵编组输入、工厂模式和墙面仪表盘。
 
 ---
 

@@ -472,7 +472,7 @@ gtswn.device.chat.teleport.no_xp=§c[设备终端] 没有可用传送锚点，�
 
 ## 简易无线网络
 
-betterquesting.questline.R1RXTgAAAAAAAAAAAAAAAQ.name=§3§lGTSWN · 简易无线网络§r
+betterquesting.questline.R1RXTgAAAAAAAAAAAAAAAQ.name=§c§lGTSWN · 简易无线网络§r
 betterquesting.questline.R1RXTgAAAAAAAAAAAAAAAQ.desc=满地高压线、跨维长电缆、装配线前绕成麻花的输入管——§3GTSWN§r 把这几样最耗神的布线拆成四套独立工具，缺哪套直接用哪套。%n%n§6无线供电§r打通原生无线电网并用驻波阵列压低损耗；§5量子 ME§r 把远端支路拉回主网；§2矩阵编组§r在普通 ME 下按样板分仓供料；§3监测与仪表盘§r让你在一屏里盯住全厂能耗与库存。
 betterquesting.quest.R1RXTgAAAAAAAAAAAAAAAQ.name=§3§l简易无线网络§r · 电网与组队
 betterquesting.quest.R1RXTgAAAAAAAAAAAAAAAQ.desc=GTSWN 的三套主力系统互不捆绑：§6无线链路§r管 EU 收发，§5量子 ME§r 管远端网络，§2矩阵编组§r管按位供料，监测工具随用随拿。%n%n按 §3]§r 或运行 §3/gtswn team§r 打开电网组队，沿用 GTNH 原生空间团队共享无线电力、算力与数据（入队须先处于个人网络，退队回到自己的电网）。%n%n§c权限各算各的§r：入电网队不送 AE2 安全权限，设备信息终端的批量扫描也另认 §3GTNHLib 队伍§r。
