@@ -131,6 +131,19 @@ Inspect wireless **energy distribution** and **live power flow direction** direc
 - **Wireless Link Energy Cell / Dense Energy Cell**: Powers ME networks directly, with the dense variant offering **8×** capacity.
 - **Wireless Link Capacitor Bank / Vibrant Capacitor Bank**: Feeds Ender IO conduits directly from the wireless EU grid.
 
+### Wireless Resonance Array
+
+Right-click the controller to open the fullscreen terminal. Mix fluids, combine metal foils and route signals between chips. Each batch reduces losses across your wireless network for 600 seconds without drawing power.
+
+<p align="center">
+  <a href="images/resonance/array.webp"><img src="images/resonance/array.webp" width="480" alt="Wireless Resonance Array"></a><br>
+  <em>At 100% reduction in both ordinary and secondary losses, 64 crystals form a rotating Möbius strip above the array.</em>
+</p>
+
+| Function Fitting · Fluids | Phase Control · Metal Foils | Network Control · Chips |
+| :---: | :---: | :---: |
+| [![Function Fitting · Fluids](images/resonance/fluid.png)](images/resonance/fluid.png) | [![Phase Control · Metal Foils](images/resonance/phase.png)](images/resonance/phase.png) | [![Network Control · Chips](images/resonance/network.png)](images/resonance/network.png) |
+
 ---
 
 <a id="quantum"></a>

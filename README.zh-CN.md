@@ -134,6 +134,19 @@
 - **无线链路能量元件 / 致密能量元件**：直接为 ME 网络供电，致密版容量为普通版的 **8 倍**。
 - **无线链路电容库 / 谐振电容库**：接入 Ender IO 线缆，沿线缆为周边设备供电。
 
+### 无线驻波补偿阵列
+
+右击控制器打开全屏终端，调配流体、搭配金属箔、为芯片布线。阵列无需供电，每批材料可为同一无线网络内的设备降低损耗，持续 600 秒。
+
+<p align="center">
+  <a href="images/resonance/array.webp"><img src="images/resonance/array.webp" width="480" alt="无线驻波补偿阵列"></a><br>
+  <em>普通损耗和次级损耗的减免均达到 100% 时，64 枚晶体在阵列上方旋转，连成莫比乌斯环。</em>
+</p>
+
+| 函数拟合 · 流体 | 相位控制 · 金属箔 | 网络控制 · 芯片 |
+| :---: | :---: | :---: |
+| [![函数拟合 · 流体](images/resonance/fluid.png)](images/resonance/fluid.png) | [![相位控制 · 金属箔](images/resonance/phase.png)](images/resonance/phase.png) | [![网络控制 · 芯片](images/resonance/network.png)](images/resonance/network.png) |
+
 ---
 
 <a id="quantum"></a>
